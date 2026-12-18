@@ -3,6 +3,9 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.15.1', date: T('19 December 2026', '19 Aralık 2026'), items: [
+    T('An opened listing no longer repeats the big picture of the item. Its name and values have the full width now. The small picture in the row, with the sockets and runes, stays.', 'Açılan ilan itemin büyük resmini artık tekrarlamaz; adı ve değerleri bütün genişliği kullanır. Satırdaki küçük resim, soketleri ve rünleriyle durur.'),
+  ] },
   { version: '0.15.0', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T('Safer keys: the app no longer presses Ctrl for you. In a shop, Ctrl+click buys, so a click at that moment could buy or move the item. Now you hold Ctrl yourself, and the app only adds Alt+C.', "Daha güvenli tuşlar: uygulama artık senin yerine Ctrl'ye basmıyor. Dükkânda Ctrl+tık satın alır; o anda gelen bir tık itemi satın alabiliyor ya da taşıyabiliyordu. Artık Ctrl'yi sen tutuyorsun, uygulama yalnızca Alt+C ekliyor."),
     T('That is why the price key is now Ctrl+G instead of Alt+E. For crafting help, press Ctrl+Alt+C on the item. A shortcut without Ctrl in it uses the item you copied last.', "Bu yüzden fiyat tuşu Alt+E yerine Ctrl+G oldu. Craft yardımı için itemin üstünde Ctrl+Alt+C bas. İçinde Ctrl olmayan kısayol, son kopyaladığın itemi kullanır."),

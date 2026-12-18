@@ -67,7 +67,7 @@ export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside,
   const ex = (l: Listing) => (l.amount === null || !l.currency ? Infinity : l.amount * (rate(l.currency) ?? 1e9)), next = Math.min(10, found.left)
   const room = useRoom(), cols = useMemo(() => rows.filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room]), plain = !cols.length, guess = estimate(found.list, rate)
   const seen = beside && mine ? found.list.find((l) => l.id === open) : undefined, cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> <Coin ds={ds} code={l.currency} /></span>)
-  const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
+  const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} pic={!who} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
   const qs = found.list.some((l) => l.quality)
   /** Better than yours is green, worse is red; a tie and a line where less is better stay plain. */
   const tone = (v: number, r: Row) => (v === r.value || r.flip || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
@@ -91,7 +91,7 @@ const Diff = ({ g }: { g: Gap | undefined }) => <em class={g?.by ? `gap ${g.clea
 const star = (tier: string) => (/^[PS]$/.test(tier) ? `${tier}★` : tier)
 const LOW = ['implicit', 'skill', 'enchant', 'rune']
 /** An item the way the trade site lists it: its name, its base, then one line per mod. With `diff` each line also says how far it is from the other item. */
-function Peek({ ds, p, wanted, head, foot, diff }: { ds: Dataset; p: Paper; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; /** Below the mods. */ foot?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
+function Peek({ ds, p, pic, wanted, head, foot, diff }: { ds: Dataset; p: Paper; /** With its picture. A listing has it in its row already. */ pic?: boolean; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; /** Below the mods. */ foot?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
   const corrupted = p.flags.includes('Corrupted'), def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = [...p.mods.filter((m) => !LOW.includes(m.kind))].sort((a, b) => group(a) - group(b)), unique = p.rarity === 'Unique', on = { base: p.base, corrupted, runes: p.runes }
   const row = (m: ListingMod) => {
     const plain = unique && m.kind === 'explicit', [tag, tip] = tagOf(plain ? 'unique' : m.kind, corrupted), affix = m.tier?.[0] === 'P' ? 'p' : m.tier ? 's' : null, many = m.from && m.from.length > 1 ? m.from : null
@@ -100,8 +100,8 @@ function Peek({ ds, p, wanted, head, foot, diff }: { ds: Dataset; p: Paper; want
   }
   return <section class={`peek k-${p.rarity}`} lang="en">
     {head && <header lang={T('en', 'tr')}>{head}</header>}
-    <div class="peek-name"><Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} needs={p.needs} />
-      <h4>{p.name}{p.base !== p.name && <small>{p.base}</small>}</h4>
+    <div class={`peek-name ${pic ? 'pic' : ''}`}>{pic && <Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} needs={p.needs} />}
+      <h4 title={pic ? undefined : p.needs}>{p.name}{p.base !== p.name && <small>{p.base}</small>}</h4>
       <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'soket')}</span>}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
       {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l), i = l.indexOf(': ') + 2; return <span>{i > 1 ? <>{l.slice(0, i)}<b>{l.slice(i)}</b></> : l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
     {low.length > 0 && <div class="peek-mods">{low.map(row)}</div>}
