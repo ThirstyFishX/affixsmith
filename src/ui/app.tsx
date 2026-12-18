@@ -27,8 +27,8 @@ import { AdviceTab, type Choice } from './advice.tsx'
 import { HowTo } from './howto.tsx'
 import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
-import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
-import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, makePrices, since, clean, flat, setNames } from './parts.tsx'
+import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
+import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, Skill, makePrices, since, clean, flat, setNames } from './parts.tsx'
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
 import { ReachTab } from './reach.tsx'
@@ -322,7 +322,7 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
       facts={<><Facts a={aboutOf(item, sk.total)} />{trial && <small class="hint">{T("Damage and defenses aren't recalculated in a trial", 'Hasar ve savunma denemede yeniden hesaplanmaz')}</small>}</>}>
       {implicits.length + item.extras.length + item.runes.length > 0 && <Block>
         {implicits.map((l) => plain('implicit', l))}
-        {item.extras.filter(isSkill).map((l) => <SkillLine ds={ds} line={l} sockets={atLeast(l)} />)}
+        {item.extras.filter(isSkill).map((l) => <Skill ds={ds} line={clean(l)} sockets={atLeast(l)} />)}
         {item.extras.filter((l) => !isSkill(l)).map((l) => plain('enchant', l))}
         {item.runes.map((l) => plain('rune', l))}</Block>}
       <Block head={mods.length ? TIER_HEAD(mods.some((m) => rating?.mods.some((j) => j.mod === m && j.verdict !== 'unknown'))) : unique.length && item.detailed && !item.corrupted ? RANGE_HEAD : undefined}>

@@ -4,14 +4,12 @@ import { takesSockets } from '../core/actions-more.ts'
 import { needsOf } from '../core/compare.ts'
 import { dpsLines } from '../core/market.ts'
 import { rangeOf } from '../core/origin.ts'
-import type { Sockets } from '../core/skill.ts'
 import type { BaseDef, Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
-import { Art, Holes, Legend, Level, Skill, Stars, Tip, aura, clean, flat, isLeague, side } from './parts.tsx'
+import { Art, Holes, Legend, Level, Stars, Tip, aura, clean, flat, isLeague, side } from './parts.tsx'
 
 /**
- * The item card, and the only one in the app. The craft tabs, the price screen (where a click on a line picks it for the search),
- * the listings and the comparison all draw items with the pieces below: same order, same lines, same columns.
- * They only differ in what they add to a line: a filter, a detail panel or the difference to your own item.
+ * The item card of the craft tabs and its pieces. The price screen draws your item with mine.tsx and listings with Peek (listings.tsx);
+ * they share the picture, the facts and the labels below.
  */
 
 /** What can be added to a line. press makes the whole line a button; with `on` given it's a checkbox. */
@@ -35,7 +33,7 @@ export function Figure({ ds, def, base, name, rarity, sockets, worn, unsure, nee
 }
 
 /** One line of the upper part: "Item Level: 82". */
-const Fact = ({ x = {}, children }: { x?: Extra | undefined; children: ComponentChildren }) => <div class={`ic-fact ${state(x)}`} onClick={x.press}><Say x={x}>{children}</Say>{x.range}</div>
+const Fact = ({ children }: { children: ComponentChildren }) => <div class="ic-fact"><Say x={{}}>{children}</Say></div>
 
 export interface About { rarity: string; /** Name on the card; a Normal item's is its base, which isn't said twice. */ name?: string; base: string; ilvl: number | null; sockets: number; /** Class of the base, if known: tells whether no sockets is worth saying. */ k?: string | undefined; quality?: { type?: string | null; value: number } | null | undefined; /** "Armour: 120" as the game writes them. */ props: string[]; /** "Level 65, 121 Int" */ needs?: string | undefined }
 export const aboutOf = (item: Item, sockets: number): About => ({ rarity: item.rarity, name: item.name, base: item.base, ilvl: item.ilvl || null, sockets, k: item.baseDef?.k, quality: item.quality, props: [...item.props, ...dpsLines(item.props)], needs: needsOf(item) })
@@ -44,17 +42,17 @@ export const flagsOf = (item: Item): string[] => [item.corrupted && 'Corrupted',
 /** Classes whose name in the data isn't the one players know. */
 const CLASS: Record<string, string> = { Warstaff: 'Quarterstaff', Map: 'Waystone', LifeFlask: 'Life Flask', ManaFlask: 'Mana Flask', UtilityFlask: 'Charm', TowerAugmentation: 'Tablet', TrapTool: 'Trap', TowerShield: 'Tower Shield', CrestShield: 'Crest Shield' }
 const ATTRIBUTE = /^\d+ (Str|Dex|Int)/
-/** The facts under an item's name, always in this order. more: what to add to a line, by 'ilvl', 'sockets', 'quality' or the property's name. */
-export function Facts({ a, more = () => undefined }: { a: About; more?: (id: string) => Extra | undefined }) {
+/** The facts under an item's name, always in this order. */
+export function Facts({ a }: { a: About }) {
   const props = a.props.filter((l) => !l.startsWith('Requires') && !(a.quality && l.startsWith('Quality'))).map((l) => l.replace(/ \((?:augmented|unmet)\)/g, ''))
   return <>
     <Fact><b class={`r-${a.rarity}`}>{a.rarity}</b>{a.k ? ` ${CLASS[a.k] ?? a.k}` : ''}</Fact>
     {a.needs && <Fact><span class="needs">Requires {a.needs.split(', ').map((n, i) => <>{i > 0 && ', '}<b class={ATTRIBUTE.exec(n)?.[1]}>{n}</b></>)}</span></Fact>}
-    {!!a.ilvl && <Fact x={more('ilvl')}>Item Level: <b>{a.ilvl}</b></Fact>}
-    {a.sockets > 0 && <Fact x={more('sockets')}>Sockets: <Holes n={a.sockets} title={T(`${a.sockets} augment socket${a.sockets === 1 ? '' : 's'}`, `${a.sockets} Augment soketi`)} /></Fact>}
+    {!!a.ilvl && <Fact>Item Level: <b>{a.ilvl}</b></Fact>}
+    {a.sockets > 0 && <Fact>Sockets: <Holes n={a.sockets} title={T(`${a.sockets} augment socket${a.sockets === 1 ? '' : 's'}`, `${a.sockets} Augment soketi`)} /></Fact>}
     {a.sockets === 0 && !!a.k && takesSockets(a.k) && <Fact>Sockets: <span class="dim" lang={T('en', 'tr')}>{T('none', 'yok')}</span></Fact>}
-    {a.quality && <Fact x={more('quality')}>Quality{a.quality.type ? ` (${a.quality.type})` : ''}: <b>+{a.quality.value}%</b></Fact>}
-    {props.map((l) => { const at = l.indexOf(':'); return <Fact x={more(at < 0 ? l : l.slice(0, at))}>{at < 0 ? l : <>{l.slice(0, at)}: <b>{l.slice(at + 1).trim()}</b></>}</Fact> })}
+    {a.quality && <Fact>Quality{a.quality.type ? ` (${a.quality.type})` : ''}: <b>+{a.quality.value}%</b></Fact>}
+    {props.map((l) => { const at = l.indexOf(':'); return <Fact>{at < 0 ? l : <>{l.slice(0, at)}: <b>{l.slice(at + 1).trim()}</b></>}</Fact> })}
   </>
 }
 
@@ -89,10 +87,6 @@ export const Line = ({ kind, lines, affix, label, labels, tip, roll, stars, came
   {came ?? <span class="came" />}
   {x.range}
 </div>
-/** The skill an item grants. With `x` it can be picked for the search, like any other line. */
-export const SkillLine = ({ ds, line, sockets, x }: { ds: Dataset; line: string; sockets: Sockets | null | undefined; x?: Extra | undefined }) => x
-  ? <div class={`skill-row ${state(x)}`} onClick={x.press}><button role="checkbox" aria-checked={!!x.on} aria-label={clean(line)}><Skill ds={ds} line={clean(line)} sockets={sockets} /></button>{x.range}</div> : <Skill ds={ds} line={clean(line)} sockets={sockets} />
-
 /** Stands where a prefix or suffix has its tier. The game gives Unique and implicit mods none, so the range the value rolled in is shown. sure: the copied text has ranges and nothing changed the values since, so a number without a range is the same on every copy. */
 export const spanLabel = (lines: string[], sure: boolean): string => rangeOf(lines).slice(0, 2).join('\n') || (sure && lines.some((l) => /\d/.test(l)) ? T('fixed', 'sabit') : '')
 /** A corruption can change the numbers of a Unique, also the ones that are the same on every other copy. */
@@ -102,23 +96,20 @@ export const RANGE_HEAD = T('Range', 'Aralık')
 export function Rolls({ of }: { of: number[] }) {
   if (!of.length) return null
   const all = of.reduce((a, b) => a + b, 0) / of.length
-  return <div class="slots rolls" lang={T('en', 'tr')} title={T('How high its values are within their ranges, on average: 100% is a perfect roll. If a mod is a drawback, high is worse.', 'Değerlerinin kendi aralığında ortalama ne kadar yüksek olduğu: %100 kusursuz demek. Zararına olan modda yüksek değer daha kötüdür.')}><span>{T('Rolls', 'Değerler')}</span><i><u style={{ width: `${all * 100}%` }} /></i><b>{percent(Math.round(all * 100))}</b></div>
+  return <div class="slots rolls" lang={T('en', 'tr')} title={T('How high its values are within their ranges, on average: 100% is a perfect roll. If a mod is a drawback, high is worse.', 'Değerlerinin kendi aralığında ortalama ne kadar yüksek olduğu: %100 kusursuz demek. Zararına olan modda yüksek değer daha kötüdür.')}><span>{T('Rolls', 'Zarlar')}</span><i><u style={{ width: `${all * 100}%` }} /></i><b>{percent(Math.round(all * 100))}</b></div>
 }
 
 /** Groups are separated by the game's thin line; empty ones disappear. */
 export const Block = ({ head, children }: { /** Small label over the tier column. */ head?: string | undefined; children: ComponentChildren }) => <div class="ic-group">{head && <small class="ic-head">{head}</small>}{children}</div>
 export const TIER_HEAD = (stars: boolean) => (stars ? T('Tier, demand', 'Kademe, talep') : T('Tier', 'Kademe'))
 
-export function Card({ cls = '', title, sub, who, corner, figure, tall = 2, facts, kinds, flags, fold, children, under }: {
-  cls?: string
+export function Card({ title, sub, who, figure, tall = 2, facts, kinds, flags, fold, children, under }: {
   /** Name of the item. */
   title: string
   /** Its base, on a second line like in the game; left out if it's the name already. */
   sub?: string | undefined
   /** "Yours", "Listing" in the comparison. */
   who?: string | undefined
-  /** Small label over the right column. */
-  corner?: string | undefined
   figure: ComponentChildren
   /** Height of the item in the inventory, 1 to 3. */
   tall?: number
@@ -130,12 +121,12 @@ export function Card({ cls = '', title, sub, who, corner, figure, tall = 2, fact
   children?: ComponentChildren
   under?: ComponentChildren
 }) {
-  if (fold?.closed) return <section class={`ic ${cls} closed`} lang="en"><h4><button class="fold" aria-expanded={false} title={T('Open', 'Aç')} onClick={() => fold.set(false)}><span class="text">{title}<small lang={T('en', 'tr')}>{fold.brief}</small></span><span class="fold-box"><i class="chev" /></span></button></h4></section>
-  return <section class={`ic ${cls} ${fold ? 'folds' : ''}`} lang="en">
+  if (fold?.closed) return <section class={`ic closed`} lang="en"><h4><button class="fold" aria-expanded={false} title={T('Open', 'Aç')} onClick={() => fold.set(false)}><span class="text">{title}<small lang={T('en', 'tr')}>{fold.brief}</small></span><span class="fold-box"><i class="chev" /></span></button></h4></section>
+  return <section class={`ic ${fold ? 'folds' : ''}`} lang="en">
     {fold && <button class="fold ic-fold" aria-expanded={true} aria-label={T('Close the item card', 'Item kartını kapat')} title={T('Close', 'Kapat')} onClick={() => fold.set(true)}><span class="fold-box"><i class="chev" /></span></button>}
     {who && <small class="ic-who" lang={T('en', 'tr')}>{who}</small>}
     <h4>{title}{sub && sub !== title && <small>{sub}</small>}</h4>
-    <div class={`ic-top h${Math.min(tall, 3)}`}>{figure}{corner && <small class="ic-corner">{corner}</small>}<div class="ic-facts">{facts}</div></div>
+    <div class={`ic-top h${Math.min(tall, 3)}`}>{figure}<div class="ic-facts">{facts}</div></div>
     {children}
     <Legend kinds={kinds} />
     <div class="ic-group ic-state">{flags.length ? <p>{flags.map((f) => <b class={f}>{f}</b>)}</p> : <p lang={T('en', 'tr')}>{T('Not corrupted', 'Corrupted değil')}</p>}</div>

@@ -8,8 +8,9 @@ import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
 import { headOf, signed, valueIn, wants, type Row } from '../core/market.ts'
 import type { Dataset } from '../core/types.ts'
-import { tagOf, tierTip } from './card.tsx'
-import { Art, Links, Money, PriceContext, since } from './parts.tsx'
+import { skillOf } from '../core/skill.ts'
+import { Figure, tagOf, tierTip } from './card.tsx'
+import { Art, Came, Links, Money, PriceContext, since } from './parts.tsx'
 import { Side } from './side.tsx'
 
 /** Result of the last search. Kept here, in memory only, so it survives a change of tab. */
@@ -83,15 +84,15 @@ const star = (tier: string) => (/^[PS]$/.test(tier) ? `${tier}★` : tier)
 const LOW = ['implicit', 'skill', 'enchant', 'rune']
 /** An item the way the trade site lists it: its name, its base, then one line per mod. With `diff` each line also says how far it is from the other item. */
 function Peek({ ds, p, wanted, head, diff }: { ds: Dataset; p: Paper; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
-  const corrupted = p.flags.includes('Corrupted'), def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = p.mods.filter((m) => !LOW.includes(m.kind)), unique = p.rarity === 'Unique'
+  const corrupted = p.flags.includes('Corrupted'), def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = p.mods.filter((m) => !LOW.includes(m.kind)), unique = p.rarity === 'Unique', on = { base: p.base, corrupted, runes: p.runes }
   const row = (m: ListingMod) => {
     const plain = unique && m.kind === 'explicit', [tag, tip] = tagOf(plain ? 'unique' : m.kind, corrupted), affix = m.tier?.[0] === 'P' ? 'p' : m.tier ? 's' : null, many = m.from && m.from.length > 1 ? m.from : null
     const side = m.kind === 'skill' ? '' : affix ? (many ? many.map((f) => star(f.tier)).join('+') : star(m.tier!)) : tag || (m.range?.length ? m.range.slice(0, 2).join('\n') : '')
-    return <p class={`peek-row k-${ground(m)} ${wants(wanted, m) ? 'hit' : ''}`}><small class={affix ?? ''} title={(affix ? tierTip(affix, m.def, m.def && p.tiers?.get(m.def), ground(m) === 'cow') : tip) || undefined}>{side}</small><span>{m.kind === 'skill' ? <>{m.text}<Links s={m.sockets} /></> : m.text}</span>{diff ? <Diff g={diff.mods.get(m)} /> : <i />}</p>
+    return <p class={`peek-row k-${ground(m)} ${wants(wanted, m) ? 'hit' : ''}`}><small class={affix ?? ''} title={(affix ? tierTip(affix, m.def, m.def && p.tiers?.get(m.def), ground(m) === 'cow') : tip) || undefined}>{side && <span>{side}</span>}{m.kind === 'skill' ? <Art class="from" a={ds.skillArt[skillOf(m.text)?.[1] ?? '']} /> : <Came ds={ds} on={on} line={{ kind: m.kind, text: m.text, league: ground(m) === 'cow', def: m.def ?? null }} />}</small><span>{m.kind === 'skill' ? <>{m.text}<Links s={m.sockets} /></> : m.text}</span>{diff ? <Diff g={diff.mods.get(m)} /> : <i />}</p>
   }
   return <section class={`peek k-${p.rarity}`} lang="en">
     {head && <header lang={T('en', 'tr')}>{head}</header>}
-    <div class="peek-name"><Art class="peek-art" a={(unique ? ds.uniqueArt[p.name] : null) ?? def?.a} title={p.base} />
+    <div class="peek-name"><Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} needs={p.needs} />
       <h4>{p.name}{p.base !== p.name && <small>{p.base}</small>}</h4>
       <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'soket')}</span>}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
       {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l), i = l.indexOf(': ') + 2; return <span>{i > 1 ? <>{l.slice(0, i)}<b>{l.slice(i)}</b></> : l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
