@@ -4,9 +4,9 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { commonLines } from '../src/core/compare.ts'
 import { adoptNames } from '../src/core/coverage.ts'
-import { baseOf, familyOf } from '../src/core/family.ts'
+import { familyOf } from '../src/core/family.ts'
 import type { ListingMod } from '../src/core/listings.ts'
-import { buildQuery, familyQuery, marketRows, type Form } from '../src/core/market.ts'
+import { buildQuery, familyQuery, marketRows, plainQuery, type Form } from '../src/core/market.ts'
 import { parseItem } from '../src/core/parse.ts'
 import { readScout, type Quote } from '../src/core/scout.ts'
 import type { Dataset } from '../src/core/types.ts'
@@ -25,13 +25,16 @@ test('açılmamış unique: taban adı asla unique adı diye aranmaz', () => {
   }
   const open = parseItem(ds, 'Item Class: Amulets\nRarity: Unique\nAstramentis\nStellar Amulet\n--------\nItem Level: 80\n--------\n{ Unique Modifier — Attribute }\n+100(80-120) to all Attributes\n'); assert.ok(open.ok)
   assert.equal((buildQuery(open.item, marketRows(ds, open.item), {}, form) as { query: { name?: string } }).query.name, 'Astramentis')
+  const plain = (o: Parameters<typeof plainQuery>[0]) => (plainQuery(o) as { query: { name?: string; type?: string } }).query, { name, type } = plain({ type: null, name: 'Beetlebite' })
+  assert.deepEqual([name, type], ['Beetlebite', undefined], 'listeden açılan unique yalnızca adıyla aranır'); assert.equal(plain({ type: 'Uncut Skill Gem' }).type, 'Uncut Skill Gem')
   assert.ok(!('name' in (familyQuery('Ring') as { query: object }).query))
 })
 test('aynı tabandaki bütün uniqueler bulunur: fiyatı olmayan, tabanı yeniden adlandırılan ve yeni çıkan da', () => {
   assert.deepEqual(familyOf(ds, 'Stellar Amulet', []).sort(), ['Astramentis', 'Fellflight', 'Fixation of Yix', "Hinekora's Sight", "Hinekora's Will", 'Strugglescream'])
   // Fiyat kaynağı eski taban adını söylese de oyundaki taban geçerli
-  assert.ok(familyOf(ds, 'Plumed Cap', [quote("Alpha's Howl", 'Armoured Cap')]).includes("Alpha's Howl")); assert.deepEqual(familyOf(ds, 'Armoured Cap', [quote("Alpha's Howl", 'Armoured Cap')]), [])
-  assert.equal(baseOf(ds, "Alpha's Howl"), 'Plumed Cap'); assert.equal(baseOf(ds, 'yok'), undefined)
+  assert.ok(familyOf(ds, 'Plumed Cap', [quote("Alpha's Howl", 'Armoured Cap')]).includes("Alpha's Howl"))
+  // Fazla aday zararsız, eksik aday değil: iki tabanı bilinen ikisinde de çıkar
+  for (const b of ['Threaded Shoes', 'Velour Shoes']) assert.equal(familyOf(ds, b, [quote('Beetlebite', 'Velour Shoes')]).filter((n) => n === 'Beetlebite').length, 1, b)
   for (const b of ['Ruby', 'Emerald', 'Sapphire']) assert.ok(familyOf(ds, b, []).includes('Grand Spectrum'), b)
   assert.ok(familyOf(ds, 'Stellar Amulet', [quote('Yepyeni', 'Stellar Amulet'), quote('INCOMPLETE', 'Stellar Amulet')]).includes('Yepyeni')); assert.ok(!familyOf(ds, 'Dull Hatchet', [quote('INCOMPLETE', 'Dull Hatchet')]).includes('INCOMPLETE'))
   assert.deepEqual(familyOf(ds, 'Abyss Tablet', [quote('X', 'Abyss Precursor Tablet')]).includes('X'), true); assert.deepEqual(familyOf({}, 'Ring', [quote('Y', 'Ring')]), ['Y'], 'eski veriyle fiyat kaynağına bakılır')

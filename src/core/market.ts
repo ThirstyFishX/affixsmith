@@ -319,10 +319,10 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   }
 }
 
-/** Search for something that can't be crafted (a gem, a map fragment, a unique from the list): its name, its base if there is one, and the gem level. */
-export const plainQuery = (o: { type: string; name?: string | null; level?: number | null }): object => ({
+/** Search for something that can't be crafted (a gem, a map fragment, a unique from the list): its name, its base if it is known for sure, and the gem level. A unique is found by its name alone. */
+export const plainQuery = (o: { type: string | null; name?: string | null; level?: number | null }): object => ({
   query: {
-    status: { option: SALE }, ...(o.name ? { name: o.name } : {}), type: o.type, stats: [{ type: 'and', filters: [] }],
+    status: { option: SALE }, ...(o.name ? { name: o.name } : {}), ...(o.type ? { type: o.type } : {}), stats: [{ type: 'and', filters: [] }],
     ...(o.level ? { filters: { misc_filters: { filters: { gem_level: { min: o.level } } } } } : {}),
   },
   sort: { price: 'asc' },

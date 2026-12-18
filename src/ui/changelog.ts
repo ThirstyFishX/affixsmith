@@ -5,7 +5,7 @@ export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
   { version: '0.16.0', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T("Unidentified Uniques: press the price key on one and you see every Unique it could be, with its picture and price. That uses no search. Pick one to see its listings. If the base has only one Unique, its listings come right away.", "Açılmamış uniqueler: üstünde fiyat tuşuna bas, hangi uniqueler olabileceği resmi ve fiyatıyla gelir, arama hakkı harcamaz. Birine basınca ilanları açılır. O tabanda tek unique varsa ilanları hemen gelir."),
-    T('Fixed: an unidentified Unique was searched for by the name of its base, so nothing could be found. Uniques whose base got a new name in the game are searched for with the new one.', 'Düzeltildi: açılmamış unique, taban adıyla aranıyordu ve hiçbir şey bulunamıyordu. Oyunda tabanının adı değişen uniqueler de artık yeni adla aranıyor.'),
+    T('Fixed: an unidentified Unique was searched for by the name of its base, so nothing could be found.', 'Düzeltildi: açılmamış unique, taban adıyla aranıyordu ve hiçbir şey bulunamıyordu.'),
     T('An opened listing of a Unique puts the lines that are the same on every listing into one line. Click it to see them.', 'Açılan unique ilanında, bütün ilanlarda aynı olan satırlar tek satırda toplanır. Görmek için üstüne bas.'),
     T('An opened listing no longer repeats the big picture of the item or the number of sockets. The small picture in its row shows both.', 'Açılan ilan itemin büyük resmini ve soket sayısını artık tekrarlamaz. İkisi de satırdaki küçük resimde görünür.'),
   ] },

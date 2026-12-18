@@ -50,9 +50,9 @@ export const Pips = ({ s, label, later = 0, onClick }: { s: Slots; label: 'Prefi
 )
 export const artUrl = (a: string) => `art://i/${a.split('/').map(encodeURIComponent).join('/')}`
 /** Leaves the space empty if there is no picture (offline, new item); the text is always enough. */
-export function Art({ a, class: cls, title }: { a: string | null | undefined; class: string; title?: string | undefined }) {
-  const [bad, setBad] = useState<string | null>(null)
-  return a && bad !== a ? <img class={cls} src={artUrl(a)} alt="" title={title} loading="lazy" draggable={false} onError={() => setBad(a)} /> : <span class={`${cls} none`} title={title} />
+export function Art({ a, or, class: cls, title }: { a: string | null | undefined; /** Shown if the first one can't be had. */ or?: string | null | undefined; class: string; title?: string | undefined }) {
+  const [bad, setBad] = useState<(string | null | undefined)[]>([]), now = [a, or].find((x) => x && !bad.includes(x))
+  return now ? <img class={cls} src={artUrl(now)} alt="" title={title} loading="lazy" draggable={false} onError={() => setBad((l) => [...l, now])} /> : <span class={`${cls} none`} title={title} />
 }
 export const Stat = ({ label, value }: { label: string; value: string }) => <span class="stat">{label}: <b>{value}</b></span>
 /** Background by kind of mod: desecrated is green like in the game, the others follow the same pattern in their own color. */
