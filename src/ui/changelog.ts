@@ -3,7 +3,7 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
-  { version: '0.14.1', date: T('18 December 2026', '18 Aralık 2026'), items: [
+  { version: '0.14.1', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T('Fixed: some mods you picked were left out of the search without a word. Now every mod you pick is searched.', 'Düzeltildi: seçtiğin bazı modlar haber verilmeden aramadan çıkarılıyordu. Artık seçtiğin her mod aranır.'),
     T('Fixed: mods with a minus, like “-1 to Maximum Power Charges”, and some lines with two numbers were searched with the wrong value.', 'Düzeltildi: “-1 to Maximum Power Charges” gibi eksi değerli modlar ve içinde iki sayı geçen bazı satırlar yanlış değerle aranıyordu.'),
     T('You can now search by socketed runes, implicit mods and the skills an item grants. Click the line on the card, like any other mod.', 'Takılı rünler, implicit modlar ve itemin verdiği skiller de artık aranabilir. Öbür modlar gibi karttaki satırına tıkla.'),
