@@ -22,10 +22,10 @@ import { WAND_REAL } from '../../test/samples.ts'
 import type { Preset } from '../core/market.ts'
 import { rollOf, type On } from '../core/origin.ts'
 import { atLeast, isSkill } from '../core/skill.ts'
-import { leagueFor, type PriceBook } from '../core/price.ts'
+import { isGone, leagueFor, type PriceBook } from '../core/price.ts'
 import { AdviceTab, type Choice } from './advice.tsx'
 import { HowTo } from './howto.tsx'
-import { MarketTab, readSaved, writeSaved } from './market.tsx'
+import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
 import { Block, Card, Facts, Figure, Line, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, tagOf, tipOf } from './card.tsx'
 import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, makePrices, since, clean, flat, setNames } from './parts.tsx'
@@ -130,16 +130,16 @@ function App() {
     return () => removeEventListener('keydown', esc)
   }, [])
 
-  const [league, setName] = useState(() => readSaved().league), [gone, setGone] = useState(false)
+  const [league, setName] = useState(() => readSaved().league), [gone, setGone] = useState(false), pickLeague = (l: string) => { writeSaved({ league: l }); setName(l); setGone(false) }
   const [book, setBook] = useState<PriceBook | null>(null), [priceTick, setPriceTick] = useState(0)
   useEffect(() => window.helper.onPrices(() => setPriceTick((n) => n + 1)), [])
   useEffect(() => {
     let live = true // a late old answer must not replace a newer one
-    void window.helper.prices(league).then((b) => { if (!live) return; setBook(b); const l = b ? leagueFor(league, b) : league, left = l !== league; if (left && !readSaved().picked) setName(l); else setGone(left) }) // a league the player picked is never changed
+    void window.helper.prices(league).then((b) => { if (!live) return; setBook(b); setGone(!!b && isGone(league, b)); const l = b ? leagueFor(league, hasLeague(), b) : league; if (l !== league) pickLeague(l) })
     void window.helper.marketPrices(league).then((b) => { if (live) setScout(b) })
     return () => { live = false }
   }, [league, priceTick])
-  const prices = useMemo(() => makePrices(ds, book), [ds, book]), where: League = { name: league, set: (l) => { writeSaved({ league: l, picked: true }); setName(l); setGone(false) }, all: book?.leagues ?? [], gone, toSettings: () => { setPage('general'); setPanel('settings') } }
+  const prices = useMemo(() => makePrices(ds, book), [ds, book]), where: League = { name: league, set: pickLeague, all: book?.leagues ?? [], gone, toSettings: () => { setPage('general'); setPanel('settings') } }
   const [scout, setScout] = useState<ScoutBook | null>(null)
 
   const actions = useMemo(() => (ds ? buildActions(ds) : []), [ds])

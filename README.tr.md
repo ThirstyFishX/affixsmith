@@ -117,7 +117,7 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarına dokunmaz
 Bu yüzden uygulama ilk aramadan önce bir kez sorar ve bu konuda katıdır:
 
 - İstek yalnızca **sen** isteyince gider: düğmeye veya bunun için ayarladığın tuşa basınca. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
-- **12 arama hakkın** vardır, her 30 saniyede biri geri gelir. Bittiğinde veya site ara istediğinde arama en az 10 dakika kilitlenir. Uygulamayı kapatmak sayacı sıfırlamaz.
+- **12 arama hakkın** vardır. 15 saniyede biri geri gelir, beş dakikada en çok 22 arama yapılır. Bittiğinde veya site ara istediğinde arama en az 10 dakika kilitlenir. Uygulamayı kapatmak sayacı sıfırlamaz.
 - Sitenin her yanıtta yazdığı sınırların epey öncesinde durur.
 - Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.
 - Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.

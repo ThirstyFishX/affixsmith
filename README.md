@@ -115,7 +115,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 That's why the app asks you once before the first search, and why it's strict about it:
 
 - A request goes out only when **you** ask for it, with the button or the key you set for it. Nothing searches, refreshes or retries on its own.
-- You have **12 searches**, and one comes back every 30 seconds. When they're used up, or the site asks for a break, searching is locked for at least 10 minutes. Closing the app doesn't reset the counter.
+- You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes. When they're used up, or the site asks for a break, searching is locked for at least 10 minutes. Closing the app doesn't reset the counter.
 - It stops well before the limits the site itself sends with every answer.
 - No login, no cookies. The site sees your IP address, as it does with any visitor.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.

@@ -28,8 +28,10 @@ export interface PriceBook {
 }
 /** A league with few trades can be missing from a single hour; at least this many hours are needed before the choice is changed. */
 const SURE_HOURS = 6
-/** The saved league, or the busiest one if the saved one is gone from the trade data (it ended, or the name was wrong). */
-export const leagueFor = (saved: string, b: Pick<PriceBook, 'leagues' | 'hours'>): string => (b.hours >= SURE_HOURS && b.leagues.length && !b.leagues.includes(saved) ? b.leagues[0]! : saved)
+/** Has the league left the trade data (it ended, or the name was wrong)? */
+export const isGone = (league: string, b: Pick<PriceBook, 'leagues' | 'hours'>): boolean => b.hours >= SURE_HOURS && b.leagues.length > 0 && !b.leagues.includes(league)
+/** The league to use. One that was saved stays, whatever the data says; only a fresh install moves on from an old default to the busiest league. */
+export const leagueFor = (league: string, saved: boolean, b: Pick<PriceBook, 'leagues' | 'hours'>): string => (!saved && isGone(league, b) ? b.leagues[0]! : league)
 
 interface RawMarket { league: string; market_pair: [string, string]; volume_traded: Record<string, number> }
 /** Checks the server's answer and makes it smaller; null if the hour hasn't closed yet. */

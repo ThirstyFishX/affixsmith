@@ -23,10 +23,16 @@ test('hak: on iki item üst üste aranabilir, on saniyede üçten hızlı olmama
   for (let i = 0; i < RIGHTS.max - 1; i++) { assert.ok((await d.look()).ok, `${i + 1}. arama`); assert.equal(d.trade.state().lock, null); d.clock.now += 3400 }
   assert.ok(d.trade.state().rights.left >= 1)
 })
-test('hak: harcanan hak 30 saniyede bir, birer birer geri gelir', async () => {
+test('hak: harcanan hak 15 saniyede bir, birer birer geri gelir', async () => {
   const d = desk(); for (let i = 0; i < 6; i++) { await d.look(); d.clock.now += 3400 }
   const seen: number[] = []; for (let i = 0; i < 6; i++) { seen.push(d.trade.state().rights.left); d.clock.now += RIGHTS.every }
-  assert.deepEqual(seen, [6, 7, 8, 9, 10, 11]); d.clock.now += RIGHTS.every; assert.deepEqual([d.trade.state().rights.left, d.trade.state().rights.nextAt], [12, 0])
+  assert.deepEqual(seen, [7, 8, 9, 10, 11, 12]); d.clock.now += RIGHTS.every; assert.deepEqual([d.trade.state().rights.left, d.trade.state().rights.back], [12, []])
+})
+test('hak: hızlı kullanımda beş dakikada 22 aramada durur; ekranda sayılan geri geliş gerçekle aynıdır', async () => {
+  const d = desk(), searches = () => d.sent.filter((x) => x === 'search').length
+  for (let s = 0; s < 240; s++) { if (!d.trade.state().until && d.trade.state().rights.left > 1) await d.look(); d.clock.now += 1000 }
+  assert.equal(searches(), 21); const r = d.trade.state().rights, t0 = d.clock.now; assert.equal(r.left, 1); assert.equal(r.back.length, 11)
+  for (let s = 0; s < 400; s++) { d.clock.now = t0 + s * 1000; assert.equal(d.trade.state().rights.left, 1 + r.back.filter((t) => t <= d.clock.now).length, `${s}. saniye`) }
 })
 test('hak: bitince son aramanın ilanları gelir, sonra fiyat ekranı tam 10 dakika kilitlenir ve haklar dolu açılır', async () => {
   const d = desk(); let last

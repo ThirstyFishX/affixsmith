@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { buildActions } from '../src/core/actions.ts'
-import { HOUR, leagueFor, costOf, money, priceBook, readDigest, type Digest, type Trade } from '../src/core/price.ts'
+import { HOUR, isGone, leagueFor, costOf, money, priceBook, readDigest, type Digest, type Trade } from '../src/core/price.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { PRICE_URL, createPrices } from '../src/main/prices.ts'
 
@@ -101,10 +101,10 @@ test('indirici: internet yokken iki denemeden sonra durur, gelince toparlar', as
   assert.equal(p.book(L)!.at, 100 * HOUR); assert.equal(fs.readdirSync(r.dir).length, 12)
 })
 
-test('lig: yeni lig listeye kendiliğinden girer, verideki yeri kalmayan seçim en kalabalık lige geçer', () => {
+test('lig: yeni lig listeye kendiliğinden girer, kayıtlı seçim hiçbir zaman kendiliğinden değişmez', () => {
   const trade = (l: string): [string, string, string, number, number] => [l, 'CurrencyRerollRare', 'CurrencyAddModToRare', 5, 10], day = (n: number, ...l: string[]) => Array.from({ length: n }, (_, i) => ({ id: (i + 1) * HOUR, trades: l.map(trade) }))
   const b = priceBook(day(6, 'Yeni Lig', 'Yeni Lig', 'Standard', 'Arkadaşlar (PL123)'), 'Standard')!
   assert.deepEqual([b.leagues, b.hours], [['Yeni Lig', 'Standard'], 6]) // özel lig listelenmez
-  assert.equal(leagueFor('asdasdasd', b), 'Yeni Lig'); assert.equal(leagueFor('Standard', b), 'Standard')
-  assert.equal(leagueFor('HC Standard', priceBook(day(2, 'Yeni Lig'), 'HC Standard')!), 'HC Standard', 'az veriyle seçim değişmez'); assert.equal(leagueFor('X', { leagues: [], hours: 12 }), 'X')
+  assert.equal(leagueFor('Biten Lig', false, b), 'Yeni Lig', 'yeni kurulum eski varsayılanda kalmaz'); assert.equal(leagueFor('Biten Lig', true, b), 'Biten Lig', 'kullanıcının seçimi kalır'); assert.ok(isGone('Biten Lig', b)); assert.equal(leagueFor('Standard', false, b), 'Standard')
+  assert.equal(leagueFor('HC Standard', false, priceBook(day(2, 'Yeni Lig'), 'HC Standard')!), 'HC Standard', 'az veriyle seçim değişmez'); assert.equal(leagueFor('X', false, { leagues: [], hours: 12 }), 'X')
 })

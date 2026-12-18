@@ -16,10 +16,12 @@ import { Listings, LockCard, Notice, Searching, Strip, Total, isLocked, TradeNot
 import { Block, Card, Facts, Figure, Line, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, tagOf, tipOf, type Extra } from './card.tsx'
 import { Came, Menu, Pips, Rule, auraOf, isLeague, clean } from './parts.tsx'
 
-export type Saved = Pick<Form, 'league' | 'status' | 'currency' | 'listed' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Show your own item next to the listing. */ compare: boolean; /** The box with the search options is closed. */ folded: boolean; /** The item card on the price page is closed. */ cardFolded: boolean; /** The same on the crafting pages. */ itemFolded: boolean; /** The player picked the league, so it's never changed for them. */ picked: boolean }
+export type Saved = Pick<Form, 'league' | 'status' | 'currency' | 'listed' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Show your own item next to the listing. */ compare: boolean; /** The box with the search options is closed. */ folded: boolean; /** The item card on the price page is closed. */ cardFolded: boolean; /** The same on the crafting pages. */ itemFolded: boolean }
 interface Recent { at: number; label: string; league: string; query: string }
-const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', status: 'securable', currency: '', listed: '', anyKind: false, tolerance: 10, way: 'wide', compare: true, folded: false, cardFolded: false, itemFolded: false, picked: false }
+const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', status: 'securable', currency: '', listed: '', anyKind: false, tolerance: 10, way: 'wide', compare: true, folded: false, cardFolded: false, itemFolded: false }
 export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('market') ?? '{}') } } catch { return DEFAULTS } }
+/** Is there a saved league? It's written together with the other choices. */
+export const hasLeague = (): boolean => (localStorage.getItem('market') ?? '').includes('"league"')
 export const writeSaved = (x: Partial<Saved>): Saved => { const n = { ...readSaved(), ...x }; localStorage.setItem('market', JSON.stringify(n)); return n }
 /** The three dropdowns above the table, shared by all searches. */
 const CURRENCIES = [['', T('Any currency', 'Her para birimi')], ['exalted_divine', T('Exalted and Divine', 'Exalted ve Divine')], ['exalted', 'Exalted Orb'], ['divine', 'Divine Orb'], ['chaos', 'Chaos Orb'], ['annul', 'Orb of Annulment'], ['mirror', 'Mirror of Kalandra']] as const

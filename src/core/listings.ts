@@ -1,5 +1,5 @@
 import type { Offer } from './bulk.ts'
-import type { Lock } from './guard.ts'
+import type { Lock, Rights } from './guard.ts'
 import { place } from './origin.ts'
 import { atLeast, skillOf, type Sockets } from './skill.ts'
 import type { ModDef, Rarity } from './types.ts'
@@ -36,7 +36,7 @@ export type Answer = Found | ({ ok: false } & Problem)
 /** Answer with the bulk listings; they all come in one request. */
 export interface Bulk { ok: true; at: number; no: number; total: number; list: Offer[] }
 export type BulkAnswer = Bulk | ({ ok: false } & Problem)
-export interface TradeState { /** When the next search is possible; 0 if it is now. */ until: number; /** The same for bulk listings. */ bulk: number; /** The limit isn't full; it is pausing because the site refused or didn't answer. */ resting: boolean; /** The user agreed to listings inside the app. */ allowed: boolean; /** The price screen is locked: no searches left, or the site refused; then text says what is known about it. */ lock: (Lock & { text?: string }) | null; rights: { left: number; max: number; /** When the next search comes back; 0 if all are there. */ nextAt: number; every: number } }
+export interface TradeState { /** When the next search is possible; 0 if it is now. */ until: number; /** The same for bulk listings. */ bulk: number; /** The limit isn't full; it is pausing because the site refused or didn't answer. */ resting: boolean; /** The user agreed to listings inside the app. */ allowed: boolean; /** The price screen is locked: no searches left, or the site refused; then text says what is known about it. */ lock: (Lock & { text?: string }) | null; rights: Rights }
 
 type Any = Record<string, any>
 export const str = (x: unknown): string => (typeof x === 'string' ? x.slice(0, 400) : '')
