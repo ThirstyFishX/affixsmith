@@ -1,7 +1,7 @@
 {
   "name": "affixsmith",
   "version": "0.13.0",
-  "description": "Crafting helper and price checker for Path of Exile 2. Reads the item you copy, shows what it can become, how to get there and what it costs.",
+  "description": "Crafting helper and price checker for Path of Exile 2. Hover an item, press a key: see what it's worth, what it can become and how to get there.",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -82,7 +82,7 @@
           ]
         }
       ],
-      "artifactName": "Affixsmith-${version}-win-x64.${ext}"
+      "artifactName": "Affixsmith-win-x64.${ext}"
     },
     "copyright": "Copyright (c) 2026 ThirstyFishX and contributors",
     "extraFiles": [
@@ -107,7 +107,7 @@
         "en_US",
         "tr_TR"
       ],
-      "artifactName": "Affixsmith-Setup-${version}.${ext}",
+      "artifactName": "Affixsmith-Setup.${ext}",
       "differentialPackage": false
     }
   }

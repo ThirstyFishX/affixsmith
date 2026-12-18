@@ -71,8 +71,8 @@ Bunlar da var:
 
 | Dosya | Kime göre |
 |---|---|
-| `Affixsmith-Setup-x.y.z.exe` | Çoğu kişi için. Kendi Windows kullanıcına kurulur, yönetici izni istemez. |
-| `Affixsmith-x.y.z-win-x64.zip` | Kurmak istemeyenler için. Klasöre çıkar, `Affixsmith.exe`'yi başlat. |
+| [**Affixsmith-Setup.exe**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-Setup.exe) | Çoğu kişi için. Kendi Windows kullanıcına kurulur, yönetici izni istemez. |
+| [**Affixsmith-win-x64.zip**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-win-x64.zip) | Kurmak istemeyenler için. Klasöre çıkar, `Affixsmith.exe`'yi başlat. |
 
 > [!NOTE]
 > **Windows ilk açılışta büyük ihtimalle uyarır.** Dosyalar imzalı değil, çünkü sertifika her yıl para istiyor. **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas. Her sürümü kimsenin bilgisayarı değil, bu depodaki koddan GitHub derler. Dosyaya kimsenin dokunmadığından emin olmak istersen sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştır.
@@ -163,13 +163,13 @@ Bu depodaki bir iş üç saatte bir oyunun yeni sürümüne bakar ve veriyi herk
 <details>
 <summary><b>Bunun yüzünden ban yer miyim?</b></summary>
 
-Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı onaylamıyor. Uygulamanın ne yapıp ne yapmadığı yukarıda yazıyor, kodu da açık. Hiç şüphe istemiyorsan ilanlar yerine *Sitede aç*'ı kullan.
+Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı onaylamıyor. Uygulamanın ne yapıp ne yapmadığı yukarıda yazıyor, kodu da açık. Hiç şüphe istemiyorsan ilanlar yerine *Sitede aç*'ı kullan ve *Kısayollar itemi kendisi kopyalasın* seçeneğini kapat.
 </details>
 
 <details>
 <summary><b>Tuşa basınca bir şey olmuyor</b></summary>
 
-Oyunu Windowed Fullscreen yap. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
+Oyunu Windowed Fullscreen, dilini İngilizce yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'ye basar. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
 </details>
 
 <details>

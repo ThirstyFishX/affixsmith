@@ -26,10 +26,11 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 |---|---|
 | [Electron](https://github.com/electron/electron) with Chromium, Node.js and FFmpeg | MIT, Copyright (c) Electron contributors, Copyright (c) 2013-2020 GitHub Inc. The licenses of everything inside are in `LICENSES.chromium.html` next to the program |
 | [Preact](https://github.com/preactjs/preact) | MIT, Copyright (c) 2015-present Jason Miller |
-| [koffi](https://github.com/Koromix/koffi) | MIT, Copyright (C) 2026 Niels Martignène |
+| [koffi](https://github.com/Koromix/koffi) | MIT, Copyright (C) 2026 Niels Martignène; built with [node-addon-api](https://github.com/nodejs/node-addon-api), MIT, Copyright (c) 2017 Node.js API collaborators |
 | [uiohook-napi](https://github.com/SnosMe/uiohook-napi) | MIT, Copyright (c) 2020 Alexander Drozdov |
+| [node-gyp-build](https://github.com/prebuild/node-gyp-build) | MIT, Copyright (c) 2017 Mathias Buus |
 | [libuiohook](https://github.com/kwhat/libuiohook), part of uiohook-napi | LGPL-3.0-or-later, Copyright (C) 2006-2023 Alexander Barker, see below |
-| [tesseract.js-core](https://github.com/naptha/tesseract.js-core) | Apache-2.0, text in [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt) |
+| [tesseract.js-core](https://github.com/naptha/tesseract.js-core) with [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) | Apache-2.0, text in [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt). Leptonica, libjpeg, libpng, LibTIFF, libwebp, GIFLIB, zlib, OpenLibm and the Emscripten runtime are built into it; their notices are in [licenses/text-reader.txt](licenses/text-reader.txt). This software is based in part on the work of the Independent JPEG Group |
 | [@tesseract.js-data/eng](https://github.com/naptha/tessdata) | MIT; trained data from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best), Apache-2.0 |
 
 **libuiohook** is used unmodified, as a separate file: `resources/app.asar.unpacked/node_modules/uiohook-napi/prebuilds/win32-x64/uiohook-napi.node`. You can replace it with your own build. The source is part of the `uiohook-napi` package and of the projects linked above. Texts: [licenses/LGPL-3.0.txt](licenses/LGPL-3.0.txt) and [licenses/GPL-3.0.txt](licenses/GPL-3.0.txt).

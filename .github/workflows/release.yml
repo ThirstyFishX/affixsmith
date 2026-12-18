@@ -23,6 +23,8 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the notes link to the changes since the last tag
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
@@ -37,7 +39,7 @@ jobs:
         shell: bash
         run: |
           cd release
-          sha256sum Affixsmith-Setup-*.exe Affixsmith-*-win-x64.zip | tee SHA256SUMS.txt
+          sha256sum Affixsmith-Setup.exe Affixsmith-win-x64.zip | tee SHA256SUMS.txt
           test "$(wc -l < SHA256SUMS.txt)" = 2
       - name: Proof that these files were built here
         if: ${{ !github.event.repository.private }}
@@ -50,5 +52,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" release/Affixsmith-Setup-*.exe release/Affixsmith-*-win-x64.zip release/SHA256SUMS.txt \
-            --verify-tag --title "Affixsmith ${TAG#v}" --notes-file notes.md ${{ contains(github.ref_name, '-') && '--prerelease' || '--latest' }}
+          gh release create "$TAG" release/Affixsmith-Setup.exe release/Affixsmith-win-x64.zip release/SHA256SUMS.txt \
+            --verify-tag --title "$TAG" --notes-file notes.md ${{ contains(github.ref_name, '-') && '--prerelease' || '--latest' }}

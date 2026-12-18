@@ -50,7 +50,7 @@ const REWARD = /more (Waystones found in Area|Rarity of Items found in this Area
 const JEWELS = new Set(['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost Ruby', 'Time-Lost Emerald', 'Time-Lost Sapphire', 'Time-Lost Diamond'])
 
 /** "[Crafted|Crafted] x" / "[Fire] x" markup to plain text. */
-const plain = (s: unknown) => String(s ?? '').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1').replace(/\r/g, '')
+const plain = (s: unknown) => String(s ?? '').replace(/\[(?:[^\[\]|]*\|)?([^\[\]]+)\]/g, '$1').replace(/\r/g, '')
 const html = (s: unknown) => String(s ?? '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()
 
 /** Takes the ModsView({...}) JSON out of a page, without running any code. */

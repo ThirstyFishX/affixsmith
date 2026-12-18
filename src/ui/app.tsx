@@ -164,7 +164,7 @@ function App() {
     setPanel(null)
     if (a === 'search' && thing.current) { setAsked({ ...thing.current, auto: ++nth.current }); return } // sellers of the orb or other item on screen
     setAsked(null)
-    if (!current.current) { setMessage(T('First hover an item in the game and press Ctrl+C.', 'Önce oyunda fareyi itemin üstüne getirip Ctrl+C bas.')); return }
+    if (!current.current) { setMessage(T('Hover an item in the game, then press the key again.', 'Oyunda fareyi bir itemin üstüne getir, sonra tuşa yeniden bas.')); return }
     if (a === 'search') go('market', { search: true }); else go(a)
   }
 

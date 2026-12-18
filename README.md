@@ -69,8 +69,8 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 
 | File | For whom |
 |---|---|
-| `Affixsmith-Setup-x.y.z.exe` | Most people. Installs for your Windows user, no admin rights needed. |
-| `Affixsmith-x.y.z-win-x64.zip` | If you'd rather not install anything. Unpack it and start `Affixsmith.exe`. |
+| [**Affixsmith-Setup.exe**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-Setup.exe) | Most people. Installs for your Windows user, no admin rights needed. |
+| [**Affixsmith-win-x64.zip**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-win-x64.zip) | If you'd rather not install anything. Unpack it and start `Affixsmith.exe`. |
 
 > [!NOTE]
 > **Windows will probably warn you on the first start.** The files aren't signed, because a certificate costs money every year. Click **More info**, then **Run anyway**. Every release is built by GitHub from the code in this repository, not on somebody's PC. To be sure that nobody changed a file, compare it with `SHA256SUMS.txt` on the release page.
@@ -161,13 +161,13 @@ A workflow in this repository looks for a new game version every three hours and
 <details>
 <summary><b>Can I get banned for this?</b></summary>
 
-Nobody can promise you that you won't, because GGG doesn't approve any third-party tool. What the app does and doesn't do is written above, and the code is open. If you want to stay away from any doubt, use *Open on the site* instead of the listings.
+Nobody can promise you that you won't, because GGG doesn't approve any third-party tool. What the app does and doesn't do is written above, and the code is open. If you want to stay away from any doubt, use *Open on the site* instead of the listings and switch off *Shortcuts copy the item themselves*.
 </details>
 
 <details>
 <summary><b>Nothing happens when I press the key</b></summary>
 
-Set the game to Windowed Fullscreen. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
+Set the game to Windowed Fullscreen and its language to English, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always presses Ctrl+Alt+C. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
 </details>
 
 <details>

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Writes the text of a release: node scripts/release-notes.mjs v0.13.0 notes.md
- * The downloads come first, then docs/releases/<version>.md if there is one, then everything from the app's own "What's new" page.
+ * Everything from the app's own "What's new" page, then docs/releases/<version>.md if there is one, then a link to the commits.
  * Fails if the tag, package.json and the newest changelog entry don't name the same version.
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { CHANGELOG } from '../src/ui/changelog.ts'
 
@@ -17,17 +18,17 @@ if (wanted !== version || wanted !== latest.version) throw new Error(`versions d
 const own = file(`docs/releases/${version}.md`)
 // Pictures point to the tag, so an old release keeps its own pictures.
 const text = fs.existsSync(own) ? `${fs.readFileSync(own, 'utf8').trim().replaceAll('/raw/TAG/', `/raw/${tag}/`)}\n\n` : ''
-const body = `${text}### What's new in ${version}\n\n${latest.items.map((t) => `- ${t}`).join('\n')}`
-const get = (name) => `[**${name}**](${REPO}/releases/download/${tag}/${name})`
-fs.writeFileSync(out, `| Download | |
-|---|---|
-| ${get(`Affixsmith-Setup-${version}.exe`)} | Installs the app for your Windows user. No admin rights needed. |
-| ${get(`Affixsmith-${version}-win-x64.zip`)} | Runs without installing: unpack it anywhere and start \`Affixsmith.exe\`. |
+const fixed = latest.items.filter((t) => /^Fixed: /.test(t)), list = (items) => items.map((t) => `- ${t}`).join('\n')
+// The release before this one; the first one shows its whole history.
+const before = CHANGELOG.map((x) => `v${x.version}`).slice(1).find((v) => { try { execFileSync('git', ['rev-parse', '-q', '--verify', `refs/tags/${v}`], { stdio: 'ignore' }); return true } catch { return false } })
+fs.writeFileSync(out, `## What's Changed
 
-${body}
+${list(latest.items.filter((t) => !fixed.includes(t)))}
+${fixed.length ? `\n### Fixes\n\n${list(fixed.map((t) => t.slice(7).replace(/^./, (c) => c.toUpperCase())))}\n` : ''}
+${text}**If Windows warns you:** the files aren't signed, so SmartScreen may stop the first start. Click **More info**, then **Run anyway**. They were built from this tag by the [Release workflow](${REPO}/actions/workflows/release.yml) on GitHub, and \`SHA256SUMS.txt\` holds their checksums.
 
-### If Windows warns you
+Something not right? [Open an issue](${REPO}/issues/new/choose).
 
-The files aren't signed, so SmartScreen may stop the first start: click **More info**, then **Run anyway**. They were built from this tag by the [Release workflow](${REPO}/actions/workflows/release.yml) on GitHub, and \`SHA256SUMS.txt\` holds their checksums.
+**Full Changelog**: ${before ? `${REPO}/compare/${before}...${tag}` : `${REPO}/commits/${tag}`}
 `)
 console.log(`${out}: ${version}, ${text ? 'own text and ' : ''}${latest.items.length} changes`)
