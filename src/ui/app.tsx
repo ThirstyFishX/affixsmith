@@ -130,16 +130,16 @@ function App() {
     return () => removeEventListener('keydown', esc)
   }, [])
 
-  const [league, setName] = useState(() => readSaved().league), [gone, setGone] = useState<string | null>(null), setLeague = (l: string, left: string | null = null) => { writeSaved({ league: l }); setName(l); setGone(left) }
+  const [league, setName] = useState(() => readSaved().league), [gone, setGone] = useState(false)
   const [book, setBook] = useState<PriceBook | null>(null), [priceTick, setPriceTick] = useState(0)
   useEffect(() => window.helper.onPrices(() => setPriceTick((n) => n + 1)), [])
   useEffect(() => {
     let live = true // a late old answer must not replace a newer one
-    void window.helper.prices(league).then((b) => { if (!live) return; const l = b ? leagueFor(league, b) : league; if (l === league) setBook(b); else setLeague(l, league) })
+    void window.helper.prices(league).then((b) => { if (!live) return; setBook(b); const l = b ? leagueFor(league, b) : league, left = l !== league; if (left && !readSaved().picked) setName(l); else setGone(left) }) // a league the player picked is never changed
     void window.helper.marketPrices(league).then((b) => { if (live) setScout(b) })
     return () => { live = false }
   }, [league, priceTick])
-  const prices = useMemo(() => makePrices(ds, book), [ds, book]), where: League = { name: league, set: (l) => setLeague(l), all: book?.leagues ?? [], gone }
+  const prices = useMemo(() => makePrices(ds, book), [ds, book]), where: League = { name: league, set: (l) => { writeSaved({ league: l, picked: true }); setName(l); setGone(false) }, all: book?.leagues ?? [], gone, toSettings: () => { setPage('general'); setPanel('settings') } }
   const [scout, setScout] = useState<ScoutBook | null>(null)
 
   const actions = useMemo(() => (ds ? buildActions(ds) : []), [ds])
@@ -294,7 +294,7 @@ const Empty = ({ keys, copies }: { keys: Keys; /** Shortcuts copy the item thems
 )
 
 function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite }: { scout: ScoutBook | null; onSite: () => void; ds: Dataset; item: Item; rating: Rating | null; trial: boolean; targets: Target[]; toggle: (m: ModDef) => void; go: (t: Tab, at?: Partial<Jump>) => void }) {
-  const [openMod, setOpenMod] = useState<ItemMod | null>(null)
+  const [openMod, setOpenMod] = useState<ItemMod | null>(null), [closed, setClosed] = useState(() => readSaved().itemFolded)
   const s = slots(item), mods = affixes(item), later = item.rarity === 'Magic' && canBeRare(item) ? maxSlots(item, 'Rare') : null
   const famOf = useMemo(() => new Map(families(ds, item, ds.mods.filter((m) => mods.some((x) => x.def?.t === m.t && x.def?.g.join() === m.g.join()) && poolOf(ds, item).normal.some(([i]) => ds.mods[i] === m))).flatMap((f) => f.tiers.map((t) => [t.mod, f] as const))), [item, ds])
   const sk = useMemo(() => resolveSockets(ds, item), [item, ds])
@@ -306,7 +306,7 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
   const unclear = sk.options.length > 1 ? T(`The text also fits ${sk.options.slice(1, 3).map(countNames).join(' or ')}`, `Metin şuna da uyuyor: ${sk.options.slice(1, 3).map(countNames).join(' ya da ')}`) : sk.options.length ? undefined : T("The text doesn't show which rune it is", 'Hangi rün olduğu metinden çıkarılamadı')
   const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label} tip={tip} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
   return <section class="card">
-    <Card title={item.name} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags}
+    <Card title={item.name} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags} fold={{ closed, set: (c) => { writeSaved({ itemFolded: c }); setClosed(c) }, brief: `${item.rarity} · ${item.base}` }}
       figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={sk.total} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} onEmpty={() => go('ways', { view: 'items', group: 'Runes and sockets' })} />}
       facts={<><Facts a={aboutOf(item, sk.total)} />{trial && <small class="hint">{T("Damage and defenses aren't recalculated in a trial", 'Hasar ve savunma denemede yeniden hesaplanmaz')}</small>}</>}>
       {implicits.length + item.extras.length + item.runes.length > 0 && <Block>

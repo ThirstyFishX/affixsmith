@@ -2,7 +2,7 @@ import { CHANGELOG } from './changelog.ts'
 import { KeysPanel, type KeyState } from './keys.tsx'
 import { useState } from 'preact/hooks'
 import { COPY_THEN, type CopyThen } from '../core/keys.ts'
-import { LeagueBar, type League } from './league.tsx'
+import { LeagueMenu, type League } from './league.tsx'
 import { readSaved, writeSaved } from './market.tsx'
 import { Back, Menu } from './parts.tsx'
 import { LANGS, T, type Lang } from '../core/lang.ts'
@@ -25,7 +25,7 @@ export function SettingsPanel({ page, setPage, keys, options, league, back }: { 
     <div class="pages" role="tablist">{PAGES.map(([p, name]) => <button role="tab" aria-selected={page === p} class={page === p ? 'on' : ''} onClick={() => open(p)}>{name}{p === 'news' && unread && <i class="dot" title={T('Notes for the new version', 'Yeni sürümün notları')} />}</button>)}</div>
     {page === 'general' && <>
       {options && <div class="keyrow tall"><span class="text"><b>{T('Language', 'Dil')}</b><small>{T('Game terms stay in English in both.', 'Oyun terimleri ikisinde de İngilizce kalır.')}</small></span><Menu name={T('Language', 'Dil')} value={options.lang} list={LANGS} on={(v) => window.helper.setOption('lang', v)} /></div>}
-      <div class="keyrow tall"><span class="text"><b>{T('Your league', 'Oynadığın lig')}</b><small>{T('All prices and searches are for this league. New leagues are added to the list on their own.', 'Bütün fiyatlar ve aramalar bu ligden gelir. Yeni lig açılınca listeye kendiliğinden eklenir.')}</small></span><LeagueBar league={league} title="" /></div>
+      <div class="keyrow tall"><span class="text"><b>{T('Your league', 'Oynadığın lig')}</b><small>{T('All prices and searches in the app are for this league. It stays until you change it here. New leagues are added to the list on their own.', 'Uygulamadaki bütün fiyatlar ve aramalar bu ligden gelir. Sen buradan değiştirene kadar aynı kalır. Yeni lig açılınca listeye kendiliğinden eklenir.')}</small></span><LeagueMenu league={league} /></div>
       {options && <>
         <Toggle on={options.prices} name={T('Show prices', 'Fiyatları göster')} hint={T("When this is off, no price data is downloaded and the league list isn't updated.", 'Kapalıyken fiyat verisi indirilmez, lig listesi yenilenmez.')} set={set('prices')} />
         <Toggle on={options.listings} name={T('Show listings inside the app', 'İlanları uygulamada göster')} hint={T('Uses a service of the trade site that GGG hasn\'t documented for apps. Low risk, not zero. When this is off, searches only open on the site.', 'Pazar sitesinin GGG tarafından uygulamalar için belgelenmemiş servisini kullanır. Riski düşüktür, sıfır değildir. Kapalıyken aramalar yalnızca sitede açılır.')} set={set('listings')} />

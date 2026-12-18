@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { priceNote, type Offer } from '../core/bulk.ts'
 import { SURE, estimate, type Asked } from '../core/estimate.ts'
@@ -129,10 +129,24 @@ export const Notice = ({ busy, locked, title, children }: { busy?: boolean; lock
   {busy ? <i class="spin" /> : locked ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21M8 8l5 5M13 8l-5 5" /></svg>}
   <div><b>{title}</b>{children}</div></div>
 export const Searching = () => <Notice busy title={T('Searching the market…', 'Pazarda aranıyor…')}><p>{T('The listings come from the official trade site. This can take a few seconds.', "İlanlar resmi pazardan geliyor, birkaç saniye sürebilir.")}</p></Notice>
-/** The line "245 listings found, source, refresh". */
-export const Source = ({ seen, total, at, onSite, again, off }: { seen: number; total: number; at: number; onSite: () => void; again: () => void; /** Can't refresh right now. */ off: boolean }) => <p class="source">
-  <span title={T(`${seen} of them below, as of ${new Date(at).toLocaleTimeString(locale())}`, `${seen} tanesi aşağıda. ${new Date(at).toLocaleTimeString(locale())} itibarıyla`)}><b>{total.toLocaleString(locale())}</b> {T(`listing${plural(total)} found`, 'ilan bulundu')}</span><span class="src">{T('Source:', 'Kaynak:')} <button class="link" title={T('Opens the same search on the official site, in your browser', 'Aynı aramayı resmi sitede, tarayıcında açar')} onClick={onSite}>pathofexile2.com/trade</button></span>
-  <button class="look" title={T('Refresh. The same search is sent at most once a minute. If you press sooner, the list you have stays.', 'Yenile. Aynı arama en sık dakikada bir sorulur; daha erken basarsan eldeki liste kalır.')} aria-label={T('Refresh', 'Yenile')} disabled={off} onClick={again}><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3" /></svg></button></p>
+/** Below the tabs on every price page, and in sight while scrolling: where the listings come from, the refresh button and the searches left. */
+export function Strip({ state, onSite, again, off = false }: { state: TradeState | null; /** Opens the same search on the official site. */ onSite: () => void; /** Only there while a list is shown. */ again?: (() => void) | undefined; /** Can't refresh right now. */ off?: boolean }) {
+  const at = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => { // the header of the table stops right below the strip
+    const me = at.current!, box = me.closest<HTMLElement>('.scroll'), o = new ResizeObserver(() => box?.style.setProperty('--strip', `${me.offsetHeight}px`))
+    o.observe(me)
+    return () => { o.disconnect(); box?.style.removeProperty('--strip') }
+  }, [])
+  return <div class="strip" ref={at}>
+    <div class="origin"><span>{T('Source', 'Kaynak')}</span><button title={T('Opens the same search on the official site, in your browser', 'Aynı aramayı resmi sitede, tarayıcında açar')} onClick={onSite}>pathofexile2.com/trade<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5H3V13h9.5V9.5M9.5 3H13v3.5M13 3 7.5 8.5" /></svg></button>
+      {again && <button class="renew" title={T('The same search is sent at most once a minute. If you press sooner, the list you have stays.', 'Aynı arama en sık dakikada bir sorulur; daha erken basarsan eldeki liste kalır.')} disabled={off} onClick={again}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3" /></svg>{T('Refresh', 'Yenile')}</button>}</div>
+    {state && !isLocked(state) && <Rights r={state.rights} />}
+  </div>
+}
+/** The line "245 listings found, 10 of them below". */
+export const Total = ({ seen, total, at }: { seen: number; total: number; at: number }) => <p class="source"><span><b>{total.toLocaleString(locale())}</b> {T(`listing${plural(total)} found`, 'ilan bulundu')}</span>
+  <span>{T(`${seen} below, as of ${new Date(at).toLocaleTimeString(locale(), HM)}`, `${seen} tanesi aşağıda, saat ${new Date(at).toLocaleTimeString(locale(), HM)}`)}</span></p>
+const HM = { hour: '2-digit', minute: '2-digit' } as const
 
 /** Time left to wait; the ticker only runs while waiting. */
 export function useLeft(until: number): number {

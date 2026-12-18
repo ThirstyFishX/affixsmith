@@ -2,7 +2,7 @@ import { useContext, useMemo, useState } from 'preact/hooks'
 import { T, locale, percent, s } from '../core/lang.ts'
 import { KINDS, type Kind, type Quote, type ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
-import { LeagueBar, type League } from './league.tsx'
+import { LeagueGone, type League } from './league.tsx'
 import { kindName } from './names.ts'
 import { Art, Back, Money, PriceContext, iconByName, shown } from './parts.tsx'
 
@@ -38,7 +38,8 @@ export function PricesPanel({ ds, rows, scout, league, back, open }: { ds: Datas
   const list = rows.filter((r) => (!kind || r.k === kind) && words.every((w) => shown(r.n).toLowerCase().includes(w)))
   return <>
     <Back on={back} />
-    <LeagueBar league={league} title={T('Prices', 'Fiyatlar')} />
+    <h2>{T('Prices', 'Fiyatlar')}</h2>
+    <LeagueGone league={league} />
     <input class="find" type="search" placeholder={T('Search items', 'Eşya ara')} aria-label={T('Search items', 'Eşya ara')} value={q} onInput={(e) => { setQ(e.currentTarget.value); setMany(60) }} />
     <div class="chips facets">{KINDS.filter((k) => rows.some((r) => r.k === k)).map((k) => <button class={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => { setKind(kind === k ? null : k); setMany(60) }}>{kindName(k)}</button>)}</div>
     {!rows.length ? <p class="hint">{T(`No prices for ${league.name} yet. Check your internet connection and the league name. Prices may also be turned off in the tray menu.`, `${league.name} ligi için fiyat henüz gelmedi. İnternet bağlantısını ve lig adını kontrol et; fiyatlar tepsi menüsünden kapatılmış da olabilir.`)}</p> : !list.length && <p class="hint">{T('No item with a known price matches that name.', 'Bu adla fiyatı bilinen bir eşya yok.')}</p>}

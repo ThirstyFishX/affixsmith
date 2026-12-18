@@ -89,7 +89,7 @@ export const SkillLine = ({ ds, line, sockets }: { ds: Dataset; line: string; so
 export const Block = ({ head, children }: { /** Small label over the tier column. */ head?: string | undefined; children: ComponentChildren }) => <div class="ic-group">{head && <small class="ic-head">{head}</small>}{children}</div>
 export const TIER_HEAD = (stars: boolean) => (stars ? T('Tier, demand', 'Kademe, talep') : T('Tier', 'Kademe'))
 
-export function Card({ cls = '', title, who, corner, figure, tall = 2, facts, kinds, flags, children, under }: {
+export function Card({ cls = '', title, who, corner, figure, tall = 2, facts, kinds, flags, fold, children, under }: {
   cls?: string
   /** Name of the item. */
   title: string
@@ -103,10 +103,14 @@ export function Card({ cls = '', title, who, corner, figure, tall = 2, facts, ki
   facts: ComponentChildren
   kinds: (string | undefined)[]
   flags: string[]
+  /** The arrow in the corner closes the card down to its name and this short line. */
+  fold?: { closed: boolean; set: (closed: boolean) => void; brief: string }
   children?: ComponentChildren
   under?: ComponentChildren
 }) {
-  return <section class={`ic ${cls}`} lang="en">
+  if (fold?.closed) return <section class={`ic ${cls} closed`} lang="en"><h4><button class="fold" aria-expanded={false} title={T('Open', 'Aç')} onClick={() => fold.set(false)}><span class="text">{title}<small lang={T('en', 'tr')}>{fold.brief}</small></span><span class="fold-box"><i class="chev" /></span></button></h4></section>
+  return <section class={`ic ${cls} ${fold ? 'folds' : ''}`} lang="en">
+    {fold && <button class="fold ic-fold" aria-expanded={true} aria-label={T('Close the item card', 'Item kartını kapat')} title={T('Close', 'Kapat')} onClick={() => fold.set(true)}><span class="fold-box"><i class="chev" /></span></button>}
     {who && <small class="ic-who" lang={T('en', 'tr')}>{who}</small>}
     <h4>{title}</h4>
     {corner && <small class="ic-corner">{corner}</small>}

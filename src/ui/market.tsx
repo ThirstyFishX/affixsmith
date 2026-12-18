@@ -11,14 +11,14 @@ import { atLeast, isSkill } from '../core/skill.ts'
 import { resolveSockets } from '../core/sockets.ts'
 import type { Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import { VALUED, worthOf } from '../core/value.ts'
-import { LeagueBar, type League } from './league.tsx'
-import { Listings, LockCard, Notice, Rights, Searching, Source, isLocked, TradeNote, Value, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
+import { LeagueGone, type League } from './league.tsx'
+import { Listings, LockCard, Notice, Searching, Strip, Total, isLocked, TradeNote, Value, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Block, Card, Facts, Figure, Line, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, tagOf, tipOf, type Extra } from './card.tsx'
 import { Came, Menu, Pips, Rule, auraOf, isLeague, clean } from './parts.tsx'
 
-export type Saved = Pick<Form, 'league' | 'status' | 'currency' | 'listed' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Show your own item next to the listing. */ compare: boolean; /** The box with the search options is closed. */ folded: boolean }
+export type Saved = Pick<Form, 'league' | 'status' | 'currency' | 'listed' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Show your own item next to the listing. */ compare: boolean; /** The box with the search options is closed. */ folded: boolean; /** The item card on the price page is closed. */ cardFolded: boolean; /** The same on the crafting pages. */ itemFolded: boolean; /** The player picked the league, so it's never changed for them. */ picked: boolean }
 interface Recent { at: number; label: string; league: string; query: string }
-const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', status: 'securable', currency: '', listed: '', anyKind: false, tolerance: 10, way: 'wide', compare: true, folded: false }
+const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', status: 'securable', currency: '', listed: '', anyKind: false, tolerance: 10, way: 'wide', compare: true, folded: false, cardFolded: false, itemFolded: false, picked: false }
 export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('market') ?? '{}') } } catch { return DEFAULTS } }
 export const writeSaved = (x: Partial<Saved>): Saved => { const n = { ...readSaved(), ...x }; localStorage.setItem('market', JSON.stringify(n)); return n }
 /** The three dropdowns above the table, shared by all searches. */
@@ -76,12 +76,12 @@ export function useSearch(of: object, league: League) {
 export type Search = ReturnType<typeof useSearch>
 /** Search button with the searches left, value box, source line and the table. The button stays in sight at the bottom of the window. */
 export function Results({ ds, s, text, site = text, count, wanted, mine, onSearch, options, note, anchor, saved, save, before, children, gated = false, ease }: { /** Loosens the filters when nothing was found; the search still needs a press. */ ease?: () => void; /** The card above already shows the lock. */ gated?: boolean; ds: Dataset; s: Search; text: string; /** The search to open on the site; the same one if not given. */ site?: string; count: string; wanted: Set<string>; /** Your own item, shown next to the open listing. */ mine?: Paper; onSearch: () => void; /** The choices that belong to the search. */ options: ComponentChildren; /** Shown above the results. */ note?: ComponentChildren; /** Where the window scrolls to when the listings are in. */ anchor?: RefObject<HTMLDivElement | null>; saved: Saved; save: (x: Partial<Saved>) => void; before: ComponentChildren; children?: ComponentChildren }) {
-  const { shown } = s, fresh = shown?.query === text, off = s.busy || s.left > 0, locked = isLocked(s.state), bar = !fresh && !locked && !s.consent, rights = s.state && !locked && <Rights r={s.state.rights} />
+  const { shown } = s, fresh = shown?.query === text, off = s.busy || s.left > 0, locked = isLocked(s.state), bar = !fresh && !locked && !s.consent
   return <>
     {options}
     {locked && (shown ? <p class="warn mid">{T(`Searching is off for another ${clockLeft(s.left)}. Your last results are below.`, `Arama kapalı, ${clockLeft(s.left)} sonra açılır. Son sonuçların aşağıda.`)}</p> : !gated && <LockCard state={s.state} onSite={() => s.onSite(site)} />)}
     {s.consent}
-    {bar && <div class="go"><button class="primary" disabled={off} onClick={onSearch}>{s.busy ? T('Searching…', 'Aranıyor…') : s.left > 0 ? T(`Wait ${clockLeft(s.left)}`, `${clockLeft(s.left)} bekle`) : <>{shown ? T('Filters changed, search again', 'Filtreler değişti, yeniden ara') : T('Check price', 'Fiyatına bak')} <small>{count}</small></>}</button>{rights}</div>}
+    {bar && <div class="go"><button class="primary" disabled={off} onClick={onSearch}>{s.busy ? T('Searching…', 'Aranıyor…') : s.left > 0 ? T(`Wait ${clockLeft(s.left)}`, `${clockLeft(s.left)} bekle`) : <>{shown ? T('Filters changed, search again', 'Filtreler değişti, yeniden ara') : T('Check price', 'Fiyatına bak')} <small>{count}</small></>}</button></div>}
     {s.busy ? <Searching /> : shown && fresh && !shown.found.total && <Notice title={T('No listings found', 'İlan bulunamadı')}><p>{T(`The search is done: nothing for sale in ${shown.league} matches these filters.`, `Arama bitti: ${shown.league} liginde bu filtrelere uyan satılık item yok.`)}</p>
       {ease ? <><button class="chip" onClick={ease}>{T('Loosen the filters', 'Filtreleri gevşet')}</button><p class="hint">{T('Or turn off a few mods on the card and lower the “min” values.', 'Ya da kartta birkaç modu kapat, “en az” değerlerini düşür.')}</p></> : <p class="hint">{T('Set the sale type to “Any” and try again.', 'Satış şeklini “Hepsi” yapıp yeniden dene.')}</p>}</Notice>}
     <div ref={anchor} class="anchor" />
@@ -89,12 +89,10 @@ export function Results({ ds, s, text, site = text, count, wanted, mine, onSearc
     <TradeNote state={s.state} problem={s.problem} left={s.left} />
     <div class={shown && !fresh ? 'stale' : ''}>
       {!(shown && fresh && !shown.found.total) && <Value list={shown?.found.list ?? null} total={shown?.found.total ?? 0} before={before}>{children}</Value>}
-      {shown && <Source seen={shown.found.list.length} total={shown.found.total} at={shown.found.at} off={off} again={onSearch} onSite={() => s.onSite(site)} />}
+      {shown && <Total seen={shown.found.list.length} total={shown.found.total} at={shown.found.at} />}
     </div>
-    {!bar && rights}
-    {shown && mine && shown.found.total > 0 && <label class="tick"><input type="checkbox" checked={saved.compare} onChange={(e) => save({ compare: e.currentTarget.checked })} /><span>{T('Compare listings with my own item', 'İlana bakarken kendi itemimle karşılaştır')}</span></label>}
+    {shown && mine && shown.found.total > 0 && <button class={`versus ${saved.compare ? 'on' : ''}`} role="switch" aria-checked={saved.compare} onClick={() => save({ compare: !saved.compare })}><span class="text"><b>{T('Compare with my item', 'Kendi itemimle karşılaştır')}</b><small>{T('While a listing is open, your item stands next to it.', 'İlana bakarken kendi itemin yanında durur.')}</small></span><i class={`switch ${saved.compare ? 'on' : ''}`} /></button>}
     {shown && shown.found.total > 0 && <div class={fresh ? '' : 'stale'}><Listings ds={ds} found={shown.found} wanted={wanted} mine={saved.compare ? mine : undefined} busy={off} onMore={s.more} /></div>}
-    {!shown && <p class="mid"><button class="link" onClick={() => s.onSite(site)}>{T('Open the search on the official site', 'Aramayı resmi sitede aç')}</button></p>}
   </>
 }
 
@@ -146,7 +144,6 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const search = (q: string, name: string, on: string) => s.search(q, on, () => {
     recentSearches = [{ at: Date.now(), label: name, league: on, query: q }, ...recent.filter((r) => r.query !== q || r.league !== on)].slice(0, 8)
     setRecent(recentSearches)
-    if (on !== league.name) league.set(on)
     requestAnimationFrame(() => box.current?.scrollIntoView({ block: 'start' }))
   }, q === text ? site : q)
   const locked = isLocked(s.state), wanted = new Set(rows.filter((r) => r.kind === 'mod' && edits[r.id]?.on).flatMap((r) => r.ids.map((i) => i.replace(/^\w+\./, ''))))
@@ -205,11 +202,12 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const note = refused && <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{T('It didn\'t accept fractured and desecrated mods in a search without a login. “Mods may be” is back on “The same kind”, so you can search again right away.', 'Fractured ve desecrated modları girişsiz aramada kabul etmedi. “Mod türü” yeniden “Itemdeki gibi” oldu, hemen yeniden arayabilirsin.')}</p>
     <button class="chip" onClick={() => s.onSite(refused)}>{T('Open the wide search on the site', 'Geniş aramayı sitede aç')}</button></Notice>
 
+  const again = recent.filter((r) => r.league === league.name)
   return <div class="pricing">
-    <LeagueBar league={league} />
-    {!locked && <p class="hint mid">{T('Click the lines that matter. The boxes on the right are the lowest and highest value you accept.', 'Önemli olan satırlara bas. Sağdaki kutular kabul ettiğin en az ve en çok değer.')}</p>}
+    <Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(site)} again={s.shown?.query === text ? () => search(text, label, form.league) : undefined} />
+    <LeagueGone league={league} />
     <div class={`gate ${locked ? 'locked' : ''}`}><LockCard state={s.state} onSite={() => s.onSite(site)} /><div inert={locked}>
-      <Card cls="pick" title={item.name} corner={T('Min / max', 'En az – en çok')} tall={item.baseDef!.z[1]} flags={flagsOf(item)} kinds={rest.filter((m) => m.affix).map(auraOf)}
+      <Card cls="pick" title={item.name} corner={T('Min / max', 'En az – en çok')} tall={item.baseDef!.z[1]} flags={flagsOf(item)} kinds={rest.filter((m) => m.affix).map(auraOf)} fold={{ closed: saved.cardFolded && !locked, set: (cardFolded) => save({ cardFolded }), brief: [item.base, count ? T(`${count} filter${plural(count)}`, `${count} filtre`) : T('no filters', 'filtresiz')].join(' · ') }}
         figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={holes} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} />}
         facts={<Facts a={about} more={more} />}>
         {implicits.length + item.extras.length + item.runes.length > 0 && <Block>
@@ -227,6 +225,6 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     {unknown > 0 && <p class="hint">{T(`${unknown} mod${plural(unknown)} couldn't be matched to the market, so ${unknown === 1 ? 'it' : 'they'} can't be added to the search.`, `${unknown} modun pazar karşılığı bulunamadı; aramaya eklenemiyor.`)}</p>}
     <Results anchor={box} gated ease={ease} ds={ds} s={s} text={text} site={site} count={count ? T(`${count} filter${plural(count)}`, `${count} filtre`) : T('no filters', 'filtresiz')} wanted={wanted} mine={mine} onSearch={() => search(text, label, form.league)} options={options} note={note} saved={saved} save={save} before={before}>{children}</Results>
 
-    {recent.length > 0 && <details class="more"><summary>{T('Recent searches', 'Son aramalar')} ({recent.length})</summary>{recent.map((r) => <button class="line again" title={T(`Run the same search again (${r.league})`, `Aynı aramayı yeniden aç (${r.league})`)} disabled={s.busy || s.left > 0} onClick={() => search(r.query, r.label, r.league)}><span class="text" lang="en">{r.label}</span><span class="why">{new Date(r.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span></button>)}</details>}
+    {again.length > 0 && <details class="more"><summary>{T('Recent searches', 'Son aramalar')} ({again.length})</summary>{again.map((r) => <button class="line again" title={T(`Run the same search again (${r.league})`, `Aynı aramayı yeniden aç (${r.league})`)} disabled={s.busy || s.left > 0} onClick={() => search(r.query, r.label, r.league)}><span class="text" lang="en">{r.label}</span><span class="why">{new Date(r.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span></button>)}</details>}
   </div>
 }

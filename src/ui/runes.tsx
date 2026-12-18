@@ -4,7 +4,7 @@ import { T } from '../core/lang.ts'
 import { createMatcher, type Reward, type Runeshape } from '../core/rewards.ts'
 import type { ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
-import { LeagueBar, type League } from './league.tsx'
+import { LeagueGone, type League } from './league.tsx'
 import { Art, Back, Money, iconByName, shown } from './parts.tsx'
 import { artOf, usePriceList, type Row } from './prices.tsx'
 import { shoot } from './shoot.ts'
@@ -43,7 +43,8 @@ export function RunesPanel({ ds, scout, league, keys, scan, back, open, toKeys }
   const level = (s: Runeshape) => T(`area level ${s.l[0]}${s.l[1] ? `-${s.l[1]}` : '+'}`, `bölge ${s.l[0]}${s.l[1] ? `–${s.l[1]}` : '+'}`)
   return <>
     <Back on={back} />
-    <LeagueBar league={league} title={T('Runeshape rewards', 'Runeshape ödülleri')} />
+    <h2>{T('Runeshape rewards', 'Runeshape ödülleri')}</h2>
+    <LeagueGone league={league} />
     {scan && 'busy' in scan ? <p class="hint mid">{T('Reading the list…', 'Liste okunuyor…')}</p>
       : scan && 'error' in scan ? <p class="warn">{T(`Couldn't read it: ${scan.error}. Press the key again with the list open in the game.`, `Okunamadı: ${scan.error}. Oyunda liste açıkken tuşa yeniden bas.`)}</p>
       : read && !read.length ? <p class="warn">{T("There's no Runeshape Combinations list on the screen. Open the list, then press the key again.", 'Ekranda Runeshape Combinations listesi görünmüyor. Listeyi aç, sonra tuşa yeniden bas.')}</p>

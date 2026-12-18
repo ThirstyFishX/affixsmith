@@ -8,8 +8,8 @@ import { plainQuery } from '../core/market.ts'
 import type { ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
 import { Week, useDays } from './chart.tsx'
-import { LeagueBar, type League } from './league.tsx'
-import { LockCard, Notice, Offers, Rights, Searching, Source, isLocked, TradeNote, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
+import { LeagueGone, type League } from './league.tsx'
+import { LockCard, Notice, Offers, Searching, Strip, Total, isLocked, TradeNote, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Options, Results, Where, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
 import { StuffCrafts } from './methods.tsx'
 import { Art, Menu, Money, PriceContext, shown, since } from './parts.tsx'
@@ -31,7 +31,7 @@ export function ThingView({ ds, scout, thing, league }: { ds: Dataset; scout: Sc
   const kind = stuffOf(ds, thing.names, thing.gem ?? null)
   return <div class="pricing">
     <h1 class="thing"><Art class="ico" a={row && artOf(ds, row)} /><span lang="en">{shown(thing.gem ? thing.names.at(-1)! : name)}{(thing.gem && thing.level) || n > 1 ? <small>{thing.gem && thing.level ? `Level ${thing.level}` : `Stack Size: ${many}`}</small> : null}</span></h1>
-    <LeagueBar league={league} />
+    <LeagueGone league={league} />
     {ref?.[1] ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} />
       : <Single ds={ds} thing={thing} type={row?.b ?? name.replace(/ \(Level \d+\)$/, '')} name={unique ? name : null} league={league} price={price} chart={chart} />}
     {kind && <><h2 class="next">{T('What you can craft with it', 'Bununla yapılabilecek craft\'lar')}</h2><StuffCrafts ds={ds} kind={kind} gem={thing.gem ?? null} /></>}
@@ -50,14 +50,14 @@ function Sellers({ ds, thing, code, league, fair, price, chart }: { ds: Dataset;
   useEffect(() => { if (thing.auto && thing.auto !== lastAuto) { lastAuto = thing.auto; search() } }, [thing])
   const list = got?.list.filter((o) => !pay || o.currency === pay) ?? []
   return <>
+    <Strip state={state} off={off} again={got ? search : undefined} onSite={() => { if (got) window.helper.tradeOpen(got.no); else void window.helper.openTrade(league.name, null) }} />
     <section class="value">{price}{chart}</section>
     {isLocked(state) && <LockCard state={state} onSite={null} />}
     {consent.card}
-    {!got && !isLocked(state) && !consent.card && <div class="go"><button class="primary" disabled={off} onClick={search}>{busy ? T('Searching…', 'Aranıyor…') : left > 0 ? T(`Wait ${clockLeft(left)}`, `${clockLeft(left)} bekle`) : T('Show sellers', 'Satıcıları göster')}</button>{state && <Rights r={state.rights} />}</div>}
+    {!got && !isLocked(state) && !consent.card && <div class="go"><button class="primary" disabled={off} onClick={search}>{busy ? T('Searching…', 'Aranıyor…') : left > 0 ? T(`Wait ${clockLeft(left)}`, `${clockLeft(left)} bekle`) : T('Show sellers', 'Satıcıları göster')}</button></div>}
     {busy ? <Searching /> : got && !got.list.length && <Notice title={T('No sellers found', 'Satıcı bulunamadı')}><p>{T('The search is done: nobody online is selling this right now. You can check the Currency Exchange in the game.', 'Arama bitti: şu an çevrimiçi satan yok. Oyundaki takas penceresinden bakabilirsin.')}</p></Notice>}
     <TradeNote state={state} problem={problem} left={left} />
-    {got && state && !isLocked(state) && <Rights r={state.rights} />}
-    {got && <><Source seen={got.list.length} total={got.total} at={got.at} off={off} again={search} onSite={() => window.helper.tradeOpen(got.no)} />
+    {got && <><Total seen={got.list.length} total={got.total} at={got.at} />
       <div class="where"><Menu name={T('Currency you pay with', 'Ödenen para birimi')} value={pay} list={[['', T('Any currency', 'Her para birimi')], ...PAY.filter(([c]) => c !== code)]} on={setPay} /></div>
       {list.length ? <Offers ds={ds} list={list} fair={fair} /> : got.list.length > 0 && <Notice title={T('Nobody sells it for this currency', 'Bu para birimiyle satan yok')}><p>{T('Pick “Any currency” above.', 'Yukarıdan “Her para birimi”ni seç.')}</p></Notice>}</>}
   </>
@@ -69,5 +69,5 @@ function Single({ ds, thing, type, name, league, price, chart }: { ds: Dataset; 
   const search = () => s.search(query, league.name, () => {})
   useEffect(() => { if (thing.auto && thing.auto !== lastAuto) { lastAuto = thing.auto; if (!s.left) search() } }, [thing])
   const save = (x: Partial<Saved>) => setSaved(writeSaved(x))
-  return <Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} options={<Options title={T('The listing', 'İlan')} saved={saved} save={save}><Where saved={saved} save={save} /></Options>} saved={saved} save={save} before={price}>{chart}</Results>
+  return <><Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(query)} again={s.shown?.query === query ? search : undefined} /><Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} options={<Options title={T('The listing', 'İlan')} saved={saved} save={save}><Where saved={saved} save={save} /></Options>} saved={saved} save={save} before={price}>{chart}</Results></>
 }
