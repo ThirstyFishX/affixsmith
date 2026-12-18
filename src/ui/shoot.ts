@@ -6,18 +6,23 @@ import type { Picture } from '../core/plates.ts'
  */
 export async function shoot(source: string, most = 1440): Promise<Picture> {
   const desktop = { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: source, maxWidth: 7680, maxHeight: 4320 } } as unknown as MediaTrackConstraints
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: desktop }), track = stream.getVideoTracks()[0]!
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: desktop }), track = stream.getVideoTracks()[0]!, reader = new MediaStreamTrackProcessor({ track }).readable.getReader()
   try {
-    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader()
     const { value: frame } = await Promise.race([reader.read(), new Promise<never>((_, no) => setTimeout(() => no(new Error('no frame arrived')), 4000))])
     if (!frame) throw new Error('no frame arrived')
-    // The list is on the left of the screen: a square as wide as the height is enough. Screens taller than `most` are scaled down to 1440.
-    const k = frame.displayHeight <= most ? 1 : 1440 / frame.displayHeight, height = Math.round(frame.displayHeight * k), width = Math.min(height, Math.round(frame.displayWidth * k))
-    const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
-    ctx.imageSmoothingQuality = 'high'
-    ctx.drawImage(frame, 0, 0, Math.round(frame.displayWidth * k), height)
-    frame.close()
-    return { width, height, data: ctx.getImageData(0, 0, width, height).data }
-  } finally { track.stop() }
+    // The list and the stash are on the left of the screen: a square as wide as the height is enough.
+    // The pixels are copied, not drawn: a frame drawn on a canvas leaves about 14 MB behind every time
+    const all = frame.visibleRect!, even = (n: number) => n - (n % 2), h = even(all.height), w = even(Math.min(h, all.width)), data = new Uint8ClampedArray(w * h * 4)
+    try { await frame.copyTo(data, { format: 'RGBA', colorSpace: 'srgb', rect: { x: all.x, y: all.y, width: w, height: h }, layout: [{ offset: 0, stride: w * 4 }] } as VideoFrameCopyToOptions) } finally { frame.close() }
+    return h <= most ? { width: w, height: h, data } : smaller(data, w, h, 1440)
+  } finally { track.stop(); void reader.cancel().catch(() => {}) } // without cancel, a frame that was waiting in line stays in memory
+}
+/** Screens taller than that are scaled down. */
+function smaller(data: Uint8ClampedArray<ArrayBuffer>, w: number, h: number, height: number): Picture {
+  const full = new OffscreenCanvas(w, h), width = Math.round(w * height / h), ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true })!
+  full.getContext('2d', { willReadFrequently: true })!.putImageData(new ImageData(data, w, h), 0, 0)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(full, 0, 0, width, height)
+  return { width, height, data: ctx.getImageData(0, 0, width, height).data }
 }
 declare class MediaStreamTrackProcessor { constructor(o: { track: MediaStreamTrack }); readable: ReadableStream<VideoFrame> }

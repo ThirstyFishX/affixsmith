@@ -85,7 +85,7 @@ export function StashLabels({ ds, scout, scan, h }: { ds: Dataset; scout: ScoutB
     const unsure = priced.some((i) => !i.sure)
     return [
       { x: 0.03, y: 0.03, cls: 'note', body: <><span>{T('This tab', 'Bu sekme')}</span><Money ex={sum} approx={unsure} />{without > 0 && <small>{T(`${without} without a price`, `${without} item fiyatsız`)}</small>}{unsure && <small>{T('~ amount not certain', '~ adedi kesin değil')}</small>}</> },
-      ...priced.map((i): Tag => ({ x: i.x + i.w / 2, y: i.y + i.h, under: true, cls: i.total === top && priced.length > 1 ? 'best' : i.sure ? '' : 'unsure', body: <>{i.more ? '≥' : ''}<Money ex={i.total!} approx={!i.sure} /></> })),
+      ...priced.map((i): Tag => ({ x: i.x + i.w / 2, y: i.y + i.h, under: true, cls: !i.sure ? 'unsure' : i.total === top && priced.length > 1 ? 'best' : '', body: <>{i.more ? '≥' : ''}<Money ex={i.total!} approx={!i.sure} /></> })),
     ]
   }, [scan, rows])
   return <Labels h={h} tags={tags} />
