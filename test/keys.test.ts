@@ -18,7 +18,7 @@ test('tuş seçimi: oyunun kopyalama tuşu, yazmayı bozan, Windows\'un ve kulla
 test('yalnızca içinde Ctrl olan tuş kopyalar; hazır fiyat tuşu kopyalar ve oyunda skill tuşu değildir', () => {
   assert.equal(canCopy('search', DEFAULT_KEYS), true); assert.equal(keyProblem(DEFAULT_KEYS.search!, 'search', {}), null); assert.ok(!/\+[QWERTASDFVZX]$/.test(DEFAULT_KEYS.search!))
   for (const k of ['Alt+E', 'Alt+C', 'F9', 'Alt+Shift+K']) assert.equal(canCopy('search', { search: k }), false, k); for (const k of ['Ctrl+G', 'Ctrl+Shift+K', 'Ctrl+Alt+F9']) assert.equal(canCopy('open', { open: k }), true, k)
-  for (const a of ['toggle', 'prices', 'runes', 'stash'] as const) assert.equal(canCopy(a, { [a]: 'Ctrl+K' }), false, a); assert.equal(canCopy('search', {}), false)
+  for (const a of ['toggle', 'prices', 'guide', 'runes', 'stash'] as const) assert.equal(canCopy(a, { [a]: 'Ctrl+K' }), false, a); assert.equal(canCopy('search', {}), false)
 })
 test('eski sürümün tuşları: yalnızca eski hazır fiyat tuşu taşınır, seçilenler kalır', () => {
   assert.deepEqual(upgradeKeys({ open: 'Alt+C', toggle: 'Alt+H', search: 'Alt+E' }), { open: 'Alt+C', toggle: 'Alt+H', search: 'Ctrl+G' })

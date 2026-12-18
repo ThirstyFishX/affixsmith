@@ -60,3 +60,11 @@ jobs:
           git diff --cached --quiet && exit 0
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Craft data: ${MESSAGE:-update}"
           git push origin HEAD:data
+      # The data is out already. This only makes the run fail, so that GitHub writes to the owner
+      - name: The campaign guide still fits the game
+        if: steps.build.outputs.guide != ''
+        env:
+          GUIDE: ${{ steps.build.outputs.guide }}
+        run: |
+          echo "::error::The last patch changed the campaign. Check src/data/guide-text.ts: $GUIDE"
+          exit 1

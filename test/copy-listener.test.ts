@@ -9,11 +9,11 @@ import { createShortcuts } from '../src/main/shortcuts.ts'
 
 /** Sahte oyun: Ctrl ile basılınca panoya yazar (sayaç artar). Gerçek tuş veya pano kullanılmaz. */
 function rig(over: Partial<Deps> = {}) {
-  const s = { time: 0, reads: 0, shots: 0, items: [] as boolean[], then: [] as (KeyAction | null)[], acts: [] as KeyAction[], missed: [] as string[], back: 0, visible: false, labels: false, counter: 1, log: [] as string[] }
+  const s = { time: 0, reads: 0, shots: 0, items: [] as boolean[], then: [] as (KeyAction | null)[], acts: [] as KeyAction[], guide: 0, missed: [] as string[], back: 0, visible: false, labels: false, counter: 1, log: [] as string[] }
   const l = createCopyListener({
     keyC: 46, isGameFront: () => true, isSelfFront: () => false, isVisible: () => s.visible, openOnCopy: () => false,
     counter: () => s.counter, readText: async () => { s.reads++; return 'gizli pano metni' }, wait: async () => { s.counter++ }, now: () => s.time,
-    altCOpens: () => true, copyThen: () => null, onShoot: () => { s.shots++ }, labelled: () => s.labels, unlabel: () => { s.labels = false }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
+    altCOpens: () => true, copyThen: () => null, onShoot: () => { s.shots++ }, onGuide: () => { s.guide++ }, labelled: () => s.labels, unlabel: () => { s.labels = false }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
     copies: () => false, pressCopy: () => { throw new Error('ayar kapalıyken oyuna tuş gönderildi') }, letGo: () => { throw new Error('basılmayan Alt bırakıldı') }, mouseOnSelf: () => false, codeOf: () => null,
     onItemText: (_t, asked, then) => { s.items.push(asked); s.then.push(then) }, open: () => { s.visible = true }, hide: () => { s.visible = false },
     log: (w) => { s.log.push(w) }, ...over,
@@ -23,6 +23,10 @@ function rig(over: Partial<Deps> = {}) {
 }
 const ALT = { altKey: true }, CTRL = { ctrlKey: true }, BOTH = { ctrlKey: true, altKey: true }
 
+test('rehber tuşu: yalnızca kendi penceresine haber verir; pano okunmaz, tuş gönderilmez, resim alınmaz, ana pencere açılmaz', async () => {
+  const { l, s } = rig({ copies: () => true }); s.time = 5000; await l.press('guide')
+  assert.deepEqual([s.guide, s.reads, s.shots, s.visible, s.acts, s.items], [1, 0, 0, false, [], []])
+})
 test('bir tuş basışı = tam bir pano okuması (basılı tutma tekrarları dahil)', async () => {
   const { l, s, press } = rig()
   const e = { keycode: 46, shiftKey: false, ...BOTH }

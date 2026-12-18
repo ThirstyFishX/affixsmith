@@ -1,10 +1,12 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { CopyThen, KeyAction, Keys, PictureKey } from '../core/keys.ts'
+import type { Event } from '../core/guide.ts'
 import type { Lang } from '../core/lang.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Picture } from '../core/plates.ts'
 import type { Missed } from './copy-listener.ts'
 import type { DataState } from './data.ts'
+import type { GuideState } from './guide.ts'
 import type { Reading } from './reader.ts'
 
 contextBridge.exposeInMainWorld('helper', {
@@ -17,6 +19,11 @@ contextBridge.exposeInMainWorld('helper', {
   readClipboard: () => ipcRenderer.invoke('read-clipboard') as Promise<string>,
   hide: () => ipcRenderer.send('hide'),
   sideSize: (height: number) => ipcRenderer.send('side-size', height),
+  guide: () => ipcRenderer.invoke('guide') as Promise<Event[]>,
+  onGuide: (f: (events: Event[]) => void) => { const on = (_e: unknown, events: Event[]) => f(events); ipcRenderer.on('guide', on); return () => { ipcRenderer.off('guide', on) } },
+  onGuideKey: (f: () => void) => { const on = () => f(); ipcRenderer.on('guide-key', on); return () => { ipcRenderer.off('guide-key', on) } },
+  guideSize: (height: number) => ipcRenderer.send('guide-size', height),
+  pickLog: () => ipcRenderer.invoke('pick-log') as Promise<string | null>,
   openTrade: (league: string, query: string | null) => ipcRenderer.invoke('open-trade', league, query) as Promise<string | null>,
   tradeState: () => ipcRenderer.invoke('trade-state') as Promise<TradeState>,
   onTradeState: (f: (s: TradeState) => void) => { const on = (_e: unknown, s: TradeState) => f(s); ipcRenderer.on('trade-state', on); return () => { ipcRenderer.off('trade-state', on) } },
@@ -42,7 +49,7 @@ contextBridge.exposeInMainWorld('helper', {
   onItemText: (f: (text: string, asked: boolean, then: KeyAction | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: KeyAction | null) => f(t, asked, then ?? null)) },
   onAction: (f: (a: KeyAction | 'settings') => void) => { ipcRenderer.on('action', (_e, a: KeyAction | 'settings') => f(a)) },
   keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
-  options: () => ipcRenderer.invoke('options') as Promise<{ prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; moved: boolean; copyThen: CopyThen; lang: Lang; autoStart: boolean | null }>,
+  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; moved: boolean; copyThen: CopyThen; lang: Lang; autoStart: boolean | null }>,
   setOption: (name: string, on: boolean | CopyThen | Lang) => ipcRenderer.send('set-option', name, on),
   setKey: (action: KeyAction, keys: string | null) => ipcRenderer.invoke('set-key', action, keys) as Promise<string | null>,
   resetKeys: () => ipcRenderer.send('reset-keys'),

@@ -1,11 +1,16 @@
+import { useState } from 'preact/hooks'
 import { CHANGELOG } from './changelog.ts'
+import { startOver } from './guide.tsx'
 import { KeysPanel, type KeyState } from './keys.tsx'
+import type { GuideState } from '../main/guide.ts'
+import { oldAreas } from '../core/guide.ts'
+import type { Dataset } from '../core/types.ts'
 import { COPY_THEN, type CopyThen } from '../core/keys.ts'
 import { LeagueMenu, type League } from './league.tsx'
 import { Back, Menu } from './parts.tsx'
 import { LANGS, T, type Lang } from '../core/lang.ts'
 
-export interface Options { /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** Shortcuts copy the item under the mouse themselves. */ pressCopy: boolean; /** The price key changed with this update; said once. */ moved: boolean; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
+export interface Options { /** The campaign guide, which follows the game's log. */ guide: boolean; guideState: GuideState; /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** Shortcuts copy the item under the mouse themselves. */ pressCopy: boolean; /** The price key changed with this update; said once. */ moved: boolean; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
 export type Page = 'general' | 'keys' | 'account' | 'news'
 const PAGES: [Page, string][] = [['general', T('General', 'Genel')], ['keys', T('Shortcuts', 'Tuşlar')], ['account', T('Account', 'Hesap')], ['news', T("What's new", 'Yenilikler')]]
 export const LATEST = CHANGELOG[0]!.version
@@ -15,7 +20,18 @@ export const hasNews = (): boolean => localStorage.getItem('seen-version') !== L
 const Toggle = ({ on, name, hint, set }: { on: boolean; name: string; hint: string; set: (on: boolean) => void }) => <button class="keyrow option" role="switch" aria-checked={on} onClick={() => set(!on)}>
   <span class="text"><b>{name}</b><small>{hint}</small></span><i class={`switch ${on ? 'on' : ''}`} /></button>
 
-export function SettingsPanel({ page, setPage, keys, options, league, back }: { page: Page; setPage: (p: Page) => void; keys: KeyState; options: Options | null; league: League; back: () => void }) {
+/** The campaign guide: says exactly which lines of the game's log are read, because the player has to know that before turning it on. */
+function GuideOption({ ds, on, state, set }: { ds: Dataset; on: boolean; state: GuideState; set: (on: boolean) => void }) {
+  const [bad, setBad] = useState<string | null>(null), [over, setOver] = useState(false), old = ds.guide ? oldAreas(ds.guide) : []
+  return <>
+    <Toggle on={on} name={T('Campaign guide', 'Campaign rehberi')} hint={T("In the campaign, a small window shows what to do in the area you're in and whether you can skip it. For this the app reads two kinds of lines from the log the game writes: the area you entered and the passive points you got. Chat and everything else in it is ignored, nothing is sent and no key is pressed. Only your ticks and when your character started are kept, on this PC.", "Campaign'de küçük bir pencere, girdiğin bölgede ne yapacağını ve atlayıp atlayamayacağını gösterir. Bunun için oyunun kendi yazdığı günlükten iki tür satır okunur: girdiğin bölge ve aldığın passive puanları. Sohbet ve geri kalanı kullanılmaz, hiçbir şey gönderilmez, tuşa basılmaz. Yalnızca işaretlerin ve karakterinin başladığı saat kalır, o da bu bilgisayarda.")} set={set} />
+    {on && <div class="keyrow sub"><span class="text"><small class={bad || state === 'missing' ? 'warn' : ''}>{bad ?? (state === 'missing' ? T("The game's log wasn't found. Pick Client.txt in the “logs” folder of Path of Exile 2.", 'Oyunun günlüğü bulunamadı. Path of Exile 2 klasöründeki “logs” içinden Client.txt dosyasını seç.') : over ? T('The guide starts over from the area you are in.', 'Rehber bulunduğun bölgeden yeniden başladı.') : T("The game's log was found. A new character starts the guide over by itself.", 'Oyunun günlüğü bulundu. Yeni karakter açınca rehber kendiliğinden baştan başlar.'))}</small></span>
+      {state === 'missing' ? <button class="chip" onClick={() => void window.helper.pickLog().then(setBad)}>{T('Pick the file', 'Dosyayı seç')}</button> : <button class="chip" title={T('Clears the ticks, for example when you go on with another character', 'İşaretleri siler; örneğin başka bir karakterle devam ederken')} onClick={() => void startOver().then(() => setOver(true))}>{T('Start over', 'Baştan başla')}</button>}</div>}
+    {on && <div class="keyrow sub"><span class="text"><small class={old.length ? 'warn' : ''}>{old.length ? T(`The last patch changed these areas, and their steps haven't been rewritten yet: ${old.join(', ')}.`, `Son yama bu bölgeleri değiştirdi, adımları henüz yeniden yazılmadı: ${old.join(', ')}.`) : T(`Compared with game version ${ds.gameVersion}: no area has changed since the steps were written. New data comes in on its own every hour.`, `Oyunun ${ds.gameVersion} sürümüyle karşılaştırıldı: adımlar yazıldığından beri değişen bölge yok. Yeni veri her saat kendiliğinden gelir.`)}</small></span><button class="chip" onClick={() => window.helper.checkData()}>{T('Check now', 'Denetle')}</button></div>}
+  </>
+}
+
+export function SettingsPanel({ ds, page, setPage, keys, options, league, back }: { ds: Dataset; page: Page; setPage: (p: Page) => void; keys: KeyState; options: Options | null; league: League; back: () => void }) {
   const unread = hasNews(), open = (p: Page) => { if (p === 'news') localStorage.setItem('seen-version', LATEST); setPage(p) }, set = (name: keyof Options) => (on: boolean) => window.helper.setOption(name, on)
   return <>
     <Back on={back} />
@@ -29,6 +45,7 @@ export function SettingsPanel({ page, setPage, keys, options, league, back }: { 
         <Toggle on={options.listings} name={T('Show listings inside the app', 'İlanları uygulamada göster')} hint={T('Uses a service of the trade site that GGG hasn\'t documented for apps. Low risk, not zero. When this is off, searches only open on the site.', 'Pazar sitesinin GGG tarafından uygulamalar için belgelenmemiş servisini kullanır. Riski düşüktür, sıfır değildir. Kapalıyken aramalar yalnızca sitede açılır.')} set={set('listings')} />
         <div class="keyrow tall"><span class="text"><b>{T('When Ctrl+Alt+C brings a new item', 'Ctrl+Alt+C yeni item getirince')}</b><small>{T('To check the price in one press, pick “search listings too”. Every new item uses up one search.', 'Tek basışta fiyat bakmak için “ilanları da ara”yı seç. Her yeni item bir arama hakkı harcar.')}</small></span><Menu name={T('When Ctrl+Alt+C brings a new item', 'Ctrl+Alt+C yeni item getirince')} value={options.copyThen} list={COPY_THEN()} on={(v) => window.helper.setOption('copyThen', v)} /></div>
         <Toggle on={options.openOnCopy} name={T('Open the window with Ctrl+C', 'Ctrl+C ile pencereyi aç')} hint={T('When this is off, the window only opens with its own shortcut or Ctrl+Alt+C.', 'Kapalıyken pencere yalnızca kendi tuşuyla veya Ctrl+Alt+C ile açılır.')} set={set('openOnCopy')} />
+        <GuideOption ds={ds} on={options.guide} state={options.guideState} set={set('guide')} />
         {options.autoStart !== null && <Toggle on={options.autoStart} name={T('Start with Windows', 'Windows açılınca başlat')} hint={T('It starts in the tray next to the clock, without opening the window.', 'Pencere açılmadan, saatin yanındaki simgede bekler.')} set={set('autoStart')} />}</>}
     </>}
     {page === 'keys' && <KeysPanel state={keys} copies={options?.pressCopy !== false}>{options && <Toggle on={options.pressCopy} name={T('Shortcuts copy the item themselves', 'Kısayollar itemi kendisi kopyalasın')} hint={T("Works for shortcuts with Ctrl in them. While you hold Ctrl, the app adds Alt+C once, and the game copies the item under the mouse. It never presses Ctrl and never clicks. Don't click while you hold Ctrl in a shop: the game takes that as buying. When this is off, copy the item with Ctrl+Alt+C first.", "İçinde Ctrl olan kısayollarda çalışır. Sen Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Uygulama Ctrl'ye hiç basmaz, tıklamaz. Dükkânda Ctrl basılıyken sen de tıklama: oyun bunu satın alma sayar. Kapalıyken itemi önce Ctrl+Alt+C ile kopyalaman gerekir.")} set={set('pressCopy')} />}</KeysPanel>}

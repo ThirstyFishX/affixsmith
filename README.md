@@ -55,6 +55,13 @@
 <p>Press your key while the Runeshape Combinations list is open in an Expedition. Each reward gets its price right next to the row, and the best one turns green.</p>
 </td>
 </tr>
+<tr>
+<td colspan="2" valign="top">
+<h3>Campaign guide</h3>
+<img src="docs/guide.png" alt="The campaign guide in three areas: one with a permanent bonus, one to skip and one in act 4">
+<p>Enter an area in acts 1 to 6 and a small window shows what to do there and where to go next. If the area has a passive point, Spirit or another permanent bonus, it says <b>Important</b>. If not, it tells you that you can skip it. It's off until you turn it on in <b>Settings &gt; General</b>.</p>
+</td>
+</tr>
 </table>
 
 Also in there:
@@ -100,7 +107,7 @@ You set the keys in **Settings > Shortcuts**. The two marked *your pick* are emp
 
 Read this part before you install any tool for the game, this one included.
 
-Affixsmith never plays for you. It doesn't read the game's memory, doesn't touch its files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
+Affixsmith never plays for you. It doesn't read the game's memory, doesn't change its files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
 
 **There's one thing it presses in the game: Alt+C, which completes the game's own copy key, Ctrl+Alt+C.** You hold Ctrl for your shortcut, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. The app never presses Ctrl, because Ctrl+click buys and moves items. It never repeats the copy, never does it on a timer, and never clicks or types anything. A shortcut without Ctrl in it sends nothing: it uses the item you copied last. If you don't want even that, switch off **Shortcuts copy the item themselves** under Settings > Shortcuts. Then the app sends nothing to the game, and you copy with Ctrl+Alt+C yourself.
 
@@ -111,6 +118,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 | Key presses sent to the game have to be started by hand, do one thing, and be one action in the game | One copy of the item under the mouse per press of your shortcut. No timers, no chains, no repeats |
 | The clipboard may be read once per key press | One read per press, and only while the game is in front |
 | The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash or the Runeshape key. It's read on your PC, then thrown away. Prices drawn over the game go away with your next click or key |
+| The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads two kinds of lines: the area you entered and the passive points you got. Chat and everything else is ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
 | No changes to the game and its files | None. It only looks at the title of the window in front, to know whether that's the game |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
 | Only documented APIs are supported | **The list of listings doesn't meet this one.** See below |
@@ -132,7 +140,7 @@ If you don't want any of this, choose **Open on the site**. It only opens the [o
 
 There's no account, no tracking and no server of ours. The app never asks for your Path of Exile login, and you shouldn't give it to any program that does.
 
-**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
+**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, the steps you ticked in the campaign guide and when that character started, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
 
 <details>
 <summary><b>Every address the app connects to, and when</b></summary>
@@ -159,6 +167,8 @@ You can turn prices off in the settings. Then the app asks for none.
 
 Craft costs are averages. A single try can cost half as much, or three times as much.
 
+The campaign guide follows the same data. Names, levels and the numbers of the bonuses come from the game data and PoE2DB. The steps are written by hand for version 1.0 of the game. When a patch changes an area, the guide says so there until somebody has looked at the steps.
+
 A workflow in this repository looks for a new game version every three hours and builds the data once for everybody. So a patch reaches your app without a new version, and the source sites get one visit a day instead of one from every user. If a patch brings a completely new kind of currency, the app tells you its name, but it needs an update before it can recommend it.
 </details>
 
@@ -168,6 +178,14 @@ A workflow in this repository looks for a new game version every three hours and
 <summary><b>Can I get banned for this?</b></summary>
 
 Nobody can promise you that you won't, because GGG doesn't approve any third-party tool. What the app does and doesn't do is written above, and the code is open. If you want to stay away from any doubt, use *Open on the site* instead of the listings and switch off *Shortcuts copy the item themselves*.
+</details>
+
+<details>
+<summary><b>The campaign guide doesn't show up</b></summary>
+
+It only opens in areas of the campaign, and only while the game is in front. If the app can't find the game's log, **Settings > General** says so and lets you pick it: `Client.txt` in the `logs` folder of Path of Exile 2. With the game in another language the areas still work, but you have to tick the passive points yourself.
+
+The log doesn't say which character you're playing. If you go on with an older one, press **Start over** in the same place.
 </details>
 
 <details>

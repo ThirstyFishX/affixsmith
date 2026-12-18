@@ -17,7 +17,7 @@ test('kural: giriş, çerez ve hesap kodda yok; pazar adresine yalnızca trade.t
   // internete tek kapı: wire.ts; güncelleyici iş parçacığının kendi indiricisi ayrıdır
   assert.deepEqual(code.filter(([, s]) => /\bnet\.(fetch|request)\(/.test(s)).map(([f, s]) => [f.replace(/^.*src./, '').replace('\\', '/'), s.match(/\bnet\.(fetch|request)\(/g)!.length]), [['main/main.ts', 1]])
   assert.deepEqual(code.filter(([, s]) => /(?<![.\w])fetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')), ['data/source.ts'])
-  const own = code.flatMap(([, s]) => s.split('\n').filter((l) => /stayInactive\(/.test(l) && !/function/.test(l))); assert.equal(own.length, 1); assert.match(own[0]!, /w\.getNativeWindowHandle\(\)/); const quiet = code.flatMap(([, s]) => [...s.matchAll(/\bquiet\((\w+)\)/g)].map((m) => m[1])); assert.deepEqual(quiet.sort(), ['n', 'w', 'win']) // pencere ayarı yalnızca kendi üç penceremize
+  const own = code.flatMap(([, s]) => s.split('\n').filter((l) => /stayInactive\(/.test(l) && !/function/.test(l))); assert.equal(own.length, 1); assert.match(own[0]!, /w\.getNativeWindowHandle\(\)/); const quiet = code.flatMap(([, s]) => [...s.matchAll(/\bquiet\((\w+)\)/g)].map((m) => m[1])); assert.deepEqual(quiet.sort(), ['n', 'n', 'w', 'win']) // pencere ayarı yalnızca kendi dört penceremize
 })
 test('kural: yalnızca bilinen adreslere gidilir', () => {
   const hosts = new Set(code.flatMap(([, s]) => [...s.matchAll(/https?:\/\/([\w.-]+)/g)].map((m) => m[1])))
@@ -67,10 +67,11 @@ test('kural: ekran yalnızca Runeshape ve stash tuşlarıyla, basış başına b
   const { PICTURE_KEYS, DEFAULT_KEYS } = await import('../src/core/keys.ts'); assert.deepEqual(PICTURE_KEYS, ['runes', 'stash']); for (const k of PICTURE_KEYS) assert.equal(DEFAULT_KEYS[k], undefined, 'tuşu kullanıcı kendisi seçer')
   for (const f of [/reader\.ts$/, /ocr-worker\.ts$/, /shoot\.ts$/, /runes\.tsx$/, /ui.stash\.tsx$/, /stash-worker\.ts$/, /core.stash.scan\.ts$/]) assert.doesNotMatch(code.find(([x]) => f.test(x))![1], /\bfs\.(write|append|create)|https?:|\bfetch\(|net\.|localStorage|toDataURL|convertToBlob/, String(f))
 })
-test('kural: oyunun üstündeki fiyatlara tıklanamaz, klavyeyi almazlar; pencere açan tek yer sayfanın kendi iki boş penceresi', () => {
+test('kural: oyunun üstündeki fiyatlara tıklanamaz, klavyeyi almazlar; pencere açan tek yer sayfanın kendi üç boş penceresi', () => {
   const labels = code.find(([f]) => /main.labels\.ts$/.test(f))![1], main = code.find(([f]) => /main.main\.ts$/.test(f))![1]
   assert.match(labels, /focusable: false/); assert.match(labels, /n\.setIgnoreMouseEvents\(true\)/); assert.doesNotMatch(labels, /setIgnoreMouseEvents\(false|\.focus\(|\.show\(\)/); assert.match(labels, /showInactive\(\)/)
-  assert.deepEqual(code.flatMap(([, s]) => [...s.matchAll(/\bopen\('([^']*)', '([^']*)'/g)].map((m) => `${m[1]} ${m[2]}`)).sort(), ['about:blank labels', 'about:blank side']); assert.equal(main.match(/action: 'allow'/g)!.length, 1)
+  assert.deepEqual(code.flatMap(([, s]) => [...s.matchAll(/\bopen\('([^']*)', '([^']*)'/g)].map((m) => `${m[1]} ${m[2]}`)).sort(), ['about:blank guide', 'about:blank labels', 'about:blank side']); assert.equal(main.match(/action: 'allow'/g)!.length, 1)
+  const guide = code.find(([f]) => /main.guide\.ts$/.test(f))![1]; assert.doesNotMatch(guide, /\.focus\(|\.show\(\)/); assert.match(guide, /showInactive\(\)/) // rehber de oyunun önüne geçmez, klavyeyi almaz
 })
 test('kural: yenilik notları sürümle aynı', async () => {
   const { CHANGELOG } = await import('../src/ui/changelog.ts'), version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version

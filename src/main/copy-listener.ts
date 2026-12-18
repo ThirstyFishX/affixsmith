@@ -32,6 +32,8 @@ export interface Deps {
   codeOf: (a: KeyAction) => number | null
   /** Asks for a single picture of the game window. */
   onShoot: (a: PictureKey) => void
+  /** Shows or hides the campaign guide. */
+  onGuide: () => void
   /** Prices stand on top of the game. */
   labelled: () => boolean
   unlabel: () => void
@@ -195,6 +197,7 @@ export function createCopyListener(d: Deps) {
     async press(a: KeyAction): Promise<void> {
       if (repeated(a) || (a === 'open' && (samePress(SAME_PRESS_MS) || held))) return
       if (takesPicture(a)) { shoot(a); return }
+      if (a === 'guide') { d.log(`key ${a}: clipboard not read`); d.onGuide(); return } // only its own little window
       await (a === 'open' ? pressed({ ctrlKey: false, altKey: true }) : act(a))
     },
     /** The app itself wrote to the clipboard (a message to a seller): the next press shouldn't take that for an item and read it. */

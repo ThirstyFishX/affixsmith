@@ -14,6 +14,7 @@ const ALL = () => [
   ['prices', T('Open the price list', 'Fiyat listesini aç'), T('Prices of orbs, omens, runes and uniques.', 'Orb, omen, rün ve unique fiyatları.')],
   ['runes', T('Price the Runeshape rewards', 'Runeshape ödüllerini fiyatla'), T("With the Runeshape Combinations list open in an Expedition: the prices appear next to the rows, and go away with your next click or key. Takes one picture of the game window, which isn't saved and never leaves your PC.", "Expedition'da Runeshape Combinations listesi açıkken: fiyatlar satırların yanında çıkar, sonraki tıklaman ya da tuşunla kaybolur. Oyun penceresinin tek bir resmini alır; resim saklanmaz, bilgisayarından çıkmaz.")],
   ['stash', T('Price the open stash tab', 'Açık stash sekmesini fiyatla'), T('With a stash tab open: what each stack is worth appears on the item, the total above. For orbs, runes, essences and everything else with a list price. Takes one picture, like the key above.', 'Stash sekmen açıkken: her yığının değeri itemin üstünde, toplamı yukarıda çıkar. Orb, rün, essence ve liste fiyatı olan her şey için. Üstteki tuş gibi tek bir resim alır.')],
+  ['guide', T('Show / hide the campaign guide', 'Campaign rehberini göster / gizle'), T('Hidden, it comes back in the next area. Turn the guide on in the General settings first.', 'Gizlenince sonraki bölgede geri gelir. Önce Genel ayarlardan rehberi aç.')],
   ['advice', T('Open the Advice tab', 'Öneri sekmesini aç'), ''],
   ['how', T('Open the How to tab', 'Nasıl yapılır? sekmesini aç'), ''],
   ['mods', T('Open the Possible mods tab', 'Ne gelebilir? sekmesini aç'), ''],
@@ -37,7 +38,7 @@ export const DEFAULT_TOGGLE = 'Alt+H'
 export const DEFAULT_SEARCH = 'Ctrl+G'
 /** The others start empty, so they don't clash with the keys of other programs. An item can be opened with the game's own Ctrl+Alt+C. */
 export const DEFAULT_KEYS: Keys = { toggle: DEFAULT_TOGGLE, search: DEFAULT_SEARCH }
-const NO_ITEM: readonly string[] = ['toggle', 'prices', ...PICTURE_KEYS]
+const NO_ITEM: readonly string[] = ['toggle', 'prices', 'guide', ...PICTURE_KEYS]
 export const needsItem = (a: KeyAction): boolean => !NO_ITEM.includes(a)
 /** The key can copy the item under the mouse: it needs one, and the player's own Ctrl is part of it. */
 export const canCopy = (a: KeyAction, keys: Keys): boolean => needsItem(a) && !!split(keys[a] ?? '')?.mods.includes('Ctrl')

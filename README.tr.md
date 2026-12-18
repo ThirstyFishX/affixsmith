@@ -57,6 +57,13 @@
 <p>Expedition'da Runeshape Combinations listesi açıkken tuşuna bas. Her ödülün fiyatı satırının hemen yanında çıkar, en değerlisi yeşil olur.</p>
 </td>
 </tr>
+<tr>
+<td colspan="2" valign="top">
+<h3>Campaign rehberi</h3>
+<img src="docs/guide.png" alt="Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'ten bir bölge">
+<p>Act 1'den 6'ya kadar bir bölgeye girdiğinde küçük bir pencere orada ne yapacağını ve sırada neresi olduğunu gösterir. Bölgede passive puanı, Spirit ya da başka bir kalıcı bonus varsa <b>Önemli</b> yazar, yoksa atlayabileceğini söyler. Sen <b>Ayarlar &gt; Genel</b>'den açana kadar kapalıdır.</p>
+</td>
+</tr>
 </table>
 
 Bunlar da var:
@@ -102,7 +109,7 @@ Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın
 
 Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
-Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarına dokunmaz, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
+Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarını değiştirmez, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
 
 **Oyunda bastığı tek şey Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar.** Kısayolun için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz, yazmaz. İçinde Ctrl olmayan kısayol hiçbir şey göndermez, son kopyaladığın itemi kullanır. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Kısayollar itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
 
@@ -113,6 +120,7 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarına dokunmaz
 | Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar. Zamanlayıcı, zincirleme, tekrar yok |
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
 | Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash ya da Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır. Oyunun üstüne yazılan fiyatlar sonraki tıklaman ya da tuşunla kaybolur |
+| Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca iki tür satıra bakar: girdiğin bölge ve aldığın passive puanları. Sohbet ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
 | Oyun ve dosyaları değiştirilmez | Değiştirmez. Öndeki pencere oyun mu diye yalnızca başlığına bakar |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
 | Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Aşağıda anlatılıyor |
@@ -134,7 +142,7 @@ Bunları istemiyorsan **Sitede aç**'ı seç. Yalnızca [resmi pazar sitesini](h
 
 Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini hiçbir zaman istemez; isteyen hiçbir programa da verme.
 
-**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri ve her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
+**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde işaretlediğin adımlar ve o karakterin başladığı saat, bir de her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
 
 <details>
 <summary><b>Uygulamanın bağlandığı bütün adresler</b></summary>
@@ -161,6 +169,8 @@ Fiyatları ayarlardan kapatabilirsin; o zaman uygulama hiç fiyat sormaz.
 
 Craft maliyetleri ortalamadır. Tek bir deneme yarısına da üç katına da gelebilir.
 
+Campaign rehberi de aynı veriyle gelir. Adlar, seviyeler ve bonusların sayıları oyun verisinden ve PoE2DB'den alınır. Adımlar oyunun 1.0 sürümü için elle yazıldı. Yama bir bölgeyi değiştirirse, adımlarına bakılana kadar rehber o bölgede bunu söyler.
+
 Bu depodaki bir iş üç saatte bir oyunun yeni sürümüne bakar ve veriyi herkes için bir kez derler. Yani yama, yeni sürüm beklemeden uygulamana ulaşır; kaynak siteler de her kullanıcıdan değil, günde bir ziyaret alır. Yama yepyeni bir currency türü getirirse uygulama adını söyler, ama önerebilmesi için güncellenmesi gerekir.
 </details>
 
@@ -170,6 +180,14 @@ Bu depodaki bir iş üç saatte bir oyunun yeni sürümüne bakar ve veriyi herk
 <summary><b>Bunun yüzünden ban yer miyim?</b></summary>
 
 Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı onaylamıyor. Uygulamanın ne yapıp ne yapmadığı yukarıda yazıyor, kodu da açık. Hiç şüphe istemiyorsan ilanlar yerine *Sitede aç*'ı kullan ve *Kısayollar itemi kendisi kopyalasın* seçeneğini kapat.
+</details>
+
+<details>
+<summary><b>Campaign rehberi açılmıyor</b></summary>
+
+Yalnızca campaign bölgelerinde ve oyun öndeyken açılır. Uygulama oyunun günlüğünü bulamazsa **Ayarlar > Genel** bunu söyler ve seçmeni ister: Path of Exile 2 klasöründeki `logs` içinde `Client.txt`. Oyunun dili İngilizce değilse bölgeler yine çalışır, ama passive puanlarını kendin işaretlemen gerekir.
+
+Günlükte hangi karakterle oynadığın yazmaz. Eski bir karakterle devam edersen aynı yerden **Baştan başla**'ya bas.
 </details>
 
 <details>

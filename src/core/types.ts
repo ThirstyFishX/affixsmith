@@ -43,6 +43,44 @@ export interface BaseDef { c: string; k: string; l: number; p: number; page: str
 /** Runes, soul cores, idols and so on. fx: the lines it gives, by item class (b: only when "bonded"). */
 export interface Augment { n: string; t: string; l: number; a: string | null; lim: string | null; fx: { k: string[]; x: string[]; b: string[] }[] }
 
+/** One line of the campaign guide. Areas are named by their game id. */
+export interface GuideStep {
+  /** English and Turkish. Missing on a step that only goes to another area: that one shows the name of the area. */
+  t?: [en: string, tr: string]
+  /** Goes to this area: done as soon as the player was there. */
+  to?: string
+  /** Shown once the player was in this area. */
+  need?: string
+  /** Over once the player was in this area. */
+  till?: string
+  /** Optional: only loot. */
+  o?: 1
+  /** Only worth it with the first character of a league. */
+  f?: 1
+  /** Gives Ascendancy points. */
+  a?: 1
+  /** What you get, in the game's words. */
+  g?: string
+  /** Leads to these passive points (Guide.points). */
+  p?: string
+  /** Leads to this permanent bonus (Guide.bonuses). */
+  b?: string
+}
+/** skip: the way never leads through here. x: the game has this area, but nobody has written about it yet. */
+export interface GuideArea { id: string; n: string; act: number; l: number; town?: 1; skip?: 1; x?: 1; s: GuideStep[] }
+export interface Guide {
+  /** In the order of the route. */
+  areas: GuideArea[]
+  /** Copies of an area with an id of their own -> the area. */
+  same: Record<string, string>
+  /** n: how many passive points; at: where they usually arrive. */
+  points: Record<string, { n: number; at: string[] }>
+  /** More than one: the player picks. */
+  bonuses: Record<string, string[]>
+  /** Where the game and the guide no longer match ("G1_2: ..."). */
+  gaps: string[]
+}
+
 export interface Dataset {
   schema: number
   gameVersion: string
@@ -59,6 +97,8 @@ export interface Dataset {
   uniqueArt: Record<string, string>
   /** Base -> the Uniques that drop on it. Missing in data made before 0.16. */
   uniques?: Record<string, string[]>
+  /** The campaign guide. Missing in data made before 0.17. */
+  guide?: Guide
   /** Pictures of things that have a price but no part in crafting: keys, fragments, splinters, support gems. Missing in data made before 0.14. */
   others?: Record<string, string>
   /** Skill name -> icon ("SkillIcons/..."). */

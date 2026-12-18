@@ -9,6 +9,7 @@
 import { template } from '../core/parse.ts'
 import type { Augment, Dataset } from '../core/types.ts'
 import type { Runeshape } from '../core/rewards.ts'
+import { buildGuide } from './guide.ts'
 import { kindsOnSite } from './trade-kinds.ts'
 import { isNegated, tradeHash } from './trade-hash.ts'
 
@@ -51,7 +52,7 @@ const JEWELS = new Set(['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost Rub
 
 /** "[Crafted|Crafted] x" / "[Fire] x" markup to plain text. */
 const plain = (s: unknown) => String(s ?? '').replace(/\[(?:[^\[\]|]*\|)?([^\[\]]+)\]/g, '$1').replace(/\r/g, '')
-const html = (s: unknown) => String(s ?? '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()
+export const html = (s: unknown) => String(s ?? '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()
 
 /** Takes the ModsView({...}) JSON out of a page, without running any code. */
 function modsView(page: string): Any {
@@ -411,6 +412,8 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   if (!listed.uniques) log('  ! Unique_item: no list')
   log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Reforging Bench ${bench.length}, anoint ${notables.length}`)
 
+  const guide = await buildGuide(await load('world_areas'), get, log)
+
   const uniqueArt: Dataset['uniqueArt'] = {}
   for (const u of Object.values<Any>(uniques)) if (!u.is_alternate_art) { const a = art(u); if (a) uniqueArt[u.name] ??= a }
 
@@ -434,7 +437,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
 
   const named = new Set([...Object.keys(currencies), ...Object.keys(others), ...augs.map((x) => x.n)]), priceIds: Dataset['priceIds'] = {}
   for (const [id, b] of Object.entries<Any>(baseItems)) if (named.has(b.name)) priceIds[id.split('/').pop()!] ??= b.name
-  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
+  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, guide, others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
   log(`mods ${outMods.length}, pools ${pools.length}, bases ${Object.keys(bases).length}, currencies ${Object.keys(currencies).length}, runes ${augs.length}`)
   log(`cross-check: ${JSON.stringify(stats)}`)
   for (const m of mismatch) log(`  differs: ${m}`)

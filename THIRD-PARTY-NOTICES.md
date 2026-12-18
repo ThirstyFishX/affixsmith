@@ -8,8 +8,8 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 
 | Source | What we use | When | Terms |
 |---|---|---|---|
-| [PoE2DB](https://poe2db.tw/us/) | mod weights, guaranteed mods, Runeshape combinations, the base of each Unique | built into the data file by this repository, once a day at most; the app itself never visits the site | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), see [data/README.md](data/README.md) |
-| [RePoE-fork](https://github.com/repoe-fork/poe2) | game data (mods, bases, currency texts) and item pictures | data: like above. Pictures: loaded by the app when an item is shown, or all at once when you pick a key for stash prices, and kept on your disk. Not shipped with the app | game content belongs to Grinding Gear Games |
+| [PoE2DB](https://poe2db.tw/us/) | mod weights, guaranteed mods, Runeshape combinations, the base of each Unique, permanent bonuses and bosses of the campaign areas | built into the data file by this repository, once a day at most; the app itself never visits the site | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), see [data/README.md](data/README.md) |
+| [RePoE-fork](https://github.com/repoe-fork/poe2) | game data (mods, bases, currency texts, campaign areas) and item pictures | data: like above. Pictures: loaded by the app when an item is shown, or all at once when you pick a key for stash prices, and kept on your disk. Not shipped with the app | game content belongs to Grinding Gear Games |
 | [Path of Exile developer API](https://www.pathofexile.com/developer/docs) | hourly Currency Exchange summary | loaded by the app while it runs | Grinding Gear Games |
 | [poe2scout](https://github.com/poe2scout/poe2scout) | lowest listed price and daily price history of uniques and other items | loaded by the app while it runs, from its public API | code under MIT |
 | [Path of Exile trade site](https://www.pathofexile.com/trade2) | listings for a search you start yourself | only when you check a price | Grinding Gear Games |
@@ -19,6 +19,8 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 - [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT, Copyright (c) 2016 David Gowor): how the number of a trade stat is calculated (`src/data/trade-hash.ts`) and the extra stat name of Time-Lost jewels (`src/data/build.ts`).
 - [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, Copyright (c) 2020 Alexander Drozdov): the list of stat numbers that can be searched on the trade site and the kinds each one has there (`src/data/trade-kinds.ts`), the filters for runes, implicits, enchants and granted skills (`src/data/trade-lines.ts`), and which filter belongs to which item class when several share the same words (in `src/core/market.ts`).
 - [portlek](https://github.com/portlek) (MIT, Copyright (c) 2026 portlek): finding the reward rows of the Runeshape list by color (`src/core/plates.ts`) and matching their names (`src/core/rewards.ts`); finding the cells of a stash tab, recognizing the items in them and reading their stack sizes, with the shapes of the digits (`src/core/stash/`, except for `number.ts`, `shape.ts` and `scan.ts`).
+- [Exile UI](https://github.com/Lailloken/Exile-UI) (MIT, Copyright (c) 2022 Lailloken): the order of the areas in the campaign guide and what is done in each of them (`src/data/guide-text.ts`). The words are our own.
+- [PoE2 leveling guide](https://github.com/domistae/poe2-leveling) (MIT, Copyright (c) 2026 domistae): hints for finding the way in acts 1 to 4 of the campaign guide (the same file).
 
 ## Software shipped with the app
 
