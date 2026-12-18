@@ -2184,6 +2184,109 @@ your hits can penetrate elemental resistances down to a minimum of ¤%
 `.trim().split('\n'))
 export const onlyWords = (pattern: string): boolean => WORDS.has(pattern)
 
+/** Lines with several numbers where the site asks for only some of them: which ones, counted from 0. "#% increased Attack Speed per 20 Dexterity" -> 0. */
+const ASKED = new Map(`
+0 abyssal monsters have ¤% increased effectiveness for each closed pit, up to ¤%
+0 convert ¤% of maximum life to twice as much armour per ¤% chaos resistance above ¤%
+0 deal ¤% increased damage with hits to rare or unique enemies for each second they've ever been in your presence, up to a maximum of ¤%
+0 deal ¤% of overkill damage to enemies within ¤ metres of the enemy killed
+0 defend against hits as though you had ¤% more armour per ¤% current energy shield
+0 enemies killed with this weapon explode, dealing ¤% of their maximum life as physical damage per impale on them to targets within ¤ metres
+0 gain guard equal to ¤% of missing energy shield for ¤ seconds when you dodge roll
+0 gain ¤ guard for ¤ seconds per combo expended when using skills
+0 gain ¤ rage when any life flask effect ends if you have at least ¤ strength
+0 gain ¤% of cold damage as extra fire damage per ¤% chill magnitude on enemy
+0 gain ¤% of damage as fire damage per ¤% chance to block
+0 hits with this weapon have ¤% chance to trigger molten shower per ¤ strength
+0 ice crystals have ¤% increased maximum life per ¤% cold resistance you have
+0 immobilise enemies at ¤% buildup instead of ¤%
+0 inflicts runefather's challenge on enemies ¤ metres in front of you when raised, no more than once every ¤ seconds
+0 minions deal ¤% increased damage per ¤ of your maximum life
+0 minions have ¤% increased critical hit chance per ¤ of your maximum life
+0 non-channelling skills deal ¤% increased spell damage per ¤ maximum life
+0 non-channelling skills deal ¤% increased spell damage per ¤ maximum mana
+0 non-channelling skills have ¤% increased spell critical hit chance per ¤ maximum life
+0 non-channelling skills have ¤% increased spell critical hit chance per ¤ maximum mana
+0 non-channelling spells have ¤% increased magnitude of ailments per ¤ maximum life
+0 projectiles deal ¤% increased damage with hits against enemies further than ¤m
+0 projectiles deal ¤% increased damage with hits against enemies within ¤m
+0 projectiles have ¤% increased critical damage bonus against enemies within ¤m
+0 projectiles have ¤% increased critical hit chance against enemies further than ¤m
+0 recover energy shield equal to ¤% of armour over ¤ seconds when you block
+0 recover ¤% of maximum life per maximum rage over ¤ seconds when you warcry while at maximum rage
+0 recover ¤% of maximum life when you expend at least ¤ combo
+0 recover ¤% of maximum mana when you expend at least ¤ combo
+0 regenerate ¤ life per second for every ¤ intelligence
+0 regenerate ¤ life per second per ¤ corrupted blood removed by your hits recently
+0 skills gain ¤% of damage as chaos damage per ¤ life cost
+0 skills have ¤% chance to not remove elemental infusions but still count as consuming them if you've lost an archon buff in the past ¤ seconds
+0 skills which require glory generate ¤ glory every ¤ seconds
+0 spells have a ¤% chance to inflict withered for ¤ seconds on hit
+0 undead minions deal ¤% less damage per ¤% of maximum life they have missing
+0 using a mana flask grants guard equal to ¤% of flask's recovery amount for ¤ seconds
+0 ¤ maximum rage if you've used a skill that requires glory in the past ¤ seconds
+0 ¤ to deflection rating per ¤ missing energy shield
+0 ¤ to spirit while you have at least ¤ dexterity
+0 ¤ to spirit while you have at least ¤ intelligence
+0 ¤ to spirit while you have at least ¤ strength
+0 ¤% chance for skills to retain ¤% of glory on use
+0 ¤% chance for spell skills to fire ¤ additional projectiles
+0 ¤% chance for spell skills to fire ¤ additional projectiles in a circle
+0 ¤% chance if you were to lose all your honour to have ¤ honour instead
+0 ¤% chance to intimidate enemies for ¤ seconds on hit
+0 ¤% chance when you reload an empty clip for that crossbow skill to not expend ammunition for ¤ seconds
+0 ¤% increased area of effect for attacks per ¤ intelligence
+0 ¤% increased attack speed per ¤ dexterity
+0 ¤% increased attack speed per ¤ spirit
+0 ¤% increased block chance per ¤ total item armour on equipped armour items
+0 ¤% increased cast speed per ¤ spirit
+0 ¤% increased cold damage if you've collected a cold infusion in the past ¤ seconds
+0 ¤% increased cost of skills for each ¤ total mana spent recently
+0 ¤% increased damage over time per ¤ maximum life
+0 ¤% increased damage while at least ¤ buried blades are in your presence
+0 ¤% increased decay inflicted per ¤ maximum life
+0 ¤% increased duration. ¤% to this value when used
+0 ¤% increased energy shield recharge rate per ¤ strength
+0 ¤% increased fire damage if you've collected a fire infusion in the past ¤ seconds
+0 ¤% increased lightning damage if you've collected a lightning infusion in the past ¤ seconds
+0 ¤% increased mana regeneration rate per ¤ reserved spirit
+0 ¤% increased minion damage per different command skill used in the past ¤ seconds
+0 ¤% increased spell damage for each ¤ total mana you have spent recently
+0 ¤% increased spell damage per ¤ intelligence
+0 ¤% increased spell damage per ¤ maximum life
+0 ¤% increased spell damage per ¤ maximum mana
+0 ¤% increased spell damage per ¤ spirit
+0 ¤% increased spell damage per ¤ unreserved spirit
+0 ¤% increased spirit reservation efficiency of buff skills per ¤ maximum life
+0 ¤% increased weapon damage per ¤ strength
+0 ¤% less movement and skill speed per dodge roll in the past ¤ seconds
+0 ¤% of armour also applies to elemental damage per ¤% chance to deflect that hit
+0 ¤% reduced experience gained per ¤ player levels
+0 ¤% to block chance per ¤% of maximum mana you have
+0,1 adds ¤ to ¤ lightning damage to attacks per ¤ intelligence
+0,1 hits with this weapon have ¤ to ¤ added physical damage per ¤ spirit
+0,1 hits with this weapon have ¤ to ¤ added physical damage per ¤% block chance
+0,1 ¤ to ¤ added attack fire damage per ¤ strength
+0,1 ¤ to ¤ fire thorns damage per ¤ maximum life
+1 consume all power charges every ¤ seconds to cause mana flasks to gain ¤ flask charges per power charge consumed
+1 consume ¤ crushing pressure to trigger mountain's wake every ¤ seconds while moving
+1 creates ignited ground for ¤ seconds when used, igniting enemies as though dealing fire damage equal to ¤% of your maximum life
+1 drop ignited ground while moving, which lasts ¤ seconds and ignites as though dealing fire damage equal to ¤% of your maximum life
+1 every ¤ rage also grants ¤% of damage taken recouped as life
+1 every ¤ seconds during effect, deal ¤% of mana spent in those seconds as chaos damage to enemies within ¤ metres
+1 every ¤ seconds, consume a nearby corpse to recover ¤% of maximum life
+1 gain ¤ crushing pressure every ¤ seconds while stationary, up to a maximum of ¤
+1 gain ¤ entropic wasting every ¤ seconds if you haven't perfectly timed a skill recently
+1 gain ¤ frenzy charge every ¤ second while at maximum sacrificial flame
+1 gain ¤ leviathan scale every ¤ seconds
+1 gain ¤% to ¤% increased movement speed at random when hit, until hit again
+1 lose all rage when you use a warcry to empower ¤ additional attack per ¤ rage lost
+1 your totems ignite enemies within a radius of ¤ metres as though dealing base fire damage equal to ¤% of their maximum life
+1 ¤ to maximum spirit per ¤ maximum life
+1 ¤% more unarmed damage per ¤ strength
+`.trim().split('\n').map((l) => { const i = l.indexOf(' '); return [l.slice(i + 1), l.slice(0, i).split(',').map(Number)] as const }))
+export const askedNumbers = (pattern: string): readonly number[] | undefined => ASKED.get(pattern)
+
 const SLUGS = new Set("Abyssal Pact|Alchemist's Boon|Anchor Drop|Arcane Parry|Archmage|Arctic Cyclone|Arctic Tomb|Attrition|Barkskin|Barrier Invocation|Bastion of Light|Batwing Brume|Beetle Swarm|Berserk|Blazing Glare|Blazing Vortex|Blessing of Lunaris|Blood Sacrifice|Bone Blast|Bonespear Field|Briarpatch|Bunkerbuster|Cast on Block|Cast on Charm Use|Cast on Dodge|Cast on Elemental Ailment|Cast on Minion Death|Charge Regulation|Chayula's Grasp|Cloak of Darkness|Coiling Bolts|Combat Frenzy|Consecrate|Convalescence|Crackling Palm|Crushing Earth|Crushing Fear|Curtain Call|Dancing Mirages|Discipline|Elemental Conflux|Elemental Invocation|Enervating Nova|Eternal Rage|Eternal Screams|Fangs of Agnar|Feast of Flesh|Feral Invocation|Fireball|Firebolt|Flamewalker|Freezing Shards|Fulmination|Fungal Terrain|Galvanic Field|Gemini Surge|Geyser|Ghost Dance|Grim Bargain|Harbinger of Madness|Heart of Ice|Herald of Ash|Herald of Blood|Herald of Ice|Herald of Plague|Herald of Thunder|His Foul Emergence|His Winnowing Flame|Holyflame Link|Icestorm|Idle Hands|Impurity|Infernal Step|Iron Ward|Jagged Edge|Life Remnants|Lightless Stalker|Lightning Bolt|Lingering Illusion|Magma Barrier|Malice|Mana Drain|Mana Remnants|Mana Tempest|Mirror of Refraction|Molten Crash|Oaksworn Flame|Overwhelming Presence|Parry|Perfect Draw|Perfect Squall|Phantasmal Arrow|Pinnacle of Power|Plague Bearer|Power Leylines|Power Siphon|Purity of Fire|Purity of Ice|Purity of Lightning|Radiance|Raging Spirits|Raise Husk|Ravenous Swarm|Reap|Reaper's Invocation|Release Toxins|Rend|Righteous Descent|Runic Tempering|Sacrifice|Sand Blink|Sanguine Revelry|Savage Fury|Scavenged Plating|Seething Metal|Self Sacrifice|Serpent Bearer|Shadow Illusion|Shadowstep|Shard Scavenger|Shard of Winter|Shattering Spite|Shred|Siege of Sands|Sigil of Power|Siphon Elements|Siren's Scales|Solar Orb|Soulrend|Spirits of Solerai|Starborn Onslaught|Stone Ward|Suspend in Time|Tasalio's Charge|Tear Through Reality|The Stars Answer|Time of Need|Trail of Caltrops|Transience|Trinity|Unleash|Valako's Charge|Volatile Dead|Warmth|Werewolf Pack|Wind Dancer|Withering Presence|Wolf Pack".split('|'))
 /** Skills whose id isn't simply their name. */
 const ODD: Record<string, string> = {"Accelerated Growth":"triggered_explosive_growth_spell_on_drench","Arctic Armour":"new_new_arctic_armour","Arohongui's Bloodmoon":"arohongui_blood_moon","Azmerian Swarms":"azmerian_swarm","Azmerian Wolf":"summon_azmerian_wolf","Black Powder Blitz":"black_powder_blitz_reservation","Blink":"blink_reservation","Blood Nova":"triggered_blood_nova_from_life_flask","Blood Pool":"triggered_sand_disk_blood_ground","Bloodmoon Crystals":"triggered_blood_moon_crystal","Burning Effigy":"flame_effigy","Bursting Fen Toad":"exploding_poison_toad","Cackling Companions":"hyena_cackle","Candlemaker's Incinerate":"candlemakers_incinerate_player","Cast on Critical":"cast_on_critical_strike","Chaos Bolt":"chaosbolt","Chaotic Surge":"chaos_surge","Compose Requiem":"requiem_ammo","Conduit":"trap_lightning_beam","Crater":"triggered_crater_from_endurance_charge","DNT Poison Coating":"poison_coating","Decompose":"corpse_cloud","Defiance Banner":"defiance_banner_reservation","Dread Banner":"dread_banner_reservation","Elemental Discharge":"triggered_elemental_discharge_on_consume_ignite","Ember Fusillade":"unique_dusk_vigil_triggered_blazing_cluster","Empower Medallion":"empowered_medallion","Enduring Legacy":"enduring_legacy_reservation","Feasting Blade":"blood_harvest_reservation","Flesh Chunks":"triggered_flesh_chunks_on_kill","Frostflame":"frostflame_reservation","Future-Past":"future_past","Grasp of Darkness":"engulfed_in_darkness","Guillotine":"guillotine_drop","Herald of the Royal Queen":"atziri_herald","His Grave Command":"grave_command","His Scattering Calamity":"scattering_calamity","His Vile Intrusion":"vile_disruption","Ice Fragments":"triggered_ice_fragments_attack_on_hit","Impaling Blade":"triggered_impaling_blade_on_stun","Living Bomb":"living_bomb_player","Load Graven Stakes":"graven_stakes_ammo","Maul":"bear_maul","Midnight Zenith":"midnight_star","Mist Raven":"summon_mist_raven","Molten Shower":"triggered_molten_shower","Moonbeam":"triggered_empowered_moonbeam_from_power_charge","Mountain's Wake":"triggered_mountains_wake","Poison Pustule":"triggered_toxic_pustule_on_poison","Projected Mirage":"mirage_archer","Raise Shield":"shield_block","Rhoa Mount":"summon_rhoa_mount","Rite of Restoration":"sigil_of_life","Scrap Collector":"parts_scavenger","Skeletal Warrior Minion":"summon_skeleton_warrior","Skittering Stone":"triggered_hatching_elementals_on_slam","Soaring Midnight":"nightfall_soaring_midnight","Spark":"unique_earthbound_triggered_spark","Spellslinger":"spellslinger_invocation","Spiralling Conspiracy":"summon_spiraling_conspiracy","Spirit Vessel":"spirit_vessel_companion","Spirits of Ngamahu":"summon_spirit_of_ngamahu","Storm Caster":"byrnabas_tornado_lightning","Thundergod's Wrath":"cast_lightning_spell_on_hit","Thunderous Impact":"triggered_thunderous_impact","Untether":"abyssal_living_bomb","War Banner":"war_banner_reservation","Wildwood's Gifts":"ancient_gifts"}

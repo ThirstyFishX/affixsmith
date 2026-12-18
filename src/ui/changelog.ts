@@ -5,6 +5,7 @@ export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
   { version: '0.14.1', date: T('18 December 2026', '18 Aralık 2026'), items: [
     T('Fixed: some mods you picked were left out of the search without a word. Now every mod you pick is searched.', 'Düzeltildi: seçtiğin bazı modlar haber verilmeden aramadan çıkarılıyordu. Artık seçtiğin her mod aranır.'),
+    T('Fixed: mods with a minus, like “-1 to Maximum Power Charges”, and some lines with two numbers were searched with the wrong value.', 'Düzeltildi: “-1 to Maximum Power Charges” gibi eksi değerli modlar ve içinde iki sayı geçen bazı satırlar yanlış değerle aranıyordu.'),
     T('You can now search by socketed runes, implicit mods and the skills an item grants. Click the line on the card, like any other mod.', 'Takılı rünler, implicit modlar ve itemin verdiği skiller de artık aranabilir. Öbür modlar gibi karttaki satırına tıkla.'),
     T('The price screen is simpler. Sale type, listing date, currency and price are gone from the options, Corrupted is a choice between yes and no, and the estimate takes one line.', 'Fiyat ekranı sadeleşti. Satış şekli, ilan tarihi, para birimi ve fiyat seçenekleri kalktı, Corrupted iki seçenekli oldu, tahmini değer tek satıra indi.'),
     T('The list shows what each item has of the mods you searched for, with your own item on top. Green is better than yours, red is worse.', 'Listede her itemin, aradığın modlardaki değeri yazar; en üstte senin itemin durur. Yeşil seninkinden iyi, kırmızı kötü demektir.'),

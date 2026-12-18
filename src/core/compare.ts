@@ -60,7 +60,7 @@ const FIXED = new Set<ListingMod['kind']>(['skill', 'enchant', 'rune', 'implicit
 export interface Gap { by: number; /** Whether higher is better; not known for lines with "reduced", "taken" and so on. */ clear: boolean }
 const gap = (mine: string, theirs: string, of: (t: string) => number | null): Gap | null => {
   const a = of(mine), b = of(theirs)
-  return a === null || b === null ? null : { by: Math.round((a - b) * 100) / 100, clear: !/\b(reduced|less|taken|Requirements?)\b/i.test(mine) }
+  return a === null || b === null ? null : { by: Math.round((a - b) * 100) / 100, clear: a >= 0 && b >= 0 && !/\b(reduced|less|taken|Requirements?)\b/i.test(mine) }
 }
 /** How much higher or lower a line on your item is than the same line on the listing. Lines without a match are left out; a stat from a rune is never matched with the same stat from a mod. */
 export function gaps(own: Paper, other: Paper): { mods: Map<ListingMod, Gap>; props: Map<string, Gap> } {

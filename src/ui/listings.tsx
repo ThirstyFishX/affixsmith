@@ -6,7 +6,7 @@ import { gaps, recognize, type Gap, type Paper } from '../core/compare.ts'
 import { RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
-import { headOf, valueIn, wants, type Row } from '../core/market.ts'
+import { headOf, signed, valueIn, wants, type Row } from '../core/market.ts'
 import type { Dataset } from '../core/types.ts'
 import { tagOf, tierTip } from './card.tsx'
 import { Art, Links, Money, PriceContext, since } from './parts.tsx'
@@ -63,11 +63,11 @@ export function Listings({ ds, found, wanted, rows = [], mine, beside, busy, onM
   const tone = (v: number, r: Row) => (v === r.value || r.flip || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
   return <>
     <Table cls="t-item" list={found.list} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
-      top={cols.length > 0 && <tr class="own"><td class="c-price">{T('Yours', 'Seninki')}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{num(r.value!)}{unit(r)}</td>)}<td class="c-at" /></tr>}
+      top={cols.length > 0 && <tr class="own"><td class="c-price">{T('Yours', 'Seninki')}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{num(signed(r, r.value!))}{unit(r)}</td>)}<td class="c-at" /></tr>}
       under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><Opened ds={ds} l={l} wanted={wanted} mine={cols.length ? mine : undefined} onSite={() => onSite(l)} />{beside && inline && own(l, T('Your item', 'Senin itemin'))}</div>}
       cols={[
         { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: (l) => <button class="row-at" aria-expanded={open === l.id} aria-label={T(`Open ${l.name}`, `${l.name} ilanını aç`)}><i class="chev" />{cost(l)}</button> },
-        ...cols.map((r, i): Col<Listing> => ({ id: `v${i}`, name: headOf(r), title: r.label, of: (l) => valueIn(l, r) ?? -1, cell: (l) => { const v = valueIn(l, r); return v === null ? '–' : <b class={tone(v, r)}>{num(v)}{unit(r)}</b> } })),
+        ...cols.map((r, i): Col<Listing> => ({ id: `v${i}`, name: headOf(r), title: r.label, of: (l) => { const v = valueIn(l, r); return v === null ? -1e9 : signed(r, v) }, cell: (l) => { const v = valueIn(l, r); return v === null ? '–' : <b class={tone(v, r)}>{num(signed(r, v))}{unit(r)}</b> } })),
         ...(plain && found.list.some((l) => l.quality) ? [{ id: 'q', name: 'Q%', title: T('Quality', 'Kalite'), of: (l: Listing) => l.quality, cell: (l: Listing) => `${l.quality}%` }] : []),
         ...(plain ? [{ id: 'who', name: T('Seller', 'Satıcı'), of: (l: Listing) => l.seller, cell: (l: Listing) => <Who {...l} /> }] : []),
         { id: 'at', name: T('Listed', 'İlanda'), title: T('How long it has been listed', 'İlan ne zamandır duruyor'), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => since(l.at) },
@@ -89,13 +89,12 @@ function Peek({ ds, p, wanted, head, diff }: { ds: Dataset; p: Paper; wanted: Se
     const side = m.kind === 'skill' ? '' : affix ? (many ? many.map((f) => star(f.tier)).join('+') : star(m.tier!)) : tag || (m.range?.length ? m.range.slice(0, 2).join('\n') : '')
     return <p class={`peek-row k-${ground(m)} ${wants(wanted, m) ? 'hit' : ''}`}><small class={affix ?? ''} title={(affix ? tierTip(affix, m.def, m.def && p.tiers?.get(m.def), ground(m) === 'cow') : tip) || undefined}>{side}</small><span>{m.kind === 'skill' ? <>{m.text}<Links s={m.sockets} /></> : m.text}</span>{diff ? <Diff g={diff.mods.get(m)} /> : <i />}</p>
   }
-  const facts = [p.ilvl ? `Item Level ${p.ilvl}` : '', p.sockets ? T(`${p.sockets} socket${plural(p.sockets)}`, `${p.sockets} soket`) : '', ...p.flags].filter(Boolean)
   return <section class={`peek k-${p.rarity}`} lang="en">
     {head && <header lang={T('en', 'tr')}>{head}</header>}
     <div class="peek-name"><Art class="peek-art" a={(unique ? ds.uniqueArt[p.name] : null) ?? def?.a} title={p.base} />
       <h4>{p.name}{p.base !== p.name && <small>{p.base}</small>}</h4>
-      <p class="peek-facts">{facts.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
-      {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l); return <span>{l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
+      <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'soket')}</span>}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
+      {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l), i = l.indexOf(': ') + 2; return <span>{i > 1 ? <>{l.slice(0, i)}<b>{l.slice(i)}</b></> : l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
     {low.length > 0 && <div class="peek-mods">{low.map(row)}</div>}
     {high.length > 0 && <div class="peek-mods">{high.map(row)}</div>}
   </section>
@@ -103,7 +102,7 @@ function Peek({ ds, p, wanted, head, diff }: { ds: Dataset; p: Paper; wanted: Se
 /** The listed item, opened below its row: who sells it, the way to it on the site, and the item. */
 function Opened({ ds, l, wanted, mine, onSite }: { ds: Dataset; l: Listing; wanted: Set<string>; mine?: Paper | undefined; onSite: () => void }) {
   const p = useMemo(() => recognize(ds, l), [ds, l]), diff = useMemo(() => mine && gaps(p, mine), [p, mine])
-  return <Peek ds={ds} p={p} wanted={wanted} diff={diff} head={<><Who {...l} /><button class="chip" title={T("Opens the official site in your browser with only this seller's item on it", 'Resmi siteyi tarayıcında açar; sayfada yalnızca bu satıcının bu itemi çıkar')} onClick={onSite}>{T('Open on the site', 'Sitede aç')}</button></>} />
+  return <Peek ds={ds} p={p} wanted={wanted} diff={diff} head={<><Who {...l} /><button class="chip" title={T("Opens the official site in your browser and searches for exactly this seller's item", 'Resmi siteyi tarayıcında açar ve tam olarak bu satıcının bu itemini arar')} onClick={onSite}>{T('Open on the site', 'Sitede aç')}</button></>} />
 }
 
 /** Sellers of orbs and other stackables; one request brings them all, the currency is filtered here. */

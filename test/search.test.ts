@@ -57,9 +57,10 @@ test('arama: aynı yazılı satırda sitenin o item türü için tuttuğu filtre
   assert.equal(uniq('Rings', 'Gold Ring', '90(80-100)% more Spell Damage')?.length, 3, 'türü bilinmeyende üçü birden sorulur')
 })
 test('tek ilanı sitede açma: satıcı, unique adı ya da taban ve item level', () => {
-  const l = { name: 'Screamcatcher', base: 'Roaring Staff', rarity: 'Unique' as const, ilvl: 70, seller: 'Deneme#0000' }, q = (listingQuery(l) as unknown as Q).query
+  const l = { name: 'Screamcatcher', base: 'Roaring Staff', rarity: 'Unique' as const, ilvl: 70, seller: 'Deneme#0000', mods: [{ kind: 'explicit' as const, stat: 'explicit.stat_1' }, { kind: 'rune' as const, stat: 'rune.stat_2' }, { kind: 'skill' as const, stat: null }] }, q = (listingQuery(l) as unknown as Q).query
   assert.deepEqual(q, { status: { option: 'any' }, name: 'Screamcatcher', type: 'Roaring Staff', stats: [{ type: 'and', filters: [] }], filters: { trade_filters: { filters: { account: { input: 'Deneme#0000' } } }, type_filters: { filters: { ilvl: { min: 70, max: 70 } } } } })
   const rare = (listingQuery({ ...l, rarity: 'Rare', name: 'Doom Song', ilvl: null }) as unknown as Q).query; assert.equal(rare.name, undefined); assert.equal(rare.filters.type_filters, undefined)
+  assert.deepEqual([q.stats[0]!.filters, rare.stats[0]!.filters], [[], [{ id: 'explicit.stat_1' }]])
 })
 test('tablo sütunu: ilanın değeri doğru satırdan okunur; rünün satırı modla karışmaz', () => {
   const it = read(S.SCREAM), rows = marketRows(ds, it), row = (x: RegExp) => rows.find((r) => x.test(r.label))!
@@ -75,4 +76,27 @@ test('tablo sütunu: ilanın değeri doğru satırdan okunur; rünün satırı m
 test('site filtreleri: rün satırlarının ve yeteneklerin karşılığı bilinir', () => {
   assert.deepEqual([skillStat('Unleash'), skillStat('Azmerian Wolf'), skillStat('Yok Böyle Yetenek')], ['skill.unleash', 'skill.summon_azmerian_wolf', null])
   assert.deepEqual(lineStats('yok', 'rune'), []); assert.deepEqual(lineStats('¤ to level of all spell skills', 'implicit'), [])
+})
+
+test('çok sayılı satır: sitenin sorduğu sayı aranır, ilandan da aynı sayı okunur', () => {
+  const both = (line: string, plain: string, want: number) => {
+    const r = marketRows(ds, read(`Item Class: Wands\nRarity: Unique\nAdonia's Ego\nSiphoning Wand\n--------\nItem Level: 82\n--------\n{ Unique Modifier }\n${line}`)).find((x) => x.id === 'u0:0')!
+    assert.equal(r.value, want, line); assert.equal(Math.abs(numberIn(plain)!), want, plain)
+    return r
+  }
+  both('8(5-10)% increased Attack Speed per 20 Dexterity', '8% increased Attack Speed per 20 Dexterity', 8)
+  both('Drop Ignited Ground while moving, which lasts 8 seconds and Ignites as though dealing Fire Damage equal to 12(10-15)% of your maximum Life', 'Drop Ignited Ground while moving, which lasts 8 seconds and Ignites as though dealing Fire Damage equal to 12% of your maximum Life', 12)
+  both('Adds 1 to 5(4-6) Lightning Damage to Attacks', 'Adds 1 to 5 Lightning Damage to Attacks', 3)
+  // The site keeps "-1" as a negative number: a search for "at least 1" would never find it
+  const r = both('-1(-1-1) to Maximum Power Charges', '-1 to Maximum Power Charges', 1), up = both('+1(-1-1) to Maximum Power Charges', '+1 to Maximum Power Charges', 1)
+  assert.deepEqual([r.flip, r.span, up.flip, up.span], [true, [-1, 1], false, [-1, 1]])
+  const l = (text: string) => ({ ilvl: 82, sockets: 1, props: [], mods: [{ text, kind: 'explicit' as const, tier: null, stat: r.ids[0]! }] })
+  assert.deepEqual([valueIn(l('-1 to Maximum Power Charges'), r), valueIn(l('+1 to Maximum Power Charges'), r), valueIn(l('-1 to Maximum Power Charges'), up)], [1, -1, -1])
+})
+test('sitenin cevabındaki rün ve yetenek satırı, aranan satırla eşleşir', () => {
+  const l = readListing({ id: 'a', listing: { account: { name: 'Deneme#1' } }, item: { rarity: 'Unique', name: 'Screamcatcher', baseType: 'Roaring Staff', ilvl: 80,
+    grantedSkills: [{ name: 'Grants Skill', values: [['Level 18 Unleash', 25]], displayMode: 0 }],
+    runeMods: [{ description: '30% increased Critical Hit Chance for [Spell|Spells]', domain: 'rune', hash: 'stat.rune.stat_737908626' }] } })!
+  const rows = marketRows(ds, read(S.SCREAM)), of = (x: RegExp) => valueIn(l, rows.find((r) => x.test(r.label))!)
+  assert.deepEqual([of(/Unleash/), of(/for Spells/), of(/Eternal Screams$/), of(/more Spell Damage/)], [18, 30, null, null])
 })

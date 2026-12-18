@@ -2,7 +2,7 @@ import { ARMOURS, WEAPONS, affixes, poolOf, slots } from './engine.ts'
 import { template } from './parse.ts'
 import { isSkill, skillOf } from './skill.ts'
 import { kindsOnSite } from '../data/trade-kinds.ts'
-import { lineStats, onlyWords, skillStat } from '../data/trade-lines.ts'
+import { askedNumbers, lineStats, onlyWords, skillStat } from '../data/trade-lines.ts'
 import type { Listing, ListingMod } from './listings.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
 
@@ -39,6 +39,8 @@ export interface Row {
   value: number | null
   /** The site keeps the value with the opposite sign ("35% reduced" = -35). */
   flip: boolean
+  /** The line has a minus: "-10% to Fire Resistance". Its value is kept without it. */
+  minus?: true
   mark?: 'fractured' | 'desecrated' | 'crafted' | 'enchant' | 'rune' | 'implicit' | 'skill'
   /** On a Unique: the range the value rolls in. */
   span?: [low: number, high: number]
@@ -50,28 +52,34 @@ export interface Row {
 }
 
 const RANGE = /\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)/
-const NUMBER = /-?\d+(?:\.\d+)?/g
 const shown = (line: string) => line.replace(/(\d)\(-?[\d.]+--?[\d.]+\)/g, '$1')
-/**
- * The number to search for in a line: the average of the numbers that can roll ("Adds 5 to 12" -> 8.5), or the number itself if it is
- * fixed. The advanced copy writes the range next to a number that can roll; that is looked at first.
- */
-function valueOf(line: string, def: string | null): number | null {
-  const got = [...shown(line).matchAll(NUMBER)].map((m) => Math.abs(Number(m[0])))
-  if (!got.length) return null
-  const rolled = [...line.matchAll(/(\d+(?:\.\d+)?)\(-?[\d.]+--?[\d.]+\)/g)].map((m) => Number(m[1]))
-  if (rolled.length && !/^Adds \d/.test(line)) return round(rolled.reduce((a, b) => a + b, 0) / rolled.length)
-  const slots = def === null ? [] : [...def.matchAll(/\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)|\d+(?:\.\d+)?/g)].map((m) => RANGE.test(m[0]))
-  let pick = slots.length === got.length ? got.filter((_, i) => slots[i]) : []
-  if (!pick.length) pick = / to -?\d/.test(line) && got.length >= 2 ? got.slice(0, 2) : got.length === 1 ? got : []
-  return pick.length ? round(pick.reduce((a, b) => a + b, 0) / pick.length) : null
+/** Every number of a line without its sign, with the range the advanced copy writes next to the ones that can roll; "-12(-15--10)" rolls from 10 to 15. */
+const numbersOf = (line: string) => [...line.matchAll(/-?(\d+(?:\.\d+)?)(?:\((-?[\d.]+)-(-?[\d.]+)\))?/g)].map((m) => { const n = Number(m[1]), s = m[0][0] === '-' ? -1 : 1, a = s * Number(m[2]), b = s * Number(m[3]), rolls = m[2] !== undefined; return { n, minus: s < 0, rolls, low: rolls ? Math.min(a, b) : n, high: rolls ? Math.max(a, b) : n } })
+/** Which numbers of the line the site asks for: both of "5 to 12", otherwise the ones that can roll, or the only one there is. */
+function askedOf(line: string, def: string | null): readonly number[] {
+  const all = numbersOf(line), known = askedNumbers(template(line)), pair = /\d+(?:\.\d+)? to -?\d/.exec(shown(line))
+  if (known && known.every((i) => i < all.length)) return known
+  if (pair) { const i = numbersOf(shown(line).slice(0, pair.index)).length; return [i, i + 1] }
+  const rolls = all.flatMap((x, i) => (x.rolls ? [i] : []))
+  if (rolls.length) return rolls
+  const slots = def === null ? [] : [...def.matchAll(/\(-?\d+(?:\.\d+)?--?\d+(?:\.\d+)?\)|\d+(?:\.\d+)?/g)].map((m) => RANGE.test(m[0])), picked = slots.length === all.length ? slots.flatMap((on, i) => (on ? [i] : [])) : []
+  return picked.length ? picked : all.length === 1 ? [0] : []
 }
 const round = (n: number) => Math.round(n * 100) / 100
-/** The range valueOf's number comes from: the average of the lowest and of the highest values. */
+const average = (line: string, at: readonly number[], of: 'n' | 'low' | 'high') => { const all = numbersOf(line); return round(at.reduce((s, i) => s + all[i]![of], 0) / at.length) }
+/** The number to search for in a line; null if it has none, or several and nothing says which one counts. */
+function valueOf(line: string, def: string | null): number | null {
+  const at = askedOf(line, def)
+  return at.length ? average(line, at, 'n') : null
+}
+/** Whether that number is negative. Two lines have their minus in the words of the site: "-# seconds to base Energy Shield Recharge delay". */
+const hasMinus = (line: string): boolean => { const at = askedOf(line, null)[0]; return at !== undefined && numbersOf(line)[at]!.minus && !/^-\S+ seconds? to /.test(line) }
+/** The range that number can roll in. */
 function spanOf(line: string): [number, number] | undefined {
-  const all = [...line.matchAll(/\d\((-?[\d.]+)-(-?[\d.]+)\)/g)].map((m) => [Math.abs(Number(m[1])), Math.abs(Number(m[2]))] as const), avg = (n: number[]) => round(n.reduce((a, b) => a + b, 0) / n.length)
-  const low = avg(all.map(([a, b]) => Math.min(a, b))), high = avg(all.map(([a, b]) => Math.max(a, b)))
-  return all.length && low < high ? [low, high] : undefined
+  const at = askedOf(line, null)
+  if (!at.length) return undefined
+  const low = average(line, at, 'low'), high = average(line, at, 'high')
+  return low < high ? [low, high] : undefined
 }
 const tidy = (l: string) => l.replace(/\(-?[\d.]+--?[\d.]+\)/g, '')
 
@@ -112,12 +120,12 @@ function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | u
     const hash = h[i]
     if (!hash) return [] // 0: a line the site has no filter for
     const any = kindsOf(hash, own).map((k) => `${k}.stat_${Math.abs(hash)}`)
-    return [{ id: `${key}:${i}`, kind: 'mod', label: tidy(l), side: defText.t, ids: [any[0]!], any, value: valueOf(l, one ? null : dx[i] ?? null), flip: hash < 0, ...(own === 'explicit' || own === 'sanctum' ? {} : { mark: own as NonNullable<Row['mark']> }), ...(mod ? { mod } : {}) }]
+    return [{ id: `${key}:${i}`, kind: 'mod', label: tidy(l), side: defText.t, ids: [any[0]!], any, value: valueOf(l, one ? null : dx[i] ?? null), ...signs(hash < 0, l), ...(own === 'explicit' || own === 'sanctum' ? {} : { mark: own as NonNullable<Row['mark']> }), ...(mod ? { mod } : {}) }]
   })
 }
 
 /** The number of a line to compare with the same line on another item. */
-export const numberIn = (line: string): number | null => { const n = valueOf(line, null) ?? /\d+(?:\.\d+)?/.exec(shown(line))?.[0]; return n === undefined ? null : Number(n) }
+export const numberIn = (line: string): number | null => { const n = valueOf(line, null) ?? numbersOf(line)[0]?.n; return n === undefined ? null : hasMinus(line) ? -n : n }
 const RESIST = /^\+?(\d+)% to (all Elemental|Fire|Cold|Lightning|Fire and Cold|Fire and Lightning|Cold and Lightning) Resistances?$/
 const num = (s: string | undefined) => (s === undefined ? 0 : Number(s))
 const resistIn = (line: string): number => { const m = RESIST.exec(shown(line)); return m ? num(m[1]) * (m[2] === 'all Elemental' ? 3 : m[2]!.includes(' and ') ? 2 : 1) : 0 }
@@ -144,7 +152,7 @@ export const WAYSTONE_FILTER: Record<string, string> = Object.fromEntries(Object
 /** All search rows an item gives. */
 export function marketRows(ds: Dataset, item: Item): Row[] {
   const rows: Row[] = []
-  const single = (id: string, kind: string, h: number[], l: string, more: Partial<Row>) => { const ids = h.map((x) => `${kind}.stat_${Math.abs(x)}`); rows.push({ id, kind: 'mod', label: tidy(l), side: null, ids, any: ids, value: onlyWords(template(l)) ? null : valueOf(l, null), flip: h.every((x) => x < 0), ...more }) }
+  const single = (id: string, kind: string, h: number[], l: string, more: Partial<Row>) => { const ids = h.map((x) => `${kind}.stat_${Math.abs(x)}`); rows.push({ id, kind: 'mod', label: tidy(l), side: null, ids, any: ids, value: onlyWords(template(l)) ? null : valueOf(l, null), ...signs(h.every((x) => x < 0), l), ...more }) }
   affixes(item).forEach((m, i) => {
     if (m.def && !m.pending) rows.push(...modRows(m.def, m.lines, m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : item.baseDef!.k === 'Relic' ? 'sanctum' : 'explicit', m, `m${i}`))
   })
@@ -190,9 +198,11 @@ export function valueIn(l: Pick<Listing, 'ilvl' | 'sockets' | 'props' | 'mods'>,
   if (r.id === 'rune_sockets') return l.sockets
   if (r.id === 'res') return l.mods.filter((m) => m.kind !== 'rune' && m.kind !== 'enchant').reduce((s, m) => s + resistIn(m.text), 0) || null
   if (r.path) { const p = l.props.find((x) => PROPS[r.id]?.test(x)); return p ? num(/([\d.]+)(?!.*\d)/.exec(p.replace(/ \(.*\)/, ''))?.[1]) : null }
-  const all = l.mods.filter((m) => wants(new Set(r.any), m)).map((m) => numberIn(m.text)).filter((n) => n !== null)
-  return all.length ? round(all.reduce((a, b) => a + b, 0)) : null
+  const less = (t: string) => /\b(?:reduced|less)\b/.test(t), all = l.mods.filter((m) => wants(new Set(r.any), m)).flatMap((m) => { const n = numberIn(m.text); return n === null ? [] : [less(m.text) === less(r.label) ? n : -n] })
+  return all.length ? round(all.reduce((a, b) => a + b, 0) * (r.minus ? -1 : 1)) : null
 }
+/** A value of this row the way it is meant: 10 of "10% reduced Attribute Requirements" is -10. */
+export const signed = (r: Row, v: number): number => (r.minus || /\breduced\b/.test(r.label) ? -v : v)
 /** Is this line of a listing one of these stat filters? The kind counts too: a rune's line isn't the mod with the same words. */
 export const wants = (ids: Set<string>, m: ListingMod): boolean => (m.kind === 'skill' ? ids.has(skillStat(skillOf(m.text)?.[1] ?? '') ?? '') : !!m.stat && ids.has(m.stat))
 /** A row's name short enough for the head of a column: "+1 to Level of all Spell Skills" -> "Level of all Spell Skills". */
@@ -258,6 +268,9 @@ const range = (e: Edit, flip: boolean): { min?: number; max?: number } => {
   return { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }
 }
 
+/** The site keeps some values with the opposite sign, and so it does with every line that has a minus. */
+const signs = (opposite: boolean, line: string): Pick<Row, 'flip' | 'minus'> => { const minus = hasMinus(line); return { flip: opposite !== minus, ...(minus ? { minus } : {}) } }
+
 /** Totals the site adds up from every kind of mod. Life and mana aren't here: their totals also count Strength and Intelligence. */
 const TOTALS: [id: string, stat: number, line: RegExp][] = [
   ['fire_resistance', 3372524247, /% to (?=.*\b(Fire|all Elemental)\b).*Resistance/], ['cold_resistance', 4220027924, /% to (?=.*\b(Cold|all Elemental)\b).*Resistance/],
@@ -314,10 +327,11 @@ export const plainQuery = (o: { type: string; name?: string | null; level?: numb
   sort: { price: 'asc' },
 })
 
-/** One listing on the site. It has no address of its own there, so this asks for what only that listing is: this seller's item with this name and item level. */
-export const listingQuery = (l: { name: string; base: string; rarity: Rarity; ilvl: number | null; seller: string }): object => ({
+/** One listing on the site. It has no address of its own there, so this asks for what only that listing is: this seller's item with this name, item level and, unless it is a Unique, the same mods. */
+export const listingQuery = (l: { name: string; base: string; rarity: Rarity; ilvl: number | null; seller: string; mods: Pick<ListingMod, 'kind' | 'stat'>[] }): object => ({
   query: {
-    status: { option: 'any' }, ...(l.rarity === 'Unique' ? { name: l.name } : {}), type: l.base, stats: [{ type: 'and', filters: [] }],
+    status: { option: 'any' }, ...(l.rarity === 'Unique' ? { name: l.name } : {}), type: l.base,
+    stats: [{ type: 'and', filters: l.rarity === 'Unique' ? [] : [...new Set(l.mods.flatMap((m) => (m.stat && m.kind !== 'rune' ? [m.stat] : [])))].slice(0, 6).map((id) => ({ id })) }],
     filters: { trade_filters: { filters: { account: { input: l.seller } } }, ...(l.ilvl ? { type_filters: { filters: { ilvl: { min: l.ilvl, max: l.ilvl } } } } : {}) },
   },
   sort: { price: 'asc' },

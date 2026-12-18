@@ -102,7 +102,7 @@ export const RANGE_HEAD = T('Range', 'Aralık')
 export function Rolls({ of }: { of: number[] }) {
   if (!of.length) return null
   const all = of.reduce((a, b) => a + b, 0) / of.length
-  return <div class="slots rolls" lang={T('en', 'tr')} title={T('How high its values are within their ranges, on average: 100% is a perfect roll. If a mod is a drawback, high is worse.', 'Değerlerinin kendi aralığında ortalama ne kadar yüksek olduğu: %100 kusursuz demek. Zararına olan modda yüksek değer daha kötüdür.')}><span>{T('Rolls', 'Zarlar')}</span><i><u style={{ width: `${all * 100}%` }} /></i><b>{percent(Math.round(all * 100))}</b></div>
+  return <div class="slots rolls" lang={T('en', 'tr')} title={T('How high its values are within their ranges, on average: 100% is a perfect roll. If a mod is a drawback, high is worse.', 'Değerlerinin kendi aralığında ortalama ne kadar yüksek olduğu: %100 kusursuz demek. Zararına olan modda yüksek değer daha kötüdür.')}><span>{T('Rolls', 'Değerler')}</span><i><u style={{ width: `${all * 100}%` }} /></i><b>{percent(Math.round(all * 100))}</b></div>
 }
 
 /** Groups are separated by the game's thin line; empty ones disappear. */
