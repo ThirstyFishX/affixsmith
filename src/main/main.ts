@@ -4,11 +4,11 @@ import path from 'node:path'
 import { UiohookKey, uIOhook } from 'uiohook-napi'
 import { registerArtScheme, serveArt } from './art.ts'
 import { createCopyListener } from './copy-listener.ts'
-import { pressCopy } from './copy-key.ts'
+import { letAltGo, pressCopy } from './copy-key.ts'
 import { createUpdater, readData } from './data.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
-import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, caps, isAction, isCopyThen, keyProblem, readKeys, split, type CopyThen, type Keys } from '../core/keys.ts'
+import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, isAction, isCopyThen, keyProblem, readKeys, split, upgradeKeys, type CopyThen, type Keys } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
 import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
@@ -44,15 +44,17 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; keys: Keys; lang: Lang }
+interface Config { bounds?: Electron.Rectangle; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut with Ctrl in it copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** 2: the keys are already the ones that go with the player's own Ctrl. */ keyset: number; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; keys: Keys; lang: Lang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
-let config: Config = { openOnCopy: false, pressCopy: true, copyThen: 'stay', prices: true, listings: false, keys: { ...DEFAULT_KEYS }, lang: 'en' }
+let config: Config = { openOnCopy: false, pressCopy: true, keyset: 2, copyThen: 'stay', prices: true, listings: false, keys: { ...DEFAULT_KEYS }, lang: 'en' }
+/** The settings come from a version whose shortcuts pressed Ctrl: the window says once that the price key moved. */
+let keysMoved = false
 function loadConfig(): void {
-  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: readKeys(c.keys), pressCopy: c.pressCopy !== false, listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' } } catch { /* first run */ }
+  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); keysMoved = c.keyset !== 2; config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: keysMoved ? upgradeKeys(readKeys(c.keys)) : readKeys(c.keys), keyset: 2, pressCopy: c.pressCopy !== false, listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' } } catch { /* first run */ }
   // In the older builds the open key also hid the window; now that takes a key of its own
   if (movedIn && !config.keys.toggle && !Object.values(config.keys).includes(DEFAULT_TOGGLE)) config.keys.toggle = DEFAULT_TOGGLE
   setLanguage(config.lang)
-  if (movedIn) saveConfig() // the next start no longer knows that it moved
+  if (movedIn || keysMoved) saveConfig() // the next start no longer knows that it moved
 }
 function saveConfig(): void {
   try { fs.writeFileSync(configFile(), JSON.stringify(config)) } catch (e) { console.error("couldn't save the settings", e) }
@@ -302,8 +304,9 @@ else {
       labelled: labels.shown,
       unlabel: labels.hide,
       onMissed: (why) => win?.webContents.send('missed', why),
-      copies: () => config.pressCopy,
+      copies: (a) => config.pressCopy && canCopy(a, config.keys),
       pressCopy: (a) => pressCopy(split(config.keys[a] ?? '')?.key === 'C'),
+      letGo: letAltGo,
       mouseOnSelf: () => { const p = screen.getCursorScreenPoint(), b = win?.isVisible() ? win.getBounds() : null; return !!b && p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height },
       codeOf: (a) => { const key = split(config.keys[a] ?? '')?.key; return key ? hookCode(key) : null },
       release: () => typing(false),
@@ -345,10 +348,12 @@ else {
     ipcMain.on('reset-keys', () => useKeys({ ...DEFAULT_KEYS }))
     ipcMain.on('pause-keys', (_e, on: unknown) => { shortcuts.pause(on === true); typing(on === true) })
     win!.on('blur', () => shortcuts.pause(false))
+    win!.on('show', () => { if (keysMoved) { keysMoved = false; win?.webContents.send('missed', 'moved') } })
     win!.on('show', () => void scout.refresh()) // look for new prices when the window opens
     // The prices on top of the game go with the next thing the player does. Ctrl, Alt, Shift and the shortcut itself don't count: they may still be held
     const modifiers = new Set<number>([UiohookKey.Ctrl, UiohookKey.CtrlRight, UiohookKey.Alt, UiohookKey.AltRight, UiohookKey.Shift, UiohookKey.ShiftRight])
-    uIOhook.on('keydown', (e) => { if (labels.shown() && !modifiers.has(e.keycode) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.hide(); if (!shortcuts.paused()) void listener.keydown(e) })
+    // Just after the game came to the front the shortcuts may not be registered yet. Every one of them starts with Ctrl, Alt or Shift (or is an F key), so they are by the time its letter follows, and the letter doesn't reach the game
+    uIOhook.on('keydown', (e) => { if (modifiers.has(e.keycode)) shortcuts.tick(); if (labels.shown() && !modifiers.has(e.keycode) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.hide(); if (!shortcuts.paused()) void listener.keydown(e) })
     uIOhook.on('mousedown', () => { if (labels.shown()) labels.hide() })
     uIOhook.on('wheel', () => { if (labels.shown()) labels.hide() })
     uIOhook.on('keyup', (e) => listener.keyup(e))

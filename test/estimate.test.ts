@@ -34,18 +34,18 @@ test('hazır filtre: tek tek dirençler yerine toplamı aranır; hızlı tam de�
   assert.deepEqual(on(quick), on(wide)); assert.ok(on(wide).includes('res')); assert.ok(rows.every((r) => !/% to (Fire|Lightning) Resistance/.test(r.label) || !wide[r.id]!.on))
   assert.deepEqual([quick.res!.min, wide.res!.min], ['45', '41']); assert.deepEqual(on(base), ['ilvl'])
 })
-test('arama, mod türü "itemdeki gibi": tek anlamlı satırlar tek tek, çift anlamlı olan "herhangi biri" grubunda; hiçbiri düşmez', () => {
+test('arama, mod türü "itemdeki gibi": çift anlamlı satır varsa hepsi tek grupta, satır sayısı kadar eşleşmeyle; hiçbiri düşmez', () => {
   const it = item(), rows: Row[] = [...marketRows(ds, it), { id: 'u', kind: 'mod', label: 'çift', side: null, ids: ['explicit.stat_1', 'explicit.stat_2'], any: ['explicit.stat_1', 'explicit.stat_2'], value: 5, flip: false }]
   const all = Object.fromEntries(rows.map((r) => [r.id, { on: true, min: String(r.value ?? ''), max: '' }])), g = groups(buildQuery(it, rows, all, { ...FORM, anyKind: false }))
-  assert.deepEqual(g.map((x) => x.type), ['and', 'count']); assert.deepEqual([g[1]!.value, g[1]!.filters.map((f) => f.id)], [{ min: 1 }, ['explicit.stat_1', 'explicit.stat_2']])
+  const rowsIn = rows.filter((r) => !r.path).length; assert.deepEqual(g.map((x) => [x.type, x.value, x.filters.length]), [['count', { min: rowsIn }, rowsIn + 1]]); for (const id of ['explicit.stat_1', 'explicit.stat_2']) assert.ok(g[0]!.filters.some((f) => f.id === id))
 })
 const BIG = [ring, S.WAND_REAL, S.RING_RARE, S.UNIQUE].map((t) => { const p = parseItem(ds, t); assert.ok(p.ok); return p.item })
-test('arama, fractured ve desecrated dahil: her item için tek bir ek grup, her modun her türü, en az mod sayısı kadar eşleşme', () => {
+test('arama, fractured ve desecrated dahil: her item için tek bir grup, her modun her türü, en az satır sayısı kadar eşleşme', () => {
   for (const it of BIG) {
     const rows = marketRows(ds, it), all = Object.fromEntries(rows.map((r) => [r.id, { on: true, min: String(r.value ?? ''), max: '' }])), g = groups(buildQuery(it, rows, all, FORM)), any = g.find((x) => x.type === 'count')
-    assert.ok(g.filter((x) => x.type === 'count').length <= 1 && g.length <= 2, it.base)
+    assert.equal(g.length, 1, it.base)
     const asked = new Set(g.flatMap((x) => x.filters.map((f) => f.id))), wide = rows.filter((r) => r.kind === 'mod' && r.any.length > 1 && r.any.every((id) => asked.has(id)))
-    if (any) assert.deepEqual([any.value, any.filters.length], [{ min: wide.length }, wide.reduce((n, r) => n + r.any.length, 0)], it.base)
+    if (any) assert.deepEqual([any.value, any.filters.length], [{ min: rows.filter((r) => !r.path).length }, rows.filter((r) => !r.path).reduce((n, r) => n + (wide.includes(r) ? r.any.length : 1), 0)], it.base)
     for (const id of asked) { const m = /^(explicit|fractured|desecrated)\.stat_(\d+)$/.exec(id); if (m && kindsOnSite(Number(m[2])).length) assert.ok(kindsOnSite(Number(m[2])).includes(m[1]!), `site ${id} tanımıyor`) }
   }
 })

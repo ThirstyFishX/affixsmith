@@ -197,7 +197,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     <LeagueGone league={league} />
     <div class={`gate ${locked ? 'locked' : ''}`}><LockCard state={s.state} onSite={() => s.onSite(text)} /><div inert={locked}>
       <Head a={about} flags={flagsOf(item)} figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={holes} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} />}>
-        {s.shown?.found.total ? <Worth list={s.shown.found.list} total={s.shown.found.total} trend={trend} /> : before}</Head>
+        {s.shown?.found.total ? <Worth list={s.shown.found.list} total={s.shown.found.total} old={s.shown.query !== text} trend={trend} /> : before}</Head>
       {pills}{drawer}
       <div class="mine" lang="en">
         {sums.length > 0 && <div lang={T('en', 'tr')}>{sums.map(sum)}</div>}

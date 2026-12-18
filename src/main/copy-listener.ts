@@ -20,10 +20,12 @@ export interface Deps {
   onItemText: (text: string, asked: boolean, then: KeyAction | null) => void
   /** Nothing new on the clipboard; use the item at hand. */
   onAction: (a: KeyAction) => void
-  /** The setting: a shortcut copies the item under the mouse itself. */
-  copies: () => boolean
-  /** Presses the game's copy key once, for the item under the mouse. Returns what that did to the C key; null: it couldn't be sent. */
-  pressCopy: (a: KeyAction) => ('down' | 'up')[] | null
+  /** The key copies the item under the mouse itself: the setting is on and the key has Ctrl in it. */
+  copies: (a: KeyAction) => boolean
+  /** Completes the game's copy key once, for the item under the mouse. Returns what that did to the C key; 'ctrl': the player had let go of Ctrl already, so nothing was sent; null: it couldn't be sent. */
+  pressCopy: (a: KeyAction) => ('down' | 'up')[] | 'ctrl' | null
+  /** Lets go of the Alt that pressCopy added. */
+  letGo: () => void
   /** The mouse is on our own window: the item at hand is meant, not one in the game. */
   mouseOnSelf: () => boolean
   /** Code of the key that belongs to the shortcut (without Ctrl, Alt, Shift); null if it isn't known. */
@@ -43,8 +45,8 @@ export interface Deps {
   log: (what: string) => void
 }
 
-/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; none: the app pressed the copy key, but there was no item under the mouse. */
-export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none'
+/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; none: the app pressed the copy key, but there was no item under the mouse; ctrl: Ctrl was let go before the app could copy; moved: not a key press, the keys changed with an update. */
+export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl' | 'moved'
 
 const STEP_MS = 15
 const MAX_WAIT_MS = 400
@@ -65,7 +67,8 @@ const OWN_MS = 500
  *  - Ctrl+Alt+C: the game copies the item, the window opens with the same press,
  *  - Ctrl+C: updates the item if the window is already open (or the setting is on),
  *  - the other keys the user picked (core/keys.ts): open the window on that tab; only "toggle" hides it.
- * With the setting on, the keys that need an item copy the one under the mouse first: the app presses the game's copy key once (copy-key.ts).
+ * With the setting on, the keys with Ctrl in them copy the item under the mouse first: the app adds Alt+C to the player's Ctrl, once (copy-key.ts).
+ * A key without Ctrl uses the item that was copied last. The app never presses Ctrl itself: Ctrl+click buys and moves items.
  * GGG's rules: a key press sent to the game must come from a press made by hand and do one thing, and the clipboard may be read
  * at most once for every press made by hand. That's why
  *  - one press sends one copy key; it is never sent again if the game didn't copy anything, and never by a timer,
@@ -100,7 +103,7 @@ export function createCopyListener(d: Deps) {
   }
   /** Copies the item under the mouse and shows it. If nothing was copied it says so; the old item is never searched instead. false: nothing was sent. */
   async function fromGame(a: KeyAction): Promise<boolean> {
-    if (!d.copies() || d.mouseOnSelf()) return false
+    if (!d.copies(a) || d.mouseOnSelf()) return false
     if (!d.isGameFront()) { // a text box of ours still has the keyboard, but the mouse is back in the game
       d.release()
       for (let t = 0; t < FRONT_MS && !d.isGameFront(); t += STEP_MS) await d.wait(STEP_MS)
@@ -108,16 +111,23 @@ export function createCopyListener(d: Deps) {
     }
     const before = d.counter(), sent = d.pressCopy(a)
     if (!sent) return false
+    if (sent === 'ctrl') {
+      if (a !== 'open') d.onAction(a === 'search' ? 'market' : a)
+      d.onMissed('ctrl')
+      d.log(`key ${a}: nothing sent, Ctrl wasn't down anymore`)
+      return true
+    }
     own = [...sent]; ownAt = d.now()
+    try { await d.wait(STEP_MS) } finally { d.letGo() }
     if (await written(before)) {
       seen = d.counter()
       d.onItemText(await d.readText(), true, a === 'open' ? null : a)
-      d.log(`key ${a}: copy key sent once, clipboard read once`)
+      d.log(`key ${a}: Alt+C sent once, clipboard read once`)
     } else if (a === 'open' && before !== seen) d.log(`key ${a}: nothing under the mouse, ${await readOnce(true)}`) // copied by hand just before
     else {
       if (a !== 'open') d.onAction(a === 'search' ? 'market' : a)
       d.onMissed('none')
-      d.log(`key ${a}: copy key sent once, the game copied nothing`)
+      d.log(`key ${a}: Alt+C sent once, the game copied nothing`)
     }
     return true
   }

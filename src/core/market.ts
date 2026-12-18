@@ -286,12 +286,12 @@ function totalOf(item: Item, r: Row): string | null {
 /**
  * The search body the site accepts in ?q=. Every row that is switched on ends up in it. guest: the app's own search without a login.
  * The usual way to accept several kinds of a mod is one "any of these" group for each mod, but the site refuses that many groups from
- * guests as "too complex". So all of it goes into a single group: every kind of every chosen mod, and at least as many hits as there
- * are mods. An item has a mod in one kind only, so that many hits means all of them are there.
+ * guests as "too complex", even one next to a group of plain filters. So as soon as one row needs it, all of it goes into a single group:
+ * every kind of every chosen mod, and at least as many hits as there are rows. An item has a mod in one kind only, so that many hits
+ * means all of them are there.
  */
 export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>, f: Form): { query: object; sort: object } {
-  const and: object[] = [], any: object[] = []
-  let wanted = 0
+  const lists: object[][] = []
   const filters: Record<string, { filters: Record<string, unknown> }> = {}
   const put = (group: string, key: string, v: unknown) => { (filters[group] ??= { filters: {} }).filters[key] = v }
   for (const r of rows) {
@@ -301,7 +301,7 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
     if (r.path) { if (Object.keys(value).length) put(r.path[0], r.path[1], value); continue }
     const total = r.any.length > 1 ? totalOf(item, r) : null, ids = total ? [total] : f.anyKind ? r.any : r.ids
     const list = ids.map((id) => ({ id, ...(Object.keys(value).length ? { value } : {}) }))
-    if (list.length > 1) { any.push(...list); wanted++ } else and.push(list[0]!)
+    lists.push(list)
   }
   const unique = item.rarity === 'Unique'
   if (f.scope === 'class' && !unique && hasCategory(item)) put('type_filters', 'category', { option: CATEGORY[item.baseDef!.k] })
@@ -312,7 +312,7 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   return {
     query: {
       status: { option: SALE }, ...(unique ? { name: item.name } : {}), ...(unique || f.scope === 'type' || !hasCategory(item) ? { type: item.base } : {}),
-      stats: [...(and.length || !wanted ? [{ type: 'and', filters: and }] : []), ...(wanted ? [{ type: 'count', value: { min: wanted }, filters: any }] : [])], ...(Object.keys(filters).length ? { filters } : {}),
+      stats: [{ ...(lists.some((l) => l.length > 1) ? { type: 'count', value: { min: lists.length } } : { type: 'and' }), filters: lists.flat() }], ...(Object.keys(filters).length ? { filters } : {}),
     },
     sort: { price: 'asc' },
   }

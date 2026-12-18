@@ -33,7 +33,7 @@ import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, S
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
 import { ReachTab } from './reach.tsx'
-import { DEFAULT_KEYS, takesPicture, type CopyThen, type KeyAction, type Keys, type PictureKey } from '../core/keys.ts'
+import { DEFAULT_KEYS, canCopy, takesPicture, type CopyThen, type KeyAction, type Keys, type PictureKey } from '../core/keys.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Day, ScoutBook } from '../core/scout.ts'
 import { Caps, type KeyState } from './keys.tsx'
@@ -127,7 +127,7 @@ function App() {
     const keys = () => { void window.helper.keys().then(setKeyState); void window.helper.options().then(setOptions) }
     keys(); window.helper.onKeys(keys)
     let fade = 0
-    window.helper.onMissed((why) => { if (why === 'same' && !last.current) return; const text = MISSED[why]; setMessage(text); clearTimeout(fade); if (why === 'same' || why === 'none') fade = window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 8000) })
+    window.helper.onMissed((why) => { if (why === 'same' && !last.current) return; const text = MISSED[why]; setMessage(text); clearTimeout(fade); if (why === 'same' || why === 'none' || why === 'ctrl') fade = window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 8000) })
     addEventListener('pointerdown', (e) => window.helper.typing(!!(e.target as Element).closest?.('select, textarea, input:not([type=checkbox], [type=range])')), true)
     window.helper.onDemo(() => setTimeout(() => showText(WAND_REAL, true), 400))
     manualRead = () => void window.helper.readClipboard().then((t) => showText(t, true))
@@ -244,7 +244,9 @@ let shootNow: (source: string, h: number, what: PictureKey) => void = () => {}
 const MISSED = {
   self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
-  same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C. Or let shortcuts copy the item themselves: Settings > Shortcuts.', 'Bu, son kopyaladığın item. Başka bir item için üstündeyken Ctrl+Alt+C bas. Ya da Ayarlar > Tuşlar bölümünden kısayolların itemi kendisi kopyalamasını aç.'),
+  same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C. A shortcut with Ctrl in it can copy the item itself: Settings > Shortcuts.', 'Bu, son kopyaladığın item. Başka bir item için üstündeyken Ctrl+Alt+C bas. İçinde Ctrl olan bir kısayol itemi kendisi kopyalayabilir: Ayarlar > Tuşlar.'),
+  ctrl: T('Nothing was copied, because Ctrl was let go too early. Hover the item, hold Ctrl and press again.', 'Ctrl erken bırakıldığı için item kopyalanmadı. Itemin üstündeyken Ctrl basılı kalsın, öyle yeniden bas.'),
+  moved: T('The price key is now Ctrl+G instead of Alt+E, unless you had picked your own. The app no longer presses Ctrl for you, so only shortcuts with Ctrl in them copy the item under the mouse. For crafting help, press Ctrl+Alt+C on the item.', 'Fiyat tuşu artık Alt+E değil, Ctrl+G (kendin tuş seçtiysen o kaldı). Uygulama senin yerine Ctrl\'ye basmıyor, bu yüzden itemi yalnızca içinde Ctrl olan kısayollar kopyalar. Craft yardımı için itemin üstünde Ctrl+Alt+C bas.'),
   none: T('No item under the mouse. Hover an item and press again.', 'Farenin altında item yok. Bir itemin üstüne gelip yeniden bas.'),
   empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
 }
@@ -295,12 +297,12 @@ const Empty = ({ keys, copies }: { keys: Keys; /** Shortcuts copy the item thems
   <div class="empty start">
     <p class="lead">{T('Hover an item in the game and press:', 'Oyunda fareyi bir itemin üstüne getir ve bas:')}</p>
     <dl class="press">
-      {copies && keys.search && <><dt><Caps keys={keys.search} /></dt><dd>{T('Price check', 'Fiyatına bak')}</dd></>}
-      <dt><Caps keys={(copies && keys.open) || 'Ctrl+Alt+C'} /></dt><dd>{T('Crafting help', 'Craft yardımı')}</dd>
+      {copies && canCopy('search', keys) && <><dt><Caps keys={keys.search!} /></dt><dd>{T('Price check', 'Fiyatına bak')}</dd></>}
+      <dt><Caps keys={copies && canCopy('open', keys) ? keys.open! : 'Ctrl+Alt+C'} /></dt><dd>{T('Crafting help', 'Craft yardımı')}</dd>
       {keys.toggle && <><dt><Caps keys={keys.toggle} /></dt><dd>{T('Hide the window', 'Pencereyi gizle')}</dd></>}
     </dl>
     <Rule />
-    <p class="dim">{copies ? T("The app presses the game's copy key once each time you press a shortcut. It never does anything on its own.", 'Uygulama, kısayola her bastığında oyunun kopyalama tuşuna bir kez basar. Kendiliğinden hiçbir şey yapmaz.') : T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
+    <p class="dim">{copies ? T("While you hold Ctrl for a shortcut, the app adds Alt+C once, so that the game copies the item. It never presses Ctrl, never clicks and does nothing on its own.", "Kısayol için Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da itemi kopyalar. Ctrl'ye hiç basmaz, tıklamaz, kendiliğinden bir şey yapmaz.") : T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
     <button class="primary" onClick={() => manualRead()}>{T('Read the copied item', 'Panodaki itemi oku')}</button>
   </div>
 )

@@ -23,7 +23,7 @@
 <td width="50%" valign="top">
 <h3>Price check</h3>
 <img src="docs/price.png" alt="An item on the price screen, with a box to tick for every mod">
-<p>Press <b>Alt+E</b> on an item and the search starts. Tick the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimate next to the item's name and the cheapest listings, with their values next to your own.</p>
+<p>Press <b>Ctrl+G</b> on an item and the search starts. Tick the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimate next to the item's name and the cheapest listings, with their values next to your own.</p>
 </td>
 <td width="50%" valign="top">
 <h3>How was this made?</h3>
@@ -79,19 +79,21 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 ## First steps
 
 1. Set the game to **Windowed Fullscreen** or **Windowed**, with the game language set to **English**.
-2. Hover an item in the game and press **Alt+E** for its price, or **Alt+C** for crafting help.
+2. Hover an item in the game and press **Ctrl+G** for its price, or **Ctrl+Alt+C** for crafting help.
 3. Press **Alt+H** to hide the window and to bring it back.
 
 | Key | What it does |
 |---|---|
-| **Alt+E** on an item | Price check: finds listings for items like it |
-| **Alt+C** on an item | Opens the item on the crafting tabs |
+| **Ctrl+G** on an item | Price check: finds listings for items like it |
+| **Ctrl+Alt+C** on an item | Opens the item in the window. This is the game's own copy key, so nothing is sent to the game |
 | **Alt+H** | Hides the window, or brings it back |
 | *Your pick* with a stash tab open | Prices the whole tab, right on the items |
 | *Your pick* with the Runeshape list open | Prices the rewards, next to their rows |
-| **Ctrl+Alt+C** on an item | The game's own copy key. Shows the item too, if you'd rather copy it yourself |
 
 You set the keys in **Settings > Shortcuts**. The two marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch to Turkish, go to **Settings > General > Language**.
+
+> [!IMPORTANT]
+> In a shop or a reward window, the game takes **Ctrl+click** as buying. Both keys above have Ctrl in them, so don't click while you hold it there. Up to version 0.14.1 the app pressed Ctrl for you, and a click at that moment could buy or move an item. Please update if you still have one of those.
 
 ## Is it allowed?
 
@@ -99,7 +101,7 @@ Read this part before you install any tool for the game, this one included.
 
 Affixsmith never plays for you. It doesn't read the game's memory, doesn't touch its files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
 
-**There's one key it presses in the game: the game's own copy key, Ctrl+Alt+C.** When you press a shortcut over an item, the app presses that key once, so that you don't have to copy first. One press of yours is one press of the copy key. It never repeats it, never does it on a timer, and never presses, clicks or types anything else. If you don't want even that, switch off **Shortcuts copy the item themselves** under Settings > Shortcuts. Then the app sends nothing to the game, and you copy with Ctrl+Alt+C yourself.
+**There's one thing it presses in the game: Alt+C, which completes the game's own copy key, Ctrl+Alt+C.** You hold Ctrl for your shortcut, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. The app never presses Ctrl, because Ctrl+click buys and moves items. It never repeats the copy, never does it on a timer, and never clicks or types anything. A shortcut without Ctrl in it sends nothing: it uses the item you copied last. If you don't want even that, switch off **Shortcuts copy the item themselves** under Settings > Shortcuts. Then the app sends nothing to the game, and you copy with Ctrl+Alt+C yourself.
 
 This is how it lines up with [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs):
 
@@ -170,7 +172,7 @@ Nobody can promise you that you won't, because GGG doesn't approve any third-par
 <details>
 <summary><b>Nothing happens when I press the key</b></summary>
 
-Set the game to Windowed Fullscreen and its language to English, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always presses Ctrl+Alt+C. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
+Set the game to Windowed Fullscreen and its language to English, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always uses Ctrl+Alt+C. The same goes for a shortcut without Ctrl in it. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
 </details>
 
 <details>

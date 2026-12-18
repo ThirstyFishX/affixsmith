@@ -91,7 +91,7 @@ export function createTrade(d: TradeDeps) {
     last = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')
       : closed ? T("The trade site isn't taking searches from apps at this address right now. It's not about you: there was no account in the request, and the site didn't mention a limit.", 'Pazar sitesi şu anda bu adresten uygulama araması kabul etmiyor. Seninle ilgili değil: istekte hesap bilgisi yoktu, site bir sınırdan da söz etmedi.') : ''
     keep()
-    d.log(`market: ${kind} ${r.status}, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? '').trim()}”`}`)
+    d.log(`market: ${kind} ${r.status}, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? (json ? /"message"\s*:\s*"([^"]{0,90})/.exec(text)?.[1] : '') ?? '').trim()}”`}`)
     if (check || closed) return { why: 'check', text: last }
     if (r.status === 429) return wait(ready(kind, d.now()))
     let data: any

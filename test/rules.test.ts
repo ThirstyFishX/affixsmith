@@ -29,12 +29,15 @@ test('kural: yalnızca bilinen adreslere gidilir', () => {
   for (const f of fs.readdirSync('.github/workflows')) assert.doesNotMatch(fs.readFileSync(`.github/workflows/${f}`, 'utf8'), /SOLO/, f)
   for (const [f, s] of code) if (/TRADE_PAGE|BUILDS_PAGE/.test(s)) assert.doesNotMatch(s, /fetch\((TRADE_PAGE|BUILDS_PAGE|tradeUrl|buildsUrl)/, f)
 })
-test('kural: oyuna yalnızca tek yerden ve yalnızca kopyalama tuşu gönderilir, belleği okunmaz; panoya yalnızca düğmeyle satıcı mesajı veya fiyat notu yazılır', () => {
+test('kural: oyuna yalnızca tek yerden ve yalnızca Alt+C gönderilir, Ctrl hiçbir zaman, belleği okunmaz; panoya yalnızca düğmeyle satıcı mesajı veya fiyat notu yazılır', () => {
   for (const [f, s] of code) assert.doesNotMatch(s, /keybd_event|mouse_event|PostMessage|SendMessage[AW]|OpenProcess|ReadProcessMemory|keyTap|keyToggle/, f)
-  // Tuş gönderen tek dosya copy-key.ts; tek çağrısı var, fare girdisi yok, zamanlayıcı yok, yalnızca Ctrl, Alt, Shift ve C
+  // Tuş gönderen tek dosya copy-key.ts; tek çağrısı var, fare girdisi yok, zamanlayıcı yok, basılan yalnızca Alt ve C, bırakılan bir de Shift.
+  // Ctrl'ye basılmaz: Ctrl+tık dükkânda satın alır, stashta taşır
   const name = (f: string) => f.replace('\\', '/'), find = (f: string) => code.find(([x]) => name(x) === f)![1]
   assert.deepEqual(code.filter(([, s]) => /SendInput/.test(s)).map(([f]) => name(f)), ['main/copy-key.ts']); const key = find('main/copy-key.ts')
-  assert.equal(key.match(/SendInput\(/g)!.length, 2); assert.doesNotMatch(key, /setInterval|setTimeout|while ?\(|for \(|await|MOUSE/); assert.match(key, /if \(foregroundTitle\(\) !== GAME_TITLE\) return null/); assert.match(find('core/copy-presses.ts'), /VK = \{ shift: 0x10, ctrl: 0x11, alt: 0x12, c: 0x43 \} as const/)
+  assert.equal(key.match(/SendInput\(/g)!.length, 2); assert.doesNotMatch(key, /setInterval|setTimeout|while ?\(|for \(|await|MOUSE/); assert.match(key, /if \(foregroundTitle\(\) !== GAME_TITLE\) return null/); assert.match(find('core/copy-presses.ts'), /VK = \{ shift: 0x10, alt: 0x12, c: 0x43 \} as const/)
+  assert.equal(key.match(/\bCTRL\b/g)!.length, 3, 'tanımı, türü ve basılı mı sorusu'); assert.match(key, /if \(!down\(CTRL\)\) return 'ctrl'/); assert.equal(key.match(/\bsend\(/g)!.length, 3); for (const [f, s] of code) if (name(f) !== 'main/copy-key.ts') assert.doesNotMatch(s, /0x11\b|0xA2\b|0xA3\b/i, f)
+  assert.match(find('main/copy-listener.ts'), /try \{ await d\.wait\(STEP_MS\) \} finally \{ d\.letGo\(\) \}/)
   assert.deepEqual(code.flatMap(([f, s]) => [...s.matchAll(/(?<!function )\bpressCopy\(/g)].map(() => name(f))).sort(), ['main/copy-listener.ts', 'main/main.ts'], 'tek çağrı: oyuncunun bastığı kısayol')
   const writes = code.flatMap(([f, s]) => s.split('\n').filter((l) => /writeText|clipboard\.write/.test(l)).map((l) => [f, l] as const)); assert.deepEqual(writes, [], 'uygulama panoya hiçbir şey yazmaz')
   const native = code.flatMap(([, s]) => [...s.matchAll(/\.func\('([^']+)'/g)].map((m) => m[1]!.match(/(\w+)\(/)![1]))

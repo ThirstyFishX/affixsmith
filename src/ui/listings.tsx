@@ -144,11 +144,12 @@ export function Value({ list, total, trend }: { list: Asked[]; total: number; /*
     <span class={`trust sure-${e.sure}`}>{trust(e)}</span>{trend}</p>
 }
 /** A price in a small box, next to the name of the item. */
-export const Tag = ({ title, sure, children, under }: { title: string; /** How sure it is, as a colored dot. */ sure?: 0 | 1 | 2; children: ComponentChildren; under?: ComponentChildren }) => <div class="tagged" title={title}><b>{sure !== undefined && <i class={`sure-${sure}`} />}{children}</b>{under}</div>
+export const Tag = ({ title, sure, old, children, under }: { title: string; /** The filters have changed since. */ old?: boolean; /** How sure it is, as a colored dot. */ sure?: 0 | 1 | 2; children: ComponentChildren; under?: ComponentChildren }) => <div class={`tagged ${old ? 'stale' : ''}`} title={title}><b>{sure !== undefined && <i class={`sure-${sure}`} />}{children}</b>{under}</div>
 /** The same estimate in such a box, with the lowest and highest price right below it. */
-export function Worth({ list, total, trend }: { list: Asked[]; total: number; trend?: ComponentChildren }) {
+export function Worth({ list, total, old, trend }: { list: Asked[]; total: number; old: boolean; trend?: ComponentChildren }) {
   const rate = useRate(), e = estimate(list, rate)
-  return e && <Tag sure={e.sure} title={`${trust(e)}\n${basis(e, total)}`} under={<>{e.high > e.low * 1.05 && <small><Money ex={e.low} /> – <Money ex={e.high} /></small>}{trend}</>}>≈ <Money ex={e.value} /></Tag>
+  if (!e) return <Tag old={old} title={T("Couldn't convert the listing prices to Exalted.", "İlanların fiyatı Exalted'a çevrilemedi.")}>?</Tag>
+  return <Tag old={old} sure={e.sure} title={`${old ? T('From your last search, before you changed the filters.\n', 'Filtreleri değiştirmeden önceki aramadan.\n') : ''}${trust(e)}\n${basis(e, total)}`} under={<>{e.high > e.low * 1.05 && <small><Money ex={e.low} /> – <Money ex={e.high} /></small>}{trend}</>}>≈ <Money ex={e.value} /></Tag>
 }
 
 /** State of the search: running, or done without a listing. In a box so it isn't missed. */

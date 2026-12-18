@@ -24,8 +24,8 @@
 <tr>
 <td width="50%" valign="top">
 <h3>Fiyat kontrolü</h3>
-<img src="docs/price.png" alt="Filtreli item kartı, altında arama düğmesi">
-<p>Itemin üstünde <b>Alt+E</b>'ye bas, arama başlasın. Önemli modları işaretle, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer itemin adının yanında çıkar, altına en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar.</p>
+<img src="docs/price.png" alt="Fiyat ekranı: item ve değeri, aranacak modlar, arama düğmesi">
+<p>Itemin üstünde <b>Ctrl+G</b>'ye bas, arama başlasın. Önemli modları işaretle, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer itemin adının yanında çıkar, altına en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar.</p>
 </td>
 <td width="50%" valign="top">
 <h3>Bu nasıl yapılmış?</h3>
@@ -81,19 +81,21 @@ Bunlar da var:
 ## İlk adımlar
 
 1. Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** olsun.
-2. Oyunda bir itemin üstüne gel. Fiyatı için **Alt+E**'ye, craft yardımı için **Alt+C**'ye bas.
+2. Oyunda bir itemin üstüne gel. Fiyatı için **Ctrl+G**'ye, craft yardımı için **Ctrl+Alt+C**'ye bas.
 3. Pencereyi gizlemek ve geri getirmek için **Alt+H**'ye bas.
 
 | Tuş | Ne yapar |
 |---|---|
-| İtemin üstünde **Alt+E** | Fiyatına bakar: benzer itemlerin ilanlarını bulur |
-| İtemin üstünde **Alt+C** | İtemi craft sekmelerinde açar |
+| İtemin üstünde **Ctrl+G** | Fiyatına bakar: benzer itemlerin ilanlarını bulur |
+| İtemin üstünde **Ctrl+Alt+C** | İtemi pencerede açar. Oyunun kendi kopyalama tuşudur, oyuna hiçbir şey gönderilmez |
 | **Alt+H** | Pencereyi gizler, geri getirir |
 | Stash sekmesi açıkken *seçtiğin tuş* | Bütün sekmeyi fiyatlar, değerler itemlerin üstünde çıkar |
 | Runeshape listesi açıkken *seçtiğin tuş* | Ödülleri fiyatlar, satırlarının yanında |
-| İtemin üstünde **Ctrl+Alt+C** | Oyunun kendi kopyalama tuşu. Kendin kopyalamak istersen itemi bu da gösterir |
 
 Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. *Seçtiğin tuş* yazan ikisi, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
+
+> [!IMPORTANT]
+> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar. Yukarıdaki iki tuşta da Ctrl var, o yüzden orada Ctrl basılıyken tıklama. 0.14.1 ve öncesinde Ctrl'ye senin yerine uygulama basıyordu ve tam o anda gelen bir tık itemi satın alabiliyor ya da taşıyabiliyordu. Bu sürümlerden birini kullanıyorsan güncelle.
 
 ## İzin var mı?
 
@@ -101,7 +103,7 @@ Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
 Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarına dokunmaz, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
 
-**Oyunda bastığı tek bir tuş var: oyunun kendi kopyalama tuşu, Ctrl+Alt+C.** Bir itemin üstünde kısayoluna bastığında uygulama bu tuşa bir kez basar, böylece önce kopyalaman gerekmez. Senin bir basışın, kopyalama tuşunun bir basışıdır. Tekrarlamaz, zamanlayıcıyla basmaz, başka hiçbir tuşa basmaz, tıklamaz, yazmaz. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Kısayollar itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
+**Oyunda bastığı tek şey Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar.** Kısayolun için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz, yazmaz. İçinde Ctrl olmayan kısayol hiçbir şey göndermez, son kopyaladığın itemi kullanır. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Kısayollar itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
 
 [GGG'nin üçüncü parti araç kurallarıyla](https://www.pathofexile.com/developer/docs) karşılaştırması:
 
@@ -172,7 +174,7 @@ Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı o
 <details>
 <summary><b>Tuşa basınca bir şey olmuyor</b></summary>
 
-Oyunu Windowed Fullscreen, dilini İngilizce yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'ye basar. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
+Oyunu Windowed Fullscreen, dilini İngilizce yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'yi kullanır. İçinde Ctrl olmayan kısayol da kopyalayamaz. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
 </details>
 
 <details>

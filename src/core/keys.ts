@@ -2,9 +2,9 @@ import { ADVICE } from './features.ts'
 import { T } from './lang.ts'
 
 /**
- * The keys the user picks. They control this window. The ones that need an item have the game copy the one under the mouse first: one
- * press of the player is one press of the game's copy key (main/copy-key.ts), and the setting "pressCopy" turns that off. None of them
- * clicks, types in chat or sends a command.
+ * The keys the user picks. They control this window. The ones that need an item and have Ctrl in them make the game copy the one under the
+ * mouse first: the app adds Alt+C to the player's Ctrl, once per press (main/copy-key.ts), and the setting "pressCopy" turns that off.
+ * It never presses Ctrl itself, because Ctrl+click buys and moves items. None of the keys clicks, types in chat or sends a command.
  * Ctrl+Alt+C isn't here: that is the game's own copy key and it doesn't change.
  */
 const ALL = () => [
@@ -32,11 +32,17 @@ export type PictureKey = typeof PICTURE_KEYS[number]
 export const takesPicture = (a: KeyAction): a is PictureKey => (PICTURE_KEYS as readonly KeyAction[]).includes(a)
 export type Keys = Partial<Record<KeyAction, string>>
 export const isAction = (x: unknown): x is KeyAction => KEY_ACTIONS().some(([id]) => id === x)
-export const DEFAULT_OPEN = 'Alt+C'
 export const DEFAULT_TOGGLE = 'Alt+H'
-export const DEFAULT_SEARCH = 'Alt+E'
-/** The others start empty, so they don't clash with the keys of other programs. */
-export const DEFAULT_KEYS: Keys = { open: DEFAULT_OPEN, toggle: DEFAULT_TOGGLE, search: DEFAULT_SEARCH }
+/** Has Ctrl in it, so that it can copy. Ctrl+E, Q, R, T, F, W and D belong to skills in the game when you move with WASD. */
+export const DEFAULT_SEARCH = 'Ctrl+G'
+/** The others start empty, so they don't clash with the keys of other programs. An item can be opened with the game's own Ctrl+Alt+C. */
+export const DEFAULT_KEYS: Keys = { toggle: DEFAULT_TOGGLE, search: DEFAULT_SEARCH }
+const NO_ITEM: readonly string[] = ['toggle', 'prices', ...PICTURE_KEYS]
+export const needsItem = (a: KeyAction): boolean => !NO_ITEM.includes(a)
+/** The key can copy the item under the mouse: it needs one, and the player's own Ctrl is part of it. */
+export const canCopy = (a: KeyAction, keys: Keys): boolean => needsItem(a) && !!split(keys[a] ?? '')?.mods.includes('Ctrl')
+/** Until 0.14.1 the app pressed Ctrl for keys without it, and the price key was Alt+E. That one moves to the new default, if it's free. Keys the user picked stay. */
+export const upgradeKeys = (k: Keys): Keys => (k.search === 'Alt+E' && !Object.values(k).includes(DEFAULT_SEARCH) ? { ...k, search: DEFAULT_SEARCH } : k)
 
 /** Windows key code -> [Electron name, name on screen]. A key that isn't listed can't be picked. */
 const NAMED: Record<number, [string, string]> = {
