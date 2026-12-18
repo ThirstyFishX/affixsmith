@@ -9,7 +9,7 @@ export const CHANGELOG: Release[] = [
     T('Runeshape prices now appear in the game, next to the rows of the list. The app window stays closed. Your next click or key takes them away.', 'Runeshape fiyatları artık oyunda, listedeki satırların yanında çıkar. Uygulama penceresi açılmaz. Sonraki tıklaman ya da tuşun onları kaldırır.'),
     T("Fixed: the Runeshape list often wasn't recognized although it was open.", 'Düzeltildi: Runeshape listesi açık olduğu halde sık sık okunamıyordu.'),
     T('Searches come back twice as fast: one every 15 seconds instead of 30.', 'Arama hakkı iki kat hızlı dolar: 30 saniye yerine her 15 saniyede bir.'),
-    T('The searches you have left, the Refresh button and where the prices come from stay in sight while you scroll.', 'Kalan arama hakkın, Yenile düğmesi ve fiyatın kaynağı, sayfayı kaydırsan da görünür kalır.'),
+    T('The tabs are at the top of every page and stay there while you scroll. On the price page, so do your remaining searches, Refresh and where the prices come from.', 'Sekmeler her sayfada en üstte, kaydırınca da yerinde kalır. Fiyat sayfasında kalan arama hakkın, Yenile düğmesi ve fiyatın kaynağı da öyle.'),
     T('The league is set in one place, Settings > General, and counts for the whole app.', 'Lig tek yerden seçilir: Ayarlar > Genel. Bütün uygulamada geçerlidir.'),
     T('The item card can be folded away with its arrow. The app remembers how you left it.', 'Item kartı okuyla kapanıp açılır. Uygulama bıraktığın hali hatırlar.'),
     T('Comparing a listing with your own item has a clear on and off switch.', 'İlanı kendi iteminle karşılaştırmanın artık belirgin bir aç/kapat düğmesi var.'),

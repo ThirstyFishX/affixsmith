@@ -157,11 +157,12 @@ function App() {
   const pickTarget = (m: ModDef) => { toggleTarget(m); setChoice('own') }
 
   const scroll = useRef<HTMLDivElement>(null), tabs = useRef<HTMLElement>(null)
-  /** A new tab starts at the top of its list; if the card is on screen, it stays in place. */
+  /** A new tab starts at the top of its list; if the item card is on screen, it stays in place. The tabs themselves are always at the top. */
   const go = (t: Tab, at: Partial<Jump> = {}) => {
+    const s = scroll.current, main = s?.querySelector('main')
+    if (s && (t === 'market' || tab === 'market' || !main)) s.scrollTop = 0
+    else if (s && main) s.scrollTop = Math.min(s.scrollTop, Math.max(0, main.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop - tabs.current!.offsetHeight))
     setJump((j) => ({ ...at, tab: t, n: j.n + 1 }))
-    const s = scroll.current, card = tabs.current?.previousElementSibling as HTMLElement | null | undefined
-    if (s && (t === 'market' || !card)) s.scrollTop = 0; else if (s && card && s.scrollTop > card.offsetHeight) s.scrollTop = card.offsetHeight
   }
 
   /** A shortcut was pressed (if an item was read, it is on screen already). */
@@ -211,10 +212,10 @@ function App() {
       {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel('prices')} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} toRunes={() => setPanel('runes')} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
         : asked ? <div class="scroll"><main>{item && <Back to={item.name} on={() => setAsked(null)} />}<ThingView key={asked.names.join()} ds={ds} scout={scout} thing={asked} league={where} /></main></div>
         : !item ? <Empty keys={keyState.keys} copies={options?.pressCopy !== false} /> : <div class="scroll" ref={scroll}>
-        {tab !== 'market' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
         <nav ref={tabs}>
           {TABS.map(([t, label]) => <button class={tab === t ? 'on' : ''} onClick={() => go(t)}>{label}</button>)}
         </nav>
+        {tab !== 'market' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
         <main>
           {tab === 'advice' && <AdviceTab ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} setTheme={setTheme} choice={choice} setChoice={setChoice} targets={targets} toggle={toggleTarget} setTargets={setTargets} lab={lab} toMods={() => go('mods')} toHow={() => go('how')} toItems={() => go('ways', { view: 'items' })} toBuilds={() => window.helper.openBuilds(league)} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} />}
           {tab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={ADVICE ? (mods) => { setTargets(mods); setChoice('own'); go('advice') } : null} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
