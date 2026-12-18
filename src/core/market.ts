@@ -206,7 +206,7 @@ export const signed = (r: Row, v: number): number => (r.minus || /\breduced\b/.t
 /** Is this line of a listing one of these stat filters? The kind counts too: a rune's line isn't the mod with the same words. */
 export const wants = (ids: Set<string>, m: ListingMod): boolean => (m.kind === 'skill' ? ids.has(skillStat(skillOf(m.text)?.[1] ?? '') ?? '') : !!m.stat && ids.has(m.stat))
 /** A row's name short enough for the head of a column: "+1 to Level of all Spell Skills" -> "Level of all Spell Skills". */
-export const headOf = (r: Row): string => (r.mark === 'skill' ? skillOf(r.label)?.[1] ?? r.label : r.label.replace(/ \(%\)$/, '').replace(/[+-]?\d+(?:\.\d+)?%?/g, '').replace(/^Adds\s+to\s+/, 'Added ').replace(/^.*\b(?:increased|reduced)\s+/, '').replace(/^\s*to\s+/, '').replace(/\bmaximum\b/, 'max').replace(/\s+/g, ' ').trim())
+export const headOf = (r: Row): string => (r.mark === 'skill' ? skillOf(r.label)?.[1] ?? r.label : r.label.replace(/ \(%\)$/, '').replace(/[+-]?\d+(?:\.\d+)?%?/g, '').replace(/^Adds\s+to\s+/, 'Added ').replace(/^.*\b(?:increased|reduced)\s+/, '').replace(/^\s*(?:to|total)\s+/, '').replace(/\bmaximum\b/, 'max').replace(/\s+/g, ' ').trim())
 
 /** The targeted mods; the value asked for is the lowest of the chosen tier. */
 export const targetRows = (targets: ModDef[]): Row[] => targets.flatMap((t, i) => {

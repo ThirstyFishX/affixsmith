@@ -3,6 +3,15 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.15.0', date: T('19 December 2026', '19 Aralık 2026'), items: [
+    T("The price screen is rebuilt and a lot calmer. At the top is your item with what it's worth. Below it, small buttons say what the item has to be, and every mod is one line with a box to tick.", 'Fiyat ekranı baştan düzenlendi ve çok daha sade. En üstte itemin ve değeri durur. Altında itemin nasıl olması gerektiğini seçtiğin küçük düğmeler, onun altında da her mod için işaretlenecek tek satır var.'),
+    T('What you rarely need, like rarity or free prefix slots, waits behind “More”.', 'Nadirlik veya boş prefix yeri gibi az kullanılan seçenekler “Diğer” düğmesinin altında.'),
+    T('Each listing now shows the item itself, with its sockets and runes, next to the price. The seller and the age of the listing are in the same row.', 'Her ilanda artık fiyatın yanında itemin resmi, soketleri ve rünleri görünür. Satıcı ve ilanın ne kadar eski olduğu da aynı satırda yazar.'),
+    T('The estimate also stands next to “Yours” above the listings. Point at it to see what it is based on.', 'Tahmini değer, ilanların üstündeki “Seninki” satırında da yazar. Üstüne gelince neye göre hesaplandığını görürsün.'),
+    T('The switch that puts your own item beside the window is now at the bottom of an opened listing.', 'Kendi itemini pencerenin yanında tutan düğme artık açtığın ilanın altında.'),
+    T('Fixed: on listings, the info box of the small pictures opened to the left and was cut off.', 'Düzeltildi: ilanlardaki küçük resimlerin bilgi kutusu sola açılıyor ve yarısı görünmüyordu.'),
+    T('Fixed: the Runeshape list was missed, or only a few of its rows were read, when the ground next to it was bright, like sand or a sunny area.', 'Düzeltildi: yanındaki zemin açık renkliyse (kum, güneşli alan gibi) Runeshape listesi görülmüyor ya da yalnızca birkaç satırı okunuyordu.'),
+  ] },
   { version: '0.14.1', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T('Fixed: some mods you picked were left out of the search without a word. Now every mod you pick is searched.', 'Düzeltildi: seçtiğin bazı modlar haber verilmeden aramadan çıkarılıyordu. Artık seçtiğin her mod aranır.'),
     T('Fixed: mods with a minus, like “-1 to Maximum Power Charges”, and some lines with two numbers were searched with the wrong value.', 'Düzeltildi: “-1 to Maximum Power Charges” gibi eksi değerli modlar ve içinde iki sayı geçen bazı satırlar yanlış değerle aranıyordu.'),

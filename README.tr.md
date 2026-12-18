@@ -25,7 +25,7 @@
 <td width="50%" valign="top">
 <h3>Fiyat kontrolü</h3>
 <img src="docs/price.png" alt="Filtreli item kartı, altında arama düğmesi">
-<p>Itemin üstünde <b>Alt+E</b>'ye bas, arama başlasın. Item kartı aynı zamanda filtredir: önemli modlara bas, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer ve en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar.</p>
+<p>Itemin üstünde <b>Alt+E</b>'ye bas, arama başlasın. Önemli modları işaretle, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer itemin adının yanında çıkar, altına en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar.</p>
 </td>
 <td width="50%" valign="top">
 <h3>Bu nasıl yapılmış?</h3>

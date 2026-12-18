@@ -22,8 +22,8 @@
 <tr>
 <td width="50%" valign="top">
 <h3>Price check</h3>
-<img src="docs/price.png" alt="The item card with filters and the search button below it">
-<p>Press <b>Alt+E</b> on an item and the search starts. The item card is the filter: click the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimate and the cheapest listings, with their values next to your own.</p>
+<img src="docs/price.png" alt="An item on the price screen, with a box to tick for every mod">
+<p>Press <b>Alt+E</b> on an item and the search starts. Tick the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimate next to the item's name and the cheapest listings, with their values next to your own.</p>
 </td>
 <td width="50%" valign="top">
 <h3>How was this made?</h3>

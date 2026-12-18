@@ -25,6 +25,7 @@ import { atLeast, isSkill } from '../core/skill.ts'
 import { isGone, leagueFor, type PriceBook } from '../core/price.ts'
 import { AdviceTab, type Choice } from './advice.tsx'
 import { HowTo } from './howto.tsx'
+import { Tag } from './listings.tsx'
 import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
 import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
@@ -252,7 +253,7 @@ const uniqueRow = (rows: Row[], item: Item) => (item.rarity === 'Unique' ? rows.
 /** Before a search: the cheapest known listing of a unique. The price of a crafted item is only known after a search, so nothing is said about it. */
 function Known({ ds, scout, item, trend }: { ds: Dataset; scout: ScoutBook | null; item: Item; trend: ComponentChildren }) {
   const row = uniqueRow(usePriceList(ds, scout), item)
-  return row ? <p class="est" title={T('From poe2scout. One that has good rolls or is corrupted sells for a different price.', 'poe2scout ölçümü. Zarı iyi veya corrupted olanı farklı fiyata satılır.')}><span>{T('Cheapest', 'En ucuz ilan')}</span><b class="big"><Money ex={row.p} /></b>{row.t ? <span>{T(`${since(row.t)} ago`, `${since(row.t)} önce`)}</span> : null}{trend}</p> : null
+  return row ? <Tag title={T('Cheapest known listing, from poe2scout. One that has good rolls or is corrupted sells for a different price.', 'Bilinen en ucuz ilan, poe2scout ölçümü. Zarı iyi veya corrupted olanı farklı fiyata satılır.')} under={<>{row.t ? <small>{T(`cheapest, ${since(row.t)} ago`, `en ucuz, ${since(row.t)} önce`)}</small> : null}{trend}</>}><Money ex={row.p} /></Tag> : null
 }
 /** The last seven days of a unique. */
 function Weekly({ scout, item, league }: { scout: ScoutBook | null; item: Item; league: string }) {
