@@ -1,9 +1,9 @@
 /**
  * Safety net for the market search. limits.ts follows the limit the site reports; the rules here don't depend on the site or on
  * limits.ts, so even with a bug the number of requests can't go past them:
- *  1. Ceiling: two thirds of what the site allows (20 in five minutes instead of 30). Restarting the app doesn't reset it.
- *     The user sees it as searches left: there are 10, and one comes back every 30 seconds. When all are gone, search is locked
- *     for 10 minutes.
+ *  1. Ceiling: under three quarters of what the site allows (22 in five minutes instead of 30; browsers and other programs on the
+ *     same connection use up the same counter). Restarting the app doesn't reset it. The user sees it as searches left: there are 12,
+ *     and one comes back every 30 seconds, which makes 22 in five minutes. When all are gone, search is locked for 10 minutes.
  *  2. Silence: every time the site refuses a request (4xx) the pause gets longer. GGG wrote that it looks for abuse in refused
  *     requests; it has locked accounts that kept going after being refused.
  *  3. Ticket (createTicket): no search starts without a real click or key press, and one press makes one search at most.
@@ -11,13 +11,13 @@
 export type Kind = 'search' | 'fetch'
 const DAY = 86_400_000
 export const CEILING: Record<Kind, readonly (readonly [max: number, seconds: number])[]> = {
-  search: [[3, 10], [10, 60], [20, 300], [80, 3600], [300, 86_400]],
+  search: [[3, 10], [11, 60], [22, 300], [80, 3600], [300, 86_400]],
   fetch: [[4, 10], [14, 60], [30, 300], [150, 3600], [600, 86_400]],
 }
 /** Seconds of silence after the 1st, 2nd, 3rd... refusal in the last day; the last value repeats. */
 export const LADDER = [30, 120, 900, 3600, 21_600] as const
 /** Searches left: at most `max` add up, one comes back every `every` ms; when they run out, search is closed for `lock` ms. */
-export const RIGHTS = { max: 10, every: 30_000, lock: 600_000 } as const
+export const RIGHTS = { max: 12, every: 30_000, lock: 600_000 } as const
 /** sent: the searches of the last day, oldest first. Returns what is left right now, with the fraction. */
 export function rightsLeft(sent: readonly number[], now: number): number {
   let n: number = RIGHTS.max, at = -Infinity

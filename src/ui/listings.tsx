@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { priceNote, type Offer } from '../core/bulk.ts'
 import { SURE, estimate, type Asked } from '../core/estimate.ts'
 import { gaps, recognize, type Gap, type Paper } from '../core/compare.ts'
+import { RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
 import type { On } from '../core/origin.ts'
@@ -161,14 +162,14 @@ export function useConsent(of: object) {
     card: asked && <section ref={intoView} class="consent" role="dialog" aria-label={T('Listings inside the app', 'Uygulamanın içinde ilanlar')}>
       <b>{T('Show the listings here?', 'İlanlar burada gösterilsin mi?')}</b>
       <p>{T("For that the app sends your search to the service behind GGG's trade site. GGG hasn't documented it for apps. Other price checkers use it too, but that doesn't make it official: the risk is low, not zero.", "Bunun için uygulama aramanı GGG'nin pazar sitesinin arkasındaki servise gönderir. GGG bu servisi uygulamalar için belgelemedi. Öbür fiyat araçları da kullanıyor, ama bu onu resmi yapmaz: riski düşüktür, sıfır değildir.")}</p>
-      <p>{T('A search only starts when you press. There are 10, then a break. No login, so your account isn\'t part of it.', 'Arama yalnızca sen basınca başlar. 10 hak vardır, sonra ara verilir. Giriş yoktur, yani hesabın işin içinde değildir.')}</p>
+      <p>{T(`A search only starts when you press. There are ${RIGHTS.max}, then a break. No login, so your account isn't part of it.`, `Arama yalnızca sen basınca başlar. ${RIGHTS.max} hak vardır, sonra ara verilir. Giriş yoktur, yani hesabın işin içinde değildir.`)}</p>
       <div class="chips"><button class="primary" onClick={() => { window.helper.setOption('listings', true); close(asked.run) }}>{T('Show them here', 'Burada göster')}</button>{asked.site && <button class="chip" onClick={() => close(asked.site)}>{T('Open on the site instead', 'Sitede aç')}</button>}<button class="chip" onClick={() => close(null)}>{T('Cancel', 'Vazgeç')}</button></div>
       <p class="hint">{T('You can change this later in Settings > General.', 'Bunu sonra Ayarlar > Genel bölümünden değiştirebilirsin.')}</p></section>,
   }
 }
 
 const LOCKED = {
-  spent: T("All 10 searches are used up. The app takes a break so the site doesn't block you.", '10 arama hakkın bitti. Sitenin seni engellememesi için ara veriliyor.'), hour: T('Hourly search limit reached.', 'Bir saatlik arama sınırına ulaştın.'), day: T('Daily search limit reached.', 'Bir günlük arama sınırına ulaştın.'),
+  spent: T("All searches are used up. The app takes a break so the site doesn't block you.", 'Arama hakların bitti. Sitenin seni engellememesi için ara veriliyor.'), hour: T('Hourly search limit reached.', 'Bir saatlik arama sınırına ulaştın.'), day: T('Daily search limit reached.', 'Bir günlük arama sınırına ulaştın.'),
   site: T("The site didn't accept the last request. Nothing is sent to the site during this time, so the block doesn't get worse.", 'Site son isteği kabul etmedi. Engel büyümesin diye bu sürede siteye hiç istek gitmez.'),
 }
 /** The countdown in front of the price check while searching is off; goes away on its own when the time is up. */

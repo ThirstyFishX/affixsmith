@@ -18,15 +18,15 @@ function desk(status = () => 200) {
   return t
 }
 
-test('hak: on item üst üste aranabilir, on saniyede üçten hızlı olmamak şartıyla', async () => {
+test('hak: on iki item üst üste aranabilir, on saniyede üçten hızlı olmamak şartıyla', async () => {
   const d = desk()
-  for (let i = 0; i < 9; i++) { assert.ok((await d.look()).ok, `${i + 1}. arama`); assert.equal(d.trade.state().lock, null); d.clock.now += 3400 }
+  for (let i = 0; i < RIGHTS.max - 1; i++) { assert.ok((await d.look()).ok, `${i + 1}. arama`); assert.equal(d.trade.state().lock, null); d.clock.now += 3400 }
   assert.ok(d.trade.state().rights.left >= 1)
 })
 test('hak: harcanan hak 30 saniyede bir, birer birer geri gelir', async () => {
   const d = desk(); for (let i = 0; i < 6; i++) { await d.look(); d.clock.now += 3400 }
   const seen: number[] = []; for (let i = 0; i < 6; i++) { seen.push(d.trade.state().rights.left); d.clock.now += RIGHTS.every }
-  assert.deepEqual(seen, [4, 5, 6, 7, 8, 9]); d.clock.now += RIGHTS.every; assert.deepEqual([d.trade.state().rights.left, d.trade.state().rights.nextAt], [10, 0])
+  assert.deepEqual(seen, [6, 7, 8, 9, 10, 11]); d.clock.now += RIGHTS.every; assert.deepEqual([d.trade.state().rights.left, d.trade.state().rights.nextAt], [12, 0])
 })
 test('hak: bitince son aramanın ilanları gelir, sonra fiyat ekranı tam 10 dakika kilitlenir ve haklar dolu açılır', async () => {
   const d = desk(); let last
@@ -35,7 +35,7 @@ test('hak: bitince son aramanın ilanları gelir, sonra fiyat ekranı tam 10 dak
   const before = d.sent.length
   for (let s = 0; s < 599; s++) { d.clock.now += 1000; if (s % 50 === 0) d.reopen(); assert.equal((await d.look()).ok, false); assert.equal((await d.trade.bulk('Standard', `orb-${s}`)).ok, false) }
   assert.equal(d.sent.length, before, 'kilitliyken istek gitmez, kapatıp açmak kilidi kaldırmaz'); assert.ok(d.trade.state().lock)
-  d.clock.now += 1001; assert.equal(d.trade.state().lock, null); assert.equal(d.trade.state().rights.left, 10); assert.ok((await d.look()).ok)
+  d.clock.now += 1001; assert.equal(d.trade.state().lock, null); assert.equal(d.trade.state().rights.left, 12); assert.ok((await d.look()).ok)
 })
 test('hak: site reddederse kilit en az 10 dakikadır, bağlantı kopması kilit sayılmaz', async () => {
   let code = 200; const d = desk(() => code); await d.look(); d.clock.now += 4000; code = 429
@@ -43,9 +43,9 @@ test('hak: site reddederse kilit en az 10 dakikadır, bağlantı kopması kilit 
   code = 200; const f = desk(() => 400); await f.look(); assert.equal(f.trade.state().lock, null, 'filtre hatası kilitlemez'); assert.equal(f.trade.state().until, f.clock.now + 30_000)
   const e = desk(() => code); code = 503; await e.look(); assert.equal(e.trade.state().lock, null); assert.ok(e.trade.state().until > e.clock.now)
 })
-test('hak: en hızlı kullanımda bile sitenin sınırının üçte ikisi aşılmaz', async () => {
+test('hak: en hızlı kullanımda bile sitenin sınırının dörtte üçü aşılmaz', async () => {
   const d = desk(), at: number[] = []
   for (let s = 0; s < 40_000; s++) { const n = d.sent.filter((x) => x !== 'fetch').length; if (!d.trade.state().until) await d.look(); if (d.sent.filter((x) => x !== 'fetch').length > n) at.push(d.clock.now); d.clock.now += 1000 }
-  for (const [sec, site] of [[10, 5], [60, 15], [300, 30], [21_600, 600]] as const) for (const t of at) { const n = at.filter((x) => x <= t && x > t - sec * 1000).length; assert.ok(n <= Math.ceil(site * 2 / 3), `${sec} sn: ${n}/${site}`) }
+  for (const [sec, site] of [[10, 5], [60, 15], [300, 30], [21_600, 600]] as const) for (const t of at) { const n = at.filter((x) => x <= t && x > t - sec * 1000).length; assert.ok(n <= Math.floor(site * 3 / 4), `${sec} sn: ${n}/${site}`) }
 })
-test('hak: kayıttaki bozuk zamanlar hesabı bozmaz', () => { assert.equal(rightsLeft([], 5), 10); assert.equal(rightsLeft([1000], 1000), 9); assert.ok(rightsLeft(Array<number>(50).fill(1000), 1000) === 0) })
+test('hak: kayıttaki bozuk zamanlar hesabı bozmaz', () => { assert.equal(rightsLeft([], 5), 12); assert.equal(rightsLeft([1000], 1000), 11); assert.ok(rightsLeft(Array<number>(50).fill(1000), 1000) === 0) })
