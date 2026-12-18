@@ -7,8 +7,12 @@ import { adoptNames } from '../core/coverage.ts'
 import { SCHEMA } from '../data/build.ts'
 import { summaryOf, type Changes } from '../data/compare.ts'
 import { DATA_FILE, MAX_PACKED, VERSION_FILE, readVersion } from '../data/remote.ts'
+import type { SoloInput } from '../data/solo-worker.ts'
 import type { UpdateInput, UpdateMessage } from '../data/update-worker.ts'
 import type { Send } from './wire.ts'
+
+/** Set by scripts/build.mjs: a private build that may build its own data (src/data/solo-worker.ts). */
+declare const SOLO: boolean
 
 /** The data line at the bottom of the window and the "new data" note. */
 export interface DataState { checking: boolean; checkedAt: string | null; error: string | null; /** Latest released version of the app. */ latest: string | null; /** Last real change and its time; stays as a note until the user has seen it. */ news: (Changes & { at: string }) | null }
@@ -45,8 +49,8 @@ export function createUpdater(d: { send: Send; log: (s: string) => void; onState
     if (b.length > max) throw new Error('answer too large')
     return b
   }
-  const unpack = (input: UpdateInput) => new Promise<Changes | null>((done, fail) => {
-    const worker = new Worker(path.join(app.getAppPath(), 'dist', 'update-worker.cjs'), { workerData: input })
+  const work = (file: string, input: UpdateInput | SoloInput) => new Promise<Changes | null>((done, fail) => {
+    const worker = new Worker(path.join(app.getAppPath(), 'dist', file), { workerData: input })
     worker.on('message', (m: UpdateMessage) => { if ('failed' in m) fail(new Error(m.failed)); else done(m.changes) })
     worker.on('error', fail); worker.on('exit', () => fail(new Error('the updater stopped halfway')))
   })
@@ -57,11 +61,13 @@ export function createUpdater(d: { send: Send; log: (s: string) => void; onState
     startedAt = Date.now()
     set({ checking: true })
     try {
-      const v = readVersion((await get(VERSION_FILE, 10_000)).toString('utf8')), file = currentFile()
-      const changes = Date.parse(v.builtAt) > head(file).at ? await unpack({ packed: await get(DATA_FILE, MAX_PACKED), sha256: v.sha256, currentFile: file, outFile: own() }) : null
+      const file = currentFile(), published = await get(VERSION_FILE, 10_000).catch((e: Error) => { if (SOLO && e.message === 'HTTP 404') return null; throw e })
+      const v = published && readVersion(published.toString('utf8'))
+      const changes = !v ? await work('solo-worker.cjs', { cacheDir: path.join(app.getPath('userData'), 'data-cache'), currentFile: file, outFile: own() })
+        : Date.parse(v.builtAt) > head(file).at ? await work('update-worker.cjs', { packed: await get(DATA_FILE, MAX_PACKED), sha256: v.sha256, currentFile: file, outFile: own() }) : null
       const at = new Date().toISOString()
-      d.log(`data: ${changes ? `updated, ${summaryOf(changes)}` : 'up to date'}`)
-      set({ checking: false, checkedAt: at, error: null, latest: v.app, ...(changes ? { news: { ...changes, at } } : {}) })
+      d.log(`data${v ? '' : ' (built here)'}: ${changes ? `updated, ${summaryOf(changes)}` : 'up to date'}`)
+      set({ checking: false, checkedAt: at, error: null, latest: v?.app ?? null, ...(changes ? { news: { ...changes, at } } : {}) })
       if (changes) d.onNewData()
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e)

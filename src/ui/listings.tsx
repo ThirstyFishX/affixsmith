@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { priceNote, type Offer } from '../core/bulk.ts'
 import { SURE, estimate, type Asked } from '../core/estimate.ts'
@@ -43,15 +43,15 @@ const ground = (m: ListingMod): string => (/cow/i.test(m.tier ?? '') ? 'cow' : m
 const Sheets = () => <svg viewBox="0 0 16 16"><path d="M6 2.5h7v8.5H6zM3.5 5v8.5h7" /></svg>
 const Who = ({ seller, state, instant }: { seller: string; state: Offer['state']; instant?: boolean }) => <span class="who" title={`${seller}${instant ? T(', instant buyout', ', anında satın alınabilir') : `, ${STATE[state]}`}`}>{!instant && <i class={`lamp ${state}`} />}{seller}</span>
 
-/** Item listings. Hovering the eye shows the card of the listed item, clicking it opens that card below the row; your own item stands next to the window meanwhile. */
+/** Item listings. Clicking the eye opens the card of the listed item below its row; your own item stands next to the window meanwhile. */
 export function Listings({ ds, found, wanted, mine, busy, onMore }: { ds: Dataset; found: Found; /** Your own item; if given, it is shown in the side window while a listing is open. */ mine?: Paper | undefined; /** Stat numbers selected in the filter; highlighted on the card. */ wanted: Set<string>; busy: boolean; onMore: () => void }) {
-  const [open, setOpen] = useState<string | null>(null), [/** The side window could not be opened: your item comes below the listing. */ inline, setInline] = useState(false), [peek, setPeek] = useState<{ l: Listing; at: DOMRect } | null>(null), rate = useRate()
+  const [open, setOpen] = useState<string | null>(null), [/** The side window could not be opened: your item comes below the listing. */ inline, setInline] = useState(false), rate = useRate()
   const ex = (l: Listing) => (l.amount === null || !l.currency ? Infinity : l.amount * (rate(l.currency) ?? 1e9)), next = Math.min(10, found.left)
   const seen = found.list.find((l) => l.id === open), cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> × <Coin ds={ds} code={l.currency} /></span>)
   const own = (l: Listing, who?: string) => mine && <Sheet ds={ds} p={mine} wanted={wanted} who={who} diff={gaps(mine, l)} />
   return <>
     <Table cls="t-item" list={found.list} tone={(l) => `${l.gone ? 'gone' : ''} ${open === l.id ? 'open' : ''}`} under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><ListingCard ds={ds} l={l} wanted={wanted} no={found.no} />{inline && own(l, T('Your item', 'Senin itemin'))}</div>}
-      lead={(l) => <button class={`look ${open === l.id ? 'on' : ''}`} aria-expanded={open === l.id} aria-label={T(`Open the card of ${l.name}`, `${l.name} kartını aç`)} onMouseEnter={(e) => open !== l.id && setPeek({ l, at: e.currentTarget.getBoundingClientRect() })} onMouseLeave={() => setPeek(null)} onClick={() => { setPeek(null); setOpen(open === l.id ? null : l.id) }}><Eye /></button>}
+      lead={(l) => <button class={`look ${open === l.id ? 'on' : ''}`} aria-expanded={open === l.id} aria-label={T(`Open the card of ${l.name}`, `${l.name} kartını aç`)} onClick={() => setOpen(open === l.id ? null : l.id)}><Eye /></button>}
       cols={[
         { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: cost },
         { id: 'ilvl', name: 'iLvl', title: 'Item level', of: (l) => l.ilvl ?? 0, cell: (l) => l.ilvl ?? '–' },
@@ -61,7 +61,6 @@ export function Listings({ ds, found, wanted, mine, busy, onMore }: { ds: Datase
       ]} />
     {next > 0 && found.list.length > 0 && <button class="chip wide" disabled={busy} onClick={onMore}>{T(`Show ${next} more`, `${next} ilan daha göster`)}</button>}
     {!inline && mine && seen && <Side width={380} head={<b>{T('Your item', 'Senin itemin')}</b>} onClose={() => setOpen(null)} onFail={() => setInline(true)}>{own(seen)}</Side>}
-    {peek && <Peek at={peek.at}><ListingCard ds={ds} l={peek.l} wanted={wanted} no={null} /></Peek>}
   </>
 }
 
@@ -88,18 +87,12 @@ function Sheet({ ds, p, wanted, who, diff, under }: { ds: Dataset; p: Paper; wan
       {high.map(row)}</Block>}
   </Card>
 }
-function ListingCard({ ds, l, wanted, no, who }: { ds: Dataset; l: Listing; wanted: Set<string>; /** null: just a peek, no buttons. */ no: number | null; who?: string | undefined }) {
+function ListingCard({ ds, l, wanted, no, who }: { ds: Dataset; l: Listing; wanted: Set<string>; no: number; who?: string | undefined }) {
   const p = useMemo(() => recognize(ds, l), [ds, l]), [done, setDone] = useState<string | null>(null), copy = (what: string, text: string) => { window.helper.copy(text); setDone(what) }
-  return <Sheet ds={ds} p={p} wanted={wanted} who={who} under={no !== null && <p class="acts">
+  return <Sheet ds={ds} p={p} wanted={wanted} who={who} under={<p class="acts">
     {l.amount !== null && l.currency && <button class="chip" title={T('Copies the price note for an item in your stash. You paste it into the game yourself.', 'Sandıktaki itemine yazılacak fiyat notunu panoya kopyalar; oyuna kendin yapıştırırsın')} onClick={() => copy('price', priceNote(l.amount!, l.currency!))}>{done === 'price' ? T('Copied', 'Kopyalandı') : T('Copy price', 'Fiyatı kopyala')}</button>}
     {!l.instant && l.whisper && <button class="chip" title={T('Copies the message to the clipboard. You paste it into the game chat yourself.', 'Mesajı panoya kopyalar; oyunda sohbete kendin yapıştırırsın')} onClick={() => copy('whisper', l.whisper!)}>{done === 'whisper' ? T('Copied', 'Kopyalandı') : T('Copy message', 'Mesajı kopyala')}</button>}
     <button class="chip" title={T('Opens this search on the official site, in your browser', 'Bu aramayı resmi sitede, tarayıcında açar')} onClick={() => window.helper.tradeOpen(no)}>{T('Open on the site', 'Sitede aç')}</button></p>} />
-}
-/** The preview while the mouse is on the eye: next to the row, moved up if it would leave the window. */
-function Peek({ at, children }: { at: DOMRect; children: ComponentChildren }) {
-  const box = useRef<HTMLDivElement>(null), [top, setTop] = useState<number | null>(null)
-  useLayoutEffect(() => { const h = box.current!.offsetHeight, below = at.bottom + 4; setTop(Math.max(4, below + h <= innerHeight - 4 ? below : at.top - 4 - h >= 4 ? at.top - 4 - h : innerHeight - h - 4)) }, [at])
-  return <div class="peek" ref={box} style={{ top: top ?? 0, visibility: top === null ? 'hidden' : 'visible' }}>{children}</div>
 }
 
 /** Sellers of orbs and other stackables; one request brings them all, the currency is filtered here. */

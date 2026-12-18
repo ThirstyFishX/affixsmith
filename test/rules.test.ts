@@ -23,7 +23,10 @@ test('kural: yalnızca bilinen adreslere gidilir', () => {
   const hosts = new Set(code.flatMap(([, s]) => [...s.matchAll(/https?:\/\/([\w.-]+)/g)].map((m) => m[1])))
   assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'pathofexile2.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com']) // github.com, poe.ninja ve pathofexile2.com yalnızca tarayıcıda açılır
   // poe2db'ye uygulama değil, yalnızca depodaki veri betiği gider: sayfaları her kullanıcı için ayrı ayrı istenmez
-  assert.deepEqual(code.filter(([, s]) => /data\/source|createSource|buildDataset/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')).sort(), ['data/build.ts', 'data/source.ts'])
+  assert.deepEqual(code.filter(([, s]) => /data\/source|createSource|buildDataset/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')).sort(), ['data/build.ts', 'data/solo-worker.ts', 'data/source.ts'])
+  // solo-worker yalnızca depo gizliyken kendim için yaptığım pakete girer; GitHub'ın ürettiği sürümlere hiçbir zaman
+  const build = fs.readFileSync('scripts/build.mjs', 'utf8'); assert.match(build, /const SOLO = process\.env\.AFFIXSMITH_SOLO === '1'/); assert.equal(build.split('solo-worker').length, 3); assert.match(build, /\.\.\.\(SOLO \? \[esbuild\.build\([^\n]*solo-worker[^\n]*: \[\]\)/)
+  for (const f of fs.readdirSync('.github/workflows')) assert.doesNotMatch(fs.readFileSync(`.github/workflows/${f}`, 'utf8'), /SOLO/, f)
   for (const [f, s] of code) if (/TRADE_PAGE|BUILDS_PAGE/.test(s)) assert.doesNotMatch(s, /fetch\((TRADE_PAGE|BUILDS_PAGE|tradeUrl|buildsUrl)/, f)
 })
 test('kural: oyuna tuş gönderilmez, belleği okunmaz; panoya yalnızca düğmeyle satıcı mesajı veya fiyat notu yazılır', () => {
