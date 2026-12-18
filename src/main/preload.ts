@@ -1,0 +1,50 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import type { CopyThen, KeyAction, Keys } from '../core/keys.ts'
+import type { Lang } from '../core/lang.ts'
+import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
+import type { Picture } from '../core/plates.ts'
+import type { Missed } from './copy-listener.ts'
+import type { DataState } from './data.ts'
+import type { Reading } from './reader.ts'
+
+contextBridge.exposeInMainWorld('helper', {
+  lang: ipcRenderer.sendSync('lang') as Lang,
+  data: () => ipcRenderer.invoke('data') as Promise<string>,
+  dataState: () => ipcRenderer.invoke('data-state') as Promise<DataState>,
+  onDataState: (f: (s: DataState) => void) => { ipcRenderer.on('data-state', (_e, s: DataState) => f(s)) },
+  onDataChanged: (f: () => void) => { ipcRenderer.on('data-changed', () => f()) },
+  checkData: () => ipcRenderer.send('check-data'),
+  readClipboard: () => ipcRenderer.invoke('read-clipboard') as Promise<string>,
+  hide: () => ipcRenderer.send('hide'),
+  sideSize: (height: number) => ipcRenderer.send('side-size', height),
+  openTrade: (league: string, query: string | null) => ipcRenderer.invoke('open-trade', league, query) as Promise<string | null>,
+  tradeState: () => ipcRenderer.invoke('trade-state') as Promise<TradeState>,
+  onTradeState: (f: (s: TradeState) => void) => { const on = (_e: unknown, s: TradeState) => f(s); ipcRenderer.on('trade-state', on); return () => { ipcRenderer.off('trade-state', on) } },
+  tradeSearch: (league: string, query: string) => ipcRenderer.invoke('trade-search', league, query) as Promise<Answer>,
+  tradeMore: (no: number) => ipcRenderer.invoke('trade-more', no) as Promise<Answer>,
+  tradeBulk: (league: string, code: string) => ipcRenderer.invoke('trade-bulk', league, code) as Promise<BulkAnswer>,
+  tradeOpen: (no: number) => ipcRenderer.send('trade-open', no),
+  copy: (text: string) => ipcRenderer.send('copy', text),
+  typing: (on: boolean): void => ipcRenderer.send('typing', on),
+  onShoot: (f: (source: string) => void): void => { ipcRenderer.on('shoot', (_e, source: string) => f(source)) },
+  readPicture: (picture: Picture | null) => ipcRenderer.invoke('read-picture', picture) as Promise<Reading>,
+  onMissed: (f: (why: Missed) => void): void => { ipcRenderer.on('missed', (_e, why) => f(why)) },
+  openRepo: (page?: 'releases') => ipcRenderer.send('open-repo', page),
+  openBuilds: (league: string) => ipcRenderer.send('open-builds', league),
+  planner: (how: string) => ipcRenderer.send('planner', how),
+  prices: (league: string) => ipcRenderer.invoke('prices', league) as Promise<unknown>,
+  onPrices: (f: () => void) => { ipcRenderer.on('prices-changed', () => f()) },
+  itemShown: () => ipcRenderer.send('item-shown'),
+  marketPrices: (league: string) => ipcRenderer.invoke('market-prices', league) as Promise<unknown>,
+  priceDays: (league: string, id: number) => ipcRenderer.invoke('price-days', league, id) as Promise<unknown>,
+  onItemText: (f: (text: string, asked: boolean, then: KeyAction | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: KeyAction | null) => f(t, asked, then ?? null)) },
+  onAction: (f: (a: KeyAction | 'settings') => void) => { ipcRenderer.on('action', (_e, a: KeyAction | 'settings') => f(a)) },
+  keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
+  options: () => ipcRenderer.invoke('options') as Promise<{ prices: boolean; openOnCopy: boolean; copyThen: CopyThen; lang: Lang; autoStart: boolean | null }>,
+  setOption: (name: string, on: boolean | CopyThen | Lang) => ipcRenderer.send('set-option', name, on),
+  setKey: (action: KeyAction, keys: string | null) => ipcRenderer.invoke('set-key', action, keys) as Promise<string | null>,
+  resetKeys: () => ipcRenderer.send('reset-keys'),
+  pauseKeys: (on: boolean) => ipcRenderer.send('pause-keys', on),
+  onKeys: (f: () => void) => { ipcRenderer.on('keys-changed', () => f()) },
+  onDemo: (f: () => void) => { ipcRenderer.on('demo', () => f()) },
+})

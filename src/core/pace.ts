@@ -1,0 +1,23 @@
+/**
+ * "Pazarda ara" freni. Aramayı resmi site yapar ve sınırı da o koyar; ama her tıklama orada bir arama demektir. Çok sık
+ * basılınca site kullanıcıyı bekletmesin diye uygulama her sınırın bir altında durur ve sayfayı açmaz.
+ * Sayılar sitenin kendi yazdıklarıdır (18 Aralık 2026): 10 saniyede 5, dakikada 15, 5 dakikada 30, 6 saatte 600.
+ */
+const TIERS = [[5, 10], [15, 60], [30, 300], [600, 21_600]] as const
+
+/** Zamanlar yalnızca bellekte durur; ne arandığı tutulmaz. */
+export function createPace(now: () => number) {
+  let times: number[] = []
+  return {
+    /** Açılabilirse 0 döner ve sayar; açılamazsa kaç saniye bekleneceğini döner, saymaz. */
+    take(): number {
+      const t = now()
+      times = times.filter((x) => x > t - TIERS.at(-1)![1] * 1000)
+      const ready = Math.max(0, ...TIERS.map(([max, s]) => { const live = times.filter((x) => x > t - s * 1000); return live.length < max - 1 ? 0 : live[live.length - (max - 1)]! + s * 1000 }))
+      if (ready > t) return Math.ceil((ready - t) / 1000)
+      times.push(t)
+      return 0
+    },
+  }
+}
+export const inWords = (s: number): string => (s >= 3600 ? `${Math.floor(s / 3600)} saat ${Math.ceil((s % 3600) / 60)} dakika` : s >= 60 ? `${Math.floor(s / 60)} dakika ${s % 60} saniye` : `${s} saniye`)

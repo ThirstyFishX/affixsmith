@@ -1,0 +1,110 @@
+import './tr.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { buildActions } from '../src/core/actions.ts'
+import { HOUR, leagueFor, costOf, money, priceBook, readDigest, type Digest, type Trade } from '../src/core/price.ts'
+import type { Dataset } from '../src/core/types.ts'
+import { PRICE_URL, createPrices } from '../src/main/prices.ts'
+
+const L = 'Lig', EX = 'CurrencyAddModToRare', DIV = 'CurrencyModValues'
+const day = (id: number, ...trades: Trade[]): Digest => ({ id, trades })
+const market = (a: string, b: string, va: number, vb: number, league = L) => ({ league, market_pair: [`Metadata/Items/Currency/${a}`, `Metadata/Items/Currency/${b}`], volume_traded: { [`Metadata/Items/Currency/${a}`]: va, [`Metadata/Items/Currency/${b}`]: vb } })
+
+test('fiyat: yanıt iki yönlü okunur, kapanmamış saat ve boş işlem atılır, bozuk yanıt hata verir', () => {
+  const d = readDigest(HOUR, { next_change_id: 2 * HOUR, markets: [market('X', DIV, 10, 2), market('Y', EX, 0, 0), market('X', 'Y', 3, 4)] })!
+  assert.deepEqual(d.trades, [[L, 'X', DIV, 10, 2]], 'para birimi olmayan takas fiyat vermez')
+  assert.equal(readDigest(HOUR, { next_change_id: HOUR, markets: [] }), null)
+  assert.throws(() => readDigest(HOUR, { error: 'x' })); assert.throws(() => readDigest(HOUR, null))
+})
+test('fiyat: Divine ile satılan eşya Exalted\'a çevrilir, başka lig karışmaz', () => {
+  const b = priceBook([day(HOUR, [L, DIV, EX, 100, 15000], [L, 'Omen', DIV, 40, 80], ['Başka', 'Omen', EX, 100, 1])], L)!
+  assert.equal(b.divine, 150); assert.equal(b.items.Omen!.p, 300); assert.equal(b.items[EX]!.p, 1)
+  assert.equal(b.at, 2 * HOUR); assert.deepEqual(b.leagues, [L, 'Başka'])
+  assert.deepEqual(Object.keys(priceBook([day(HOUR, [L, 'Omen', EX, 1, 1])], 'Yok')!.items), [EX])
+  assert.equal(priceBook([], L), null)
+})
+test('fiyat: tek saçma işlem sonucu kaydırmaz, yeterli satış varsa eski saat sayılmaz', () => {
+  const odd = priceBook([day(3 * HOUR, ['Lig', 'A', EX, 1, 5000]), day(2 * HOUR, [L, 'A', EX, 8, 80]), day(HOUR, [L, 'A', EX, 9, 99])], L)!
+  assert.equal(odd.items.A!.p, 11); assert.equal(odd.items.A!.n, 18)
+  const fresh = priceBook([day(2 * HOUR, [L, 'A', EX, 50, 1000]), day(HOUR, [L, 'A', EX, 5000, 5000])], L)!
+  assert.equal(fresh.items.A!.p, 20)
+})
+test('fiyat: toplam, eksik fiyat ve gösterim', () => {
+  const p = (n: string) => ({ a: { p: 200, n: 50 }, b: { p: 100, n: 3 } })[n] ?? null
+  assert.deepEqual(costOf(p, ['a', 'b', 'c']), { ex: 300, missing: ['c'], thin: 3 })
+  assert.deepEqual(money(300, 150), { amount: '2', unit: 'Divine Orb' }); assert.deepEqual(money(1.46, 150), { amount: '1,5', unit: 'Exalted Orb' })
+  assert.equal(money(300, null).unit, 'Exalted Orb')
+})
+test('fiyat: craft eşyalarının oyun kimliği bulunur', () => {
+  const ds: Dataset = JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8')), known = new Set(Object.values(ds.priceIds))
+  assert.equal(ds.priceIds[EX], 'Exalted Orb'); assert.equal(ds.priceIds[DIV], 'Divine Orb'); assert.equal(ds.priceIds.CurrencyRerollRare, 'Chaos Orb')
+  const lost = [...new Set(buildActions(ds).filter((a) => ds.currencies[a.name] || a.id.startsWith('rune:')).flatMap((a) => [a.name, ...a.omens]))].filter((n) => !known.has(n))
+  assert.deepEqual(lost, [])
+})
+
+function rig(reply: (id: number) => { status: number; body?: unknown; after?: string; cut?: boolean }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fiyat-')), asked: string[] = [], logs: string[] = []
+  let now = 100 * HOUR * 1000 + 5 * 60_000
+  const make = () => createPrices({ dir, log: (s) => logs.push(s), now: () => now, wait: async () => {}, onChange: () => {}, fetch: async (url) => { asked.push(url); const r = reply(Number(url.slice(PRICE_URL.length))); return { ok: r.status === 200, status: r.status, headers: { get: () => r.after ?? null }, text: async () => { if (r.cut) throw new Error('yarıda kaldı'); return JSON.stringify(r.body) } } } })
+  return { dir, asked, logs, make, go: (ms: number) => { now += ms } }
+}
+const good = (id: number) => ({ status: 200, body: { next_change_id: id + HOUR, markets: [market(DIV, EX, 100, 15000)] } })
+
+test('indirici: yalnızca resmi adresi, kapanmış saatleri ve her saati bir kez ister', async () => {
+  const r = rig(good), p = r.make()
+  await p.refresh()
+  assert.equal(r.asked.length, 12); assert.ok(r.asked.every((u) => u.startsWith('https://web.poecdn.com/api/currency-exchange/poe2/')))
+  assert.equal(r.asked[0], PRICE_URL + 99 * HOUR, 'içinde bulunulan saat istenmez')
+  await p.refresh(); await r.make().refresh()
+  assert.equal(r.asked.length, 12, 'saklanan saat yeniden istenmez')
+  r.go(HOUR * 1000); await p.refresh()
+  assert.equal(r.asked.length, 13); assert.equal(p.book(L)!.divine, 150)
+})
+test('indirici: site reddederse durur ve bekler, kapalıyken hiç istek atmaz', async () => {
+  const r = rig(() => ({ status: 429, after: '7200' })), p = r.make()
+  await p.refresh(); await p.refresh(); r.go(HOUR * 1000); await p.refresh()
+  assert.equal(r.asked.length, 1); assert.equal(p.book(L), null); assert.match(r.logs[0]!, /429/)
+  r.go(1.1 * HOUR * 1000); await p.refresh(); assert.equal(r.asked.length, 2)
+  const off = rig(good), q = off.make(); q.enable(false); await q.refresh()
+  assert.equal(off.asked.length, 0); assert.equal(q.book(L), null)
+})
+test('indirici: son saat henüz yayınlanmadıysa (404 veya boş liste) eskilerle yetinir, on dakika sonra yeniden sorar', async () => {
+  for (const status of [404, 200]) {
+    let late = true
+    const r = rig((id) => (late && id === 99 * HOUR ? { status, body: { next_change_id: id, markets: [] } } : good(id))), p = r.make()
+    await p.refresh(); assert.equal(r.asked.length, 12); assert.equal(p.book(L)!.at, 99 * HOUR)
+    await p.refresh(); assert.equal(r.asked.length, 12)
+    late = false; r.go(10 * 60_000); await p.refresh()
+    assert.equal(r.asked.length, 13); assert.equal(p.book(L)!.at, 100 * HOUR)
+  }
+})
+test('indirici: kaynak tümden kalkarsa (hep 404) az istekle bekler', async () => {
+  const r = rig(() => ({ status: 404 })), p = r.make()
+  await p.refresh(); assert.equal(r.asked.length, 3); assert.equal(p.book(L), null)
+})
+test('indirici: yarıda kalan bir saat diğerlerini engellemez ve seyrek denenir', async () => {
+  const bad = 96 * HOUR, r = rig((id) => ({ ...good(id), cut: id === bad })), p = r.make(), tries = () => r.asked.filter((u) => u === PRICE_URL + bad).length
+  await p.refresh()
+  assert.equal(r.asked.length, 12); assert.equal(fs.readdirSync(r.dir).length, 11); assert.equal(p.book(L)!.at, 100 * HOUR)
+  await p.refresh(); assert.equal(tries(), 1)
+  for (let i = 0; i < 18; i++) { r.go(10 * 60_000); await p.refresh() } // üç saat boyunca on dakikada bir
+  assert.ok(tries() >= 3 && tries() <= 5, `${tries()} deneme`); assert.equal(p.book(L)!.at, 103 * HOUR)
+})
+test('indirici: internet yokken iki denemeden sonra durur, gelince toparlar', async () => {
+  let off = true
+  const r = rig((id) => ({ ...good(id), cut: off })), p = r.make()
+  await p.refresh(); assert.equal(r.asked.length, 2); assert.equal(p.book(L), null)
+  off = false; r.go(10 * 60_000); await p.refresh()
+  assert.equal(p.book(L)!.at, 100 * HOUR); assert.equal(fs.readdirSync(r.dir).length, 12)
+})
+
+test('lig: yeni lig listeye kendiliğinden girer, verideki yeri kalmayan seçim en kalabalık lige geçer', () => {
+  const trade = (l: string): [string, string, string, number, number] => [l, 'CurrencyRerollRare', 'CurrencyAddModToRare', 5, 10], day = (n: number, ...l: string[]) => Array.from({ length: n }, (_, i) => ({ id: (i + 1) * HOUR, trades: l.map(trade) }))
+  const b = priceBook(day(6, 'Yeni Lig', 'Yeni Lig', 'Standard', 'Arkadaşlar (PL123)'), 'Standard')!
+  assert.deepEqual([b.leagues, b.hours], [['Yeni Lig', 'Standard'], 6]) // özel lig listelenmez
+  assert.equal(leagueFor('asdasdasd', b), 'Yeni Lig'); assert.equal(leagueFor('Standard', b), 'Standard')
+  assert.equal(leagueFor('HC Standard', priceBook(day(2, 'Yeni Lig'), 'HC Standard')!), 'HC Standard', 'az veriyle seçim değişmez'); assert.equal(leagueFor('X', { leagues: [], hours: 12 }), 'X')
+})

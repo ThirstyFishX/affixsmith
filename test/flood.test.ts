@@ -1,0 +1,97 @@
+import './tr.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { CEILING, LADDER, createGuard, createTicket } from '../src/core/guard.ts'
+import { createTrade, type TradeDeps } from '../src/main/trade.ts'
+import { createWire } from '../src/main/wire.ts'
+
+/**
+ * Programı bilerek bozup istek yağdırmayı dener. Karşıda GGG'nin kurallarını uygulayan sahte bir site vardır: sınır aşılırsa
+ * 429 ve ceza verir, sayacı IP'ye göre tutar (tarayıcı ve öbür programlar da oradan yer). Gerçek siteye istek atılmaz.
+ */
+const RULES = { search: [[5, 10, 60], [15, 60, 300], [30, 300, 1800], [600, 21_600, 7200]], fetch: [[12, 4, 10], [16, 12, 60], [50, 300, 120], [1000, 21_600, 3600]], exchange: [[5, 15, 60], [10, 90, 300], [30, 300, 1800], [400, 21_600, 7200]] } as const
+type Kind = keyof typeof RULES
+function random(seed: number) { let x = seed; return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296 } }
+function ggg(clock: { now: number }, o: { headers?: boolean; flaky?: () => number } = {}) {
+  const hits: Record<Kind, number[]> = { search: [], fetch: [], exchange: [] }, locked: Record<Kind, number> = { search: 0, fetch: 0, exchange: 0 }, ours: { t: number; kind: Kind; status: number; cookie: boolean }[] = []
+  /** Aynı IP'den bir istek: bizden ya da başkasından. */
+  const take = (kind: Kind): { status: number; wait: number } => {
+    if (clock.now < locked[kind]) return { status: 429, wait: Math.ceil((locked[kind] - clock.now) / 1000) }
+    hits[kind] = hits[kind].filter((t) => t > clock.now - 21_600_000); hits[kind].push(clock.now)
+    for (const [max, sec, ban] of RULES[kind]) if (hits[kind].filter((t) => t > clock.now - sec * 1000).length > max) { locked[kind] = clock.now + ban * 1000; return { status: 429, wait: ban } }
+    return { status: 200, wait: 0 }
+  }
+  const fetch: TradeDeps['fetch'] = async (url, init) => {
+    const kind: Kind = url.includes('/search/') ? 'search' : url.includes('/exchange/') ? 'exchange' : 'fetch', bad = o.flaky?.() ?? 200; let { status, wait } = take(kind)
+    if (status === 200 && bad !== 200) status = bad
+    ours.push({ t: clock.now, kind, status, cookie: 'headers' in init })
+    if (status === 0) throw new TypeError('bağlantı koptu')
+    const h: Record<string, string> = { 'content-type': 'application/json', ...(wait ? { 'retry-after': String(wait) } : {}) }
+    if (o.headers !== false) { h['x-rate-limit-rules'] = 'Ip'; h['x-rate-limit-ip'] = RULES[kind].map((r) => r.join(':')).join(','); h['x-rate-limit-ip-state'] = RULES[kind].map(([, sec]) => `${hits[kind].filter((t) => t > clock.now - sec * 1000).length}:${sec}:${wait}`).join(',') }
+    return { status, headers: { get: (n) => h[n.toLowerCase()] ?? null }, text: async () => JSON.stringify(status !== 200 ? { error: { message: 'x' } } : kind === 'exchange' ? { id: 'Blk_1', total: 0, result: {} } : kind === 'search' ? { id: 'Abc_123', total: 100, result: Array.from({ length: 100 }, (_, i) => String(i).padStart(64, 'a')) } : { result: [] }) }
+  }
+  return { fetch, ours, other: take }
+}
+const dir = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'flood-')), 'limit.json')
+let n = 0
+const query = () => JSON.stringify({ query: { n: n++ } })
+/** Sonuç ne olursa olsun tutması gereken kurallar. */
+function check(ours: ReturnType<typeof ggg>['ours'], what: string): void {
+  for (const kind of ['search', 'fetch'] as const) for (const [max, sec] of CEILING[kind]) { const t = ours.filter((x) => x.kind === kind || (kind === 'search' && x.kind === 'exchange')) /* toplu ilan da aramadır */.map((x) => x.t); for (let i = max; i < t.length; i++) assert.ok(t[i]! - t[i - max]! >= sec * 1000, `${what}: ${kind} ${max}/${sec}s aşıldı`) }
+  const bad = ours.filter((x) => x.status >= 400 && x.status < 500).map((x) => x.t)
+  for (let i = 0; i < bad.length; i++) { const day = bad.filter((t) => t > bad[i]! - 86_400_000 && t <= bad[i]!).length, next = ours.find((x) => x.t > bad[i]!); if (next) assert.ok(next.t - bad[i]! >= LADDER[Math.min(day, LADDER.length) - 1]! * 1000, `${what}: redden sonra erken istek`) }
+}
+
+test('sel: döngüye giren bir pencere tıklama olmadan hiç, tek tıklamayla yalnızca bir arama yapabilir', async () => {
+  const clock = { now: 1e12 }, g = ggg(clock), ticket = createTicket(() => clock.now), t = createTrade({ file: dir(), now: () => clock.now, gesture: ticket.take, log: () => {}, onState: () => {}, fetch: g.fetch })
+  for (let i = 0; i < 20_000; i++) { await t.search('Standard', query()); await t.bulk('Standard', `orb-${i}`); clock.now += 50 }
+  assert.equal(g.ours.length, 0); ticket.give()
+  for (let i = 0; i < 20_000; i++) { await t.search('Standard', query()); await t.more(1); clock.now += 50 }
+  assert.deepEqual(g.ours.map((x) => x.kind), ['search', 'fetch'])
+  ticket.give(); clock.now += 5001; await t.search('Standard', query()); assert.equal(g.ours.length, 2, 'eski tıklama sayılmaz')
+})
+test('sel: tıklama kilidi de bozulsa, aynı anda binlerce istek istense de tavan aşılmaz ve 429 alınmaz', async () => {
+  const clock = { now: 1e12 }, g = ggg(clock), file = dir(), make = () => createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, fetch: g.fetch })
+  let t = make()
+  for (let i = 0; i < 30_000; i++) {
+    if (i % 7 === 0) t = make() // çöküp çöküp yeniden açılan uygulama: sayaç diskte durur
+    await Promise.all([t.search('Standard', query()), t.search('Standard', query()), t.bulk('Standard', `orb-${i % 500}`), t.more(i % 40)]); if (i % 3 === 0) await t.bulk('Standard', `rune-${i % 500}`); clock.now += 900
+  }
+  check(g.ours, 'bozuk program'); assert.equal(g.ours.filter((x) => x.status !== 200).length, 0)
+  assert.ok(g.ours.some((x) => x.kind === 'exchange')); const perDay = g.ours.filter((x) => x.kind !== 'fetch' && x.t < 1e12 + 86_400_000).length; assert.ok(perDay <= 300 && perDay > 200, String(perDay))
+})
+test('sel: aynı IP\'de tarayıcı ve başka bir program da ararken, site bozukken ve başlık yazmazken de kurallar tutar', async () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const r = random(seed), clock = { now: 1e12 }, g = ggg(clock, { headers: seed % 3 !== 0, ...(seed % 2 ? { flaky: () => { const x = r(); return x < 0.02 ? 500 : x < 0.04 ? 0 : x < 0.05 ? 400 : x < 0.055 ? 403 : 200 } } : {}) })
+    const file = dir(); let t = createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, fetch: g.fetch })
+    for (let i = 0; i < 6000; i++) {
+      if (r() < 0.05) g.other(r() < 0.5 ? 'search' : 'fetch')
+      if (r() < 0.01) t = createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, fetch: g.fetch })
+      await (r() < 0.7 ? t.search('Standard', query()) : t.more(Math.floor(r() * 50))); clock.now += r() * 4000
+    }
+    check(g.ours, `tohum ${seed}`); const refused = g.ours.filter((x) => x.status >= 400 && x.status < 500).length; assert.ok(refused <= 12, `tohum ${seed}: ${refused} ret`)
+  }
+})
+test('sel: site sınırı yanlış veya çok büyük yazsa bile kendi tavanımız geçerli', async () => {
+  const clock = { now: 1e12 }, sent: { t: number; kind: Kind; status: number; cookie: boolean }[] = []
+  const t = createTrade({ file: dir(), now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, fetch: async (u) => { const kind = u.includes('/search/') ? 'search' as const : 'fetch' as const; sent.push({ t: clock.now, kind, status: 200, cookie: false }); const h: Record<string, string> = { 'content-type': 'application/json', 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '999999:1:1', 'x-rate-limit-ip-state': '0:1:0' }; return { status: 200, headers: { get: (k) => h[k.toLowerCase()] ?? null }, text: async () => JSON.stringify(kind === 'search' ? { id: 'Abc_123', total: 1, result: ['a'.repeat(64)] } : { result: [] }) } } })
+  for (let i = 0; i < 5000; i++) { await t.search('Standard', query()); clock.now += 500 }
+  check(sent, 'yanlış sınır')
+})
+test('kapı: yalnızca bilinen adresler; tavan dolunca istek ağa hiç çıkmaz, çerez ve yönlendirme yok', async () => {
+  let now = 1e12; const out: { url: string; init: RequestInit }[] = [], log: string[] = []
+  const wire = createWire({ now: () => now, log: (l) => { log.push(l) }, fetch: async (url, init) => { out.push({ url, init: init! }); return new Response('') } })
+  for (const u of ['http://www.pathofexile.com/', 'https://evil.example/', 'https://www.pathofexile.com.evil.example/', 'https://www.pathofexile.com:8443/', 'https://poe.ninja/']) await assert.rejects(wire(u))
+  assert.equal(out.length, 0); let ok = 0
+  for (let i = 0; i < 100_000; i++) { await wire('https://www.pathofexile.com/api', { credentials: 'include', redirect: 'follow' } as RequestInit).then(() => ok++, () => {}); now += 864 }
+  assert.equal(ok, out.length); assert.ok(ok <= 900, String(ok)); assert.ok(out.every((x) => x.init.credentials === 'omit' && x.init.redirect === 'error')); assert.ok(log.length > 0 && log.length < 1000)
+  const t = out.map((_, i) => i); assert.ok(t.length)
+})
+test('emniyet: okunamayan kayıt "az önce reddedildi" sayılır, ilk çalıştırma beklemez', () => {
+  assert.equal(createGuard(undefined, 1000).readyAt('search', 1000), 0)
+  for (const x of [null, 5, {}, { sent: {} }, { sent: { search: 1, fetch: [] } }]) assert.equal(createGuard(x, 1000).readyAt('search', 1000), 61_000, JSON.stringify(x))
+  const g = createGuard({ sent: { search: [], fetch: [] }, faults: [], silent: 0, until: 9e15 }, 1000); assert.equal(g.readyAt('search', 1000), 1000 + 86_400_000)
+})

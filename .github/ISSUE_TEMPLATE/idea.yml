@@ -1,0 +1,11 @@
+name: Idea
+description: Something that would help you
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to do, and what is in the way today?
+      description: "Things that press keys for you, read the game's memory or need your login can't be added, see the README."
+    validations:
+      required: true

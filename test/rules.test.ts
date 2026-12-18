@@ -1,0 +1,61 @@
+import './tr.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { createPace, inWords } from '../src/core/pace.ts'
+
+/** Ban kuralları koddan okunur: biri bunları çiğneyen bir şey eklerse test kırılır. */
+const files = fs.readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|tsx|html)$/.test(f)).map((f) => [f, fs.readFileSync(path.join('src', f), 'utf8')] as const)
+const code = files.map(([f, s]) => [f, s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')] as const) // açıklamalar sayılmaz
+
+test('kural: giriş, çerez ve hesap kodda yok; pazar adresine yalnızca trade.ts gider', () => {
+  assert.ok(files.length > 20)
+  for (const [f, s] of code) assert.doesNotMatch(s, /POESESSID|fromPartition|\.cookies\b|credentials: 'include'|pathofexile\.com\/login|\/(whisper|hideout)\b/, f)
+  for (const [f, s] of code) if (!/main.trade\.ts$/.test(f)) assert.doesNotMatch(s, /api\/trade/, f)
+  assert.doesNotMatch(code.find(([f]) => /main.trade\.ts$/.test(f))![1], /setInterval|setTimeout|while ?\(/, 'kendiliğinden veya yeniden arama yok')
+  // internete tek kapı: wire.ts; güncelleyici iş parçacığının kendi indiricisi ayrıdır
+  assert.deepEqual(code.filter(([, s]) => /\bnet\.(fetch|request)\(/.test(s)).map(([f, s]) => [f.replace(/^.*src./, '').replace('\\', '/'), s.match(/\bnet\.(fetch|request)\(/g)!.length]), [['main/main.ts', 1]])
+  assert.deepEqual(code.filter(([, s]) => /(?<![.\w])fetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')), ['data/source.ts'])
+  const own = code.flatMap(([, s]) => s.split('\n').filter((l) => /stayInactive\(/.test(l) && !/function/.test(l))); assert.equal(own.length, 1); assert.match(own[0]!, /w\.getNativeWindowHandle\(\)/); const quiet = code.flatMap(([, s]) => [...s.matchAll(/\bquiet\((\w+)\)/g)].map((m) => m[1])); assert.deepEqual(quiet.sort(), ['w', 'win']) // pencere ayarı yalnızca kendi iki penceremize
+})
+test('kural: yalnızca bilinen adreslere gidilir', () => {
+  const hosts = new Set(code.flatMap(([, s]) => [...s.matchAll(/https?:\/\/([\w.-]+)/g)].map((m) => m[1])))
+  assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com']) // github.com, poe.ninja ve pathofexile.com yalnızca tarayıcıda açılır
+  // poe2db'ye uygulama değil, yalnızca depodaki veri betiği gider: sayfaları her kullanıcı için ayrı ayrı istenmez
+  assert.deepEqual(code.filter(([, s]) => /data\/source|createSource|buildDataset/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')).sort(), ['data/build.ts', 'data/source.ts'])
+  for (const [f, s] of code) if (/TRADE_PAGE|BUILDS_PAGE/.test(s)) assert.doesNotMatch(s, /fetch\((TRADE_PAGE|BUILDS_PAGE|tradeUrl|buildsUrl)/, f)
+})
+test('kural: oyuna tuş gönderilmez, belleği okunmaz; panoya yalnızca düğmeyle satıcı mesajı veya fiyat notu yazılır', () => {
+  for (const [f, s] of code) assert.doesNotMatch(s, /SendInput|keybd_event|mouse_event|PostMessage|SendMessage[AW]|OpenProcess|ReadProcessMemory|keyTap|keyToggle/, f)
+  const writes = code.flatMap(([f, s]) => s.split('\n').filter((l) => /writeText|clipboard\.write/.test(l)).map((l) => [f, l] as const)); assert.equal(writes.length, 1); assert.match(writes[0]![1], /ipcMain\.on\('copy'.*\(text\.startsWith\('@'\) \|\| isNote\(text\)\)/)
+  const native = code.flatMap(([, s]) => [...s.matchAll(/\.func\('([^']+)'/g)].map((m) => m[1]!.match(/(\w+)\(/)![1]))
+  assert.deepEqual(native.sort(), ['GetClipboardSequenceNumber', 'GetForegroundWindow', 'GetWindowLongPtrW', 'GetWindowTextW', 'SetForegroundWindow', 'SetWindowLongPtrW'], 'oyunun penceresini değiştiren çağrı yok; SetForegroundWindow yalnızca klavyeyi önceki pencereye geri verir')
+  assert.equal(code.flatMap(([, s]) => s.match(/SetForegroundWindow\(/g) ?? []).length, 2) // tanımı ve giveBack
+})
+test('kural: sık aramada site açılmaz; sitenin yazdığı her sınırın bir altında durulur', () => {
+  let t = 1e9; const p = createPace(() => t)
+  assert.deepEqual([1, 2, 3, 4].map(() => p.take()), [0, 0, 0, 0]); assert.equal(p.take(), 10)
+  t += 9_000; assert.equal(p.take(), 1); t += 1_000; assert.equal(p.take(), 0) // beklerken basmak süreyi uzatmaz
+  for (const [max, s] of [[5, 10], [15, 60], [30, 300], [600, 21_600]] as const) {
+    let now = 1e9; const q = createPace(() => now), opened: number[] = []
+    while (now < 1e9 + 7 * 3_600_000) { if (!q.take()) opened.push(now); now += 1_000 } // saniyede bir, yedi saat boyunca basılıyor
+    let from = 0
+    opened.forEach((x, i) => { while (opened[from]! <= x - s * 1000) from++; assert.ok(i - from + 1 <= max - 1, `${s} saniyede ${i - from + 1}`) })
+    assert.ok(opened.length > 600)
+  }
+  assert.deepEqual([9, 75, 3_720].map(inWords), ['9 saniye', '1 dakika 15 saniye', '1 saat 2 dakika'])
+})
+test('kural: ekran yalnızca Runeshape tuşuyla, basış başına bir kez ve tek karesi alınır; resim saklanmaz ve gönderilmez', () => {
+  const at = (re: RegExp) => code.filter(([, s]) => re.test(s)).map(([f]) => f.replace('\\', '/'))
+  assert.deepEqual(at(/getUserMedia|getDisplayMedia|desktopCapturer|MediaStreamTrackProcessor|capturePage/), ['ui/shoot.ts'])
+  const shoot = code.find(([f]) => /shoot\.ts$/.test(f))![1]; assert.equal(shoot.match(/getUserMedia\(/g)!.length, 1); assert.equal(shoot.match(/\.read\(\)/g)!.length, 1); assert.match(shoot, /finally \{ track\.stop\(\) \}/); assert.doesNotMatch(shoot, /while|for \(|setInterval/)
+  assert.deepEqual(at(/\bshoot\(source\)/), ['ui/runes.tsx']); assert.deepEqual(at(/shot\.give\(\)/), ['main/main.ts'])
+  const main = code.find(([f]) => /main.main\.ts$/.test(f))![1]; assert.equal(main.match(/shot\.give\(\)/g)!.length, 1); assert.equal(main.match(/send\('shoot'/g)!.length, 1)
+  assert.match(main, /setPermissionRequestHandler\(\(wc, what, done\) => done\(what === 'display-capture' && wc === win\?\.webContents && shot\.take\(\)\)\)/); assert.match(main, /setPermissionCheckHandler\(\(\) => false\)/)
+  for (const f of [/reader\.ts$/, /ocr-worker\.ts$/, /shoot\.ts$/, /runes\.tsx$/]) assert.doesNotMatch(code.find(([x]) => f.test(x))![1], /\bfs\.(write|append|create)|https?:|\bfetch\(|net\.|localStorage|toDataURL|convertToBlob/, String(f))
+})
+test('kural: yenilik notları sürümle aynı', async () => {
+  const { CHANGELOG } = await import('../src/ui/changelog.ts'), version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version
+  assert.equal(CHANGELOG[0]!.version, version); for (const r of CHANGELOG) { assert.ok(r.items.length); for (const x of r.items) assert.ok(x.length < 260, x) }
+})

@@ -1,0 +1,114 @@
+{
+  "name": "affixsmith",
+  "version": "0.13.0",
+  "description": "Crafting helper and price checker for Path of Exile 2. Reads the item you copy, shows what it can become, how to get there and what it costs.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "ThirstyFishX",
+  "homepage": "https://github.com/ThirstyFishX/affixsmith#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ThirstyFishX/affixsmith.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ThirstyFishX/affixsmith/issues"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "main": "dist/main.cjs",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "data": "node scripts/build-data.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "demo": "npm run build && electron . --demo",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "dist": "npm run build && electron-builder --win --publish never",
+    "icons": "node scripts/icons.mjs",
+    "pack": "npm run build && electron-builder --win dir --publish never"
+  },
+  "dependencies": {
+    "koffi": "^3.5.0",
+    "uiohook-napi": "^1.5.5"
+  },
+  "devDependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@types/node": "^26.6.12",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "preact": "^11.3.0",
+    "tesseract.js-core": "6.1.2",
+    "typescript": "^7.0.2"
+  },
+  "build": {
+    "appId": "io.github.thirstyfishx.affixsmith",
+    "productName": "Affixsmith",
+    "directories": {
+      "output": "release"
+    },
+    "npmRebuild": false,
+    "electronLanguages": [
+      "en-US",
+      "tr"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "files": [
+      "dist/**/*",
+      "data/craft-data.json",
+      "!node_modules/koffi/{doc,vendor}/**",
+      "!node_modules/uiohook-napi/{libuiohook,src,build}/**",
+      "!node_modules/uiohook-napi/prebuilds/{darwin,linux}-*/**"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Affixsmith-${version}-win-x64.${ext}"
+    },
+    "copyright": "Copyright (c) 2026 ThirstyFishX and contributors",
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      "THIRD-PARTY-NOTICES.md",
+      "licenses/**/*",
+      {
+        "from": "data/README.md",
+        "to": "licenses/craft-data.md"
+      }
+    ],
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "installerLanguages": [
+        "en_US",
+        "tr_TR"
+      ],
+      "artifactName": "Affixsmith-Setup-${version}.${ext}",
+      "differentialPackage": false
+    }
+  }
+}

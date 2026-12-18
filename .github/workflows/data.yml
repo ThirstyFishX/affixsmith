@@ -1,0 +1,62 @@
+# Builds the craft data once for everybody and puts it on the "data" branch. The app downloads it from there, so the source
+# sites get one slow visit a day from this workflow instead of one from every user.
+name: Craft data
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Publish even if the new data looks incomplete
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: craft-data
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Pages downloaded last time
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache
+          key: pages-${{ github.run_id }}
+          restore-keys: pages-
+      - name: Published data
+        run: |
+          if git ls-remote --exit-code origin data; then
+            git fetch --depth=1 origin data
+            git worktree add published FETCH_HEAD
+          else
+            git worktree add --orphan -b data published
+          fi
+      - name: Build
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: |
+          APP_VERSION="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null | sed -n 's/^v//p')"
+          export APP_VERSION
+          node scripts/publish-data.mjs published $FORCE
+      - name: Publish
+        env:
+          MESSAGE: ${{ steps.build.outputs.message }}
+        run: |
+          cp data/README.md published/README.md
+          cd published
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Craft data: ${MESSAGE:-update}"
+          git push origin HEAD:data

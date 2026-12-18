@@ -1,0 +1,29 @@
+name: Something is wrong
+description: A wrong price, a wrong craft, an error or a window that misbehaves
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: item
+    attributes:
+      label: The item, if it is about one
+      description: Hover it in the game, press Ctrl+Alt+C and paste here. The text holds nothing about your account.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: It stands next to GitHub at the bottom of the window.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: "%APPDATA%\\affixsmith\\log.txt. Have a look at it before you paste it."
+      render: text

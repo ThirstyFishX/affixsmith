@@ -1,0 +1,168 @@
+import './tr.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import { SEARCH_SEED, learn, readyAt, spend } from '../src/core/limits.ts'
+import { readListing, unmark } from '../src/core/listings.ts'
+import { bulkBody, goodCode, isNote, priceNote } from '../src/core/bulk.ts'
+import { createTrade } from '../src/main/trade.ts'
+
+/** Sitenin gerçek yanıtının biçimi; satıcı ve item uydurma. */
+const raw = (id: string, over: object = {}) => ({
+  id, listing: { indexed: '2026-12-18T09:17:48Z', price: { type: '~b/o', amount: 3, currency: 'exalted' }, fee: 100, account: { name: 'Deneme#0000', online: null }, whisper: '@Deneme Hi' },
+  item: { name: 'Test Shell', typeLine: 'Vile Robe', baseType: 'Vile Robe', rarity: 'Rare', ilvl: 75, identified: true, corrupted: true, icon: 'https://web.poecdn.com/x.png', sockets: [{ group: 0, type: 'rune' }], properties: [{ name: 'Body Armour', values: [] }, { name: '[EnergyShield|Energy Shield]', values: [['342', 1]] }],
+    runeMods: [{ description: '[ShamanOnlyMods|Bonded]: +40 to maximum Life' }], explicitMods: [{ description: '100% increased [EnergyShield|Energy Shield]', hash: 'stat.explicit.stat_4015621042', mods: [{ tier: 'P2' }] }, '+5 to [Strength]'], veiledMods: ['Suffix01'] }, ...over,
+})
+const IDS = Array.from({ length: 23 }, (_, i) => String(i).padStart(64, 'a'))
+const offer = (id: string, pay: number, get: number, currency = 'divine') => ({ id, listing: { indexed: '2026-12-18T09:17:48Z', account: { name: 'Deneme#0000', online: {} }, offers: [{ exchange: { currency, amount: pay }, item: { amount: get, stock: 7 } }] } })
+type Reply = { status?: number; headers?: Record<string, string>; body?: unknown; text?: string }
+function site(reply: (url: string) => Reply | undefined = () => undefined, file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trade-')), 'limit.json')) {
+  const calls: { url: string; method: string; body: string | undefined }[] = [], lines: string[] = [], clock = { now: 1_000_000_000, idle: false }
+  const trade = createTrade({
+    file, now: () => clock.now, gesture: () => !clock.idle, log: (l) => lines.push(l), onState: () => {},
+    fetch: async (url, init) => {
+      calls.push({ url, method: init.method, body: init.body })
+      const r = reply(url) ?? {}, search = url.includes('/search/'), bulk = url.includes('/exchange/')
+      const h: Record<string, string> = { 'content-type': 'application/json', ...r.headers }
+      return { status: r.status ?? 200, headers: { get: (n) => h[n.toLowerCase()] ?? null }, text: async () => r.text ?? JSON.stringify(r.body ?? (bulk ? { id: 'Blk_9', total: 2, result: { a: offer('a', 20, 1), b: offer('b', 190, 10, 'mirror'), c: null, d: { id: 'd' } } } : search ? { id: 'Abc_123', total: 23, result: IDS } : { result: url.split('fetch/')[1]!.split('?')[0]!.split(',').map((id) => raw(id)) })) }
+    },
+  })
+  return { trade, calls, lines, clock, file }
+}
+const Q = JSON.stringify({ query: { status: { option: 'securable' } }, sort: { price: 'asc' }, evil: 1 })
+/** Her seferinde başka bir arama. */
+let nth = 0
+const other = () => JSON.stringify({ query: { status: { option: 'any' }, n: nth++ } })
+
+test('pazar: bir tıklama bir arama ve ilk on ilan; devamı yalnızca istenince gelir', async () => {
+  const { trade, calls } = site(), a = await trade.search(' Standard ', Q)
+  assert.ok(a.ok); assert.equal(a.list.length, 10); assert.equal(a.total, 23); assert.equal(a.left, 13)
+  assert.deepEqual(calls.map((c) => c.method), ['POST', 'GET'])
+  assert.equal(calls[0]!.url, 'https://www.pathofexile.com/api/trade2/search/poe2/Standard'); assert.deepEqual(JSON.parse(calls[0]!.body!), { query: { status: { option: 'securable' } }, sort: { price: 'asc' } })
+  assert.ok(calls.every((c) => new URL(c.url).hostname === 'www.pathofexile.com'))
+  const b = await trade.more(a.no); assert.ok(b.ok && b.list.length === 10 && b.left === 3); assert.equal(calls.length, 3)
+  const c = await trade.more(a.no); assert.ok(c.ok && c.list.length === 3 && c.left === 0)
+  const d = await trade.more(a.no); assert.ok(d.ok && !d.list.length); assert.equal(calls.length, 4) // bitince boş istek atılmaz
+  assert.equal((await trade.more(99)).ok, false); assert.equal(trade.page(a.no), 'https://www.pathofexile.com/trade2/search/poe2/Standard/Abc_123'); assert.equal(trade.page(99), null)
+})
+test('pazar: geçersiz lig veya arama siteye hiç gitmez; aynı anda tek arama', async () => {
+  const { trade, calls } = site()
+  for (const [l, q] of [['../account', Q], ['', Q], [5, Q], ['Standard', 'bozuk'], ['Standard', '{}']]) assert.equal((await trade.search(l, q)).ok, false)
+  assert.equal(calls.length, 0)
+  const both = await Promise.all([trade.search('Standard', Q), trade.search('Standard', Q)])
+  assert.deepEqual(both.map((x) => x.ok), [true, false]); assert.equal(calls.length, 2)
+})
+test('pazar: on saniyede en çok üç arama; süre dolunca yeniden açılır', async () => {
+  const { trade, calls, clock } = site()
+  for (let i = 0; i < 3; i++) assert.ok((await trade.search('Standard', other())).ok)
+  const no = await trade.search('Standard', other())
+  assert.ok(!no.ok && no.why === 'wait' && no.until === clock.now + 10_000); assert.equal(calls.length, 6); assert.deepEqual([trade.state().until, trade.state().resting], [clock.now + 10_000, false])
+  clock.now += 10_001
+  assert.ok((await trade.search('Standard', other())).ok)
+})
+test('pazar: tıklama olmadan arama ve devam isteği siteye gitmez', async () => {
+  const { trade, calls, clock } = site(); clock.idle = true
+  for (let i = 0; i < 50; i++) assert.equal((await trade.search('Standard', other())).ok, false)
+  assert.equal(calls.length, 0); clock.idle = false
+  const a = await trade.search('Standard', Q); assert.ok(a.ok); clock.idle = true
+  assert.equal((await trade.more(a.no)).ok, false); assert.equal(calls.length, 2)
+})
+test('pazar: aynı arama bir dakika içinde siteye yeniden sorulmaz, eldeki bütün ilanlar gelir', async () => {
+  const { trade, calls, clock } = site(), a = await trade.search('Standard', Q); assert.ok(a.ok); await trade.more(a.no); await trade.search('Standard', other()); assert.equal(calls.length, 5)
+  clock.now += 59_000; const b = await trade.search('Standard', Q); assert.ok(b.ok); assert.deepEqual([b.no, b.list.length, b.left, b.at, calls.length], [a.no, 20, 3, a.at, 5])
+  clock.now += 2000; const c = await trade.search('Standard', Q); assert.ok(c.ok); assert.deepEqual([c.no === a.no, calls.length, c.at], [false, 7, clock.now])
+})
+test('pazar: reddedilince her seferinde daha uzun susulur; reddedilen arama bir daha gönderilmez', async () => {
+  const { trade, calls, clock } = site(() => ({ status: 400, body: { error: { code: 2, message: 'Query is too complex' } } })), gaps: number[] = []
+  assert.equal((await trade.search('Standard', Q)).ok, false)
+  for (let i = 0; i < 6; i++) { const s = trade.state(); assert.ok(s.resting); gaps.push((s.until - clock.now) / 1000); assert.equal((await trade.search('Standard', other())).ok, false); clock.now = s.until + 1; const same = await trade.search('Standard', Q); assert.ok(!same.ok && /çok filtreyi/.test(same.text)); assert.equal(calls.length, i + 1); await trade.search('Standard', other()) }
+  assert.deepEqual(gaps, [30, 120, 900, 3600, 21_600, 21_600]); assert.equal(calls.length, 7)
+})
+test('pazar: internet yokken üst üste basmak istek yağdırmaz, dönünce hemen düzelir', async () => {
+  let down = true; const { trade, calls, clock } = site(() => { if (down) throw new TypeError('ağ yok'); return undefined })
+  for (let i = 0; i < 600; i++) { await trade.search('Standard', other()); clock.now += 1000 }
+  assert.ok(calls.length <= 5, String(calls.length)); down = false; clock.now += 600_000
+  assert.ok((await trade.search('Standard', other())).ok); assert.equal(trade.state().resting, false)
+})
+test('pazar: sayaç dosyası bozuksa önce beklenir; saat geri alınınca ne açılır ne sonsuza dek kilitlenir', async () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trade-')), 'limit.json'); fs.writeFileSync(file, '{"search":')
+  const { trade, calls, clock } = site(undefined, file); assert.equal((await trade.search('Standard', Q)).ok, false); assert.equal(calls.length, 0); clock.now += 60_001
+  for (let i = 0; i < 3; i++) await trade.search('Standard', other()); assert.equal(calls.length, 6)
+  const back = createTrade({ file, now: () => clock.now - 5 * 86_400_000, gesture: () => true, log: () => {}, onState: () => {}, fetch: async () => { throw new Error('atılmamalıydı') } })
+  const u = back.state().until - (clock.now - 5 * 86_400_000); assert.ok(u > 0 && u <= 10_000, String(u))
+})
+test('pazar: başka programın aramaları da sayılır, sitenin sayacı esas alınır', () => {
+  const now = 5_000_000, head = (state: string) => (n: string) => ({ 'x-rate-limit-rules': 'Ip', 'x-rate-limit-Ip': '5:10:60,30:300:1800', 'x-rate-limit-Ip-state': state })[n] ?? null
+  let l = learn(spend(SEARCH_SEED(), now), head('1:10:0,29:300:0'), now)
+  assert.equal(readyAt(l, now), now + 300_000); assert.equal(readyAt(l, now + 300_001), 0)
+  l = learn(l, head('1:10:0,2:300:0'), now + 1000); assert.equal(readyAt(l, now + 1000), 0) // site daha az sayıyorsa açılır
+  assert.equal(readyAt(learn(l, head('6:10:60,7:300:0'), now), now), now + 60_000) // süren ceza
+})
+test('pazar: 429 gelince yeniden denemez, yazılan süreyi bekler; yeniden açmak sayacı sıfırlamaz', async () => {
+  const { trade, calls, clock, file } = site(() => ({ status: 429, headers: { 'retry-after': '1800', 'content-type': 'text/html' }, text: 'x' }))
+  const a = await trade.search('Standard', Q); assert.ok(!a.ok && a.why === 'wait' && a.until === clock.now + 1_800_000)
+  assert.equal((await trade.search('Standard', other())).ok, false); assert.equal(calls.length, 1)
+  const again = createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, fetch: async () => { throw new Error('istek atılmamalıydı') } })
+  assert.equal(again.state().until, clock.now + 1_800_000); assert.equal((await again.search('Standard', Q)).ok, false)
+})
+test('pazar: tarayıcı doğrulaması geçilmeye çalışılmaz', async () => {
+  for (const r of [{ status: 403, headers: { 'content-type': 'text/html' }, text: '<html>' }, { status: 429, headers: { 'cf-mitigated': 'challenge' } }, { status: 429, text: 'x' }, { status: 200, headers: { 'content-type': 'text/html' }, text: '<html>' }] as Reply[]) {
+    const { trade, calls } = site(() => r), a = await trade.search('Standard', Q)
+    assert.ok(!a.ok && a.why === 'check'); await trade.search('Standard', other()); assert.equal(calls.length, 1, 'doğrulamadan sonra da susulur'); assert.ok(trade.state().resting)
+  }
+})
+test('pazar: hata iletisi gösterilir, ilan sayfası gelmezse arama yine de durur', async () => {
+  const bad = site(() => ({ status: 400, body: { error: { code: 2, message: 'Unknown league' } } })), a = await bad.trade.search('Standard', Q)
+  assert.ok(!a.ok && /Unknown league/.test(a.text))
+  const half = site((u) => (u.includes('/fetch/') ? { status: 500, text: '{}' } : undefined)), b = await half.trade.search('Standard', Q)
+  assert.ok(b.ok && b.problem?.why === 'error' && b.left === 23); half.clock.now += 6000; await half.trade.search('Standard', Q); assert.deepEqual(half.calls.map((c) => c.method), ['POST', 'GET', 'GET'], 'arama yinelenmez, yalnızca ilanlar yeniden istenir')
+})
+test('pazar: diske yalnızca sayaç yazılır; günlükte arama, satıcı ve ilan bilgisi yok', async () => {
+  const { trade, lines, file } = site(); await trade.search('Standard', Q)
+  const saved = fs.readFileSync(file, 'utf8'); assert.deepEqual(Object.keys(JSON.parse(saved)), ['search', 'fetch', 'exchange', 'guard'])
+  for (const t of [saved, ...lines]) assert.doesNotMatch(t, /Deneme|Standard|Vile|Abc_123|cookie|POESESSID/i)
+  assert.deepEqual(Object.keys(trade.state()), ['until', 'bulk', 'resting', 'lock', 'rights'])
+})
+test('ilan: köşeli parantezler temizlenir, mod türü ve kademesi okunur, eksik alan çökertmez', () => {
+  assert.equal(unmark('+39% to [Resistances|Lightning Resistance] [Efficiency]'), '+39% to Lightning Resistance Efficiency')
+  const l = readListing(raw(IDS[0]!))!
+  assert.deepEqual([l.name, l.base, l.amount, l.currency, l.instant, l.state, l.sockets, l.props, l.flags], ['Test Shell', 'Vile Robe', 3, 'exalted', true, 'offline', 1, ['Energy Shield: 342'], ['Corrupted']])
+  assert.deepEqual(l.mods, [{ text: '100% increased Energy Shield', kind: 'explicit', tier: 'P2', stat: 'explicit.stat_4015621042' }, { text: '+5 to Strength', kind: 'explicit', tier: null, stat: null }, { text: 'Unrevealed Suffix', kind: 'unrevealed', tier: null, stat: null }])
+  for (const x of [null, {}, { id: 'x' }, { id: 'x', item: {}, listing: {} }, { id: 'x', item: { explicitMods: [null, 5, {}], properties: [null], sockets: 'a' }, listing: { price: null, account: null } }]) assert.doesNotThrow(() => readListing(x as never))
+})
+test('toplu ilan: bir basış bir istek; gövdeyi uygulama kurar, bir dakika içinde yeniden sorulmaz, devamı yoktur', async () => {
+  const { trade, calls, clock } = site(), a = await trade.bulk(' Standard ', 'omen-of-light')
+  assert.ok(a.ok); assert.equal(calls.length, 1); assert.equal(calls[0]!.url, 'https://www.pathofexile.com/api/trade2/exchange/poe2/Standard'); assert.equal(calls[0]!.method, 'POST')
+  assert.deepEqual(JSON.parse(calls[0]!.body!), { engine: 'new', query: { status: { option: 'online' }, have: ['exalted', 'divine', 'chaos'], want: ['omen-of-light'] }, sort: { have: 'asc' } })
+  assert.deepEqual(a.list, [{ id: 'a', seller: 'Deneme#0000', state: 'online', at: '2026-12-18T09:17:48Z', stock: 7, get: 1, pay: 20, currency: 'divine' }], 'bilinmeyen para birimi ve bozuk satır atlanır')
+  assert.deepEqual(bulkBody('divine').query.have, ['exalted', 'chaos'], 'eşya kendisiyle ödenmez')
+  assert.equal(trade.page(a.no), 'https://www.pathofexile.com/trade2/exchange/poe2/Standard/Blk_9')
+  clock.now += 30_000; assert.ok((await trade.bulk('Standard', 'omen-of-light')).ok); assert.equal(calls.length, 1)
+  assert.equal((await trade.more(a.no)).ok, false); assert.equal(calls.length, 1)
+  clock.now += 31_000; await trade.bulk('Standard', 'omen-of-light'); assert.equal(calls.length, 2)
+  for (const [l, c] of [['Standard', '../x'], ['Standard', 'A b'], ['Standard', 5], ['../x', 'divine'], ['Standard', { want: 'x' }]]) assert.equal((await trade.bulk(l, c)).ok, false)
+  clock.idle = true; assert.equal((await trade.bulk('Standard', 'chaos')).ok, false); assert.equal(calls.length, 2, 'basılmadan istek gitmez')
+})
+test('toplu ilan: site vermiyorsa bu oturumda bir daha sorulmaz; reddettiği eşya yinelenmez; arama hakkından yer', async () => {
+  const no = site((u) => (u.includes('exchange') ? { status: 403, body: { error: { message: 'Forbidden' } } } : undefined))
+  assert.equal((await no.trade.bulk('Standard', 'chaos')).ok, false); no.clock.now = no.trade.state().bulk + 1
+  const again = await no.trade.bulk('Standard', 'exalted'); assert.ok(!again.ok && /Sitede aç/.test(again.text)); assert.equal(no.calls.length, 1)
+  const bad = site((u) => (u.includes('exchange') ? { status: 400, body: { error: { message: 'Unknown item' } } } : undefined))
+  await bad.trade.bulk('Standard', 'yok-boyle'); bad.clock.now = bad.trade.state().bulk + 1
+  const same = await bad.trade.bulk('Standard', 'yok-boyle'); assert.ok(!same.ok && /Unknown item/.test(same.text)); assert.equal(bad.calls.length, 1)
+  const full = site(); await full.trade.bulk('Standard', 'chaos'); assert.equal((await full.trade.bulk('Standard', 'exalted')).ok, false, 'sınırı bilinene kadar on saniyede bir'); for (let i = 0; i < 2; i++) assert.ok((await full.trade.search('Standard', other())).ok)
+  const fourth = await full.trade.search('Standard', other()); assert.ok(!fourth.ok && fourth.why === 'wait', 'on saniyede üç: toplu ilan da sayılır')
+})
+test('toplu ilan: 0.10.0 sayacı okununca arama hakkı sıfırlanmaz', async () => {
+  const { trade, file, calls } = site(); for (let i = 0; i < 3; i++) await trade.search('Standard', other())
+  const { exchange: _, ...old } = JSON.parse(fs.readFileSync(file, 'utf8')); fs.writeFileSync(file, JSON.stringify(old))
+  const next = site(undefined, file), a = await next.trade.search('Standard', other()); assert.ok(!a.ok && a.why === 'wait'); assert.equal(calls.length, 6); assert.equal(next.calls.length, 0)
+})
+test('fiyat notu: oyunun biçiminde; panoya başka metin geçmez', () => {
+  assert.deepEqual([priceNote(20, 'divine'), priceNote(33, 'exalted', 1000), priceNote(2.5, 'chaos')], ['~b/o 20 divine', '~b/o 33/1000 exalted', '~b/o 2.5 chaos'])
+  for (const s of [priceNote(20, 'divine'), priceNote(33, 'exalted', 1000), priceNote(0.5, 'regal')]) assert.ok(isNote(s))
+  for (const s of ['~b/o', '~b/o 5 divine\n/hideout', '/hideout', '~b/o x divine', 'a ~b/o 5 divine', 5, null]) assert.equal(isNote(s), false)
+  assert.deepEqual(['divine', 'a', '', 'a/b', '-x', 'x'.repeat(90)].map(goodCode), [true, false, false, false, false, false])
+})

@@ -1,0 +1,73 @@
+import './tr.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { test } from 'node:test'
+import { gaps, paperOf } from '../src/core/compare.ts'
+import { readListing } from '../src/core/listings.ts'
+import { originOf, place, rollOf } from '../src/core/origin.ts'
+import { parseItem } from '../src/core/parse.ts'
+import { beside } from '../src/core/place.ts'
+import { findPlates, textOf } from '../src/core/plates.ts'
+import { createMatcher, distance } from '../src/core/rewards.ts'
+import { atLeast, skillOf } from '../src/core/skill.ts'
+import type { Dataset } from '../src/core/types.ts'
+import { readRuneshapes } from '../src/data/build.ts'
+
+const ds: Dataset = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8'))
+
+test('yetenek soketleri: level 10 ve 15\'te artar, seviye yazmıyorsa uydurulmaz', () => {
+  assert.deepEqual([1, 9, 10, 14, 15, 17, 20].map((l) => atLeast(`Grants Skill: Level ${l} Malice`)!.n), [2, 2, 3, 3, 4, 4, 4])
+  assert.equal(atLeast('Grants Skill: Spear Throw'), null); assert.deepEqual(skillOf('Grants Skill: Level 18 Power Siphon'), [18, 'Power Siphon']); assert.equal(skillOf('+5 to Strength'), null)
+  for (const n of ['Power Siphon', 'Mana Drain', 'Malice', 'Firebolt']) assert.match(ds.skillArt[n] ?? '', /^SkillIcons\//, n)
+})
+/** Sitenin gerçek yanıtının biçimi: yetenek hem grantedSkills'te hem takılı gem gibi socketedItems'ta durur. */
+test('ilan: yeteneğin gerçek soket sayısı okunur, yetenek rün sayılmaz', () => {
+  const l = readListing({ id: 'x'.repeat(64), listing: { account: { name: 'Deneme#0000' }, price: { amount: 1, currency: 'divine' } }, item: {
+    name: '', typeLine: 'Wand', baseType: 'Wand', rarity: 'Rare', ilvl: 80, sockets: [{ type: 'rune' }], explicitMods: [], grantedSkills: [{ name: 'Grants Skill', values: [['Level 18 Power Siphon', 25]] }, { name: 'Grants Skill', values: [['Level 20 Malice', 25]] }],
+    socketedItems: [{ typeLine: 'Power Siphon', gemSockets: ['W', 'W', 'W', 'W', 'W'], frameTypeId: 'Gem' }, { typeLine: 'Iron Rune' }] } })!
+  assert.deepEqual(l.mods.filter((m) => m.kind === 'skill').map((m) => [m.text, m.sockets]), [['Grants Skill: Level 18 Power Siphon', { n: 5, sure: true }], ['Grants Skill: Level 20 Malice', { n: 4, sure: false }]])
+  assert.deepEqual(l.runes, ['Iron Rune'])
+})
+test('kaynak ve zar: satırı ekleyen eşya ve zarın aralıktaki yeri', () => {
+  assert.deepEqual([place(5, 0, 10), place(0, 0, 10), place(12, 0, 10)], [0.5, 0, 1]); assert.equal(rollOf(['+35(30-40) to maximum Life']).length, 1)
+  const on = { base: 'Vile Robe', runes: [] as string[], corrupted: true }
+  assert.ok(originOf(ds, on, { kind: 'desecrated', text: '+94 to maximum Energy Shield' })?.art.length); assert.equal(originOf(ds, on, { kind: 'explicit', text: '+5 to Strength' }), null)
+})
+const ITEM = ['Item Class: Body Armours', 'Rarity: Rare', 'Corpse Keep', 'Vile Robe', '--------', 'Energy Shield: 300', '--------', 'Item Level: 80', '--------', '{ Enhancement }', '15% of Damage taken Recouped as Mana (enchant)', '--------', '{ Prefix Modifier "Unfaltering" (Tier: 1) — Defences }', '88(80-91)% increased Energy Shield', '{ Suffix Modifier "of the Salamander" (Tier: 6) — Elemental, Fire, Resistance }', '+18(16-20)% to Fire Resistance'].join('\n')
+test('karşılaştırma: enchant bir kez yazılır, fark işaretiyle gelir', () => {
+  const r = parseItem(ds, ITEM); assert.ok(r.ok); const p = paperOf(r.item, [], () => 'P1', [])
+  assert.deepEqual(p.mods.filter((m) => /Recouped/.test(m.text)).map((m) => m.kind), ['enchant'])
+  const own = { ...p, mods: p.mods.map((m, i) => ({ ...m, stat: `explicit.stat_${i}` })) }, g = gaps(own, { ...own, mods: own.mods.map((m) => ({ ...m, text: m.text.replace('88', '80') })) })
+  assert.ok([...g.mods.values()].some((x) => x.by === 8 || x.by === -8), JSON.stringify([...g.mods.values()]))
+})
+test('yan pencere her zaman ekranda kalır', () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1040 }
+  for (const x of [0, 700, 1440]) for (const off of [undefined, { dx: 9000, dy: 50 }, { dx: -5000, dy: -900 }]) { const b = beside({ x, y: 80, width: 480, height: 900 }, area, 640, 500, off); assert.ok(b.x >= 0 && b.x + b.width <= 1920 && b.y >= 0 && b.y + b.height <= 1040, JSON.stringify([x, off, b])) }
+})
+
+/** Koyu sayfada açık şeritler; her şeridin solunda simge, sağında yazı yerine koyu çubuklar. */
+function sheet(rows: number, gain = 1) {
+  const W = 1080, H = 1080, data = new Uint8Array(W * H * 4).fill(255), dot = (x: number, y: number, r: number, g: number, b: number) => data.set([r, g, b].map((v) => Math.min(255, Math.round(v * gain))), (y * W + x) * 4)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) dot(x, y, 60, 55, 45)
+  for (let i = 0; i < rows; i++) for (let y = 0; y < 46; y++) for (let x = 0; x < 580; x++) { const ink = (x < 40 && x > 6 && y > 6 && y < 40 && (x + y) % 9 < 3) || (x > 330 && x < 572 && y > 15 && y < 31 && x % 12 < 4); dot(60 + x, 180 + i * 56 + y, ...(ink ? [40, 34, 30] : [205, 190, 165]) as [number, number, number]) }
+  return { width: W, height: H, data }
+}
+test('ödül satırları: şeritler sayılır, yazının yeri bulunur; boş veya başka ekranda satır uydurulmaz', () => {
+  for (const n of [1, 3, 6, 11]) { const p = findPlates(sheet(n)); assert.equal(p.length, n); assert.ok(p.every((r, i) => !i || r.y0 > p[i - 1]!.y1)); const t = textOf(sheet(n), p[0]!); assert.ok(t.height >= 30 && t.width > 150 && t.gray.length === t.width * t.height) }
+  assert.equal(findPlates(sheet(4, 0.75)).length, 4, 'koyu ekran'); assert.equal(findPlates(sheet(0)).length, 0)
+  const noise = { width: 600, height: 600, data: Uint8Array.from({ length: 600 * 600 * 4 }, (_, i) => (i * 7919) % 256) }; assert.ok(findPlates(noise).length <= 1)
+})
+test('ödül adı: okuma hataları düzelir, emin olunmayan satır boş kalır, okunamayan adet 1 sayılmaz', () => {
+  const m = createMatcher(ds.runeshapes.map((r) => r.n), ds.runeshapes)
+  assert.deepEqual(m('6x Blacksmith’s Whetstone'), { stack: 6, name: "Blacksmith's Whetstone" }); assert.deepEqual(m('3X Greater Chaos orb'), { stack: 3, name: 'Greater Chaos Orb' }); assert.deepEqual(m('lx Vorana‘s Saqa'), { stack: 1, name: "Vorana's Saga" })
+  assert.deepEqual(m('1X Thaumaturgic Flux (Level 18)'), { stack: 1, name: 'Thaumaturgic Flux (Level 18)' }); assert.equal(m('x Thaumaturgic Flux (Level 12)')?.name, 'Thaumaturgic Flux (Level 12)')
+  for (const x of ['', '???', 'zzz qqq', '4x', 'Undiscovered |']) assert.equal(m(x), null, x)
+  assert.equal(m('Blacksmith’s Whetstone')?.stack, null); assert.equal(distance('kitten', 'sitting'), 3); assert.equal(distance('abc', 'xyz', 1), 2)
+  for (const r of ds.runeshapes) assert.equal(m(`${r.q}x ${r.n}`)?.name, r.n, r.n)
+})
+test('Runeshape listesi: sayfadan okunur, veride tam', () => {
+  const card = (name: string, cls: string, runes: string[]) => `<div class="col"><div class="d-flex justify-content-between"><div><span><a class="${cls}" href="x">${name}</a>  </span> <span class="small">Lv78+</span></div><div>43</div></div><div>${runes.map((r) => `<a href="${r}_Rune"><img/></a>`).join('')}</div></div>`
+  const page = `<div id="RuneshapeCombinations">${card("Medved's Boon", 'questitem QuestItem', ['Rage', 'Wisdom'])}${card('Divine Orb</a> x10 <a>', 'item_currency', ['Death', 'Soul'])}</div><div id="Alloys" class="tab-pane"><div class="col">${card('Yanlış', '', ['Rage'])}</div>`
+  assert.deepEqual(readRuneshapes(page), [{ n: "Medved's Boon", q: 1, l: [78, null], r: ['Rage', 'Wisdom'], quest: 1 }, { n: 'Divine Orb', q: 10, l: [78, null], r: ['Death', 'Soul'] }]); assert.deepEqual(readRuneshapes('boş'), [])
+  assert.ok(ds.runeshapes.length >= 300); assert.equal(ds.runeshapes.filter((r) => r.quest).length, 4); assert.ok(ds.runeshapes.every((r) => r.r.length >= 2 && r.q > 0 && r.l[0] > 0))
+})

@@ -1,0 +1,79 @@
+import { app } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+import { Worker } from 'node:worker_threads'
+import { DATA_URL } from '../core/brand.ts'
+import { adoptNames } from '../core/coverage.ts'
+import { SCHEMA } from '../data/build.ts'
+import { summaryOf, type Changes } from '../data/compare.ts'
+import { DATA_FILE, MAX_PACKED, VERSION_FILE, readVersion } from '../data/remote.ts'
+import type { UpdateInput, UpdateMessage } from '../data/update-worker.ts'
+import type { Send } from './wire.ts'
+
+/** The data line at the bottom of the window and the "new data" note. */
+export interface DataState { checking: boolean; checkedAt: string | null; error: string | null; /** Latest released version of the app. */ latest: string | null; /** Last real change and its time; stays as a note until the user has seen it. */ news: (Changes & { at: string }) | null }
+
+const EVERY_MS = 3_600_000
+/** Pressing "Check now" again and again does not start a new check. */
+const AGAIN_MS = 30_000
+const bundled = () => path.join(app.getAppPath(), 'data', 'craft-data.json')
+const own = () => path.join(app.getPath('userData'), 'craft-data.json')
+const stampFile = () => path.join(app.getPath('userData'), 'data-check.json')
+const head = (f: string) => { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return { schema: d.schema as number, at: Date.parse(d.builtAt) } }
+
+/** Downloaded data is used if it is newer than the data that came with the app and has the same format. */
+function currentFile(): string {
+  try {
+    const mine = head(own())
+    if (mine.schema === SCHEMA && mine.at > head(bundled()).at) return own()
+  } catch { /* nothing downloaded yet, or broken */ }
+  return bundled()
+}
+export function readData(): string {
+  const file = currentFile(), text = fs.readFileSync(file, 'utf8')
+  return file === bundled() ? text : adoptNames(JSON.parse(fs.readFileSync(bundled(), 'utf8')), text)
+}
+
+export function createUpdater(d: { send: Send; log: (s: string) => void; onState: (s: DataState) => void; onNewData: () => void }) {
+  let state: DataState = { checking: false, checkedAt: null, error: null, latest: null, news: null }
+  try { const s = JSON.parse(fs.readFileSync(stampFile(), 'utf8')) as Partial<DataState>; state = { ...state, checkedAt: s.checkedAt ?? null, latest: s.latest ?? null, news: s.news && 'version' in s.news ? s.news : null } } catch { /* first run */ }
+  const set = (p: Partial<DataState>) => { state = { ...state, ...p }; d.onState(state) }
+  async function get(file: string, max: number): Promise<Buffer> {
+    const r = await d.send(DATA_URL + file, { signal: AbortSignal.timeout(60_000), cache: 'no-store' })
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    const b = Buffer.from(await r.arrayBuffer())
+    if (b.length > max) throw new Error('answer too large')
+    return b
+  }
+  const unpack = (input: UpdateInput) => new Promise<Changes | null>((done, fail) => {
+    const worker = new Worker(path.join(app.getAppPath(), 'dist', 'update-worker.cjs'), { workerData: input })
+    worker.on('message', (m: UpdateMessage) => { if ('failed' in m) fail(new Error(m.failed)); else done(m.changes) })
+    worker.on('error', fail); worker.on('exit', () => fail(new Error('the updater stopped halfway')))
+  })
+
+  let startedAt = 0
+  async function check(): Promise<void> {
+    if (state.checking || Date.now() - startedAt < AGAIN_MS) return
+    startedAt = Date.now()
+    set({ checking: true })
+    try {
+      const v = readVersion((await get(VERSION_FILE, 10_000)).toString('utf8')), file = currentFile()
+      const changes = Date.parse(v.builtAt) > head(file).at ? await unpack({ packed: await get(DATA_FILE, MAX_PACKED), sha256: v.sha256, currentFile: file, outFile: own() }) : null
+      const at = new Date().toISOString()
+      d.log(`data: ${changes ? `updated, ${summaryOf(changes)}` : 'up to date'}`)
+      set({ checking: false, checkedAt: at, error: null, latest: v.app, ...(changes ? { news: { ...changes, at } } : {}) })
+      if (changes) d.onNewData()
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e)
+      d.log(`data: not updated (${why})`)
+      set({ checking: false, error: why })
+    }
+    try { fs.writeFileSync(stampFile(), JSON.stringify({ checkedAt: state.checkedAt, latest: state.latest, news: state.news })) } catch { /* only informative */ }
+  }
+  return {
+    state: () => state,
+    check: () => void check(),
+    /** Shortly after the start and then every hour. One small file is asked for; the data itself only when it is newer. */
+    start(): void { setTimeout(() => void check(), 15_000); setInterval(() => void check(), EVERY_MS) },
+  }
+}

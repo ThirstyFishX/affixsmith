@@ -1,0 +1,420 @@
+/**
+ * Builds the craft data, for `npm run data` and for the data workflow (scripts/publish-data.mjs).
+ *
+ *   RePoE-fork  -> mod pools, item bases, runes, currency descriptions, image paths, market stat ids (the game's own data)
+ *   poe2db.tw   -> mod weights, and which mod an essence, alloy or liquid guarantees
+ *
+ * Doesn't touch the game's files or servers; reads these two sites only.
+ */
+import { template } from '../core/parse.ts'
+import type { Augment, Dataset } from '../core/types.ts'
+import type { Runeshape } from '../core/rewards.ts'
+import { KNOWN_EXPLICIT } from './trade-explicit.ts'
+import { isNegated, tradeHash } from './trade-hash.ts'
+
+export const REPOE = 'https://repoe-fork.github.io/poe2/'
+export const P2DB = 'https://poe2db.tw/us/'
+/** Raise it when the format of the dataset changes: every format is published in its own folder. */
+export const SCHEMA = 7
+
+/** null: no such page (404). Caching, pauses and retries are up to the caller. */
+export type Get = (url: string, file: string) => Promise<string | null>
+type Any = any // raw JSON of the two sources
+
+const ATTRS = ['str', 'dex', 'int', 'str_dex', 'str_int', 'dex_int']
+/** RePoE item_class -> poe2db page. Functions choose by base. */
+const armourPage = (prefix: string, attrs = ATTRS) => (b: Any): string | null => {
+  const a = attrs.find((x) => b.tags.includes(`${x}_armour`))
+  return a ? `${prefix}_${a}` : null
+}
+const CLASS_PAGE: Record<string, string | ((b: Any) => string | null)> = {
+  Claw: 'Claws', Dagger: 'Daggers', Wand: 'Wands', 'One Hand Sword': 'One_Hand_Swords',
+  'One Hand Axe': 'One_Hand_Axes', 'One Hand Mace': 'One_Hand_Maces', Sceptre: 'Sceptres',
+  Spear: 'Spears', Flail: 'Flails', Bow: 'Bows', Staff: 'Staves', 'Two Hand Sword': 'Two_Hand_Swords',
+  'Two Hand Axe': 'Two_Hand_Axes', 'Two Hand Mace': 'Two_Hand_Maces', Warstaff: 'Quarterstaves',
+  Crossbow: 'Crossbows', TrapTool: 'Traps', Talisman: 'Talismans', Amulet: 'Amulets', Ring: 'Rings',
+  Belt: 'Belts', Quiver: 'Quivers', TowerShield: 'Tower_Shields', Targe: 'Targes', Buckler: 'Bucklers',
+  CrestShield: 'Crest_Shields', Focus: 'Foci', LifeFlask: 'Life_Flasks', ManaFlask: 'Mana_Flasks',
+  UtilityFlask: 'Charms',
+  Gloves: armourPage('Gloves'), Boots: armourPage('Boots'), Helmet: armourPage('Helmets'),
+  'Body Armour': armourPage('Body_Armours', ['str_dex_int', ...ATTRS]),
+  Jewel: (b: Any) => b.name.replace(/ /g, '_'),
+  // Craftable things that aren't gear
+  Map: (b: Any) => (b.tags.includes('map_key_low') ? 'Waystones_low_tier' : b.tags.includes('map_key_medium') ? 'Waystones_mid_tier' : 'Waystones_top_tier'),
+  TowerAugmentation: (b: Any) => b.name.replace(/ /g, '_'), Relic: (b: Any) => b.name.replace(/ /g, '_'),
+}
+/** These classes have hidden mods without a text; they are left out of the pool. */
+const NEEDS_TEXT = new Set(['area', 'tablet', 'sanctum_relic'])
+const JEWELS = new Set(['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost Ruby', 'Time-Lost Emerald', 'Time-Lost Sapphire', 'Time-Lost Diamond'])
+
+/** "[Crafted|Crafted] x" / "[Fire] x" markup to plain text. */
+const plain = (s: unknown) => String(s ?? '').replace(/\[([^\]|]+)\|([^\]]+)\]/g, '$2').replace(/\[([^\]]+)\]/g, '$1').replace(/\r/g, '')
+const html = (s: unknown) => String(s ?? '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#0?39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim()
+
+/** Takes the ModsView({...}) JSON out of a page, without running any code. */
+function modsView(page: string): Any {
+  const at = page.indexOf('ModsView({')
+  if (at < 0) return null
+  const s = page.slice(at + 9)
+  let depth = 0, str = false, esc = false
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    if (str) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') str = false }
+    else if (c === '"') str = true
+    else if (c === '{') depth++
+    else if (c === '}' && --depth === 0) return JSON.parse(s.slice(0, i + 1))
+  }
+  return null
+}
+
+const links = (s: string) => [...s.matchAll(/<a class="([^"]*)"[^>]*>([\s\S]*?)<\/a>(?:\s*<span class="itemQuantity">(\d+)<\/span>)?/g)].map((m) => ({ cls: m[1]!, name: html(m[2]), qty: Number(m[3] ?? 1) })).filter((l) => l.name)
+
+/** Verisium Anvil: "Runeforged X | Cost: X, Verisium 20". */
+function readForge(page: string): Dataset['forge'] {
+  return page.split('<div class="col">').slice(1).flatMap((block) => {
+    const at = block.indexOf('Cost:')
+    const result = links(block.slice(0, at))[0], cost = links(block.slice(at))
+    const unique = cost.find((l) => /Unique/.test(l.cls)), base = cost.find((l) => /whiteitem/.test(l.cls))
+    if (at < 0 || !result || !base) return []
+    return [{ r: result.name, u: unique?.name ?? null, b: base.name, c: cost.filter((l) => /currency/.test(l.cls)).map((l): [string, number] => [l.name, l.qty]) }]
+  })
+}
+
+/** Reforging Bench tarifleri: "Pearlescent Amulet | 1x Jade Amulet, 1x Amber Amulet, …". */
+function readBench(page: string): Dataset['bench'] {
+  return (page.match(/<tr>[\s\S]*?<\/tr>/g) ?? []).flatMap((row) => {
+    const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => c[1]!)
+    if (cells.length < 2) return []
+    const bare = (t: string) => html(t.replace(/<(?:"[^"]*"|'[^']*'|[^'">])*>/g, ' ')) // a ">" inside an attribute must not end the tag
+    const i = [...bare(cells[1]!).matchAll(/(\d+)x (.+?)(?= \d+x |$)/g)].map((m): [string, number] => [m[2]!.trim(), Number(m[1])])
+    return i.length ? [{ r: bare(cells[0]!), i }] : []
+  })
+}
+
+/** Runeshape Combinations of Expedition: which runes next to each other give what. */
+export function readRuneshapes(page: string): Runeshape[] {
+  const from = page.indexOf('id="RuneshapeCombinations"'), to = page.indexOf('class="tab-pane', from + 60), seen = new Set<string>()
+  return from < 0 ? [] : page.slice(from, to < 0 ? undefined : to).split('<div class="col">').slice(1).flatMap((block) => {
+    const head = /justify-content-between"><div>([\s\S]*?)<\/div>/.exec(block)?.[1] ?? '', m = /^(.*?)(?: x(\d+))? Lv(\d+)(?:-(\d+)|\+)$/.exec(html(head))
+    if (!m) return []
+    const r = [...block.matchAll(/<a href="(\w+)_Rune"/g)].map((x) => x[1]!.replace(/_/g, ' ')), one: Runeshape = { n: m[1]!, q: Number(m[2] ?? 1), l: [Number(m[3]), m[4] ? Number(m[4]) : null], r, ...(/QuestItem/.test(head) ? { quest: 1 } : {}) }
+    const key = JSON.stringify(one); if (!r.length || seen.has(key)) return []
+    seen.add(key)
+    return [one]
+  })
+}
+
+/** Notables that can be anointed on an amulet and their three Liquid Emotions. */
+function readNotables(page: string): Dataset['notables'] {
+  const seen = new Set<string>()
+  return page.split('<div class="col">').slice(1).flatMap((block) => {
+    const n = html(/<a class="PassiveSkills"[^>]*>([\s\S]*?)<\/a>/.exec(block)?.[1])
+    const e = [...block.matchAll(/<a class="BlightCraftingItems" href="(?:\/us\/)?([^"]+)"/g)].map((m) => m[1]!.replace(/_/g, ' '))
+    const x = [...block.matchAll(/<div class="implicitMod">([\s\S]*?)<\/div>/g)].map((m) => html(m[1]!.replace(/<br\s*\/?>/g, ' ').replace(/<\/?(?:span|a)[^>]*>/g, '').replace(/<[^>]+>/g, ' ')))
+    if (!n || e.length < 1 || seen.has(n)) return []
+    seen.add(n)
+    return [{ n, e, x }]
+  })
+}
+
+/** Image path without "Art/2DItems/" and the extension. */
+const art = (b: Any): string | null => /^Art\/2DItems\/(.+)\.dds$/.exec(b.visual_identity?.dds_file ?? '')?.[1] ?? null
+
+const MELEE1 = ['Claw', 'Dagger', 'One Hand Sword', 'One Hand Axe', 'One Hand Mace', 'Spear', 'Flail']
+const MARTIAL = [...MELEE1, 'Bow', 'Crossbow', 'Two Hand Sword', 'Two Hand Axe', 'Two Hand Mace', 'Warstaff', 'Talisman', 'TrapTool']
+const SHIELDS = ['TowerShield', 'Targe', 'Buckler', 'CrestShield']
+const ARMOUR = ['Body Armour', 'Helmet', 'Gloves', 'Boots', ...SHIELDS, 'Focus']
+/** RePoE's rune category -> item classes. A new category that isn't listed is logged and skipped. */
+const AUGMENT_KINDS: Record<string, string[]> = {
+  All: [...MARTIAL, 'Wand', 'Staff', 'Sceptre', ...ARMOUR], Armour: ARMOUR, 'Martial Weapon': MARTIAL, 'Wand or Staff': ['Wand', 'Staff'],
+  'Caster Weapon': ['Wand', 'Staff', 'Sceptre'], 'Martial Or Caster Weapon': [...MARTIAL, 'Wand', 'Staff', 'Sceptre'], 'Martial Weapon Wand or Staff': [...MARTIAL, 'Wand', 'Staff'],
+  'Body Armour': ['Body Armour'], Boots: ['Boots'], Helmet: ['Helmet'], Gloves: ['Gloves'], Sceptre: ['Sceptre'], Shield: SHIELDS, Buckler: ['Buckler'],
+  'Buckler or Targe': ['Buckler', 'Targe'], 'Non-parrying Shields': ['TowerShield', 'CrestShield'], Focus: ['Focus'], Wand: ['Wand'], Staff: ['Staff'],
+  Bow: ['Bow'], Crossbow: ['Crossbow'], Talisman: ['Talisman'], Dagger: ['Dagger'], Spear: ['Spear'], Trap: ['TrapTool'], Quarterstaff: ['Warstaff'],
+  Sword: ['One Hand Sword', 'Two Hand Sword'], 'One Hand Sword': ['One Hand Sword'], 'Two Hand Sword': ['Two Hand Sword'], 'One Hand Mace': ['One Hand Mace'], 'Two Hand Mace': ['Two Hand Mace'],
+  'One Hand Mace or Quarterstaff': ['One Hand Mace', 'Warstaff'], 'Crossbow Bow or Spear': ['Crossbow', 'Bow', 'Spear'], 'Quarterstaff or Spear': ['Warstaff', 'Spear'],
+  'Maces or Talisman': ['One Hand Mace', 'Two Hand Mace', 'Talisman'],
+}
+
+const spawnWeight = (m: Any, tags: Set<string>): number => m.spawn_weights.find((s: Any) => tags.has(s.tag))?.weight ?? 0
+const affix = (m: Any) => (m.generation_type === 'prefix' ? 'p' : m.generation_type === 'suffix' ? 's' : null)
+
+export async function buildDataset(get: Get, log: (line: string) => void): Promise<Dataset> {
+  const must = async (url: string, file: string) => { const t = await get(url, file); if (t === null) throw new Error(`missing at the source: ${url}`); return t }
+  const version = (await must(`${REPOE}version.txt`, 'repoe/version.txt')).trim()
+  const load = async (f: string): Promise<Any> => JSON.parse(await must(`${REPOE}${f}.min.json`, `repoe/${f}.json`))
+  const [mods, baseItems, itemClasses, augments, uniques] = [await load('mods'), await load('base_items'), await load('item_classes'), await load('augments'), await load('uniques')]
+  // --- stat ids of the trade site: the site isn't asked, they are calculated from the game's stat table
+  const statGroup = new Map<string, string[]>()
+  for (const e of await load('stat_translations/stat_descriptions')) for (const id of e.ids) statGroup.set(id, e.ids)
+  const hashCache = new Map<string, number>()
+  /** Market id of every text line of a mod (negative: the site stores it with the opposite sign); null if the lines don't match. */
+  const hashesOf = (m: Any, radius?: 'Small' | 'Notable'): number[] | null => {
+    const lines = plain(m.text).split('\n'), groups = new Map<string, boolean>()
+    for (const st of m.stats) {
+      const g = statGroup.get(st.id)
+      const key = g && [...g, ...(radius ? [`local_jewel_mod_stats_added_to_${radius.toLowerCase()}_passives`] : [])].join('|')
+      if (key) groups.set(key, (groups.get(key) ?? false) || st.min < 0 || st.max < 0)
+    }
+    if (!groups.size || (groups.size !== lines.length && groups.size !== 1)) return null
+    return [...groups].map(([g, minus], i) => {
+      let h = hashCache.get(g)
+      if (h === undefined) hashCache.set(g, (h = tradeHash(g.split('|'))))
+      return minus && isNegated(lines[i]!) ? -h : h
+    })
+  }
+  log(`RePoE version: ${version}`)
+
+  /**
+   * The game writes Time-Lost jewel mods as "Small / Notable Passive Skills in Radius also grant …". RePoE's text lacks that
+   * beginning, so it is read from the poe2db page. Key: name, level, prefix/suffix and group; for liquid emotion mods the mod id.
+   */
+  const radiusKind = new Map<string, 'Small' | 'Notable'>()
+  const radiusOf = (id: string, m: Any) => radiusKind.get(id) ?? (m.spawn_weights.some((s: Any) => s.tag.endsWith('radius_jewel') && s.weight > 0) ? radiusKind.get(`${m.name}|${m.required_level}|${affix(m)}|${m.groups.join(',')}`) : undefined)
+
+  // --- list of mods
+  const outMods: Dataset['mods'] = []
+  const modIndex = new Map<string, number>()
+  const intern = (id: string): number => {
+    const seen = modIndex.get(id)
+    if (seen !== undefined) return seen
+    const m = mods[id]
+    if (!m) return -1
+    modIndex.set(id, outMods.length)
+    const radius = radiusOf(id, m), text = plain(m.text)
+    outMods.push({
+      id, n: m.name, t: affix(m), l: m.required_level, g: m.groups, tags: m.implicit_tags,
+      x: radius ? text.split('\n').map((l) => `${radius} Passive Skills in Radius also grant ${l}`).join('\n') : text, s: m.stats.map((s: Any) => [s.id, s.min, s.max]),
+      ...(['item', 'misc', 'flask', 'desecrated', 'conquerors'].includes(m.domain) && m.text && !/^Map/.test(id) ? { h: hashesOf(m, radius) ?? undefined } : {}),
+    })
+    return outMods.length - 1
+  }
+
+  // --- runes, soul cores and idols for sockets
+  const augs: Augment[] = []
+  const unknown = new Set<string>()
+  for (const [id, x] of Object.entries<Any>(augments)) {
+    const b = baseItems[id]
+    if (!b?.name || b.release_state === 'unreleased') continue
+    const fx: Augment['fx'] = []
+    for (const [cat, v] of Object.entries<Any>(x.categories)) {
+      const kinds = AUGMENT_KINDS[cat]
+      if (!kinds) { unknown.add(cat); continue }
+      const lines = (v.stat_text ?? []).flatMap((t: string) => plain(t).split('\n'))
+      const bonded = (v.bonded_stat_text ?? []).flatMap((t: string) => plain(t).split('\n'))
+      if (lines.length || bonded.length) fx.push({ k: kinds, x: lines, b: bonded })
+    }
+    if (fx.length) augs.push({ n: b.name, t: plain(x.type_name), l: x.required_level ?? 0, a: art(b), lim: x.limit ? plain(typeof x.limit === 'string' ? x.limit : JSON.stringify(x.limit)) : null, fx })
+  }
+  if (unknown.size) log(`  ! unknown rune category: ${[...unknown].join(', ')}`)
+  /** "Can roll Berserking modifiers" and the like: theme -> item classes it fits. */
+  const themes = new Map<string, Set<string>>()
+  for (const a of augs) for (const f of a.fx) for (const l of f.x) {
+    const t = /^Can roll (.+) modifiers$/.exec(l)?.[1]?.toLowerCase()
+    if (t) for (const k of f.k) (themes.get(t) ?? themes.set(t, new Set()).get(t)!).add(k)
+  }
+
+  const byDomain: Record<'normal' | 'desecrated' | 'corrupted' | 'bloodmark', string[]> = { normal: [], desecrated: [], corrupted: [], bloodmark: [] }
+  for (const [id, m] of Object.entries<Any>(mods)) {
+    if (!m.text && (!m.stats.length || NEEDS_TEXT.has(m.domain))) continue
+    if (m.generation_type === 'corrupted') byDomain.corrupted.push(id)
+    else if (!affix(m)) continue
+    else if (m.domain === 'desecrated') byDomain.desecrated.push(id)
+    else if (m.domain === 'conquerors') byDomain.bloodmark.push(id)
+    else byDomain.normal.push(id)
+  }
+
+  // --- tabanlar
+  const wanted = Object.entries<Any>(baseItems).filter(([, b]) => CLASS_PAGE[b.item_class] && b.release_state !== 'unreleased' && b.name && (b.item_class !== 'Jewel' || JEWELS.has(b.name)))
+  const pages = new Map<string, Any>()
+  for (const [, b] of wanted) {
+    const p = CLASS_PAGE[b.item_class]
+    const name = typeof p === 'function' ? p(b) : p
+    if (name) pages.set(name, null)
+  }
+  log(`${wanted.length} bases, ${pages.size} poe2db pages`)
+  for (const name of pages.keys()) {
+    const t = await get(P2DB + name, `p2db/${name}.html`)
+    const v = t && modsView(t)
+    if (!v) log(`  ! ${name}: no ModsView`)
+    pages.set(name, v)
+  }
+
+  for (const [name, view] of pages) if (name.startsWith('Time-Lost_')) for (const m of [...(view?.normal ?? []), ...(view?.desecrated ?? []), ...(view?.liquid ?? [])]) {
+    const kind = /^(Small|Notable) Passive Skills in Radius also grant /.exec(html(String(m.str ?? '').replace(/<[^>]+>/g, '')))?.[1]
+    if (kind) radiusKind.set(m.Code ?? `${html(m.Name)}|${+m.Level}|${+m.ModGenerationTypeID === 1 ? 'p' : 's'}|${(m.ModFamilyList ?? []).join(',')}`, kind as 'Small' | 'Notable')
+  }
+
+  // If the page of another class has a weight for the same mod, use that (poe2db's Targe page leaves out hybrid armour mods, for example).
+  const anyWeight = new Map<string, number>()
+  for (const view of pages.values()) for (const m of view?.normal ?? []) {
+    const w = Number(m.DropChance)
+    const k = `${html(m.Name)}|${+m.Level}|${+m.ModGenerationTypeID === 1 ? 'p' : 's'}|${(m.ModFamilyList ?? []).join(',')}`
+    if (w > 1 && !anyWeight.has(k)) anyWeight.set(k, w)
+  }
+
+  const stats = { exact: 0, onlyRepoe: 0, onlyP2db: 0, known: 0, unknown: 0 }
+  const mismatch: string[] = []
+  const pools: Dataset['pools'] = []
+  const poolKey = new Map<string, number>()
+  const bases: Dataset['bases'] = {}
+  const guaranteedMissing = new Set<string>()
+  const checked = new Set<string>()
+
+  /** If the class page is empty: read the "Class | Modifier | Pre/Suf | Level" table on every essence and alloy page. */
+  const pageCache = new Map<string, [string, number][]>()
+  async function guaranteedFromCurrencyPages(pageName: string, normalIds: string[]): Promise<[string, number][]> {
+    const done = pageCache.get(pageName)
+    if (done) return done
+    const label = pageName.replace(/_/g, ' ')
+    const names = new Set<string>()
+    for (const v of pages.values()) for (const sec of ['essence', 'perfect_essence']) for (const m of v?.[sec] ?? []) names.add(html(m.Name))
+    const norm = (t: string) => t.replace(/[—–]/g, '-').replace(/\s+/g, ' ').trim()
+    const all = Object.entries<Any>(mods).filter(([, m]) => affix(m) && m.domain === 'item').map(([id, m]) => ({ id, t: affix(m), req: Math.floor(m.required_level * 0.8), x: norm(plain(m.text)), g: m.groups }))
+    const inPool = new Set(normalIds)
+    /** Table row -> mod ids. "Required Level" is 0.8 times the mod level. */
+    const match = (type: string, text: string, req: number): string[] => {
+      const same = all.filter((m) => m.t === type && m.req === req)
+      const exact = same.filter((m) => m.x === text)
+      if (exact.length) return [(exact.find((m) => inPool.has(m.id)) ?? exact.find((m) => /^(Essence|Alloy)/.test(m.id)) ?? exact[0]!).id]
+      if (text === 'Mark of the Abyssal Lord') return [type === 'p' ? 'EssenceAbyssPrefix' : 'EssenceAbyssSuffix']
+      if (/Strength, Dexterity or Intelligence$/.test(text)) return same.filter((m) => inPool.has(m.id) && ['Strength', 'Dexterity', 'Intelligence'].includes(m.g[0])).map((m) => m.id)
+      const range = /^(\(\d+-\d+\)%) increased Armour, Evasion and Energy Shield$/.exec(text)
+      if (range) return same.filter((m) => inPool.has(m.id) && m.g[0] === 'DefencesPercent' && m.x.startsWith(range[1]!)).map((m) => m.id)
+      return []
+    }
+    const out: [string, number][] = []
+    for (const name of names) {
+      const slug = name.replace(/ /g, '_').replace(/'/g, '')
+      const t = await get(P2DB + slug, `p2db/${slug}.html`)
+      for (const row of t?.match(/<tr>[\s\S]*?<\/tr>/g) ?? []) {
+        const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => html(c[1]!.replace(/<br\s*\/?>/g, ' ')))
+        if (cells[0] !== label || cells.length < 4) continue
+        const ids = match(cells[2] === 'Prefix' ? 'p' : 's', norm(cells[1]!), +cells[3]!)
+        if (ids.length) for (const id of ids) out.push([name, intern(id)])
+        else log(`  ! ${label}: "${name}" mod not matched: ${cells.join(' | ')}`)
+      }
+    }
+    log(`${label}: ${out.length} guaranteed mods from the currency pages`)
+    pageCache.set(pageName, out)
+    return out
+  }
+
+  for (const [, b] of wanted) {
+    const p = CLASS_PAGE[b.item_class]
+    const pageName = typeof p === 'function' ? p(b) : p
+    const view = pageName && pages.get(pageName)
+    const tags = new Set<string>(b.tags)
+    const isJewel = b.item_class === 'Jewel'
+    const domain = isJewel ? 'misc' : b.domain
+    const pick = (list: string[], dom?: string) => list.filter((id) => (!dom || mods[id].domain === dom) && spawnWeight(mods[id], tags) > 0)
+
+    // poe2db weights: matched by name, level and prefix/suffix; by group if that isn't unique.
+    const weight = new Map<string, number>()
+    for (const m of view?.normal ?? []) {
+      const k = `${html(m.Name)}|${+m.Level}|${+m.ModGenerationTypeID === 1 ? 'p' : 's'}`
+      const w = Number(m.DropChance)
+      weight.set(`${k}|${(m.ModFamilyList ?? []).join(',')}`, w)
+      if (!weight.has(k)) weight.set(k, w)
+    }
+    const normalIds = pick(byDomain.normal, domain)
+    const wq: [number, number, number] = [0, 0, 0] // [from its own page, borrowed from another class, unknown]
+    const normal = normalIds.map((id): [number, number] => {
+      const m = mods[id]
+      const k = `${m.name}|${m.required_level}|${affix(m)}`
+      const full = `${k}|${m.groups.join(',')}`
+      const own = weight.get(full) ?? weight.get(k) ?? 0
+      const w = own > 1 ? own : anyWeight.get(full) ?? 0
+      wq[own > 1 ? 0 : w ? 1 : 2]++
+      return [intern(id), w] // 0 = weight unknown
+    })
+    if (!normalIds.length) continue // special bases that can't be crafted (Ethereal Blade)
+    if (view && !checked.has(pageName)) {
+      checked.add(pageName)
+      const mine = new Set(normalIds.map((id) => `${mods[id].name}|${mods[id].required_level}|${affix(mods[id])}`))
+      const theirs = new Set<string>((view.normal ?? []).map((m: Any) => `${html(m.Name)}|${+m.Level}|${+m.ModGenerationTypeID === 1 ? 'p' : 's'}`))
+      const a = [...mine].filter((x) => !theirs.has(x)), c = [...theirs].filter((x) => !mine.has(x))
+      stats.exact += mine.size - a.length; stats.onlyRepoe += a.length; stats.onlyP2db += c.length
+      if (a.length || c.length) mismatch.push(`${pageName} (${b.name}): RePoE fazla ${a.length}, poe2db fazla ${c.length} ${[...a, ...c].slice(0, 4).join(' ; ')}`)
+      for (const [, w] of normal) w ? stats.known++ : stats.unknown++
+    }
+
+    // Garanti mod veren para birimleri (essence / alloy / liquid emotion)
+    const guaranteed: [string, number][] = []
+    for (const sec of ['essence', 'perfect_essence', 'liquid']) {
+      const list = (view?.[sec] ?? []).filter((m: Any) => { if (m.Code && !mods[m.Code]) guaranteedMissing.add(m.Code); return m.Code && mods[m.Code] })
+      // The page lists every version of mods like "Armour, Evasion or Energy Shield"; the tags tell which one fits the base.
+      const suits = (m: Any) => spawnWeight(mods[m.Code], tags) > 0
+      for (const m of list) if (suits(m) || !list.some((o: Any) => html(o.Name) === html(m.Name) && suits(o))) guaranteed.push([html(m.Name), intern(m.Code)])
+    }
+
+    if (pageName && !view) guaranteed.push(...(await guaranteedFromCurrencyPages(pageName, normalIds)))
+
+    /** Mods that need an extra tag (rune, Breach, Genesis Tree) and aren't in the normal pool. */
+    const have = new Set(normalIds)
+    const extra = (list: string[], tag: string, dom?: string) => {
+      const more = new Set([...tags, tag])
+      return list.filter((id) => !have.has(id) && (!dom || mods[id].domain === dom) && mods[id].spawn_weights.some((s: Any) => s.tag === tag) && spawnWeight(mods[id], more) > 0).map(intern)
+    }
+    const corrupted = pick(byDomain.corrupted, domain)
+    const pool = {
+      wq,
+      normal,
+      desecrated: pick(byDomain.desecrated).map(intern),
+      breach: ['Amulet', 'Ring', 'Belt'].includes(b.item_class) ? extra(byDomain.desecrated, 'breach_desecration') : [],
+      genesis: !['Ring', 'Belt'].includes(b.item_class) ? [] : [...new Set(['genesis_tree_caster', 'genesis_tree_minion'].flatMap((t) => extra(byDomain.normal, t, domain)))],
+      unlock: Object.fromEntries([...themes].filter(([, kinds]) => kinds.has(b.item_class)).map(([t]) => [t, extra(byDomain.normal, t, domain)])),
+      corrupted: corrupted.map(intern),
+      corruptedUp: corrupted.map((id) => intern(id.replace(/^Corruption/, 'CorruptionUpgrade'))),
+      bloodmark: pick(byDomain.bloodmark).map(intern),
+      guaranteed,
+    }
+    const key = JSON.stringify(pool)
+    if (!poolKey.has(key)) { poolKey.set(key, pools.length); pools.push(pool) }
+    const rec = { c: itemClasses[b.item_class]?.name ?? b.item_class, k: b.item_class, l: b.drop_level, p: poolKey.get(key)!, page: pageName ?? null, a: art(b), z: [b.inventory_width, b.inventory_height] as [number, number] }
+    if (bases[b.name] && bases[b.name]!.p !== rec.p) log(`  ! same name, different pool: ${b.name}`)
+    if (!bases[b.name] || rec.l > bases[b.name]!.l) bases[b.name] = rec
+  }
+
+  // --- currency descriptions (game text)
+  const currencies: Dataset['currencies'] = {}
+  for (const [id, b] of Object.entries<Any>(baseItems)) {
+    if (!['StackableCurrency', 'Omen', 'IncubatorStackable'].includes(b.item_class) || b.release_state === 'unreleased') continue
+    const text = b.properties?.description || (/ jewel to apply it/.test(b.properties?.directions ?? '') ? b.properties.directions : '') // Bloodstone of Sevira has no description in the game
+    if (!text) continue
+    currencies[b.name] ??= { d: plain(text), id: id.split('/').pop()!, a: art(b) }
+  }
+
+  const recipePage = async (name: string) => { const t = await get(P2DB + name, `p2db/${name}.html`); if (!t) log(`  ! ${name}: no page`); return t ?? '' }
+  const forge = readForge(await recipePage('Runeforging'))
+  const bench = readBench(await recipePage('Reforging_Bench'))
+  const notables = readNotables(await recipePage('Liquid_Emotions'))
+  const runeshapes = readRuneshapes(await recipePage('Runeshape_Combinations'))
+  log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Reforging Bench ${bench.length}, anoint ${notables.length}`)
+
+  const uniqueArt: Dataset['uniqueArt'] = {}
+  for (const u of Object.values<Any>(uniques)) if (!u.is_alternate_art) { const a = art(u); if (a) uniqueArt[u.name] ??= a }
+
+  const skillArt: Dataset['skillArt'] = {}
+  for (const g of Object.values<Any>(await load('skill_gems'))) {
+    const n = g.base_item?.display_name, a = /^Art\/2DArt\/(SkillIcons\/[\w '()&,.-]+(?:\/[\w '()&,.-]+)*)\.dds$/.exec(g.icon_dds_file ?? '')?.[1]
+    if (g.gem_type === 'active' && n && a && g.base_item.release_state !== 'unreleased') skillArt[n] ??= a
+  }
+
+  // --- Unique mods: line pattern -> market id (only those known to exist on the site; leftovers of the first game are dropped)
+  const uniqueLines: Dataset['uniqueLines'] = {}
+  for (const m of Object.values<Any>(mods)) {
+    if (m.generation_type !== 'unique' || !['item', 'misc', 'flask'].includes(m.domain) || !m.text) continue
+    const h = hashesOf(m), lines = plain(m.text).split('\n')
+    if (h?.length === lines.length) lines.forEach((l, i) => { if (KNOWN_EXPLICIT.has(Math.abs(h[i]!))) { const list = (uniqueLines[template(l)] ??= []); if (!list.includes(h[i]!)) list.push(h[i]!) } })
+  }
+
+  const named = new Set([...Object.keys(currencies), ...augs.map((x) => x.n)]), priceIds: Dataset['priceIds'] = {}
+  for (const [id, b] of Object.entries<Any>(baseItems)) if (named.has(b.name)) priceIds[id.split('/').pop()!] ??= b.name
+  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, skillArt, uniqueLines, forge, bench, notables, runeshapes }
+  log(`mods ${outMods.length}, pools ${pools.length}, bases ${Object.keys(bases).length}, currencies ${Object.keys(currencies).length}, runes ${augs.length}`)
+  log(`cross-check: ${JSON.stringify(stats)}`)
+  for (const m of mismatch) log(`  differs: ${m}`)
+  if (guaranteedMissing.size) log(`  guaranteed mods that RePoE doesn't have: ${[...guaranteedMissing].join(', ')}`)
+  return out
+}

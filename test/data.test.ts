@@ -1,0 +1,90 @@
+import './tr.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { test } from 'node:test'
+import type { Dataset } from '../src/core/types.ts'
+import { P2DB, REPOE } from '../src/data/build.ts'
+import { buildActions } from '../src/core/actions.ts'
+import { OUT_OF_SCOPE, adoptNames, unknownItems } from '../src/core/coverage.ts'
+import { changesOf, rejectReason, sameData, summaryOf } from '../src/data/compare.ts'
+import { createSource } from '../src/data/source.ts'
+
+const load = (): Dataset => JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8'))
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'craft-'))
+
+test('güncelleme: aynı veri aynı sayılır, gerçek değişiklik özetlenir', () => {
+  const a = load(), b = load()
+  b.builtAt = '2030-01-01T00:00:00.000Z'
+  assert.ok(sameData(a, b)); assert.equal(rejectReason(a, b), null)
+  b.mods[5]!.l += 1; b.mods.push({ ...b.mods[0]!, id: 'YeniMod' }); b.gameVersion = '1.0.1'
+  assert.ok(!sameData(a, b)); assert.equal(rejectReason(a, b), null)
+  assert.equal(summaryOf(changesOf(a, b)), 'oyun sürümü 1.0.1, 1 yeni mod, 1 mod değişti')
+})
+test('güncelleme bildirimi: yeni eşya, rün ve taban adıyla yazılır', () => {
+  const a = load(), b = load()
+  b.currencies['Orb of Tests'] = { ...b.currencies['Chaos Orb']!, id: 'CurrencyTests' }
+  b.augments.push({ ...b.augments[0]!, n: 'Test Rune' })
+  delete b.currencies['Chaos Orb']
+  const c = changesOf(a, b), of = (w: string) => c.lines.find((l) => l.what === w)?.names
+  assert.deepEqual(of('item'), ['Orb of Tests']); assert.deepEqual(of('rune'), ['Test Rune']); assert.deepEqual(of('lostItem'), ['Chaos Orb'])
+  assert.equal(summaryOf(c), '1 yeni eşya, 1 yeni rün, 1 kalkan eşya')
+  // Uygulamanın tanımadığı eşya sessizce kaybolmaz: pencere "henüz önerilmez" diye yazar
+  assert.deepEqual(unknownItems(b, buildActions(b)), ['Orb of Tests'])
+  assert.equal(summaryOf(changesOf(a, { ...a, pools: a.pools.map((p) => ({ ...p, wq: [1, 1, 1] as [number, number, number] })) })), 'mod şansları veya açıklamalar güncellendi')
+})
+test('oyun bir eşyanın adını değiştirince yöntem çalışmaya devam eder, bildirim bunu söyler', () => {
+  const a = load(), text = JSON.stringify(a).split('"Fracturing Orb"').join('"Orb of Locks"'), b = JSON.parse(text) as Dataset
+  const c = changesOf(a, b)
+  assert.equal(summaryOf(c), '1 eşyanın adı değişti'); assert.deepEqual(c.lines, [{ what: 'renamed', names: ['Fracturing Orb → Orb of Locks'], total: 1 }])
+  assert.deepEqual(unknownItems(b, buildActions(b)), ['Orb of Locks']) // bağlanmasa tanınmazdı
+  const d = JSON.parse(adoptNames(a, text)) as Dataset
+  assert.deepEqual(d.renamed, { 'Fracturing Orb': 'Orb of Locks' }); assert.deepEqual(unknownItems(d, buildActions(d)), [])
+  assert.deepEqual(d.currencies['Fracturing Orb'], a.currencies['Fracturing Orb']); assert.ok(Object.values(d.priceIds).includes('Fracturing Orb'), 'fiyatı da bağlı kalır')
+  assert.equal(adoptNames(a, JSON.stringify(a)), JSON.stringify(a))
+})
+test('kapsam: verideki her eşya ya bir yöntemde ya da gerekçeli kapsam dışı listesinde', () => {
+  const ds = load(), actions = buildActions(ds), used = new Set(actions.flatMap((a) => [a.name, ...a.omens]))
+  assert.deepEqual(unknownItems(ds, actions), [], 'yeni eşya gelmiş: yöntem ekle ya da OUT_OF_SCOPE\'a nedeniyle yaz')
+  // Liste, kullandığımız bir eşyayı yanlışlıkla dışarıda bırakmasın
+  for (const [n, c] of Object.entries(ds.currencies)) if (used.has(n)) assert.ok(!OUT_OF_SCOPE.some((x) => x.ids.test(c.id)), `${n} hem yöntemde hem kapsam dışında`)
+})
+test('güncelleme: yarım veya bozuk veri çalışan verinin yerine geçmez', () => {
+  const a = load()
+  const broken = (f: (d: Dataset) => void) => { const d = load(); f(d); return rejectReason(a, d) }
+  assert.match(broken((d) => { d.mods.length = 500 })!, /^mods/)
+  assert.match(broken((d) => { d.bases = Object.fromEntries(Object.entries(d.bases).slice(0, 900)) })!, /item bases/)
+  assert.match(broken((d) => { d.augments = [] })!, /runes/)
+  assert.match(broken((d) => { d.pools[3]!.normal = [] })!, /empty mod pool/)
+  assert.match(broken((d) => { for (const p of d.pools) p.wq = [0, 0, 10] })!, /known weights/) // poe2db biçim değiştirirse
+  assert.match(broken((d) => { for (const p of d.pools) p.guaranteed = [] })!, /guaranteed mods/)
+})
+test('indirici: değişmeyen dosyayı yeniden indirmez, yabancı adrese gitmez, site reddederse üstelemez', async (t) => {
+  const calls: { url: string; etag: string | null }[] = []
+  let answer = (_u: string): Response => new Response('v1', { headers: { etag: '"a"' } })
+  t.mock.method(globalThis, 'fetch', async (u: string, o: RequestInit) => { calls.push({ url: u, etag: new Headers(o.headers).get('if-none-match') }); return answer(u) })
+  const dir = tmp(), now = { repoe: 0, pages: 0, currencyPages: 0 }
+  assert.equal(await createSource(dir, now).get(`${REPOE}x`, 'x'), 'v1')
+  answer = () => new Response(null, { status: 304 })
+  const s = createSource(dir, now)
+  assert.equal(await s.get(`${REPOE}x`, 'x'), 'v1')
+  assert.deepEqual([calls[1]!.etag, s.stats.unchanged, s.stats.downloaded], ['"a"', 1, 0])
+  await assert.rejects(s.get('https://example.com/a', 'a'), /not allowed/)
+  assert.equal(await createSource(dir, { ...now, repoe: Infinity }).get(`${REPOE}x`, 'x'), 'v1')
+  assert.equal(calls.length, 2, 'süresi dolmamış dosya hiç sorulmaz')
+
+  answer = (u) => new Response(u.endsWith('Rings') ? 'eski' : 'eski2')
+  for (const n of ['Rings', 'Belts']) await createSource(dir, now).get(`${P2DB}${n}`, `${n}.html`)
+  answer = () => new Response('hayır', { status: 429 })
+  const p = createSource(dir, now)
+  assert.equal(await p.get(`${P2DB}Rings`, 'Rings.html'), 'eski'); assert.equal(await p.get(`${P2DB}Belts`, 'Belts.html'), 'eski2')
+  assert.equal(calls.length, 5, '429 sonrası aynı siteye ikinci istek gitmez')
+})
+
+test('yeni Runeshape gelince haber verilir, liste eksik inerse yeni veri alınmaz', () => {
+  const a = load(), b = load(); b.runeshapes.push({ n: 'Deneme Orb', q: 2, l: [70, null], r: ['Rage', 'Time'] }); const gone = b.runeshapes.shift()!
+  const c = changesOf(a, b), of = (w: string) => c.lines.find((l) => l.what === w)?.names
+  assert.deepEqual(of('runeshape'), ['2x Deneme Orb (Rage + Time)']); assert.equal(of('lostRuneshape')?.length, 1); assert.ok(of('lostRuneshape')![0]!.includes(gone.n)); assert.equal(rejectReason(a, b), null)
+  assert.match(rejectReason(a, { ...a, runeshapes: a.runeshapes.slice(0, 100) }) ?? '', /Runeshape combinations/)
+})

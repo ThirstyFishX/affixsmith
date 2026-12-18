@@ -1,0 +1,45 @@
+import { ARMOURS, WEAPONS } from './engine.ts'
+import { template } from './parse.ts'
+import { effectOn } from './sockets.ts'
+import type { Dataset, ModDef } from './types.ts'
+
+/** Satırı iteme ekleyen eşya. names: oyundaki adları; craft'ta birden çoksa "ya da" demektir, rün ve anoint'te hepsi takılıdır. */
+export interface Origin { by: 'rune' | 'corrupt' | 'anoint' | 'bone' | 'fracture' | 'forgemark' | 'bloodmark' | 'craft'; names: string[]; art: (string | null)[] }
+/** kind: satırın türü. league: kademe yerine CoW yazan mod. def: biliniyorsa mod. */
+export interface Line { kind: string; text: string; league?: boolean; def?: ModDef | null }
+/** base: itemin tabanı. runes: takılı rünlerin adları. */
+export interface On { base: string; runes: string[]; corrupted: boolean }
+
+const pick = (k: string, of: { weapon: string; armour: string; jewellery: string; jewel: string; map?: string }): string | undefined =>
+  WEAPONS.has(k) || k === 'Quiver' ? of.weapon : ARMOURS.has(k) || k === 'Belt' ? of.armour : k === 'Ring' || k === 'Amulet' ? of.jewellery : k === 'Jewel' ? of.jewel : of.map
+/** Oyun metni hangi kemik veya Forgemark kademesi olduğunu yazmaz; resim o itemde kullanılan türündür. */
+const BONE = { weapon: 'Preserved Jawbone', armour: 'Preserved Rib', jewellery: 'Preserved Collarbone', jewel: 'Preserved Cranium', map: 'Preserved Vertebrae' }
+const FORGE = { weapon: 'Crimson Iron', armour: 'Scarlet Hide', jewellery: 'Vermilion Gold', jewel: 'Raw Bloodstone' }
+const VIAL = { weapon: 'Bloodvial of Komaki', armour: 'Bloodvial of Eldra', jewellery: 'Bloodvial of Rithva', jewel: 'Bloodstone of Sevira' }
+const flat = (t: string) => template(t.replace(/\n/g, ' / '))
+
+export function originOf(ds: Dataset, on: On, line: Line): Origin | null {
+  const base = ds.bases[on.base], pool = base && ds.pools[base.p]
+  if (!base || !pool) return null
+  const from = (by: Origin['by'], names: (string | undefined)[]): Origin | null => { const n = names.filter((x): x is string => !!x); return n.length ? { by, names: n, art: n.map((x) => ds.currencies[x]?.a ?? ds.augments.find((a) => a.n === x)?.a ?? null) } : null }
+  const t = flat(line.text), is = (i: number) => (line.def ? ds.mods[i] === line.def : flat(ds.mods[i]!.x) === t || ds.mods[i]!.x.split('\n').some((x) => template(x) === t))
+  switch (line.kind) {
+    case 'rune': return from('rune', on.runes.filter((n) => { const a = ds.augments.find((x) => x.n === n), fx = a && effectOn(a, base.k); return !!fx && [...fx.x, ...fx.b].some((x) => template(x) === t) }))
+    case 'enchant': {
+      const notable = /^Allocates (.+?)\.?$/.exec(line.text)?.[1], oils = notable && ds.notables.find((n) => n.n === notable)?.e
+      return oils ? from('anoint', oils) : on.corrupted && [...pool.corrupted, ...pool.corruptedUp].some((i) => i >= 0 && is(i)) ? from('corrupt', ['Vaal Orb']) : null
+    }
+    case 'implicit': case 'unique': case 'unrevealed': return null
+  }
+  if (line.def?.id.startsWith('Conquerors') || (line.league && pool.bloodmark.some(is) && line.kind !== 'fractured')) return from('bloodmark', [base.k === 'Belt' ? 'Bloodvial of Sevira' : pick(base.k, VIAL)])
+  if (line.league) return from('forgemark', [pick(base.k, FORGE)])
+  if (line.kind === 'fractured') return from('fracture', ['Fracturing Orb'])
+  if (line.kind === 'desecrated') return from('bone', [line.def && pool.breach.some(is) ? 'Altered Collarbone' : pick(base.k, BONE)])
+  return line.kind === 'crafted' ? from('craft', [...new Set(pool.guaranteed.filter(([, i]) => is(i)).map(([n]) => n))].slice(0, 3)) : null
+}
+
+/** "37(33-38)%" yazan her sayı için zarın aralıktaki yeri: 0 en düşük, 1 en yüksek. Aralığı yazmayan sayı sayılmaz. */
+export function rollOf(lines: string[]): number[] {
+  return lines.flatMap((l) => [...l.matchAll(/(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g)].map((m) => place(Number(m[1]), Number(m[2]), Number(m[3])))).filter((x): x is number => x !== null)
+}
+export const place = (v: number, a: number, b: number): number | null => (![v, a, b].every(Number.isFinite) || a === b ? null : Math.min(1, Math.max(0, (v - a) / (b - a))))
