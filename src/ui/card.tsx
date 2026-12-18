@@ -6,7 +6,7 @@ import type { BaseDef, Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import { Art, Holes, Legend, Level, Skill, Stars, Tip, aura, clean, flat, isLeague, side } from './parts.tsx'
 
 /**
- * The item card, and the only one in the app. The craft tabs, the price tab (where a click on a line picks it for the search),
+ * The item card, and the only one in the app. The craft tabs, the price screen (where a click on a line picks it for the search),
  * the listings and the comparison all draw items with the pieces below: same order, same lines, same columns.
  * They only differ in what they add to a line: a filter, a detail panel or the difference to your own item.
  */

@@ -18,11 +18,11 @@ const ALL = () => [
   ['how', T('Open the How to tab', 'Nasıl yapılır? sekmesini aç'), ''],
   ['mods', T('Open the Possible mods tab', 'Ne gelebilir? sekmesini aç'), ''],
   ['ways', T('Open the Methods tab', 'Craft yolları sekmesini aç'), ''],
-  ['market', T('Open the Price tab', 'Fiyat sekmesini aç'), ''],
+  ['market', T('Open the Price screen', 'Fiyat ekranını aç'), ''],
 ] as const
 export const KEY_ACTIONS = () => ALL().filter(([id]) => ADVICE || id !== 'advice')
 /** What opens when Ctrl+Alt+C brings in a new item. */
-export const COPY_THEN = () => [['stay', T('The tab I was on', 'Kaldığım sekme')], ['market', T('Price tab', 'Fiyat sekmesi')], ['search', T('Price tab, search listings too', 'Fiyat sekmesi, ilanları da ara')]] as const
+export const COPY_THEN = () => [['stay', T('The page I was on', 'Kaldığım sayfa')], ['market', T('Price screen', 'Fiyat ekranı')], ['search', T('Price screen, search listings too', 'Fiyat ekranı, ilanları da ara')]] as const
 export type CopyThen = ReturnType<typeof COPY_THEN>[number][0]
 export const isCopyThen = (x: unknown): x is CopyThen => COPY_THEN().some(([id]) => id === x)
 export type KeyAction = ReturnType<typeof KEY_ACTIONS>[number][0]

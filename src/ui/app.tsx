@@ -53,7 +53,7 @@ const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'nu
 type Tab = 'advice' | 'how' | 'mods' | 'ways' | 'market'
 /** The tab to open after a click and how it starts. A new n builds the tab from scratch. */
 interface Jump { tab: Tab; n: number; only?: Affix; q?: string; group?: Group; view?: View; preset?: Preset; mod?: ItemMod; sockets?: number; mods?: ModDef[]; /** Search as soon as the market tab opens. */ search?: boolean }
-const TABS = ([['advice', T('Advice', 'Öneri')], ['how', T('How to', 'Nasıl yapılır?')], ['mods', T('Possible mods', 'Ne gelebilir?')], ['ways', T('Methods', 'Craft yolları')], ['market', T('Price', 'Fiyat')]] as [Tab, string][]).filter(([t]) => ADVICE || t !== 'advice')
+const TABS = ([['advice', T('Advice', 'Öneri')], ['how', T('How to', 'Nasıl yapılır?')], ['mods', T('Possible mods', 'Ne gelebilir?')], ['ways', T('Methods', 'Craft yolları')]] as [Tab, string][]).filter(([t]) => ADVICE || t !== 'advice')
 /** The tab a new kind of item opens on. */
 const HOME: Tab = ADVICE ? 'advice' : 'mods'
 
@@ -75,6 +75,8 @@ function App() {
   const [message, setMessage] = useState<string | null>(null)
   const [jump, setJump] = useState<Jump>({ tab: HOME, n: 0 })
   const tab = jump.tab
+  /** The crafting page left last: the Craft button at the top goes back there from the price. */
+  const craft = useRef<Tab>(HOME); if (tab !== 'market') craft.current = tab
   const [targets, setTargets] = useState<Target[]>([])
   const [choice, setChoice] = useState<Choice>('start')
   const [wantTheme, setTheme] = useState<Theme | null>(null)
@@ -97,7 +99,7 @@ function App() {
         last.current = text
         const other = current.current?.baseDef?.p !== r.item.baseDef?.p
         setItem(r.item); setAsked(null); setPanel(null); setMessage(null)
-        if (other) { setTargets([]); setChoice('start'); setTheme(null); setJump((j) => ({ tab: j.tab === 'market' ? 'market' : HOME, n: j.n + 1 })) }
+        if (other) { setTargets([]); setChoice('start'); setTheme(null); craft.current = HOME; setJump((j) => ({ tab: j.tab === 'market' ? 'market' : HOME, n: j.n + 1 })) }
         if (then) doAction(then)
       } else if (r.why === 'not-item') { if (asked) setMessage(T('No item found. Hover an item in the game and press again.', 'Item bulunamadı. Oyunda bir itemin üstüne gelip yeniden bas.')); return }
       else if (r.why === 'language') setMessage(T("The item text isn't in English. For now this only works while the game is set to English.", 'Item metni İngilizce değil. Şimdilik yalnızca oyun dili İngilizceyken çalışıyor.'))
@@ -157,7 +159,7 @@ function App() {
   const pickTarget = (m: ModDef) => { toggleTarget(m); setChoice('own') }
 
   const scroll = useRef<HTMLDivElement>(null), tabs = useRef<HTMLElement>(null)
-  /** A new tab starts at the top of its list; if the item card is on screen, it stays in place. The tabs themselves are always at the top. */
+  /** A new tab starts at the top of its list; if the item card is on screen, it stays in place. The tabs themselves are always at the top; the price has a screen of its own, without them. */
   const go = (t: Tab, at: Partial<Jump> = {}) => {
     const s = scroll.current, main = s?.querySelector('main')
     if (s && (t === 'market' || tab === 'market' || !main)) s.scrollTop = 0
@@ -201,8 +203,8 @@ function App() {
       <header class="plate">
         <div class="title" lang="en"><Badge /></div>
         <button class="icon" title={T('Read the copied item', 'Panodaki itemi oku')} aria-label={T('Read the copied item', 'Panodaki itemi oku')} onClick={() => manualRead()}><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3" /></svg></button>
-        <button class={`icon wide ${item && !panel && !asked && tab !== 'market' ? 'on' : ''}`} data-to="craft" title={T('Craft this item', 'Bu itemi craftla')} onClick={() => { setPanel(null); setAsked(null); if (tab === 'market') go(HOME) }}><svg viewBox="0 0 16 16"><path d="M9.2 6.8 3.6 12.4a1.1 1.1 0 0 1-1.6-1.6l5.6-5.6M6.6 3.6 9 1.8l5.2 5.2-1.6 1.6z" /></svg><span>Craft</span></button>
-        <button class={`icon wide ${!panel && (asked || (item && tab === 'market')) ? 'on' : ''}`} data-to="market" title={T('Check its price on the market', 'Pazardaki fiyatına bak')} onClick={() => { if (asked) setPanel(null); else doAction('market') }}><svg viewBox="0 0 16 16"><path d="M2 2.5h5.6L14 8.9 8.9 14 2.5 7.6z" /><circle cx="5.3" cy="5.4" r=".9" /></svg><span>{T('Market', 'Pazar')}</span></button>
+        <button class={`icon wide ${item && !panel && !asked && tab !== 'market' ? 'on' : ''}`} data-to="craft" title={T('Craft this item', 'Bu itemi craftla')} onClick={() => { setPanel(null); setAsked(null); if (tab === 'market') go(craft.current) }}><svg viewBox="0 0 16 16"><path d="M9.2 6.8 3.6 12.4a1.1 1.1 0 0 1-1.6-1.6l5.6-5.6M6.6 3.6 9 1.8l5.2 5.2-1.6 1.6z" /></svg><span>Craft</span></button>
+        <button class={`icon wide ${!panel && (asked || (item && tab === 'market')) ? 'on' : ''}`} data-to="market" title={T('Check its price on the market', 'Pazardaki fiyatına bak')} onClick={() => { if (asked) setPanel(null); else doAction('market') }}><svg viewBox="0 0 16 16"><path d="M2 2.5h5.6L14 8.9 8.9 14 2.5 7.6z" /><circle cx="5.3" cy="5.4" r=".9" /></svg><span>{T('Price', 'Fiyat')}</span></button>
         <button class={`icon ${panel === 'prices' ? 'on' : ''}`} data-to="prices" title={T('All prices', 'Bütün fiyatlar')} aria-label={T('All prices', 'Bütün fiyatlar')} aria-pressed={panel === 'prices'} onClick={() => setPanel(panel === 'prices' ? null : 'prices')}><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4.5" rx="5" ry="2" /><path d="M3 4.5v7c0 1.1 2.2 2 5 2s5-.9 5-2v-7M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" /></svg></button>
         <button class={`icon gear ${panel === 'settings' ? 'on' : ''}`} title={T('Settings', 'Ayarlar')} aria-label={T('Settings', 'Ayarlar')} aria-pressed={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.1" /><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" /><circle cx="8" cy="8" r="4.6" /></svg>{hasNews() && <i class="dot" />}</button>
         <button class="icon close" title={T('Hide', 'Gizle')} aria-label={T('Hide', 'Gizle')} onClick={() => window.helper.hide()}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
@@ -212,11 +214,11 @@ function App() {
       {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel('prices')} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} toRunes={() => setPanel('runes')} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
         : asked ? <div class="scroll"><main>{item && <Back to={item.name} on={() => setAsked(null)} />}<ThingView key={asked.names.join()} ds={ds} scout={scout} thing={asked} league={where} /></main></div>
         : !item ? <Empty keys={keyState.keys} copies={options?.pressCopy !== false} /> : <div class="scroll" ref={scroll}>
-        <nav ref={tabs}>
+        {tab !== 'market' && <nav ref={tabs}>
           {TABS.map(([t, label]) => <button class={tab === t ? 'on' : ''} onClick={() => go(t)}>{label}</button>)}
-        </nav>
+        </nav>}
         {tab !== 'market' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
-        <main>
+        <main class={tab === 'market' ? 'flush' : ''}>
           {tab === 'advice' && <AdviceTab ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} setTheme={setTheme} choice={choice} setChoice={setChoice} targets={targets} toggle={toggleTarget} setTargets={setTargets} lab={lab} toMods={() => go('mods')} toHow={() => go('how')} toItems={() => go('ways', { view: 'items' })} toBuilds={() => window.helper.openBuilds(league)} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} />}
           {tab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={ADVICE ? (mods) => { setTargets(mods); setChoice('own'); go('advice') } : null} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
           {tab === 'mods' && <ReachTab key={jump.n} ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} targets={targets} toggle={pickTarget} start={jump} lab={lab} toAdvice={ADVICE ? () => { setChoice('own'); go('advice') } : null} toMarket={() => go('market', { preset: 'goal' })} />}

@@ -129,7 +129,7 @@ export const Notice = ({ busy, locked, title, children }: { busy?: boolean; lock
   {busy ? <i class="spin" /> : locked ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21M8 8l5 5M13 8l-5 5" /></svg>}
   <div><b>{title}</b>{children}</div></div>
 export const Searching = () => <Notice busy title={T('Searching the market…', 'Pazarda aranıyor…')}><p>{T('The listings come from the official trade site. This can take a few seconds.', "İlanlar resmi pazardan geliyor, birkaç saniye sürebilir.")}</p></Notice>
-/** Below the tabs on every price page, and in sight while scrolling: where the listings come from, the refresh button and the searches left. */
+/** At the top of every price page, and in sight while scrolling: where the listings come from, the refresh button and the searches left. */
 export function Strip({ state, onSite, again, off = false }: { state: TradeState | null; /** Opens the same search on the official site. */ onSite: () => void; /** Only there while a list is shown. */ again?: (() => void) | undefined; /** Can't refresh right now. */ off?: boolean }) {
   const at = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { // the header of the table stops right below the strip
@@ -192,7 +192,7 @@ export function LockCard({ state, onSite }: { state: TradeState | null; onSite: 
   if (!l || left <= 0) { from.current = 0; return null }
   from.current = Math.max(from.current, left, l.why === 'spent' ? 600 : 0)
   return <div class="lock" role="status"><b class="clock">{clockLeft(left)}</b><div class="bar"><i style={{ width: `${100 - (left / from.current) * 100}%` }} /></div>
-    <p>{l.text ?? LOCKED[l.why]}</p><p class="hint">{T('The price check opens again on its own when the time is up. The other tabs keep working.', 'Süre dolunca fiyat ekranı kendiliğinden açılır. Öbür sekmeler çalışmaya devam eder.')}</p>
+    <p>{l.text ?? LOCKED[l.why]}</p><p class="hint">{T('The price check opens again on its own when the time is up. Everything else keeps working.', 'Süre dolunca fiyat ekranı kendiliğinden açılır. Programın geri kalanı çalışmaya devam eder.')}</p>
     {onSite && (l.why !== 'site' || l.text) && <button class="chip" onClick={onSite}>{T('Search on the official site', 'Resmi sitede ara')}</button>}</div>
 }
 export const isLocked = (s: TradeState | null): boolean => !!s?.lock && s.lock.until > Date.now()
