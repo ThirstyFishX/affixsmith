@@ -38,6 +38,8 @@ function Table<T extends { id: string }>({ cls, cols, list, top, press, under, t
     <tbody>{top}{rows.map((x) => { const more = under?.(x); return <><tr key={x.id} class={`${tone?.(x) ?? ''} ${more ? 'open' : ''}`} onClick={press && (() => press(x))}>{cols.map((c) => <td class={`c-${c.id}`}>{c.cell(x)}</td>)}</tr>{more && <tr key={`${x.id}+`} class="under"><td colSpan={cols.length}>{more}</td></tr>}</> })}</tbody>
   </table>
 }
+/** Prefixes come first, then suffixes, then what has no such place (mods of a Unique). */
+const group = (m: ListingMod): number => { const x = m.from?.[0]?.tier || m.tier || (m.kind === 'unrevealed' ? m.text.replace('Unrevealed ', '') : ''); return x[0] === 'P' ? 0 : x[0] === 'S' ? 1 : 2 }
 /** Background of the line: a mod that says CoW instead of a tier comes from league crafting. */
 const ground = (m: ListingMod): string => (/cow/i.test(m.tier ?? '') ? 'cow' : m.kind)
 const Who = ({ seller, state, instant }: { seller: string; state: Offer['state']; instant?: boolean }) => <span class="who" title={`${seller}${instant ? T(', instant buyout', ', anında satın alınabilir') : `, ${STATE[state]}`}`}>{!instant && <i class={`lamp ${state}`} />}{seller}</span>
@@ -84,7 +86,7 @@ const star = (tier: string) => (/^[PS]$/.test(tier) ? `${tier}★` : tier)
 const LOW = ['implicit', 'skill', 'enchant', 'rune']
 /** An item the way the trade site lists it: its name, its base, then one line per mod. With `diff` each line also says how far it is from the other item. */
 function Peek({ ds, p, wanted, head, diff }: { ds: Dataset; p: Paper; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
-  const corrupted = p.flags.includes('Corrupted'), def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = p.mods.filter((m) => !LOW.includes(m.kind)), unique = p.rarity === 'Unique', on = { base: p.base, corrupted, runes: p.runes }
+  const corrupted = p.flags.includes('Corrupted'), def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = [...p.mods.filter((m) => !LOW.includes(m.kind))].sort((a, b) => group(a) - group(b)), unique = p.rarity === 'Unique', on = { base: p.base, corrupted, runes: p.runes }
   const row = (m: ListingMod) => {
     const plain = unique && m.kind === 'explicit', [tag, tip] = tagOf(plain ? 'unique' : m.kind, corrupted), affix = m.tier?.[0] === 'P' ? 'p' : m.tier ? 's' : null, many = m.from && m.from.length > 1 ? m.from : null
     const side = m.kind === 'skill' ? '' : affix ? (many ? many.map((f) => star(f.tier)).join('+') : star(m.tier!)) : tag || (m.range?.length ? m.range.slice(0, 2).join('\n') : '')
