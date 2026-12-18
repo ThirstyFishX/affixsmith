@@ -41,6 +41,7 @@ test('fiyat: toplam, eksik fiyat ve gösterim', () => {
 test('fiyat: craft eşyalarının oyun kimliği bulunur', () => {
   const ds: Dataset = JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8')), known = new Set(Object.values(ds.priceIds))
   assert.equal(ds.priceIds[EX], 'Exalted Orb'); assert.equal(ds.priceIds[DIV], 'Divine Orb'); assert.equal(ds.priceIds.CurrencyRerollRare, 'Chaos Orb')
+  for (const n of ['Simulacrum Splinter', 'Breachstone', 'Twilight Reliquary Key', "Uul-Netol's Embrace"]) { assert.ok(ds.others?.[n], `${n}: resmi`); assert.ok(known.has(n), `${n}: fiyatı`) }
   const lost = [...new Set(buildActions(ds).filter((a) => ds.currencies[a.name] || a.id.startsWith('rune:')).flatMap((a) => [a.name, ...a.omens]))].filter((n) => !known.has(n))
   assert.deepEqual(lost, [])
 })

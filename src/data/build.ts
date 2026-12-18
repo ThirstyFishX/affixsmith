@@ -418,9 +418,13 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     if (h?.length === lines.length) lines.forEach((l, i) => { if (kindsOnSite(h[i]!).includes('explicit')) { const list = (uniqueLines[template(l)] ??= []); if (!list.includes(h[i]!)) list.push(h[i]!) } })
   }
 
-  const named = new Set([...Object.keys(currencies), ...augs.map((x) => x.n)]), priceIds: Dataset['priceIds'] = {}
+  // --- things that are sold but not used in crafting: only their picture and their price
+  const others: NonNullable<Dataset['others']> = {}, SOLD = ['StackableCurrency', 'MapFragment', 'AtlasCurrency', 'Breachstone', 'VaultKey', 'PinnacleKeyStackable', 'Support Skill Gem', 'ExpeditionLogbook', 'Expedition2Logbooks', 'ItemisedSanctum', 'UltimatumKey', 'BrequelFruit']
+  for (const b of Object.values<Any>(baseItems)) { const a = SOLD.includes(b.item_class) && b.release_state === 'released' && !currencies[b.name] && !/DNT|UNUSED/.test(b.name) ? art(b) : null; if (a) others[b.name] ??= a }
+
+  const named = new Set([...Object.keys(currencies), ...Object.keys(others), ...augs.map((x) => x.n)]), priceIds: Dataset['priceIds'] = {}
   for (const [id, b] of Object.entries<Any>(baseItems)) if (named.has(b.name)) priceIds[id.split('/').pop()!] ??= b.name
-  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, skillArt, uniqueLines, forge, bench, notables, runeshapes }
+  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
   log(`mods ${outMods.length}, pools ${pools.length}, bases ${Object.keys(bases).length}, currencies ${Object.keys(currencies).length}, runes ${augs.length}`)
   log(`cross-check: ${JSON.stringify(stats)}`)
   for (const m of mismatch) log(`  differs: ${m}`)

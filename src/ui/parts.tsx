@@ -43,7 +43,7 @@ export const since = (t: number | string | null): string => {
   const min = t === null ? NaN : (Date.now() - (typeof t === 'string' ? Date.parse(t) : t)) / 60_000
   return !Number.isFinite(min) ? '' : min < 1 ? T('<1 min', 'şimdi') : min < 60 ? T(`${Math.floor(min)} min`, `${Math.floor(min)} dk`) : min < 1440 ? T(`${Math.floor(min / 60)} h`, `${Math.floor(min / 60)} sa`) : T(`${Math.floor(min / 1440)} day${plural(Math.floor(min / 1440))}`, `${Math.floor(min / 1440)} gün`)
 }
-export const iconByName = (ds: Dataset, n: string) => ds.currencies[n]?.a ?? ds.augments.find((a) => a.n === n)?.a
+export const iconByName = (ds: Dataset, n: string) => ds.currencies[n]?.a ?? ds.augments.find((a) => a.n === n)?.a ?? ds.others?.[n]
 /** later: slots a Magic item gets once it is Rare; drawn dashed so they don't look filled. */
 export const Pips = ({ s, label, later = 0, onClick }: { s: Slots; label: 'Prefix' | 'Suffix'; later?: number; onClick?: (() => void) | undefined }) => (
   <button class={`pips ${label}`} disabled={!onClick} title={T(`${s.used}/${s.max} ${label.toLowerCase()} slots filled${later ? `, ${later} more once the item is Rare` : ''}${onClick ? `. Click to see which ${label.toLowerCase()} mods it can get` : ''}`, `${s.used}/${s.max} ${label} dolu${later ? `; item Rare olunca ${later} yer daha açılır` : ''}${onClick ? `. Tıkla: gelebilecek ${label} modları` : ''}`)} onClick={onClick}><span lang="en">{label}</span>{Array.from({ length: s.max + later }, (_, i) => <i class={i < s.used ? 'full' : i >= s.max ? 'later' : ''} />)}</button>
