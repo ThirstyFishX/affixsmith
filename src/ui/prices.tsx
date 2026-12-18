@@ -10,7 +10,7 @@ export interface Row extends Quote { /** From GGG's hourly summary; otherwise fr
 const ago = (t: number): string => { const m = (Date.now() - t) / 60_000; return m < 2 ? T('just now', 'şimdi') : m < 60 ? T(`${Math.round(m)} min ago`, `${Math.round(m)} dk önce`) : m < 1440 ? T(`${Math.round(m / 60)} h ago`, `${Math.round(m / 60)} sa önce`) : T(`${Math.round(m / 1440)} day${s(Math.round(m / 1440))} ago`, `${Math.round(m / 1440)} gün önce`) }
 /** The picture of its base if a unique has none of its own in the game data (relics, tablets). */
 const baseArt = (ds: Dataset, b = '') => (ds.bases[b] ?? ds.bases[b.replace('Precursor ', '')] ?? (/Tablet$/.test(b) ? ds.bases['Irradiated Tablet'] : undefined))?.a
-export const artOf = (ds: Dataset, r: Pick<Row, 'n' | 'k' | 'b'>) => (r.k === 'Unique' ? ds.uniqueArt[r.n] ?? baseArt(ds, r.b) : iconByName(ds, r.n))
+export const artOf = (ds: Dataset, r: Pick<Row, 'n' | 'k' | 'b' | 'a'>) => (r.k === 'Unique' ? ds.uniqueArt[r.n] ?? r.a ?? baseArt(ds, r.b) : iconByName(ds, r.n))
 const Trend = ({ d }: { d: number | null }) => (d === null || Math.abs(d) < 0.01 ? null : <small class={d > 0 ? 'up' : 'down'} title={T('Compared with about a day ago', 'Yaklaşık bir gün öncesine göre')}>{d > 0 ? '+' : '−'}{percent(Math.round(Math.abs(d) * 100).toLocaleString(locale()))}</small>)
 
 /** Two sources in one list: what the Currency Exchange sells comes from GGG, the rest from poe2scout. */

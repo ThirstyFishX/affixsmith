@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } fro
 import type { ComponentChildren } from 'preact'
 import type { Offer } from '../core/bulk.ts'
 import { SURE, estimate, type Asked, type Estimate as Guess } from '../core/estimate.ts'
-import { gaps, recognize, type Gap, type Paper } from '../core/compare.ts'
+import { commonLines, gaps, recognize, type Gap, type Paper } from '../core/compare.ts'
 import { RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
@@ -46,8 +46,9 @@ const ground = (m: ListingMod): string => (/cow/i.test(m.tier ?? '') ? 'cow' : m
 const Who = ({ seller, state, instant }: { seller: string; state: Offer['state']; instant?: boolean }) => <span class="who" title={`${seller}${instant ? T(', instant buyout', ', anında satın alınabilir') : `, ${STATE[state]}`}`}>{!instant && <i class={`lamp ${state}`} />}{seller}</span>
 
 /** The listed item, small: its picture with its sockets and what is in them. */
+const rowArt = (ds: Dataset, l: Listing) => (l.rarity === 'Unique' ? ds.uniqueArt[l.name] : null) ?? ds.bases[l.base]?.a
 function Mini({ ds, l }: { ds: Dataset; l: Listing }) {
-  const a = (l.rarity === 'Unique' ? ds.uniqueArt[l.name] : null) ?? ds.bases[l.base]?.a
+  const a = rowArt(ds, l)
   return a ? <span class="mini"><Art class="art" a={a} />{l.sockets > 0 && <span>{Array.from({ length: l.sockets }, (_, i) => l.runes[i] ? <Art class="hole" a={ds.augments.find((x) => x.n === l.runes[i])?.a} /> : <i class="hole" />)}</span>}</span> : null
 }
 /** How many chosen mods fit into the table as columns. */
@@ -62,11 +63,12 @@ const unit = (r: Row) => (/\d%/.test(r.label) || /%/.test(r.label) && r.kind !==
  * Item listings. The table shows what each one has of the mods you searched for, with your own item on top. A click on a row opens the
  * listed item below it; your own item can stand next to the window meanwhile.
  */
-export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside, busy, onMore, onSite }: { ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; onBeside: () => void; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
+export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside, same, onSame, busy, onMore, onSite }: { /** Lines that all listings share are spread out. */ same: boolean; onSame: () => void; ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; onBeside: () => void; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
   const [open, setOpen] = useState<string | null>(null), [/** The side window could not be opened: your item comes below the listing. */ inline, setInline] = useState(false), rate = useRate()
   const ex = (l: Listing) => (l.amount === null || !l.currency ? Infinity : l.amount * (rate(l.currency) ?? 1e9)), next = Math.min(10, found.left)
   const room = useRoom(), cols = useMemo(() => rows.filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room]), plain = !cols.length, guess = estimate(found.list, rate)
   const seen = beside && mine ? found.list.find((l) => l.id === open) : undefined, cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> <Coin ds={ds} code={l.currency} /></span>)
+  const common = useMemo(() => commonLines(found.list, mine), [found, mine])
   const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} pic={!who} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
   const qs = found.list.some((l) => l.quality)
   /** Better than yours is green, worse is red; a tie and a line where less is better stay plain. */
@@ -74,7 +76,7 @@ export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside,
   return <>
     <Table cls="t-item" list={found.list} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
       top={!!mine && (!!guess || !plain) && <tr class="own"><td class="c-price" colSpan={2}>{T('Yours', 'Seninki')}{guess && <span class="sum" title={basis(guess, found.total)}>≈ <Money ex={guess.value} /></span>}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{num(signed(r, r.value!))}{unit(r)}</td>)}{plain && qs && <td class="c-q" />}</tr>}
-      under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><Opened ds={ds} l={l} wanted={wanted} mine={cols.length ? mine : undefined} onSite={() => onSite(l)} {...(mine ? { beside: !!beside, onBeside } : {})} />{beside && inline && own(l, T('Your item', 'Senin itemin'))}</div>}
+      under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><Opened ds={ds} l={l} wanted={wanted} fold={{ lines: common, open: same, toggle: onSame }} mine={cols.length ? mine : undefined} onSite={() => onSite(l)} {...(mine ? { beside: !!beside, onBeside } : {})} />{beside && inline && own(l, T('Your item', 'Senin itemin'))}</div>}
       cols={[
         { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: (l) => <button class="row-at" aria-expanded={open === l.id} aria-label={T(`Open ${l.name}`, `${l.name} ilanını aç`)}><Mini ds={ds} l={l} />{cost(l)}</button> },
         { id: 'at', name: T(`${found.total.toLocaleString(locale())} listing${plural(found.total)}`, `${found.total.toLocaleString(locale())} ilan`), title: T(`From the official site, ${clock(found.at)}. Click to sort by how long they have been listed.`, `Resmi siteden, saat ${clock(found.at)}. İlan süresine göre sıralamak için tıkla.`), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => <><Who {...l} /><small>{l.at && T(`${since(l.at)} ago`, `${since(l.at)} önce`)}</small></> },
@@ -90,9 +92,12 @@ const Diff = ({ g }: { g: Gap | undefined }) => <em class={g?.by ? `gap ${g.clea
 /** A mod with a single tier has no number. */
 const star = (tier: string) => (/^[PS]$/.test(tier) ? `${tier}★` : tier)
 const LOW = ['implicit', 'skill', 'enchant', 'rune']
+/** Lines put away under one that says how many there are. */
+interface Fold { lines: Set<string>; open: boolean; toggle: () => void }
 /** An item the way the trade site lists it: its name, its base, then one line per mod. With `diff` each line also says how far it is from the other item. */
-function Peek({ ds, p, pic, wanted, head, foot, diff }: { ds: Dataset; p: Paper; /** With its picture. A listing has it in its row already. */ pic?: boolean; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; /** Below the mods. */ foot?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
+function Peek({ ds, p, pic, inRow, fold, wanted, head, foot, diff }: { ds: Dataset; p: Paper; /** With its picture. A listing has it in its row already. */ pic?: boolean; /** The row above shows its sockets. */ inRow?: boolean; fold?: Fold; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; /** Below the mods. */ foot?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
   const corrupted = p.flags.includes('Corrupted'), def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = [...p.mods.filter((m) => !LOW.includes(m.kind))].sort((a, b) => group(a) - group(b)), unique = p.rarity === 'Unique', on = { base: p.base, corrupted, runes: p.runes }
+  const shared = high.filter((m) => m.kind === 'explicit' && fold?.lines.has(m.text) && !wants(wanted, m)), /** A single line isn't worth a line of its own. */ dull = shared.length > 1 ? shared : []
   const row = (m: ListingMod) => {
     const plain = unique && m.kind === 'explicit', [tag, tip] = tagOf(plain ? 'unique' : m.kind, corrupted), affix = m.tier?.[0] === 'P' ? 'p' : m.tier ? 's' : null, many = m.from && m.from.length > 1 ? m.from : null
     const side = m.kind === 'skill' ? '' : affix ? (many ? many.map((f) => star(f.tier)).join('+') : star(m.tier!)) : tag || (m.range?.length ? m.range.slice(0, 2).join('\n') : '')
@@ -102,17 +107,18 @@ function Peek({ ds, p, pic, wanted, head, foot, diff }: { ds: Dataset; p: Paper;
     {head && <header lang={T('en', 'tr')}>{head}</header>}
     <div class={`peek-name ${pic ? 'pic' : ''}`}>{pic && <Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} needs={p.needs} />}
       <h4 title={pic ? undefined : p.needs}>{p.name}{p.base !== p.name && <small>{p.base}</small>}</h4>
-      <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'soket')}</span>}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
+      <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && !inRow && <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'soket')}</span>}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
       {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l), i = l.indexOf(': ') + 2; return <span>{i > 1 ? <>{l.slice(0, i)}<b>{l.slice(i)}</b></> : l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
     {low.length > 0 && <div class="peek-mods">{low.map(row)}</div>}
-    {high.length > 0 && <div class="peek-mods">{high.map(row)}</div>}
+    {high.length > 0 && <div class="peek-mods">{high.filter((m) => !dull.includes(m)).map(row)}
+      {fold && dull.length > 0 && <><button class={`same ${fold.open ? 'open' : ''}`} lang={T('en', 'tr')} aria-expanded={fold.open} title={T('Word for word the same on all the listings here', 'Buradaki ilanların hepsinde birebir aynı')} onClick={fold.toggle}>{T(`The same on every listing: ${dull.length} lines`, `Bütün ilanlarda aynı: ${dull.length} satır`)}<i class="chev" /></button>{fold.open && dull.map(row)}</>}</div>}
     {foot && <div class="peek-foot" lang={T('en', 'tr')}>{foot}</div>}
   </section>
 }
 /** The listed item, opened below its row. Under it: your item next to the window, and the way to the listing on the site. */
-function Opened({ ds, l, wanted, mine, beside, onBeside, onSite }: { ds: Dataset; l: Listing; wanted: Set<string>; mine?: Paper | undefined; beside?: boolean; onBeside?: () => void; onSite: () => void }) {
+function Opened({ ds, l, wanted, fold, mine, beside, onBeside, onSite }: { ds: Dataset; l: Listing; wanted: Set<string>; fold: Fold; mine?: Paper | undefined; beside?: boolean; onBeside?: () => void; onSite: () => void }) {
   const p = useMemo(() => recognize(ds, l), [ds, l]), diff = useMemo(() => mine && gaps(p, mine), [p, mine])
-  return <Peek ds={ds} p={p} wanted={wanted} diff={diff} foot={<>{onBeside ? <button class="beside" role="switch" aria-checked={!!beside} title={T('While a listing is open, your item stands next to the window', 'Bir ilan açıkken kendi itemin pencerenin yanında durur')} onClick={onBeside}><i class={`switch ${beside ? 'on' : ''}`} />{T('My item beside it', 'Itemim yanda dursun')}</button> : <span />}
+  return <Peek ds={ds} p={p} inRow={!!rowArt(ds, l)} fold={fold} wanted={wanted} diff={diff} foot={<>{onBeside ? <button class="beside" role="switch" aria-checked={!!beside} title={T('While a listing is open, your item stands next to the window', 'Bir ilan açıkken kendi itemin pencerenin yanında durur')} onClick={onBeside}><i class={`switch ${beside ? 'on' : ''}`} />{T('My item beside it', 'Itemim yanda dursun')}</button> : <span />}
     <button class="chip" title={T("Opens the official site in your browser and searches for exactly this seller's item", 'Resmi siteyi tarayıcında açar ve tam olarak bu satıcının bu itemini arar')} onClick={onSite}>{T('Open on the site', 'Sitede aç')}</button></>} />
 }
 

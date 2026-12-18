@@ -16,9 +16,9 @@ import { Figure, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, tagOf, tipOf, 
 import { Head, MineRow, Pill } from './mine.tsx'
 import { Art, Came, Links, auraOf, isLeague, clean } from './parts.tsx'
 
-export type Saved = Pick<Form, 'league' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Your own item stands in a small window next to an open listing. */ compare: boolean; /** The item card on the crafting pages is closed. */ itemFolded: boolean }
+export type Saved = Pick<Form, 'league' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Your own item stands in a small window next to an open listing. */ compare: boolean; /** The item card on the crafting pages is closed. */ itemFolded: boolean; /** In an open listing: also the lines that all listings share. */ same: boolean }
 interface Recent { at: number; label: string; league: string; query: string }
-const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', anyKind: false, tolerance: 10, way: 'wide', compare: false, itemFolded: false }
+const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', anyKind: false, tolerance: 10, way: 'wide', compare: false, itemFolded: false, same: false }
 export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('market') ?? '{}') } } catch { return DEFAULTS } }
 /** Is there a saved league? It's written together with the other choices. */
 export const hasLeague = (): boolean => (localStorage.getItem('market') ?? '').includes('"league"')
@@ -77,7 +77,7 @@ export function Results({ ds, s, text, count, wanted, rows, mine, onSearch, note
     <TradeNote state={s.state} problem={s.problem} left={s.left} />
     {!shown ? before : shown.found.total > 0 && <div class={fresh ? '' : 'stale'}>
       {!gated && <Value list={shown.found.list} total={shown.found.total} trend={trend} />}
-      <Listings ds={ds} found={shown.found} wanted={wanted} {...(rows ? { rows } : {})} mine={mine} beside={saved.compare} onBeside={() => save({ compare: !saved.compare })} busy={off} onMore={s.more} onSite={(l) => s.onListing(l)} /></div>}
+      <Listings ds={ds} found={shown.found} wanted={wanted} {...(rows ? { rows } : {})} mine={mine} beside={saved.compare} onBeside={() => save({ compare: !saved.compare })} same={saved.same} onSame={() => save({ same: !saved.same })} busy={off} onMore={s.more} onSite={(l) => s.onListing(l)} /></div>}
   </>
 }
 

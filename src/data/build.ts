@@ -93,6 +93,14 @@ function readBench(page: string): Dataset['bench'] {
   })
 }
 
+/** The list of all Uniques: which ones drop on which base. Left out if the page looks wrong; the app then uses the bases of the price source. */
+export function readUniques(page: string): Pick<Dataset, 'uniques'> {
+  const uniques: Record<string, string[]> = {}
+  for (const m of page.matchAll(/<span class="uniqueName">([^<]+)<\/span>\s*<span class="uniqueTypeLine">([^<]+)</g)) { const n = html(m[1]), list = (uniques[html(m[2])] ??= []); if (!list.includes(n)) list.push(n) }
+  for (const b of ['Emerald', 'Sapphire']) if (uniques.Ruby?.includes('Grand Spectrum') && !uniques[b]?.includes('Grand Spectrum')) (uniques[b] ??= []).push('Grand Spectrum') // three jewels, one entry
+  return Object.values(uniques).flat().length > 300 ? { uniques } : {}
+}
+
 /** Runeshape Combinations of Expedition: which runes next to each other give what. */
 export function readRuneshapes(page: string): Runeshape[] {
   const from = page.indexOf('id="RuneshapeCombinations"'), to = page.indexOf('class="tab-pane', from + 60), seen = new Set<string>()
@@ -399,6 +407,8 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const bench = readBench(await recipePage('Reforging_Bench'))
   const notables = readNotables(await recipePage('Liquid_Emotions'))
   const runeshapes = readRuneshapes(await recipePage('Runeshape_Combinations'))
+  const listed = readUniques(await recipePage('Unique_item'))
+  if (!listed.uniques) log('  ! Unique_item: no list')
   log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Reforging Bench ${bench.length}, anoint ${notables.length}`)
 
   const uniqueArt: Dataset['uniqueArt'] = {}
@@ -424,7 +434,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
 
   const named = new Set([...Object.keys(currencies), ...Object.keys(others), ...augs.map((x) => x.n)]), priceIds: Dataset['priceIds'] = {}
   for (const [id, b] of Object.entries<Any>(baseItems)) if (named.has(b.name)) priceIds[id.split('/').pop()!] ??= b.name
-  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
+  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
   log(`mods ${outMods.length}, pools ${pools.length}, bases ${Object.keys(bases).length}, currencies ${Object.keys(currencies).length}, runes ${augs.length}`)
   log(`cross-check: ${JSON.stringify(stats)}`)
   for (const m of mismatch) log(`  differs: ${m}`)

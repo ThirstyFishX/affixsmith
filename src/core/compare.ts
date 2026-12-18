@@ -55,6 +55,17 @@ export function recognize(ds: Dataset, l: Listing): Paper {
   return { ...l, mods: l.mods.map((m) => { const own = (m.from ?? []).map((f) => found.get(key(m, f))!); return own.length === 1 ? { ...m, def: own[0]!.def } : m }), ...(affixes(item).length ? { slots: slots(item) } : {}), tiers: tiersOf(ds, item) }
 }
 
+/**
+ * Lines that say nothing about the price of a Unique: all listings have them word for word, and so does your own item, where the line
+ * isn't known to roll. Needs three listings; with fewer it could be chance. A listing that isn't identified has no lines and doesn't count.
+ */
+export function commonLines(list: Pick<Listing, 'name' | 'rarity' | 'mods'>[], mine?: Pick<Paper, 'mods'>): Set<string> {
+  const own = (l: { mods: ListingMod[] }) => l.mods.filter((m) => m.kind === 'explicit'), known = list.filter((l) => own(l).length), first = known[0]
+  if (!first || known.length < 3 || known.some((l) => l.rarity !== 'Unique' || l.name !== first.name)) return new Set()
+  const others = known.slice(1).map((l) => new Set(own(l).map((m) => m.text)))
+  return new Set(own(first).filter(({ text }) => others.every((t) => t.has(text)) && (!mine || own(mine).some((m) => m.text === text && !m.range?.length))).map((m) => m.text))
+}
+
 const mean = (t: string): number | null => { const n = [...t.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0])); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null }
 const FIXED = new Set<ListingMod['kind']>(['skill', 'enchant', 'rune', 'implicit'])
 export interface Gap { by: number; /** Whether higher is better; not known for lines with "reduced", "taken" and so on. */ clear: boolean }

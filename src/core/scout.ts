@@ -13,7 +13,7 @@ export type Kind = (typeof KINDS)[number]
 const KIND: Record<string, Kind> = { currency: 'Orb', essences: 'Essence', abyss: 'Abyss', ritual: 'Omen', runes: 'Rune', idol: 'Rune', ultimatum: 'Rune', uncutgems: 'Gem', lineagesupportgems: 'Gem' }
 
 /** p: Exalted, t: measured at (ms), q: number of listings, d: change since a day earlier (0.1 = up 10%). */
-export interface Quote { n: string; k: Kind; p: number; t: number | null; q: number; d: number | null; /** Base of the unique. */ b?: string }
+export interface Quote { n: string; k: Kind; p: number; t: number | null; q: number; d: number | null; /** Base of the unique. */ b?: string; /** Its picture, for the few the game data has none for. */ a?: string }
 /** Number of the item on poe2scout and, if it is sold in bulk on the market site, its code there. */
 export type Ref = readonly [id: number, code: string | null]
 export interface ScoutBook { league: string; /** When it was taken from the site (ms). */ at: number; divine: number | null; quotes: Quote[]; /** All items by name, also the ones without a known price. */ refs: Record<string, Ref> }
@@ -23,6 +23,10 @@ export interface Day { d: string; p: number; v: number }
 /** Not sold in bulk on the site although they have a code: lineage gems are listed one by one, talismans don't drop anymore. */
 const SINGLE = new Set(['lineagesupportgems', 'talismans'])
 
+/** The path of a picture is written into its address: …/gen/image/<base64 of [25,14,{"f":"2DItems/Rings/Uniques/X",…}]>/… */
+function pictureOf(url: unknown): string | undefined {
+  try { return /^2DItems\/([\w '()&,.-]+(?:\/[\w '()&,.-]+)*)$/.exec(JSON.parse(atob(/\/image\/([\w-]+)\//.exec(String(url))![1]!.replace(/-/g, '+').replace(/_/g, '/')))[2].f)?.[1] } catch { return undefined }
+}
 const num = (x: unknown): number => { const n = typeof x === 'string' || typeof x === 'number' ? Number(x) : NaN; return Number.isFinite(n) ? n : 0 }
 const DAY = 86_400_000
 /** Checks the two answers and makes them smaller. Throws if the format is unexpected; the data we already have is kept. */
@@ -39,8 +43,9 @@ export function readScout(league: string, items: unknown, history: unknown, now:
     const cat = String(x?.CategoryApiId ?? ''), unique = UNIQUE.has(cat), n = unique ? x!.Name : x?.Text
     const h = past.get(x?.ItemId) ?? [], p = h[0]?.p ?? num(x?.CurrentPrice)
     if (typeof n !== 'string' || !n || !(p > 0)) return []
+    const art = unique ? pictureOf(x!.IconUrl) : undefined
     const old = h.find((y) => y.t <= h[0]!.t - 0.8 * DAY)
-    return [{ n, k: unique ? 'Unique' : KIND[cat] ?? 'Other', p, t: h[0]?.t ?? null, q: h[0]?.q ?? 0, d: old && old.t > h[0]!.t - 2 * DAY ? p / old.p - 1 : null, ...(unique && typeof x!.Type === 'string' ? { b: x!.Type } : {}) }]
+    return [{ n, k: unique ? 'Unique' : KIND[cat] ?? 'Other', p, t: h[0]?.t ?? null, q: h[0]?.q ?? 0, d: old && old.t > h[0]!.t - 2 * DAY ? p / old.p - 1 : null, ...(unique && typeof x!.Type === 'string' ? { b: x!.Type } : {}), ...(art ? { a: art } : {}) }]
   })
   if (quotes.length < 50) throw new Error(`only ${quotes.length} prices came`)
   return { league, at: now, divine: quotes.find((x) => x.n === 'Divine Orb')?.p ?? null, quotes, refs }

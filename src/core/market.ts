@@ -307,11 +307,12 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   if (f.scope === 'class' && !unique && hasCategory(item)) put('type_filters', 'category', { option: CATEGORY[item.baseDef!.k] })
   if (!unique && f.rarity !== 'any') put('type_filters', 'rarity', { option: f.rarity })
   else if (!unique) put('type_filters', 'rarity', { option: 'nonunique' })
+  else if (item.unidentified) put('type_filters', 'rarity', { option: 'unique' }) // its name isn't known, and the site refuses a name it doesn't have
   if (!unique && item.rarity !== 'Normal' && !item.mirrored) put('misc_filters', 'mirrored', { option: 'false' })
   put('misc_filters', 'corrupted', { option: String(f.corrupted) })
   return {
     query: {
-      status: { option: SALE }, ...(unique ? { name: item.name } : {}), ...(unique || f.scope === 'type' || !hasCategory(item) ? { type: item.base } : {}),
+      status: { option: SALE }, ...(unique && !item.unidentified ? { name: item.name } : {}), ...(unique || f.scope === 'type' || !hasCategory(item) ? { type: item.base } : {}),
       stats: [{ ...(lists.some((l) => l.length > 1) ? { type: 'count', value: { min: lists.length } } : { type: 'and' }), filters: lists.flat() }], ...(Object.keys(filters).length ? { filters } : {}),
     },
     sort: { price: 'asc' },
@@ -326,6 +327,9 @@ export const plainQuery = (o: { type: string; name?: string | null; level?: numb
   },
   sort: { price: 'asc' },
 })
+
+/** Every Unique on a base, to look at on the site. */
+export const familyQuery = (base: string): object => ({ query: { status: { option: SALE }, type: base, stats: [{ type: 'and', filters: [] }], filters: { type_filters: { filters: { rarity: { option: 'unique' } } } } }, sort: { price: 'asc' } })
 
 /** One listing on the site. It has no address of its own there, so this asks for what only that listing is: this seller's item with this name, item level and, unless it is a Unique, the same mods. */
 export const listingQuery = (l: { name: string; base: string; rarity: Rarity; ilvl: number | null; seller: string; mods: Pick<ListingMod, 'kind' | 'stat'>[] }): object => ({

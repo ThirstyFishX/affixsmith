@@ -62,6 +62,7 @@ Also in there:
 - **Your own shortcuts** for all of this, and for single tabs. They work on the item under your mouse, no copying first.
 - **The item card** shows the tier of each mod, how high it rolled, how sought after it is, and the rune, bone or orb it came from. Unique mods have no tier in the game, so they show the range they can roll in. Runes and granted skills can be picked for a price check too.
 - **Try it out** on a copy of your item, with undo. Nothing happens to the real one.
+- **Unidentified Uniques:** press the price key on one and you see every Unique it could be, with picture and price.
 - **Price list** for orbs, omens, runes and uniques, with a seven day chart.
 
 ## Download

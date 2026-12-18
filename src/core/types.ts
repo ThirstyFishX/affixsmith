@@ -57,6 +57,8 @@ export interface Dataset {
   /** Last part of the game id -> currency or rune name; used to match trade prices. */
   priceIds: Record<string, string>
   uniqueArt: Record<string, string>
+  /** Base -> the Uniques that drop on it. Missing in data made before 0.16. */
+  uniques?: Record<string, string[]>
   /** Pictures of things that have a price but no part in crafting: keys, fragments, splinters, support gems. Missing in data made before 0.14. */
   others?: Record<string, string>
   /** Skill name -> icon ("SkillIcons/..."). */

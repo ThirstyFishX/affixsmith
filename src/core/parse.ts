@@ -9,7 +9,7 @@ const LINE_TAG = /\s*\((fractured|desecrated|crafted|implicit|rune|added rune|en
 export type ParseResult =
   | { ok: true; item: Item }
   /** not-item: text that isn't an item. language: an item, but not in English. unsupported: an item, but not a base that can be crafted. */
-  | { ok: false; why: 'not-item' | 'language' | 'unsupported'; detail?: string; /** unsupported: the names to look up a price with, and how many are in the stack. */ names?: string[]; stack?: number; /** Gem level. */ level?: number; gem?: Gem }
+  | { ok: false; why: 'not-item' | 'language' | 'unsupported'; detail?: string; /** unsupported: the names to look up a price with, and how many are in the stack. */ names?: string[]; stack?: number; /** Gem level. */ level?: number; gem?: Gem; /** An unidentified Unique: its base. */ unknown?: string }
 
 /** Turns numbers and ranges into one symbol, so "+72(70-84) to maximum Life" and "+(70-84) to maximum Life" become the same. */
 export function template(text: string): string {
@@ -97,10 +97,10 @@ export function parseItem(ds: Dataset, text: string): ParseResult {
   for (const l of lines) SEP.test(l) ? sections.push([]) : l && sections.at(-1)!.push(l)
   const head = sections[0]!.slice(2)
   const level = lines.map((l) => /^(?:Gem )?Level: (\d+)/.exec(l)?.[1]).find(Boolean), stack = Number(/^Stack Size: ([\d.,]+)/m.exec(lines.join('\n'))?.[1]?.replace(/[.,]/g, '')) || 1
-  const other = (detail: string): ParseResult => ({ ok: false, why: 'unsupported', detail, stack, ...(level ? { level: Number(level) } : {}), ...((rarity as string) === 'Gem' ? { gem: gemOf(lines, level) } : {}), names: head.flatMap((n) => (level ? [`${n} (Level ${level})`, n] : [n])) })
+  const unidentified = lines.some((l) => /^Unidentified(?: \(|$)/.test(l))
+  const other = (detail: string): ParseResult => ({ ok: false, why: 'unsupported', detail, stack, ...(level ? { level: Number(level) } : {}), ...(rarity === 'Unique' && unidentified && head[0] ? { unknown: head[0] } : {}), ...((rarity as string) === 'Gem' ? { gem: gemOf(lines, level) } : {}), names: head.flatMap((n) => (level ? [`${n} (Level ${level})`, n] : [n])) })
   if (!RARITIES.includes(rarity)) return other(cls)
   const has = (s: string) => lines.includes(s)
-  const unidentified = lines.some((l) => /^Unidentified(?: \(|$)/.test(l))
   const titled = head.length >= 2
   const baseLine = (titled ? head[1] : head[0]) ?? ''
   const found = findBase(ds, baseLine, cls, titled || rarity === 'Normal')

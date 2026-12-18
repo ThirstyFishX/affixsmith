@@ -33,7 +33,9 @@ export function unknownItems(ds: Dataset, actions: Action[]): string[] {
  * The internal id stays the same, so the item is linked back to its name in the data that ships with the app; the window still shows the new name.
  */
 export function adoptNames(shipped: Dataset, text: string): string {
-  const next: Dataset = JSON.parse(text), was = new Map(Object.entries(shipped.currencies).map(([n, c]) => [c.id, n])), renamed: Record<string, string> = {}
+  const next: Dataset = JSON.parse(text)
+  if (!next.uniques && shipped.uniques) { next.uniques = shipped.uniques; text = JSON.stringify(next) } // made by an older version
+  const was = new Map(Object.entries(shipped.currencies).map(([n, c]) => [c.id, n])), renamed: Record<string, string> = {}
   for (const [n, c] of Object.entries(next.currencies)) { const old = was.get(c.id); if (old && old !== n && !(old in next.currencies)) renamed[old] = n }
   if (!Object.keys(renamed).length) return text
   let out = text
