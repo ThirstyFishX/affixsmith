@@ -98,7 +98,7 @@ function App() {
         setItem(r.item); setAsked(null); setPanel(null); setMessage(null)
         if (other) { setTargets([]); setChoice('start'); setTheme(null); setJump((j) => ({ tab: j.tab === 'market' ? 'market' : HOME, n: j.n + 1 })) }
         if (then) doAction(then)
-      } else if (r.why === 'not-item') { if (asked) setMessage(T("There's no item on the clipboard. Hover an item in the game and press Ctrl+Alt+C.", 'Panoda item metni yok. Oyunda itemin üstündeyken Ctrl+Alt+C bas.')); return }
+      } else if (r.why === 'not-item') { if (asked) setMessage(T('No item found. Hover an item in the game and press again.', 'Item bulunamadı. Oyunda bir itemin üstüne gelip yeniden bas.')); return }
       else if (r.why === 'language') setMessage(T("The item text isn't in English. For now this only works while the game is set to English.", 'Item metni İngilizce değil. Şimdilik yalnızca oyun dili İngilizceyken çalışıyor.'))
       else { setPanel(null); setAsked({ names: r.names ?? [], stack: r.stack ?? 1, level: r.level ?? null, gem: r.gem, auto: then === 'search' ? ++nth.current : 0 }); setMessage(null); return } // gem, currency and so on: only the price is shown, the window doesn't open on its own
       window.helper.itemShown()
@@ -119,7 +119,7 @@ function App() {
     const keys = () => { void window.helper.keys().then(setKeyState); void window.helper.options().then(setOptions) }
     keys(); window.helper.onKeys(keys)
     let fade = 0
-    window.helper.onMissed((why) => { if (why === 'same' && !last.current) return; const text = MISSED[why]; setMessage(text); clearTimeout(fade); if (why === 'same') fade = window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 8000) })
+    window.helper.onMissed((why) => { if (why === 'same' && !last.current) return; const text = MISSED[why]; setMessage(text); clearTimeout(fade); if (why === 'same' || why === 'none') fade = window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 8000) })
     addEventListener('pointerdown', (e) => window.helper.typing(!!(e.target as Element).closest?.('select, textarea, input:not([type=checkbox], [type=range])')), true)
     window.helper.onDemo(() => setTimeout(() => showText(WAND_REAL, true), 400))
     manualRead = () => void window.helper.readClipboard().then((t) => showText(t, true))
@@ -203,7 +203,7 @@ function App() {
       {message && <p class="banner">{message}</p>}
       {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel(null)} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
         : asked ? <div class="scroll"><main>{item && <Back to={item.name} on={() => setAsked(null)} />}<ThingView key={asked.names.join()} ds={ds} scout={scout} thing={asked} league={where} /></main></div>
-        : !item ? <Empty keys={keyState.keys} /> : <div class="scroll" ref={scroll}>
+        : !item ? <Empty keys={keyState.keys} copies={options?.pressCopy !== false} /> : <div class="scroll" ref={scroll}>
         {tab !== 'market' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
         <nav ref={tabs}>
           {TABS.map(([t, label]) => <button class={tab === t ? 'on' : ''} onClick={() => go(t)}>{label}</button>)}
@@ -232,7 +232,8 @@ let shootNow: (source: string) => void = () => {}
 const MISSED = {
   self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
-  same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C: one press copies it and opens it here.', 'Bu, son kopyaladığın item. Başka bir item için farenin altındayken Ctrl+Alt+C bas: tek basışta kopyalar ve burada açar.'),
+  same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C. Or let shortcuts copy the item themselves: Settings > Shortcuts.', 'Bu, son kopyaladığın item. Başka bir item için üstündeyken Ctrl+Alt+C bas. Ya da Ayarlar > Tuşlar bölümünden kısayolların itemi kendisi kopyalamasını aç.'),
+  none: T('No item under the mouse. Hover an item and press again.', 'Farenin altında item yok. Bir itemin üstüne gelip yeniden bas.'),
   empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
 }
 const Listed = (p: { ds: Dataset; scout: ScoutBook | null; league: League; back: () => void; open: (r: Row) => void }) => <PricesPanel {...p} rows={usePriceList(p.ds, p.scout)} />
@@ -278,13 +279,16 @@ function News({ ds, news, actions }: { ds: Dataset; news: NonNullable<DataState[
   </div>
 }
 
-const Empty = ({ keys }: { keys: Keys }) => (
+const Empty = ({ keys, copies }: { keys: Keys; /** Shortcuts copy the item themselves. */ copies: boolean }) => (
   <div class="empty start">
-    <p class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>C</kbd></p>
-    <p class="lead">{T('Hover an item in the game and press these keys.', 'Oyunda fareyi bir itemin üstüne getir ve bas.')}</p>
+    <p class="lead">{T('Hover an item in the game and press:', 'Oyunda fareyi bir itemin üstüne getir ve bas:')}</p>
+    <dl class="press">
+      {copies && keys.search && <><dt><Caps keys={keys.search} /></dt><dd>{T('Price check', 'Fiyatına bak')}</dd></>}
+      <dt><Caps keys={(copies && keys.open) || 'Ctrl+Alt+C'} /></dt><dd>{T('Crafting help', 'Craft yardımı')}</dd>
+      {keys.toggle && <><dt><Caps keys={keys.toggle} /></dt><dd>{T('Hide the window', 'Pencereyi gizle')}</dd></>}
+    </dl>
     <Rule />
-    <p class="dim">{T('If you already copied the item with Ctrl+C,', 'Itemi zaten Ctrl+C ile kopyaladıysan')} {keys.open ? <Caps keys={keys.open} /> : <b>{T('open the window and press the refresh button', 'pencereyi aç, yenile düğmesine bas')}</b>}{keys.open && T(' opens it. Press again to hide it.', ' açar, tekrar basınca gizler.')}</p>
-    <p class="dim">{T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
+    <p class="dim">{copies ? T("The app presses the game's copy key once each time you press a shortcut. It never does anything on its own.", 'Uygulama, kısayola her bastığında oyunun kopyalama tuşuna bir kez basar. Kendiliğinden hiçbir şey yapmaz.') : T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
     <button class="primary" onClick={() => manualRead()}>{T('Read the copied item', 'Panodaki itemi oku')}</button>
   </div>
 )

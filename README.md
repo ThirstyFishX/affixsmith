@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.png" alt="Affixsmith" width="420"></p>
 
-<p align="center"><b>Crafting helper and price checker for Path of Exile 2.</b><br>Copy an item in the game. See what it can become, how to get there and what it costs.</p>
+<p align="center"><b>Crafting helper and price checker for Path of Exile 2.</b><br>Hover an item in the game and press a key. See what it's worth, what it can become and how to get there.</p>
 
 <p align="center">
   <a href="https://github.com/ThirstyFishX/affixsmith/releases/latest"><img src="https://img.shields.io/badge/Download-latest_version-c8963e?style=for-the-badge" alt="Download the latest version"></a>
@@ -23,12 +23,12 @@
 <td width="50%" valign="top">
 <h3>Price check</h3>
 <img src="docs/price.png" alt="The item card with filters and the search button below it">
-<p>The item card is the filter. Click the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimated value and the cheapest sellers.</p>
+<p>Press <b>Alt+E</b> on an item and the search starts. The item card is the filter: click the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimated value and the cheapest sellers.</p>
 </td>
 <td width="50%" valign="top">
 <h3>How was this made?</h3>
 <img src="docs/how.png" alt="Ways to make the same item, with the average cost of each">
-<p>Found something nice on the market? See how it was most likely made, what each route costs on average, and every step of the one you pick.</p>
+<p>Found something nice on the market? See how it was most likely made, and every way to make one like it, cheapest first. Open a way and you get its steps, the chance of each and what to do if it goes wrong.</p>
 </td>
 </tr>
 <tr>
@@ -52,7 +52,7 @@
 <td valign="top">
 <h3>Your own shortcuts</h3>
 <img src="docs/shortcuts.png" alt="The shortcut settings">
-<p>Pick keys for the price check, the price list, Runeshape rewards and single tabs.</p>
+<p>One key for the price check, one for crafting help, and more if you want: the price list, Runeshape rewards, single tabs. They work on the item under your mouse, no copying first.</p>
 </td>
 </tr>
 </table>
@@ -78,31 +78,33 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 ## First steps
 
 1. Set the game to **Windowed Fullscreen** or **Windowed**, with the game language set to **English**.
-2. Hover an item in the game and press **Ctrl+Alt+C**. The game copies the item and Affixsmith opens with it.
+2. Hover an item in the game and press **Alt+E** for its price, or **Alt+C** for crafting help.
 3. Press **Alt+H** to hide the window and to bring it back.
 
 | Key | What it does |
 |---|---|
-| **Ctrl+Alt+C** on an item | Copies the item (that's the game's own shortcut) and shows it |
-| **Alt+C** | Shows the item you copied with Ctrl+C |
+| **Alt+E** on an item | Price check: finds listings for items like it |
+| **Alt+C** on an item | Opens the item on the crafting tabs |
 | **Alt+H** | Hides the window, or brings it back |
-| **Ctrl+C** on an item | Switches to that item if the window is open already |
+| **Ctrl+Alt+C** on an item | The game's own copy key. Shows the item too, if you'd rather copy it yourself |
 
-Everything except Ctrl+Alt+C can be changed. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch to Turkish, go to **Settings > General > Language**.
+You can change the first three and add more in **Settings > Shortcuts**. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch to Turkish, go to **Settings > General > Language**.
 
 ## Is it allowed?
 
 Read this part before you install any tool for the game, this one included.
 
-Affixsmith never plays for you. It **doesn't send a single key press or click to the game**, doesn't read the game's memory, doesn't touch its files and never asks for your login. It works with the text the game itself puts on your clipboard when you press copy.
+Affixsmith never plays for you. It doesn't read the game's memory, doesn't touch its files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
+
+**There's one key it presses in the game: the game's own copy key, Ctrl+Alt+C.** When you press a shortcut over an item, the app presses that key once, so that you don't have to copy first. One press of yours is one press of the copy key. It never repeats it, never does it on a timer, and never presses, clicks or types anything else. If you don't want even that, switch off **Shortcuts copy the item themselves** under Settings > Shortcuts. Then the app sends nothing to the game, and you copy with Ctrl+Alt+C yourself.
 
 This is how it lines up with [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs):
 
 | GGG's rule | What the app does |
 |---|---|
-| The clipboard may be read once per key press | One read when you press copy or Alt+C, and only while the game is in front |
+| Key presses sent to the game have to be started by hand, do one thing, and be one action in the game | One copy of the item under the mouse per press of your shortcut. No timers, no chains, no repeats |
+| The clipboard may be read once per key press | One read per press, and only while the game is in front |
 | The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the Runeshape key. It's read on your PC, then thrown away |
-| One key press, one action in the game | It does no action in the game at all |
 | No changes to the game and its files | None. It only looks at the title of the window in front, to know whether that's the game |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
 | Only documented APIs are supported | **The list of listings doesn't meet this one.** See below |

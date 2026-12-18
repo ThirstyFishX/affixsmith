@@ -10,7 +10,7 @@ import type { Dataset } from '../core/types.ts'
 import { Week, useDays } from './chart.tsx'
 import { LeagueBar, type League } from './league.tsx'
 import { LockCard, Notice, Offers, Rights, Searching, Source, isLocked, TradeNote, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
-import { Results, Where, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
+import { Options, Results, Where, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
 import { StuffCrafts } from './methods.tsx'
 import { Art, Menu, Money, PriceContext, shown, since } from './parts.tsx'
 import { artOf, usePriceList } from './prices.tsx'
@@ -69,5 +69,5 @@ function Single({ ds, thing, type, name, league, price, chart }: { ds: Dataset; 
   const search = () => s.search(query, league.name, () => {})
   useEffect(() => { if (thing.auto && thing.auto !== lastAuto) { lastAuto = thing.auto; if (!s.left) search() } }, [thing])
   const save = (x: Partial<Saved>) => setSaved(writeSaved(x))
-  return <Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} options={<section class="opts"><h3>{T('The listing', 'İlan')}</h3><Where saved={saved} save={save} /></section>} saved={saved} save={save} before={price}>{chart}</Results>
+  return <Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} options={<Options title={T('The listing', 'İlan')} saved={saved} save={save}><Where saved={saved} save={save} /></Options>} saved={saved} save={save} before={price}>{chart}</Results>
 }

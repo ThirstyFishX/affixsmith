@@ -1,7 +1,7 @@
 import { bonesFor } from './abyss.ts'
 import type { Action } from './actions.ts'
 import type { Rating } from './advice.ts'
-import { affixes, canBeRare } from './engine.ts'
+import { WEAPONS, affixes, canBeRare } from './engine.ts'
 import { T, s } from './lang.ts'
 import { fits, type PriceOf } from './route.ts'
 import { revealOptions, reveal, tryAction, type Rand } from './simulate.ts'
@@ -11,12 +11,12 @@ import type { Dataset, Item, ItemMod, ModDef } from './types.ts'
 
 /** The methods that are compared: the planner only uses actions from these groups. null: all of them. */
 export const METHODS = [
-  { id: 'orb', name: T('Orbs only', "Yalnızca orb'lar"), groups: ['Basic orbs', 'Other'] },
-  { id: 'essence', name: T('Orbs + Essence, Alloy', 'Orb + Essence, Alloy'), groups: ['Basic orbs', 'Other', 'Essence', 'Alloy'] },
-  { id: 'emotion', name: T('Orbs + Liquid Emotion', 'Orb + Liquid Emotion'), groups: ['Basic orbs', 'Other', 'Delirium (Emotion)'] },
-  { id: 'abyss', name: T('Orbs + Abyss bone', 'Orb + Abyss kemiği'), groups: ['Basic orbs', 'Other', 'Abyss (Desecration)'] },
-  { id: 'all', name: T('Everything', 'Hepsi birlikte'), groups: null },
-] as const satisfies readonly { id: string; name: string; groups: readonly string[] | null }[]
+  { id: 'orb', name: T('Orbs only', "Yalnızca orb"), icons: ['Exalted Orb'], groups: ['Basic orbs', 'Other'] },
+  { id: 'essence', name: T('Orbs + Essence, Alloy', 'Orb + Essence, Alloy'), icons: ['Exalted Orb', 'Greater Essence of the Body'], groups: ['Basic orbs', 'Other', 'Essence', 'Alloy'] },
+  { id: 'emotion', name: T('Orbs + Liquid Emotion', 'Orb + Liquid Emotion'), icons: ['Exalted Orb', 'Liquid Paranoia'], groups: ['Basic orbs', 'Other', 'Delirium (Emotion)'] },
+  { id: 'abyss', name: T('Orbs + Abyss bone', 'Orb + Abyss kemiği'), icons: ['Exalted Orb', 'Preserved Rib'], groups: ['Basic orbs', 'Other', 'Abyss (Desecration)'] },
+  { id: 'all', name: T('All of them together', 'Hepsi birlikte'), icons: ['Exalted Orb', 'Greater Essence of the Body', 'Preserved Rib'], groups: null },
+] as const satisfies readonly { id: string; name: string; /** Pictures that stand for the method. */ icons: readonly string[]; groups: readonly string[] | null }[]
 export type MethodId = (typeof METHODS)[number]['id'] | 'putrefaction'
 /** Flasks and charms take orbs and nothing else; jewels take Liquid Emotions where gear takes Essences and Alloys. */
 export const suits = (id: MethodId, item: Item): boolean => canBeRare(item) ? id !== (item.baseDef!.k === 'Jewel' ? 'essence' : 'emotion') : id === 'orb'
@@ -41,18 +41,20 @@ export function targetsOf(item: Item, rating: Rating | null): Targets {
 /** All mods Desecrated and the item Corrupted: the trace of Omen of Putrefaction. */
 export const fullAbyss = (item: Item): boolean => item.corrupted && affixes(item).filter((m) => m.desecrated && !m.pending).length >= 4
 
-/** What the item itself tells about how it was crafted. */
-export function clues(item: Item): string[] {
-  const own = affixes(item), out: string[] = []
-  const dese = own.filter((m) => m.desecrated && !m.pending).length
-  if (fullAbyss(item)) out.push(T(`Full Abyss: ${dese} mods are Desecrated and the item is Corrupted. It looks like Omen of Putrefaction removed all the mods and the new ones were picked one by one at the Well of Souls, from three options each.`, `Tam Abyss: ${dese} mod Desecrated ve item Corrupted. Omen of Putrefaction ile bütün modlar silinmiş, yenileri Well of Souls'ta üç seçenekten tek tek seçilmiş görünüyor.`))
-  else if (dese) out.push(T(`${dese === 1 ? 'One mod' : `${dese} mods`} came from an Abyss bone (Desecrated).`, `${dese === 1 ? 'Bir mod' : `${dese} mod`} Abyss kemiğiyle gelmiş (Desecrated).`))
-  if (own.some((m) => m.fractured)) out.push(T('One mod is locked for good (Fractured): done with a Fracturing Orb or a Forgemark.', 'Bir mod kalıcı kilitli (Fractured): Fracturing Orb ya da Forgemark kullanılmış.'))
-  if (own.some((m) => m.crafted)) out.push(T('It has a Crafted mod: from a Liquid Emotion on jewels, from the bench or a Bloodmark on other items.', 'Crafted mod var: jewel\'de Liquid Emotion, diğerlerinde bench ya da Bloodmark.'))
-  if (item.runes.length) out.push(T(`It has runes (${item.sockets} socket${s(item.sockets)}): Artificer's Orb first, then the runes.`, `Soketlerde rün var (${item.sockets} soket): Artificer's Orb ile açılıp rün takılmış.`))
-  if (item.quality && item.quality.value >= 20) out.push(T(`Quality ${item.quality.value}%: raised with ${item.quality.type ? 'Catalysts' : 'quality currency'}.`, `Kalite %${item.quality.value}: ${item.quality.type ? 'catalyst' : 'kalite eşyası'} atılmış.`))
-  if (item.corrupted && !fullAbyss(item)) out.push(item.extras.length ? T('Corrupted with an enchantment: the last step was a Vaal Orb.', 'Corrupted ve enchantment\'lı: en son Vaal Orb atılmış.') : T('Corrupted: the last step may have been a Vaal Orb.', 'Corrupted: en son Vaal Orb atılmış olabilir.'))
-  if (item.sanctified) out.push(T('Sanctified: the last step was a Divine Orb with Omen of Sanctification.', 'Sanctified: en son Omen of Sanctification ile Divine Orb atılmış.'))
+/** One thing the item shows about how it was crafted: a picture to go with it, what happened, and what it was read from. */
+export interface Clue { icon: string; title: string; text: string }
+const QUALITY = (k: string): string => k === 'Life Flask' || k === 'Mana Flask' || k === 'Charm' ? "Glassblower's Bauble" : ['Wand', 'Staff', 'Sceptre'].includes(k) ? "Arcanist's Etcher" : WEAPONS.has(k) ? "Blacksmith's Whetstone" : "Armourer's Scrap"
+/** What the item itself tells about how it was crafted, in the order it was most likely done. */
+export function clues(item: Item): Clue[] {
+  const own = affixes(item), out: Clue[] = [], k = item.baseDef!.k, dese = own.filter((m) => m.desecrated && !m.pending).length, full = fullAbyss(item), add = (icon: string, title: string, text: string) => out.push({ icon, title, text })
+  if (own.some((m) => m.fractured)) add('Fracturing Orb', T('One mod locked', 'Bir mod kilitlenmiş'), T('It is Fractured: done with a Fracturing Orb or a Forgemark.', 'Fractured: Fracturing Orb ya da Forgemark kullanılmış.'))
+  if (own.some((m) => m.crafted)) k === 'Jewel' ? add('Liquid Paranoia', T('Liquid Emotion used', 'Liquid Emotion kullanılmış'), T('One mod is marked Crafted.', 'Bir modun işareti Crafted.')) : add('Greater Essence of the Body', T('A mod was crafted on', 'Bir mod craft ile eklenmiş'), T('It is marked Crafted: from the bench or a Bloodmark.', 'İşareti Crafted: bench ya da Bloodmark.'))
+  if (dese && !full) add(bonesFor(item).at(-1)!, T('Abyss bone used', 'Abyss kemiği kullanılmış'), dese === 1 ? T('One mod is Desecrated.', 'Bir mod Desecrated.') : T(`${dese} mods are Desecrated.`, `${dese} mod Desecrated.`))
+  if (item.quality && item.quality.value >= 20) add(item.quality.type ? 'Flesh Catalyst' : QUALITY(k), T(`Quality raised to ${item.quality.value}%`, `Kalite %${item.quality.value} yapılmış`), item.quality.type ? T(`With Catalysts: ${item.quality.type}.`, `Catalyst ile: ${item.quality.type}.`) : T('It makes the base stats stronger.', 'Tabanın kendi değerlerini güçlendirir.'))
+  if (item.runes.length) add("Artificer's Orb", T(`${item.sockets} socket${s(item.sockets)} with runes`, `${item.sockets} soket açılıp rün takılmış`), T("Sockets come from an Artificer's Orb.", "Soketleri Artificer's Orb açar."))
+  if (full) add('Omen of Putrefaction', T('Full Abyss', 'Tam Abyss'), T(`${dese} mods are Desecrated and the item is Corrupted. Omen of Putrefaction cleared all mods at once, and the new ones were picked at the Well of Souls, from three options each.`, `${dese} mod Desecrated ve item Corrupted. Omen of Putrefaction bütün modları tek seferde silmiş, yenileri Well of Souls'ta üçer seçenekten seçilmiş.`))
+  else if (item.corrupted) add('Vaal Orb', T('Corrupted at the end', 'En son corrupt edilmiş'), item.extras.length ? T('It got an enchantment, so a Vaal Orb was used.', 'Enchantment gelmiş, yani Vaal Orb atılmış.') : T('Most likely with a Vaal Orb.', 'Büyük ihtimalle Vaal Orb ile.'))
+  if (item.sanctified) add('Divine Orb', 'Sanctified', T('Done with a Divine Orb while Omen of Sanctification was active.', 'Omen of Sanctification açıkken Divine Orb atılmış.'))
   return out
 }
 

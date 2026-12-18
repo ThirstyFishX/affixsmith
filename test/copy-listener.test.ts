@@ -2,6 +2,8 @@ import './tr.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { KeyAction, Keys } from '../src/core/keys.ts'
+import { VK, copyPresses, type CopyVk } from '../src/core/copy-presses.ts'
+import { hookCode } from '../src/main/hook-code.ts'
 import { createCopyListener, type Deps } from '../src/main/copy-listener.ts'
 import { createShortcuts } from '../src/main/shortcuts.ts'
 
@@ -12,6 +14,7 @@ function rig(over: Partial<Deps> = {}) {
     keyC: 46, isGameFront: () => true, isSelfFront: () => false, isVisible: () => s.visible, openOnCopy: () => false,
     counter: () => s.counter, readText: async () => { s.reads++; return 'gizli pano metni' }, wait: async () => { s.counter++ }, now: () => s.time,
     altCOpens: () => true, copyThen: () => null, onShoot: () => { s.shots++ }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
+    copies: () => false, pressCopy: () => { throw new Error('ayar kapalıyken oyuna tuş gönderildi') }, mouseOnSelf: () => false, codeOf: () => null,
     onItemText: (_t, asked, then) => { s.items.push(asked); s.then.push(then) }, open: () => { s.visible = true }, hide: () => { s.visible = false },
     log: (w) => { s.log.push(w) }, ...over,
   })
@@ -98,7 +101,7 @@ test('Alt+C iki yoldan gelse de tek basış sayılır; yalnızca Windows kısayo
   assert.deepEqual([s.visible, s.reads], [true, 1])
 })
 test('seçilen tuş: bir basış en çok bir okuma; yeni kopya yoksa eldeki itemle çalışır, tekrar basmak gizlemez', async () => {
-  const { l, s } = rig(), tap = async (a: KeyAction) => { s.time += 1000; await l.press(a) }
+  const { l, s } = rig(), tap = async (a: KeyAction) => { s.time += 1200; await l.press(a) }
   await tap('market'); assert.deepEqual([s.reads, s.then, s.acts, s.visible], [1, ['market'], [], true])
   await tap('ways'); assert.deepEqual([s.reads, s.acts, s.visible], [1, ['ways'], true], 'başka sekme gizlemez')
   await tap('ways'); assert.deepEqual([s.reads, s.visible], [1, true])
@@ -111,8 +114,8 @@ test('seçilen tuş: bir basış en çok bir okuma; yeni kopya yoksa eldeki item
 })
 test('göster/gizle ve fiyat tuşu panoyu okumaz; oyun önde değilken hiçbiri çalışmaz', async () => {
   const { l, s } = rig()
-  s.time = 1000; await l.press('toggle'); assert.deepEqual([s.reads, s.visible], [0, true]); s.time += 1000; await l.press('toggle'); assert.equal(s.visible, false)
-  s.time += 1000; await l.press('prices'); assert.deepEqual([s.reads, s.acts, s.visible], [0, ['prices'], true])
+  s.time = 1000; await l.press('toggle'); assert.deepEqual([s.reads, s.visible], [0, true]); s.time += 1200; await l.press('toggle'); assert.equal(s.visible, false)
+  s.time += 1200; await l.press('prices'); assert.deepEqual([s.reads, s.acts, s.visible], [0, ['prices'], true])
   const off = rig({ isGameFront: () => false }); off.s.time = 1000; for (const a of ['search', 'market', 'toggle', 'open'] as const) await off.l.press(a)
   assert.deepEqual([off.s.reads, off.s.acts, off.s.visible], [0, [], false])
 })
@@ -146,8 +149,8 @@ test('Ctrl+Alt+C yeni item getirmezse eski item sessizce kalmaz: nedeni yazılı
 test('Runeshape tuşu: yalnızca oyun öndeyken, basış başına bir resim; pano okunmaz', async () => {
   let game = true; const { l, s } = rig({ isGameFront: () => game, isSelfFront: () => !game })
   for (let i = 0; i < 30; i++) { s.time += 40; await l.press('runes') } // basılı tutma
-  assert.deepEqual([s.shots, s.reads], [1, 0]); s.time += 1000; await l.press('runes'); assert.equal(s.shots, 2)
-  game = false; s.time += 1000; await l.press('runes'); assert.equal(s.shots, 2, 'oyun önde değilken resim alınmaz')
+  assert.deepEqual([s.shots, s.reads], [1, 0]); s.time += 1200; await l.press('runes'); assert.equal(s.shots, 2)
+  game = false; s.time += 1200; await l.press('runes'); assert.equal(s.shots, 2, 'oyun önde değilken resim alınmaz')
 })
 test('Ctrl+Alt+C yeni item getirince seçilen işi yapar; yeni item gelmezse yapmaz', async () => {
   const a = rig({ copyThen: () => 'search' }); await a.press(BOTH); assert.deepEqual(a.s.then, ['search'])
@@ -156,4 +159,74 @@ test('Ctrl+Alt+C yeni item getirince seçilen işi yapar; yeni item gelmezse yap
 test('yeni kopya yokken açılan eski item için uyarır; oyun önde değilken Alt+C de sessiz kalmaz', async () => {
   const a = rig(); await a.press(ALT); a.s.visible = false; await a.press(ALT); assert.deepEqual([a.s.visible, a.s.reads, a.s.missed], [true, 1, ['same']])
   const b = rig({ isGameFront: () => false }); b.s.visible = true; await b.press(ALT); assert.deepEqual([b.s.reads, b.s.missed], [0, ['away']])
+})
+
+/** Uygulamanın kopyalama tuşunu gönderdiği hal. Sahte oyun: farenin altında item varsa tuş gelince panoya yazar, basılan C dinleyiciye geri gelir. */
+function direct(o: { item?: string | null; over?: Partial<Deps> } = {}) {
+  const g = { item: 'item A' as string | null, clip: '', sent: [] as KeyAction[], texts: [] as string[], onSelf: false, front: true, writing: false }
+  if (o.item !== undefined) g.item = o.item
+  const r = rig({
+    copies: () => true, mouseOnSelf: () => g.onSelf, isGameFront: () => g.front, isSelfFront: () => !g.front, codeOf: (a) => ({ search: 18, open: 46, how: 35 } as Record<string, number>)[a] ?? null,
+    pressCopy: (a) => { assert.ok(g.front, 'oyun önde değilken tuş gönderildi'); g.sent.push(a); g.writing = g.item !== null; const c = a === 'open' ? ['up', 'down', 'up'] as const : ['down', 'up'] as const
+      for (const x of c) queueMicrotask(() => { const e = { keycode: 46, ctrlKey: true, shiftKey: false, altKey: true }; void (x === 'down' ? r.l.keydown(e) : r.l.keyup(e)) }); return [...c] },
+    wait: async (ms) => { r.s.time += ms; if (g.writing) { g.writing = false; g.clip = g.item!; r.s.counter++ } }, readText: async () => { r.s.reads++; g.texts.push(g.clip); return g.clip }, ...o.over,
+  })
+  const tap = async (a: KeyAction, gap = 400) => { r.s.time += gap; await r.l.press(a); const up = ({ search: 18, how: 35, open: 46 } as Record<string, number>)[a]; if (up) r.l.keyup({ keycode: up, ctrlKey: false, shiftKey: false, altKey: true }) }
+  return { ...r, g, tap }
+}
+test('kısayol farenin altındaki itemde doğrudan çalışır: basış başına bir kopyalama tuşu, bir okuma', async () => {
+  const { s, g, tap } = direct()
+  await tap('search'); assert.deepEqual([g.sent, g.texts, s.then, s.reads, s.visible], [['search'], ['item A'], ['search'], 1, true])
+  g.item = 'item B'; await tap('search'); assert.deepEqual([g.texts, s.missed, s.reads], [['item A', 'item B'], [], 2], 'başka item, uyarısız') // 18 Aralık 2026 ekran görüntüsü
+  g.item = 'item C'; await tap('how'); assert.deepEqual([g.texts.at(-1), s.then.at(-1), g.sent.length, s.reads], ['item C', 'how', 3, 3])
+  g.item = 'item D'; await tap('open'); assert.deepEqual([g.texts.at(-1), s.then.at(-1), g.sent.length, s.reads], ['item D', null, 4, 4])
+})
+test('Ctrl+Alt+C ile bir item, ardından başka itemde fiyat tuşu: ikincisi aranır', async () => {
+  const { s, g, tap, press } = direct(); g.writing = true
+  await press(BOTH); assert.deepEqual([g.texts, g.sent], [['item A'], []], 'elle kopyada uygulama tuş göndermez')
+  g.item = 'item B'; await tap('search'); assert.deepEqual([g.texts, s.missed, g.sent], [['item A', 'item B'], [], ['search']])
+})
+test('farenin altında item yoksa yeniden göndermez, eski itemi aramaz, söyler', async () => {
+  const { s, g, tap } = direct(); await tap('search'); g.item = null
+  await tap('search'); assert.deepEqual([g.sent.length, s.reads, s.then, s.acts, s.missed], [2, 1, ['search'], ['market'], ['none']])
+  await tap('open'); assert.deepEqual([g.sent.length, s.reads, s.missed, s.visible], [3, 1, ['none', 'none'], true])
+  s.counter++; g.clip = 'elle kopyalanan'; await tap('open'); assert.deepEqual([g.sent.length, g.texts.at(-1), s.reads], [4, 'elle kopyalanan', 2], 'az önce Ctrl+C ile kopyaladığını gösterir')
+})
+test('tuşu basılı tutmak yeni kopyalama tuşu göndermez; bırakıp yeniden basmak gönderir', async () => {
+  for (const first of [250, 500, 1000]) {
+    const { l, s, g } = direct(); s.time = 5000; await l.press('search'); s.time += first
+    for (let i = 0; i < 200; i++) { await l.press('search'); s.time += 33 }
+    assert.deepEqual([g.sent.length, s.reads], [1, 1], `${first} ms`)
+    l.keyup({ keycode: 18, ctrlKey: false, shiftKey: false, altKey: true }); s.time += 130; await l.press('search'); assert.equal(g.sent.length, 2)
+  }
+})
+test('uygulamanın kendi C basışı oyuncunun basışı sayılmaz', async () => {
+  const { l, s, g } = direct(), e = { keycode: 46, ctrlKey: false, shiftKey: false, altKey: true }
+  s.time = 5000; await Promise.all([l.keydown(e), l.press('open')]); for (let i = 0; i < 60; i++) { s.time += 33; await l.keydown(e); await l.press('open') }
+  assert.deepEqual([g.sent, s.reads], [['open'], 1]); l.keyup(e); s.time += 400; await l.keydown(e); assert.deepEqual([g.sent, s.reads], [['open', 'open'], 2])
+})
+test('kopyalama tuşu gönderilmez: göster/gizle, fiyat listesi, Runeshape, elle kopya; oyun önde değilken; fare bu pencerenin üstündeyken', async () => {
+  const { s, g, tap, press } = direct(); await tap('search')
+  for (const a of ['toggle', 'toggle', 'prices', 'runes'] as const) await tap(a); await press(CTRL); await press(BOTH); assert.equal(g.sent.length, 1)
+  g.onSelf = true; const reads = s.reads; await tap('search'); assert.deepEqual([g.sent.length, s.reads, s.acts.at(-1), s.missed.includes('same')], [1, reads, 'search', false], 'eldeki itemi arar')
+  const away = direct({ over: { isGameFront: () => false, isSelfFront: () => false } }); for (const a of ['search', 'open', 'how'] as const) await away.tap(a); assert.deepEqual([away.g.sent, away.s.reads], [[], 0])
+  const off = direct({ over: { copies: () => false } }); for (const a of ['search', 'open', 'how'] as const) await off.tap(a); assert.deepEqual(off.g.sent, [])
+})
+test('klavye yazı kutusunda kalmışken oyundaki itemde kısayol: önce klavye bırakılır, sonra bir kez gönderilir', async () => {
+  const r = direct(); r.g.front = false; const back = direct({ over: { release: () => { back.g.front = true } } }); back.g.front = false
+  await back.tap('search'); assert.deepEqual([back.g.sent, back.g.texts], [['search'], ['item A']])
+  await r.tap('search'); assert.deepEqual([r.g.sent, r.s.back], [[], 1], 'oyun öne gelmediyse gönderilmez')
+})
+test('gönderilen tuşlar her durumda tam bir Ctrl+Alt+C eder; basılı tutulanlara dokunulmaz, hiçbir tuş basılı kalmaz', () => {
+  const all = Object.values(VK)
+  for (let m = 0; m < 16; m++) {
+    const held = new Set(all.filter((_, i) => m & (1 << i))), down = new Set<CopyVk>(held), list = copyPresses(held); let copies = 0
+    for (const p of list) { if (p.up) { assert.ok(down.has(p.vk)); down.delete(p.vk) } else { assert.ok(!down.has(p.vk), 'zaten basılı tuşa yeniden basılmaz'); down.add(p.vk); if (p.vk === VK.c) { copies++; assert.deepEqual([down.has(VK.ctrl), down.has(VK.alt), down.has(VK.shift)], [true, true, false]) } } }
+    assert.equal(copies, 1); assert.ok(list.length <= 8); assert.ok(!down.has(VK.c)); for (const k of [VK.ctrl, VK.alt]) assert.equal(down.has(k), held.has(k))
+  }
+})
+test('seçilebilen her tuşun dinleyicide karşılığı var', async () => {
+  const { fromPress } = await import('../src/core/keys.ts'), names = new Set<string>()
+  for (let k = 1; k < 256; k++) { const n = fromPress({ keyCode: k, ctrlKey: true, altKey: false, shiftKey: false, metaKey: false }); if (n) names.add(n.split('+').at(-1)!) }
+  assert.ok(names.size > 80); for (const n of names) assert.equal(typeof hookCode(n), 'number', n); assert.equal(hookCode('C'), 46); assert.equal(hookCode('yok'), null)
 })

@@ -4,14 +4,16 @@ import path from 'node:path'
 import { UiohookKey, uIOhook } from 'uiohook-napi'
 import { registerArtScheme, serveArt } from './art.ts'
 import { createCopyListener } from './copy-listener.ts'
+import { pressCopy } from './copy-key.ts'
 import { createUpdater, readData } from './data.ts'
 import { isNote } from '../core/bulk.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
-import { DEFAULT_KEYS, DEFAULT_TOGGLE, caps, isAction, isCopyThen, keyProblem, readKeys, type CopyThen, type Keys } from '../core/keys.ts'
+import { DEFAULT_KEYS, DEFAULT_TOGGLE, caps, isAction, isCopyThen, keyProblem, readKeys, split, type CopyThen, type Keys } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
 import { GAME_TITLE, clipboardCounter, foregroundTitle, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
+import { hookCode } from './hook-code.ts'
 import { createPrices } from './prices.ts'
 import { readPicture } from './reader.ts'
 import { createScout } from './scout.ts'
@@ -41,11 +43,11 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; keys: Keys; lang: Lang }
+interface Config { bounds?: Electron.Rectangle; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; keys: Keys; lang: Lang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
-let config: Config = { openOnCopy: false, copyThen: 'stay', prices: true, listings: false, keys: { ...DEFAULT_KEYS }, lang: 'en' }
+let config: Config = { openOnCopy: false, pressCopy: true, copyThen: 'stay', prices: true, listings: false, keys: { ...DEFAULT_KEYS }, lang: 'en' }
 function loadConfig(): void {
-  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: readKeys(c.keys), listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' } } catch { /* first run */ }
+  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: readKeys(c.keys), pressCopy: c.pressCopy !== false, listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' } } catch { /* first run */ }
   // In the older builds the open key also hid the window; now that takes a key of its own
   if (movedIn && !config.keys.toggle && !Object.values(config.keys).includes(DEFAULT_TOGGLE)) config.keys.toggle = DEFAULT_TOGGLE
   setLanguage(config.lang)
@@ -94,7 +96,7 @@ function createWindow(): void {
 
 /**
  * The window doesn't take the keyboard when clicked, the game stays in front; that way the next Ctrl+Alt+C goes to the game. The
- * keyboard is only taken while a text box is in use or a new key is being picked. No call is made to the game's window.
+ * keyboard is only taken while a text box is in use or a new key is being picked.
  */
 let usingKeyboard = false
 const selfFront = (): boolean => !!win && (inFront(win.getNativeWindowHandle()) || !!side?.front())
@@ -133,7 +135,7 @@ async function openTrade(league: unknown, query: unknown): Promise<string | null
 }
 
 /** Options shared by the settings page and the tray menu. */
-const options = () => ({ prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, copyThen: config.copyThen, lang: language(), autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
+const options = () => ({ prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, copyThen: config.copyThen, lang: language(), autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
 let setOption: (name: unknown, on: unknown) => void = () => {}
 
 function createTray(checkData: () => void): () => void {
@@ -258,6 +260,7 @@ else {
       else if (name === 'autoStart' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] })
       else if (name === 'prices') { config.prices = on; prices.enable(on); scout.enable(on) }
       else if (name === 'openOnCopy') config.openOnCopy = on
+      else if (name === 'pressCopy') config.pressCopy = on
       else if (name === 'listings') { config.listings = on; win?.webContents.send('trade-state', trade.state()) }
       else return
       saveConfig(); redrawTray(); win?.webContents.send('keys-changed')
@@ -284,6 +287,10 @@ else {
         setTimeout(() => { shooting = false }, 20_000)
       },
       onMissed: (why) => win?.webContents.send('missed', why),
+      copies: () => config.pressCopy,
+      pressCopy: (a) => pressCopy(split(config.keys[a] ?? '')?.key === 'C'),
+      mouseOnSelf: () => { const p = screen.getCursorScreenPoint(), b = win?.isVisible() ? win.getBounds() : null; return !!b && p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height },
+      codeOf: (a) => { const key = split(config.keys[a] ?? '')?.key; return key ? hookCode(key) : null },
       release: () => typing(false),
       isVisible: () => win?.isVisible() ?? false,
       openOnCopy: () => config.openOnCopy,

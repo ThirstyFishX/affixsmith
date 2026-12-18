@@ -20,6 +20,14 @@ export interface Deps {
   onItemText: (text: string, asked: boolean, then: KeyAction | null) => void
   /** Nothing new on the clipboard; use the item at hand. */
   onAction: (a: KeyAction) => void
+  /** The setting: a shortcut copies the item under the mouse itself. */
+  copies: () => boolean
+  /** Presses the game's copy key once, for the item under the mouse. Returns what that did to the C key; null: it couldn't be sent. */
+  pressCopy: (a: KeyAction) => ('down' | 'up')[] | null
+  /** The mouse is on our own window: the item at hand is meant, not one in the game. */
+  mouseOnSelf: () => boolean
+  /** Code of the key that belongs to the shortcut (without Ctrl, Alt, Shift); null if it isn't known. */
+  codeOf: (a: KeyAction) => number | null
   /** Asks for a single picture of the game window; the window opens once it is taken. */
   onShoot: () => void
   /** The keyboard was left in our window: give it back. */
@@ -32,15 +40,21 @@ export interface Deps {
   log: (what: string) => void
 }
 
-/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy. */
-export type Missed = 'self' | 'away' | 'empty' | 'same'
+/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; none: the app pressed the copy key, but there was no item under the mouse. */
+export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none'
 
 const STEP_MS = 15
 const MAX_WAIT_MS = 400
 /** The same press of Alt+C can arrive in two ways (passive listener + Windows shortcut); a second one within this time doesn't count. */
 const SAME_PRESS_MS = 300
-/** While a key is held down, the Windows shortcut can repeat after about half a second. */
-const REPEAT_MS = 600
+/** While a key is held down, the Windows shortcut repeats; the first time after one second at the latest. Until the key was let go, that isn't a new press. */
+const HOLD_MS = 1100
+/** After the key was let go, the next press counts almost at once: the player goes from item to item. */
+const AGAIN_MS = 120
+/** How long to wait for the game to come back to the front after a text box of ours had the keyboard. */
+const FRONT_MS = 240
+/** Key presses sent by the app itself come back through the listener within this time. */
+const OWN_MS = 500
 
 /**
  * Listens to the keys the player presses:
@@ -48,7 +62,10 @@ const REPEAT_MS = 600
  *  - Ctrl+Alt+C: the game copies the item, the window opens with the same press,
  *  - Ctrl+C: updates the item if the window is already open (or the setting is on),
  *  - the other keys the user picked (core/keys.ts): open the window on that tab; only "toggle" hides it.
- * GGG's rule: the clipboard may be read at most once for every key press made by hand. That's why
+ * With the setting on, the keys that need an item copy the one under the mouse first: the app presses the game's copy key once (copy-key.ts).
+ * GGG's rules: a key press sent to the game must come from a press made by hand and do one thing, and the clipboard may be read
+ * at most once for every press made by hand. That's why
+ *  - one press sends one copy key; it is never sent again if the game didn't copy anything, and never by a timer,
  *  - repeats from holding a key down are ignored,
  *  - until the game has written the text only the change counter is watched, not the contents, and then it is read once,
  *  - the clipboard is never read while neither the game nor this window is in front.
@@ -58,11 +75,52 @@ export function createCopyListener(d: Deps) {
   let busy = false
   /** Counter at the last read: if it hasn't changed, there is nothing new on the clipboard. */
   let seen = -1
-  const lastAt = new Map<KeyAction, number>()
-  const samePress = (within: number, a: KeyAction = 'open'): boolean => { const t = d.now(), same = t - (lastAt.get(a) ?? -Infinity) < within; lastAt.set(a, t); return same }
+  let openAt = -Infinity
+  const samePress = (within: number): boolean => { const t = d.now(), same = t - openAt < within; openAt = t; return same }
+  /** Last press of each shortcut and whether its key was let go since. */
+  const last = new Map<KeyAction, { at: number; free: boolean }>()
+  function repeated(a: KeyAction): boolean {
+    const t = d.now(), p = last.get(a), same = !!p && t - p.at < (p.free ? AGAIN_MS : HOLD_MS)
+    last.set(a, { at: t, free: same && p!.free })
+    return same
+  }
+  /** What the app's own copy key did to C and what hasn't come back through the listener yet: those aren't presses of the player. */
+  let own: ('down' | 'up')[] = [], ownAt = -Infinity
+  const isOwn = (what: 'down' | 'up'): boolean => { if (d.now() - ownAt > OWN_MS) own = []; if (own[0] !== what) return false; own.shift(); return true }
+
+  /** Waits until the game has written the clipboard. Only the change counter is watched. */
+  async function written(before: number): Promise<boolean> {
+    for (let t = 0; t < MAX_WAIT_MS && d.counter() === before; t += STEP_MS) await d.wait(STEP_MS)
+    // The game writes the clipboard in a few steps; don't read half a text
+    for (let n = d.counter(), i = 0; n !== before && i < 4; i++) { await d.wait(STEP_MS); if (d.counter() === n) break; n = d.counter() }
+    return d.counter() !== before
+  }
+  /** Copies the item under the mouse and shows it. If nothing was copied it says so; the old item is never searched instead. false: nothing was sent. */
+  async function fromGame(a: KeyAction): Promise<boolean> {
+    if (!d.copies() || d.mouseOnSelf()) return false
+    if (!d.isGameFront()) { // a text box of ours still has the keyboard, but the mouse is back in the game
+      d.release()
+      for (let t = 0; t < FRONT_MS && !d.isGameFront(); t += STEP_MS) await d.wait(STEP_MS)
+      if (!d.isGameFront()) return false
+    }
+    const before = d.counter(), sent = d.pressCopy(a)
+    if (!sent) return false
+    own = [...sent]; ownAt = d.now()
+    if (await written(before)) {
+      seen = d.counter()
+      d.onItemText(await d.readText(), true, a === 'open' ? null : a)
+      d.log(`key ${a}: copy key sent once, clipboard read once`)
+    } else if (a === 'open' && before !== seen) d.log(`key ${a}: nothing under the mouse, ${await readOnce(true)}`) // copied by hand just before
+    else {
+      if (a !== 'open') d.onAction(a === 'search' ? 'market' : a)
+      d.onMissed('none')
+      d.log(`key ${a}: copy key sent once, the game copied nothing`)
+    }
+    return true
+  }
 
   async function readOnce(asked: boolean, then: KeyAction | null = null, tell = asked): Promise<string> {
-    if (d.counter() === seen) { if (then) d.onAction(then); if (tell && (!then || then === 'search' || then === 'market')) d.onMissed('same'); return 'nothing new on the clipboard' }
+    if (d.counter() === seen) { if (then) d.onAction(then); if (tell && !d.mouseOnSelf() && (!then || then === 'search' || then === 'market')) d.onMissed('same'); return 'nothing new on the clipboard' }
     seen = d.counter()
     d.onItemText(await d.readText(), asked, then)
     return 'clipboard read once'
@@ -81,7 +139,8 @@ export function createCopyListener(d: Deps) {
     busy = true
     try {
       if (a === 'toggle' && d.isVisible()) { d.hide(); d.log(`key ${a}: hidden`); return }
-      d.log(`key ${a}: ${a === 'toggle' || a === 'prices' ? 'clipboard not read' : await readOnce(true, a)}`)
+      if (a === 'toggle' || a === 'prices') d.log(`key ${a}: clipboard not read`)
+      else if (!(await fromGame(a))) d.log(`key ${a}: ${await readOnce(true, a)}`)
       if (a === 'prices') d.onAction(a)
       d.open()
     } finally { busy = false }
@@ -100,13 +159,8 @@ export function createCopyListener(d: Deps) {
     busy = true
     let missed = false
     try {
-      if (e.ctrlKey) {
-        const before = d.counter()
-        for (let t = 0; t < MAX_WAIT_MS && d.counter() === before; t += STEP_MS) await d.wait(STEP_MS)
-        // The game writes the clipboard in a few steps; don't read half a text
-        for (let n = d.counter(), i = 0; n !== before && i < 4; i++) { await d.wait(STEP_MS); if (d.counter() === n) break; n = d.counter() }
-        missed = e.altKey && d.counter() === before
-      }
+      if (!e.ctrlKey && (await fromGame('open'))) { d.open(); return }
+      if (e.ctrlKey) missed = !(await written(d.counter())) && e.altKey
       d.log(`${keys}: ${await readOnce(e.altKey, e.ctrlKey && e.altKey && !missed ? d.copyThen() : null, e.altKey && !missed)}`)
       if (missed) d.onMissed('empty') // after the read: even if an old item still on the clipboard comes on screen, the warning shouldn't be cleared
       if (e.altKey) d.open()
@@ -117,7 +171,7 @@ export function createCopyListener(d: Deps) {
 
   return {
     async keydown(e: KeyEvent): Promise<void> {
-      if (e.keycode !== d.keyC || held) return
+      if (e.keycode !== d.keyC || isOwn('down') || held) return
       held = true
       if (e.shiftKey || !(e.ctrlKey || e.altKey)) return
       if (!e.ctrlKey && (!d.altCOpens() || samePress(SAME_PRESS_MS))) return
@@ -125,14 +179,16 @@ export function createCopyListener(d: Deps) {
     },
     /** The shortcut registered in Windows reported it. For "open" the same press can also come from the listener; repeats from holding a key down don't count. */
     async press(a: KeyAction): Promise<void> {
-      if ((a === 'open' && held) || samePress(REPEAT_MS, a)) return
+      if (repeated(a) || (a === 'open' && (samePress(SAME_PRESS_MS) || held))) return
       if (a === 'runes') { shoot(); return }
       await (a === 'open' ? pressed({ ctrlKey: false, altKey: true }) : act(a))
     },
     /** The app itself wrote to the clipboard (a message to a seller): the next press shouldn't take that for an item and read it. */
     skip(): void { seen = d.counter() },
     keyup(e: KeyEvent): void {
+      if (e.keycode === d.keyC && isOwn('up')) return
       if (e.keycode === d.keyC) held = false
+      for (const [a, p] of last) if (d.codeOf(a) === e.keycode) p.free = true
     },
   }
 }

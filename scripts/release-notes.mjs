@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Writes the text of a release: node scripts/release-notes.mjs v0.13.0 notes.md
- * The downloads come first. Below them stands docs/releases/<version>.md if there is one, otherwise the app's own changelog.
+ * The downloads come first, then docs/releases/<version>.md if there is one, then everything from the app's own "What's new" page.
  * Fails if the tag, package.json and the newest changelog entry don't name the same version.
  */
 import fs from 'node:fs'
@@ -16,7 +16,8 @@ if (wanted !== version || wanted !== latest.version) throw new Error(`versions d
 
 const own = file(`docs/releases/${version}.md`)
 // Pictures point to the tag, so an old release keeps its own pictures.
-const body = fs.existsSync(own) ? fs.readFileSync(own, 'utf8').trim().replaceAll('/raw/TAG/', `/raw/${tag}/`) : `### What's new\n\n${latest.items.map((t) => `- ${t}`).join('\n')}`
+const text = fs.existsSync(own) ? `${fs.readFileSync(own, 'utf8').trim().replaceAll('/raw/TAG/', `/raw/${tag}/`)}\n\n` : ''
+const body = `${text}### What's new in ${version}\n\n${latest.items.map((t) => `- ${t}`).join('\n')}`
 const get = (name) => `[**${name}**](${REPO}/releases/download/${tag}/${name})`
 fs.writeFileSync(out, `| Download | |
 |---|---|
@@ -29,4 +30,4 @@ ${body}
 
 The files aren't signed, so SmartScreen may stop the first start: click **More info**, then **Run anyway**. They were built from this tag by the [Release workflow](${REPO}/actions/workflows/release.yml) on GitHub, and \`SHA256SUMS.txt\` holds their checksums.
 `)
-console.log(`${out}: ${version}, ${fs.existsSync(own) ? 'own text' : `${latest.items.length} changes`}`)
+console.log(`${out}: ${version}, ${text ? 'own text and ' : ''}${latest.items.length} changes`)

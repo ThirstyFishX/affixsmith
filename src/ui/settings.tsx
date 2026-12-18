@@ -7,7 +7,7 @@ import { readSaved, writeSaved } from './market.tsx'
 import { Back, Menu } from './parts.tsx'
 import { LANGS, T, type Lang } from '../core/lang.ts'
 
-export interface Options { /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
+export interface Options { /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** Shortcuts copy the item under the mouse themselves. */ pressCopy: boolean; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
 export type Page = 'general' | 'keys' | 'account' | 'news'
 const PAGES: [Page, string][] = [['general', T('General', 'Genel')], ['keys', T('Shortcuts', 'Tuşlar')], ['account', T('Account', 'Hesap')], ['news', T("What's new", 'Yenilikler')]]
 export const LATEST = CHANGELOG[0]!.version
@@ -34,7 +34,7 @@ export function SettingsPanel({ page, setPage, keys, options, league, back }: { 
         <Toggle on={compare} name={T('Compare with my item', 'Kendi itemimle karşılaştır')} hint={T('While a listing is open, your own item stands in a small window on the right. When this is off, you only see the listed item.', 'Bir ilan açıkken kendi itemin sağda küçük bir pencerede durur. Kapalıyken yalnızca ilandaki item görünür.')} set={(on) => { writeSaved({ compare: on }); setCompare(on) }} />
         {options.autoStart !== null && <Toggle on={options.autoStart} name={T('Start with Windows', 'Windows açılınca başlat')} hint={T('It starts in the tray next to the clock, without opening the window.', 'Pencere açılmadan, saatin yanındaki simgede bekler.')} set={set('autoStart')} />}</>}
     </>}
-    {page === 'keys' && <KeysPanel state={keys} />}
+    {page === 'keys' && <KeysPanel state={keys}>{options && <Toggle on={options.pressCopy} name={T('Shortcuts copy the item themselves', 'Kısayollar itemi kendisi kopyalasın')} hint={T("When you press a shortcut, the app presses the game's copy key once for the item under the mouse. Nothing else is ever sent, and never on its own. When this is off, copy the item with Ctrl+Alt+C first.", 'Kısayola bastığında uygulama, farenin altındaki item için oyunun kopyalama tuşuna bir kez basar. Başka hiçbir şey göndermez, kendiliğinden de basmaz. Kapalıyken itemi önce Ctrl+Alt+C ile kopyalaman gerekir.')} set={set('pressCopy')} />}</KeysPanel>}
     {page === 'account' && <div class="prose">
       <p>{T(<><b>No account is connected, and you don't need to connect one.</b> Items, prices and crafting all work without a login.</>, <><b>Hesap bağlı değil, bağlanması da gerekmiyor.</b> Item, fiyat ve craft bölümlerinin hepsi girişsiz çalışır.</>)}</p>
       <p>{T("The only allowed way to connect an account is the official login that GGG gives to apps it has approved. GGG isn't taking applications for new apps right now, so there is no connect button.", "Hesabı bağlamanın izinli tek yolu, GGG'nin onayladığı uygulamalara verdiği resmi giriştir. GGG şu anda yeni uygulama başvurusu almıyor, bu yüzden bağlama düğmesi yok.")}</p>

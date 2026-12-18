@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/logo.png" alt="Affixsmith" width="420"></p>
 
-<p align="center"><b>Path of Exile 2 için craft yardımcısı ve fiyat kontrolü.</b><br>Oyunda bir itemi kopyala. Ondan ne çıkabileceğini, oraya nasıl varılacağını ve kaça geleceğini gör.</p>
+<p align="center"><b>Path of Exile 2 için craft yardımcısı ve fiyat kontrolü.</b><br>Oyunda bir itemin üstüne gel, tuşa bas. Kaç ettiğini, ondan ne çıkabileceğini ve oraya nasıl varılacağını gör.</p>
 
 <p align="center">
   <a href="https://github.com/ThirstyFishX/affixsmith/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-son_s%C3%BCr%C3%BCm-c8963e?style=for-the-badge" alt="Son sürümü indir"></a>
@@ -25,12 +25,12 @@
 <td width="50%" valign="top">
 <h3>Fiyat kontrolü</h3>
 <img src="docs/price.png" alt="Filtreli item kartı, altında arama düğmesi">
-<p>Item kartı aynı zamanda filtredir. Önemli modlara bas, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer ve en ucuz satıcılar gelir.</p>
+<p>Itemin üstünde <b>Alt+E</b>'ye bas, arama başlasın. Item kartı aynı zamanda filtredir: önemli modlara bas, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer ve en ucuz satıcılar gelir.</p>
 </td>
 <td width="50%" valign="top">
 <h3>Bu nasıl yapılmış?</h3>
 <img src="docs/how.png" alt="Aynı itemi yapmanın yolları ve ortalama maliyetleri">
-<p>Pazarda güzel bir şey mi gördün? En olası yapılışını, her yolun ortalama maliyetini ve seçtiğin yolun bütün adımlarını gör.</p>
+<p>Pazarda güzel bir şey mi gördün? En olası yapılışını ve aynısını yapmanın bütün yollarını ucuzdan pahalıya gör. Bir yolu açınca adımları, her adımın şansı ve olmazsa ne yapacağın çıkar.</p>
 </td>
 </tr>
 <tr>
@@ -54,7 +54,7 @@
 <td valign="top">
 <h3>Kendi tuşların</h3>
 <img src="docs/shortcuts.png" alt="Tuş ayarları">
-<p>Fiyat kontrolüne, fiyat listesine, Runeshape ödüllerine ve tek tek sekmelere tuş verebilirsin.</p>
+<p>Fiyat için bir tuş, craft yardımı için bir tuş; istersen fiyat listesi, Runeshape ödülleri ve sekmeler için de. Farenin altındaki itemde çalışırlar, önce kopyalamak gerekmez.</p>
 </td>
 </tr>
 </table>
@@ -80,31 +80,33 @@ Bunlar da var:
 ## İlk adımlar
 
 1. Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** olsun.
-2. Oyunda bir itemin üstüne gel ve **Ctrl+Alt+C**'ye bas. Oyun itemi kopyalar, Affixsmith o itemle açılır.
+2. Oyunda bir itemin üstüne gel. Fiyatı için **Alt+E**'ye, craft yardımı için **Alt+C**'ye bas.
 3. Pencereyi gizlemek ve geri getirmek için **Alt+H**'ye bas.
 
 | Tuş | Ne yapar |
 |---|---|
-| İtemin üstünde **Ctrl+Alt+C** | İtemi kopyalar (oyunun kendi tuşudur) ve gösterir |
-| **Alt+C** | Ctrl+C ile kopyaladığın itemi gösterir |
+| İtemin üstünde **Alt+E** | Fiyatına bakar: benzer itemlerin ilanlarını bulur |
+| İtemin üstünde **Alt+C** | İtemi craft sekmelerinde açar |
 | **Alt+H** | Pencereyi gizler, geri getirir |
-| İtemin üstünde **Ctrl+C** | Pencere zaten açıksa o iteme geçer |
+| İtemin üstünde **Ctrl+Alt+C** | Oyunun kendi kopyalama tuşu. Kendin kopyalamak istersen itemi bu da gösterir |
 
-Ctrl+Alt+C dışındaki her tuş değiştirilebilir. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
+İlk üç tuşu **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden değiştirebilir, yenilerini ekleyebilirsin. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
 
 ## İzin var mı?
 
 Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
-Affixsmith senin yerine oynamaz. Oyuna **tek bir tuş basışı veya tıklama göndermez**, oyunun belleğini okumaz, dosyalarına dokunmaz, giriş bilgini istemez. Kopyala tuşuna bastığında oyunun panoya kendisinin yazdığı metinle çalışır.
+Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarına dokunmaz, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
+
+**Oyunda bastığı tek bir tuş var: oyunun kendi kopyalama tuşu, Ctrl+Alt+C.** Bir itemin üstünde kısayoluna bastığında uygulama bu tuşa bir kez basar, böylece önce kopyalaman gerekmez. Senin bir basışın, kopyalama tuşunun bir basışıdır. Tekrarlamaz, zamanlayıcıyla basmaz, başka hiçbir tuşa basmaz, tıklamaz, yazmaz. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Kısayollar itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
 
 [GGG'nin üçüncü parti araç kurallarıyla](https://www.pathofexile.com/developer/docs) karşılaştırması:
 
 | GGG'nin kuralı | Uygulama ne yapar |
 |---|---|
-| Pano her tuş basışında bir kez okunabilir | Kopyaladığında veya Alt+C'ye bastığında bir kez okur, o da yalnızca oyun öndeyken |
+| Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar. Zamanlayıcı, zincirleme, tekrar yok |
+| Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
 | Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır |
-| Bir tuş, oyunda bir işlem | Oyunda hiçbir işlem yapmaz |
 | Oyun ve dosyaları değiştirilmez | Değiştirmez. Öndeki pencere oyun mu diye yalnızca başlığına bakar |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
 | Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Aşağıda anlatılıyor |

@@ -16,9 +16,9 @@ import { Listings, LockCard, Notice, Rights, Searching, Source, isLocked, TradeN
 import { Block, Card, Facts, Figure, Line, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, tagOf, tipOf, type Extra } from './card.tsx'
 import { Came, Menu, Pips, Rule, auraOf, isLeague, clean } from './parts.tsx'
 
-export type Saved = Pick<Form, 'league' | 'status' | 'currency' | 'listed' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Show your own item next to the listing. */ compare: boolean }
+export type Saved = Pick<Form, 'league' | 'status' | 'currency' | 'listed' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Show your own item next to the listing. */ compare: boolean; /** The box with the search options is closed. */ folded: boolean }
 interface Recent { at: number; label: string; league: string; query: string }
-const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', status: 'securable', currency: '', listed: '', anyKind: false, tolerance: 10, way: 'wide', compare: true }
+const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', status: 'securable', currency: '', listed: '', anyKind: false, tolerance: 10, way: 'wide', compare: true, folded: false }
 export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('market') ?? '{}') } } catch { return DEFAULTS } }
 export const writeSaved = (x: Partial<Saved>): Saved => { const n = { ...readSaved(), ...x }; localStorage.setItem('market', JSON.stringify(n)); return n }
 /** The three dropdowns above the table, shared by all searches. */
@@ -28,6 +28,12 @@ const LISTED = [['', T('Any time', 'Tüm tarihler')], ['1day', T('Last day', 'So
 const Pick = <V extends string>({ name, value, list, on }: { name: string; value: V; list: readonly (readonly [V, string])[]; on: (v: V) => void }) => <div class="opt"><span>{name}</span><Menu name={name} value={value} list={list} on={on} /></div>
 export const Where = ({ saved, save }: { saved: Saved; save: (x: Partial<Saved>) => void }) => <>
   <Pick name={T('Sale type', 'Satış şekli')} value={saved.status} list={STATUS} on={(status) => save({ status })} /><Pick name={T('Listed', 'İlan tarihi')} value={saved.listed} list={LISTED} on={(listed) => save({ listed })} /><Pick name={T('Currency', 'Para birimi')} value={saved.currency} list={CURRENCIES} on={(currency) => save({ currency })} /></>
+/** What differs from the usual choice, in words. */
+const whereBrief = (x: Saved): string[] => [...(x.status === DEFAULTS.status ? [] : [STATUS.find(([v]) => v === x.status)?.[1] ?? '']), ...(x.listed ? [LISTED.find(([v]) => v === x.listed)?.[1] ?? ''] : []), ...(x.currency ? [CURRENCIES.find(([v]) => v === x.currency)?.[1] ?? ''] : [])]
+/** The box with the search options. The arrow closes it; it stays the way it was left, also after a restart. Closed, it still says what the search is limited to. */
+export const Options = ({ title, saved, save, brief = [], locked, children }: { title: string; saved: Saved; save: (x: Partial<Saved>) => void; brief?: string[]; locked?: boolean; children: ComponentChildren }) => <section class={`opts ${saved.folded ? 'folded' : ''}`} inert={locked}>
+  <h3><button class="fold" aria-expanded={!saved.folded} title={saved.folded ? T('Open', 'Aç') : T('Close', 'Kapat')} onClick={() => save({ folded: !saved.folded })}><span class="text">{title}{saved.folded && <small>{[...brief, ...whereBrief(saved)].join(' · ')}</small>}</span><span class="fold-box"><i class="chev" /></span></button></h3>
+  {!saved.folded && children}</section>
 
 const kindOf = (r: Row): string | undefined => (r.mod && isLeague(r.mod) ? 'cow' : r.mark ?? (r.mod && auraOf(r.mod)))
 /** Recent searches stay in memory only and are gone when the app closes. */
@@ -179,7 +185,10 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const ways: Preset[] = [...(unique ? [] : ['base' as const]), 'quick', 'wide', ...(goals.length ? ['goal' as const] : [])]
   const low = item.rarity.toLowerCase() as Form['rarity'], rarities = [...new Set<Form['rarity']>(['any', low, local.rarity])]
   const widen = (t: number) => { save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && r.kind !== 'base') set(r.id, { min: lowered(r.value, t) }) }
-  const options = <section class="opts" inert={locked}><h3>{T('What to search for', 'Ne aransın?')}</h3>
+  const price = [local.priceMin, local.priceMax].map((x) => x.trim())
+  const brief = [preset === 'wide' ? T(`Similar, up to ${saved.tolerance}% lower`, `Benzer, en çok %${saved.tolerance} düşük`) : PRESETS[preset][0], ...(local.scope === 'type' && !unique ? [item.base] : []), ...(local.rarity === 'any' || unique ? [] : [local.rarity[0]!.toUpperCase() + local.rarity.slice(1)]), ...(local.corrupted === 'any' ? [] : [local.corrupted === 'true' ? 'Corrupted' : T('Not corrupted', 'Corrupted değil')]),
+    ...(saved.anyKind && own.length > 0 && !unique ? [T('Fractured or desecrated too', 'Fractured, desecrated da olur')] : []), ...totals.filter((r) => edits[r.id]?.on).map((r) => WHOLE[r.id] ?? r.label), ...(price.some(Boolean) ? [`${T('Price', 'Fiyat')} ${price[0] || '0'}-${price[1] || '∞'}`] : [])]
+  const options = <Options title={T('What to search for', 'Ne aransın?')} saved={saved} save={save} brief={brief} locked={locked}>
     <Choice name={T('How', 'Arama şekli')} value={preset} list={ways.map((p) => [p, PRESETS[p][0]] as const)} on={choose} />
     <p class="hint">{PRESETS[preset][1](saved.tolerance)}</p>
     {preset === 'wide' && <label class="slider"><span>{T('How much lower', 'Ne kadar düşük olabilir')}</span><input type="range" min="0" max="50" step="5" value={saved.tolerance} onInput={(e) => widen(Number(e.currentTarget.value))} /><b>{percent(saved.tolerance)}</b></label>}
@@ -191,7 +200,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     <h3>{T('The listing', 'İlan')}</h3>
     <Where saved={saved} save={save} />
     <div class="opt"><span>{T('Price', 'Fiyat')}</span><span class="pair"><input inputMode="decimal" aria-label={T('Lowest price', 'En az fiyat')} placeholder={T('min', 'en az')} value={local.priceMin} onInput={(e) => setLocal({ ...local, priceMin: e.currentTarget.value })} /><input inputMode="decimal" aria-label={T('Highest price', 'En çok fiyat')} placeholder={T('max', 'en çok')} value={local.priceMax} onInput={(e) => setLocal({ ...local, priceMax: e.currentTarget.value })} /></span></div>
-  </section>
+  </Options>
 
   const note = refused && <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{T('It didn\'t accept fractured and desecrated mods in a search without a login. “Mods may be” is back on “The same kind”, so you can search again right away.', 'Fractured ve desecrated modları girişsiz aramada kabul etmedi. “Mod türü” yeniden “Itemdeki gibi” oldu, hemen yeniden arayabilirsin.')}</p>
     <button class="chip" onClick={() => s.onSite(refused)}>{T('Open the wide search on the site', 'Geniş aramayı sitede aç')}</button></Notice>

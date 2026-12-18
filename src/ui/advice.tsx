@@ -31,7 +31,6 @@ export function floorTier(r: Reach): Tier | null {
   const open = r.fam.tiers.filter((t) => !t.locked && r.ways.has(t.mod))
   return open[Math.min(open.length, Math.min(3, Math.max(1, Math.ceil(open.length * 0.4)))) - 1] ?? null
 }
-const list = (l: ComponentChildren[]) => l.map((x, i) => <>{i > 0 && (i === l.length - 1 ? T(' or ', ' ya da ') : ', ')}{x}</>)
 export const nameOf = (u: Use) => [shown(u.action.name), ...u.omens.map((o) => shown(o).replace('Omen of ', ''))].join(' + ')
 /** 1234 -> "1,234", 12.6 -> "13" */
 const whole = (n: number) => Math.round(n).toLocaleString(locale())
@@ -124,33 +123,32 @@ function pack(stages: Stage[]): (Stage & { n: number })[] {
   for (const s of stages) { const last = out.at(-1); if (last && s.use && last.use && nameOf(last.use) === nameOf(s.use) && !s.gains.length && !last.gains.length) last.n++; else out.push({ ...s, n: 1 }) }
   return out
 }
-/** The first step in full, the rest one line each. */
+/** The steps in order, one line each; the open one says what to look for and what to do if it goes wrong. */
 export function Steps({ ds, item, lab, route, now, recipe }: { ds: Dataset; item: Item; lab: Lab; route: Route; now: boolean; /** Read as a recipe: not the user's target yet. */ recipe?: boolean }) {
-  const { book } = useContext(PriceContext), steps = pack(route.stages), [first, ...rest] = steps, [open, setOpen] = useState<number | null>(null), u = first!.use
+  const { book } = useContext(PriceContext), steps = pack(route.stages), [open, setOpen] = useState<number | null>(0)
   return <>
-    <div class="do">
-      <h4>{recipe ? T('First step', 'İlk adım') : T('Do this now', 'Şimdi bunu yap')}</h4>
-      {u ? <><div class="use"><Art class="ico cell" a={iconOf(ds, u.action)} /><span class="text"><b class="game-text gold" lang="en">{shown(u.action.name)}{first!.n > 1 && ` ×${first!.n}`}</b>{u.omens.map((o) => <small class="omen" lang="en"><Art class="ico" a={ds.currencies[o]?.a} />{shown(o)}</small>)}</span><Money ex={first!.cost} /></div>
-        <Detail s={first!} />
-        {!recipe && <p class="else">{T('Then copy the item again (Ctrl+Alt+C) and I\'ll tell you the next step based on what you got.', 'Sonra itemi yeniden kopyala (Ctrl+Alt+C); sıradaki adımı yeni haline göre söylerim.')}</p>}
-        {now && canTry(u.action, new Set(u.omens), item) && <button class="chip" title={T('Doesn\'t touch the real item', 'Gerçek iteme dokunmaz')} onClick={() => lab.run(u.action, new Set(u.omens))}>{T('Try it here first', 'Önce denemede at')}</button>}</>
-      : <p>{T(<>Drop this item and start over with a white <span lang="en">{item.base}</span>.</>, <>Itemi bırak, beyaz bir <span lang="en">{item.base}</span> ile baştan başla.</>)}</p>}
-    </div>
-    {rest.length > 0 && <><h4>{T('Next, if that works', 'Tutarsa sıradakiler')}</h4><ol class="next">{rest.map((s, i) => <li>{s.use ? <>
-      <button aria-expanded={open === i} class={open === i ? 'open' : ''} onClick={() => setOpen(open === i ? null : i)}><Art class="ico" a={iconOf(ds, s.use.action)} /><span class="text" lang="en">{nameOf(s.use)}{s.n > 1 && ` ×${s.n}`}</span><span class="num">{s.hit < 0.995 ? T(`${pct(s.hit)} chance`, `${pct(s.hit)} şans`) : T('certain', 'kesin')}</span><i class="chev" /></button>
-      {open === i && <div class="body"><Detail s={s} /><p class="else">{T('Each one costs ', 'Bir tanesi ')}<Money ex={s.cost} /></p></div>}</> : <p>{T('Drop the item and start over with a new white base.', 'Itemi bırak, yeni beyaz tabanla başla.')}</p>}</li>)}</ol></>}
+    <ol class="flow">{steps.map((s, i) => { const on = open === i; return <li class={on ? 'open' : ''}>{s.use ? <>
+      <button class="head" aria-expanded={on} onClick={() => setOpen(on ? null : i)}><Art class="ico" a={iconOf(ds, s.use.action)} /><span class="text" lang="en">{nameOf(s.use)}{s.n > 1 && ` ×${s.n}`}</span><span class="num">{s.hit < 0.995 ? T(`${pct(s.hit)} chance`, `${pct(s.hit)} şans`) : T('certain', 'kesin')}</span><i class="chev" /></button>
+      {on && <div class="body"><Detail ds={ds} s={s} />
+        {!recipe && i === 0 && <p class="else">{T('Then copy the item again and I\'ll tell you the next step based on what you got.', 'Sonra itemi yeniden okut; sıradaki adımı yeni haline göre söylerim.')}</p>}
+        {now && i === 0 && canTry(s.use.action, new Set(s.use.omens), item) && <button class="chip" title={T('Doesn\'t touch the real item', 'Gerçek iteme dokunmaz')} onClick={() => lab.run(s.use!.action, new Set(s.use!.omens))}>{T('Try it here first', 'Önce denemede at')}</button>}</div>}</>
+      : <p class="body">{T(<>Drop this item and start over with a white <span lang="en">{item.base}</span>.</>, <>Itemi bırak, beyaz bir <span lang="en">{item.base}</span> ile baştan başla.</>)}</p>}</li> })}</ol>
     {!book && <p class="note">{T(`No live trade prices right now. These costs use prices from ${SNAPSHOT_DATE}.`, `Canlı takas fiyatı yok; masraflar ${SNAPSHOT_DATE} fiyatlarıyla hesaplandı.`)}</p>}
   </>
 }
-const Detail = ({ s }: { s: Stage }) => {
-  const miss = s.miss.filter((m) => m.p > 0.04).slice(0, 3)
-  return <><p>{purpose(s)}</p>{[...new Set(miss.map((m) => m.why))].slice(0, 2).map((w) => <p class="else">{otherwise(miss.filter((m) => m.why === w))}</p>)}</>
+/** One step, opened: what you want to see (with its chance), what else is fine, and what to do if something else comes. */
+const Detail = ({ ds, s }: { ds: Dataset; s: Stage }) => {
+  const miss = s.miss.filter((m) => m.p > 0.04).slice(0, 3), aims = [...s.gains].sort((a, b) => b.p - a.p).slice(0, 4), also = also_(s)
+  return <>
+    {aims.length > 0 ? <><small class="cap">{aims.length === 1 && aims[0]!.p > 0.995 ? T('It brings', 'Getirdiği mod') : aims.length > 1 ? T('You want one of these', 'Bunlardan biri gelsin') : T('You want this', 'Bu gelsin')}</small>
+      <ul class="wish">{aims.map((g) => <li><span class="game-text" lang="en">{tidy(g.target)}</span><b>{g.p < 0.995 ? pct(g.p) : T('certain', 'kesin')}</b></li>)}</ul>{also && <p class="ok">{also}</p>}</> : <p>{purpose(s)}</p>}
+    {miss.length > 0 && <><small class="cap">{T('If not', 'Gelmezse')}</small><ul class="else2">{miss.map((m) => <li><span>{m.why === 'junk' && miss.filter((x) => x.why === 'junk').length > 1 ? T('Some other mod, depending on which', 'Başka bir mod, gelene göre') : IF[m.why]} <i>{pct(m.p)}</i></span><b>{m.then && typeof m.then === 'object' && <Art class="ico" a={iconOf(ds, m.then.action)} />}{THEN(m)}</b></li>)}</ul></>}
+    <p class="else">{T('One costs ', 'Tanesi ')}<Money ex={s.cost} /></p></>
 }
+const also_ = (s: Stage): string => s.also === 'any' ? T('Any other mod is fine too, just carry on.', 'Başka mod gelirse de sorun değil, devam et.') : s.also ? T(`Any ${s.also === 'p' ? 'prefix' : 'suffix'} is fine too, just carry on.`, `Herhangi bir ${s.also === 'p' ? 'prefix' : 'suffix'} gelirse de sorun değil, devam et.`) : ''
 /** What the step is for, in plain words. */
 function purpose(s: Stage): ComponentChildren {
-  const n = s.use!.action.name, aim = [...s.gains].sort((a, b) => b.p - a.p).slice(0, 4)
-  const also = s.also === 'any' ? T('Any other mod is fine too, just carry on.', 'Başka bir mod gelirse de devam edilir.') : s.also ? T(`Any ${s.also === 'p' ? 'prefix' : 'suffix'} is fine too, just carry on.`, `Herhangi bir ${s.also === 'p' ? 'prefix' : 'suffix'} gelirse de devam edilir.`) : ''
-  if (aim.length) return <>{aim.length === 1 && aim[0]!.p > 0.995 ? T('Guaranteed: ', 'Kesin getirir: ') : T('You\'re after: ', 'Aradığın: ')}{list(aim.map((g) => <span class="game-text" lang="en">{tidy(g.target)}{g.p < 0.995 && <i> {pct(g.p)}</i>}</span>))}. {also}</>
+  const n = s.use!.action.name
   if (n === 'Orb of Annulment') return s.use!.omens.includes('Omen of Light') ? T('Removes only the Desecrated mod, so you can use a bone again.', 'Yalnızca Desecrated modu siler, yeniden kemik atabilirsin.') : T('To get rid of a useless mod.', 'İşe yaramayan modu sildirmek için.')
   if (n === 'Fracturing Orb') return T('Locks one of the good mods permanently, so later tries can\'t remove it.', 'İyi modlardan birini kalıcı kilitler; sonraki denemelerde silinmez.')
   if (n === 'Orb of Alchemy') return T('Makes it Rare with 4 mods, which gives you something to work on.', 'Rare yapar ve 4 mod getirir; üstüne çalışacağın zemini hazırlar.')
@@ -158,14 +156,8 @@ function purpose(s: Stage): ComponentChildren {
   if (/Exalted/.test(n)) return T('Fills a free slot, so the next mod lands on the side you want.', 'Boş yeri doldurur; böylece sonraki mod istediğin tarafa gelir.')
   return T('Makes room for the next step.', 'Sonraki adım için yer hazırlar.')
 }
-const THEN = (m: Miss): ComponentChildren => (m.then === null ? T('drop the item and start over with a new white base', 'itemi bırak, yeni beyaz tabanla başla') : m.then === 'same' ? T('use the same one again', 'aynısını tekrar at') : m.then === 'done' ? T('you\'re already done', 'zaten tamam') : T(<>use <span lang="en">{nameOf(m.then)}</span></>, <><span lang="en">{nameOf(m.then)}</span> at</>))
-const IF = { lost: T('If you lose a good mod', 'İyi bir mod silinirse'), nothing: T('If it doesn\'t work', 'İşe yaramazsa'), other: T('If you hit another mod you want', 'Aradıklarından başka biri gelirse'), junk: T('If you get some other mod', 'Başka mod gelirse') }
-/** Several outcomes with the same reason share one line: the next copy shows which one it was. */
-function otherwise(l: Miss[]): ComponentChildren {
-  const m = l[0]!
-  if (m.why === 'dead') return T(<>If the wrong mod gets locked ({pct(m.p)}): the item is bricked, start over.</>, <>Yanlış mod kilitlenirse ({pct(m.p)}): item biter, baştan başla.</>)
-  return l.length === 1 ? <>{IF[m.why]} ({pct(m.p)}): {THEN(m)}.</> : <>{IF[m.why]}{T(', it depends on the mod: ', ', gelen moda göre: ')}{l.map((x, i) => <>{i > 0 && T(' or ', ' ya da ')}{THEN(x)} ({pct(x.p)})</>)}.</>
-}
+const THEN = (m: Miss): ComponentChildren => (m.why === 'dead' || m.then === null ? T('Start over with a new white base', 'Yeni beyaz tabanla baştan başla') : m.then === 'same' ? T('Use the same one again', 'Aynısını yeniden at') : m.then === 'done' ? T("You're already done", 'Zaten tamam') : <span lang="en">{nameOf(m.then)}</span>)
+const IF = { dead: T('The wrong mod gets locked', 'Yanlış mod kilitlenirse'), lost: T('You lose a good mod', 'İyi bir mod silinirse'), nothing: T("It doesn't work", 'İşe yaramazsa'), other: T('Another mod you want comes', 'Aradığın başka bir mod gelirse'), junk: T('Some other mod comes', 'Başka bir mod gelirse') }
 
 /** Compares the average cost with the price seen on the market. */
 function Profit({ route, among, base, setBase, white, mods, look }: { route: Route; among: number[]; base: number; setBase: (n: number) => void; white: boolean; mods: ModDef[]; look: () => void }) {

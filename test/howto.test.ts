@@ -18,6 +18,7 @@ const ds: Dataset = JSON.parse(fs.readFileSync(new URL('../data/craft-data.json'
 const actions = buildActions(ds), price = (n: string): number | null => SNAPSHOT[n] ?? null
 const read = (t: string): Item => { const r = parseItem(ds, t); assert.ok(r.ok, JSON.stringify(r)); return r.item }
 const seeded = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+const i20 = (x: Item) => (x.cls === 'Rings' ? 'Life Modifiers' : null)
 const robe = read(S.ROBE)
 
 test('nasıl yapılır: değerli modlar ile birebir kopya ayrı hedeflerdir', () => {
@@ -29,10 +30,11 @@ test('nasıl yapılır: değerli modlar ile birebir kopya ayrı hedeflerdir', ()
   assert.deepEqual(targetsOf({ ...robe, mods: robe.mods.filter((m) => t.valued.includes(m.def!)) }, rating).valued, [])
 })
 test('nasıl yapılmış: izler yalnızca itemde yazandan çıkar', () => {
-  assert.ok(fullAbyss(robe)); assert.match(clues(robe)[0]!, /Putrefaction/); assert.ok(clues(robe).some((x) => /kalite eşyası/.test(x)))
+  assert.ok(fullAbyss(robe)); assert.deepEqual(clues(robe).map((x) => x.icon), ["Armourer's Scrap", "Artificer's Orb", 'Omen of Putrefaction'])
+  for (const r of [robe, read(S.WAND_REAL), read(S.RING_RARE)]) for (const c of clues({ ...r, corrupted: true, sanctified: true, mods: r.mods.map((m, i) => ({ ...m, fractured: i === 0, crafted: i === 1, desecrated: i === 2 })), quality: { value: 20, type: i20(r) } })) assert.ok(ds.currencies[c.icon], c.icon) // her izin resmi var
   assert.ok(!fullAbyss({ ...robe, corrupted: false })) // tek tek kemikle 6 Desecrated olmaz ama Corrupted değilse iddia edilmez
   const one = { ...robe, mods: robe.mods.map((m, i) => ({ ...m, desecrated: i === 0 })) }
-  assert.ok(!fullAbyss(one)); assert.ok(clues(one).some((x) => /^Bir mod Abyss kemiğiyle/.test(x))); assert.ok(clues(one).some((x) => /Vaal Orb/.test(x)))
+  assert.ok(!fullAbyss(one)); assert.ok(clues(one).some((x) => x.title === 'Abyss kemiği kullanılmış' && /^Bir mod/.test(x.text))); assert.equal(clues(one).at(-1)!.icon, 'Vaal Orb')
   assert.deepEqual(clues(read(S.RING_NORMAL)), [])
 })
 test('yöntem karşılaştırması: plan yalnızca kendi eşyalarını kullanır, hepsi birlikte en pahalısı olamaz', () => {

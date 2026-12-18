@@ -2,13 +2,15 @@ import { ADVICE } from './features.ts'
 import { T } from './lang.ts'
 
 /**
- * The keys the user picks. All of them only control this window; none sends a key press, a click or a chat command to the game.
+ * The keys the user picks. They control this window. The ones that need an item have the game copy the one under the mouse first: one
+ * press of the player is one press of the game's copy key (main/copy-key.ts), and the setting "pressCopy" turns that off. None of them
+ * clicks, types in chat or sends a command.
  * Ctrl+Alt+C isn't here: that is the game's own copy key and it doesn't change.
  */
 const ALL = () => [
-  ['open', T('Show the copied item', 'Kopyaladığın itemi göster'), T('Press Ctrl+C on the item first. Ctrl+Alt+C does both in one press.', "Önce itemin üstünde Ctrl+C'ye bas. Ctrl+Alt+C ikisini tek basışta yapar.")],
+  ['open', T('Show the item under the mouse', 'Farenin altındaki itemi göster'), T('Opens the window on the tab you were on.', 'Pencereyi kaldığın sekmede açar.')],
   ['toggle', T('Show / hide the window', 'Pencereyi göster / gizle'), T('The only key that hides the window. Opens it the way you left it.', 'Pencereyi yalnızca bu tuş gizler. Açınca bıraktığın hali gelir.')],
-  ['search', T("Check the item's price", 'Itemin fiyatına bak'), T('Finds listings for items like the one you copied.', 'Kopyaladığın itemin benzerlerini arayıp ilanları listeler.')],
+  ['search', T('Price check the item under the mouse', 'Farenin altındaki itemin fiyatına bak'), T('Searches right away and lists similar items. Uses one search each time.', 'Hemen arar, benzer itemlerin ilanlarını listeler. Her basış bir arama hakkı harcar.')],
   ['prices', T('Open the price list', 'Fiyat listesini aç'), T('Prices of orbs, omens, runes and uniques.', 'Orb, omen, rün ve unique fiyatları.')],
   ['runes', T('Price the Runeshape rewards', 'Runeshape ödüllerini fiyatla'), T("Press it while the Runeshape Combinations list is open in an Expedition. It takes a single picture of the game window, reads the rewards and shows their prices. The picture isn't saved and never leaves your PC.", 'Expedition\'daki Runeshape Combinations listesi açıkken bas. Oyun penceresinin tek bir resmini alır, ödülleri okuyup fiyatlarını yazar. Resim saklanmaz ve bilgisayarından çıkmaz.')],
   ['advice', T('Open the Advice tab', 'Öneri sekmesini aç'), ''],
@@ -27,8 +29,9 @@ export type Keys = Partial<Record<KeyAction, string>>
 export const isAction = (x: unknown): x is KeyAction => KEY_ACTIONS().some(([id]) => id === x)
 export const DEFAULT_OPEN = 'Alt+C'
 export const DEFAULT_TOGGLE = 'Alt+H'
+export const DEFAULT_SEARCH = 'Alt+E'
 /** The others start empty, so they don't clash with the keys of other programs. */
-export const DEFAULT_KEYS: Keys = { open: DEFAULT_OPEN, toggle: DEFAULT_TOGGLE }
+export const DEFAULT_KEYS: Keys = { open: DEFAULT_OPEN, toggle: DEFAULT_TOGGLE, search: DEFAULT_SEARCH }
 
 /** Windows key code -> [Electron name, name on screen]. A key that isn't listed can't be picked. */
 const NAMED: Record<number, [string, string]> = {
