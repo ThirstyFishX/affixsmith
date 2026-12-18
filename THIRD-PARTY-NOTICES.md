@@ -17,7 +17,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 ## Code and methods from other projects
 
 - [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT, Copyright (c) 2016 David Gowor): how the number of a trade stat is calculated (`src/data/trade-hash.ts`) and the extra stat name of Time-Lost jewels (`src/data/build.ts`).
-- [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, Copyright (c) 2020 Alexander Drozdov): the list of stat numbers that can be searched on the trade site and the kinds each one has there (`src/data/trade-kinds.ts`).
+- [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, Copyright (c) 2020 Alexander Drozdov): the list of stat numbers that can be searched on the trade site and the kinds each one has there (`src/data/trade-kinds.ts`), the filters for runes, implicits, enchants and granted skills (`src/data/trade-lines.ts`), and which filter belongs to which item class when several share the same words (in `src/core/market.ts`).
 - [portlek](https://github.com/portlek) (MIT, Copyright (c) 2026 portlek): finding the reward rows of the Runeshape list by color (`src/core/plates.ts`) and matching their names (`src/core/rewards.ts`); finding the cells of a stash tab, recognizing the items in them and reading their stack sizes, with the shapes of the digits (`src/core/stash/`, except for `number.ts`, `shape.ts` and `scan.ts`).
 
 ## Software shipped with the app

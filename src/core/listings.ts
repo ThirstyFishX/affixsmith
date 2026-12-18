@@ -17,8 +17,6 @@ export interface Listing {
   state: 'online' | 'afk' | 'offline'
   /** Can be bought instantly (the seller doesn't have to be online). */
   instant: boolean
-  /** Ready-made message for the seller in the game; it is copied to the clipboard only when the user presses the button. */
-  whisper: string | null
   gone: boolean
   name: string
   base: string
@@ -59,7 +57,7 @@ export function readListing(r: Any | null): Listing | null {
     const seen = [...text.matchAll(/\d+(?:\.\d+)?/g)].map((x) => Number(x[0])), roll = arr(m?.mods?.[0]?.magnitudes).map((g: Any, i) => (seen[i] === undefined ? null : place(seen[i]!, Math.abs(Number(g?.min)), Math.abs(Number(g?.max))))).filter((x): x is number => x !== null)
     const range = arr(m?.mods?.[0]?.magnitudes).flatMap((g: Any) => span(String(g?.min ?? ''), String(g?.max ?? '')))
     const from = arr(m?.mods).map((x: Any) => ({ name: str(x?.name), tier: str(x?.tier) })).filter((x) => /^[PS]\d*/.test(x.tier))
-    return { text, kind, tier: str(m?.mods?.[0]?.tier) || null, stat: /^\w+\.stat_\d+/.test(hash) ? hash : null, ...(roll.length && arr(m?.mods).length === 1 ? { roll, ...(range.length ? { range } : {}) } : {}), ...(from.length ? { from } : {}) }
+    return { text, kind, tier: str(m?.mods?.[0]?.tier) || null, stat: /^\w+\.stat_\d+/.test(hash) ? hash : null, ...(roll.length && arr(m?.mods).length === 1 ? { roll, range } : {}), ...(from.length ? { from } : {}) }
   })).filter((m) => m.text && !(m.kind === 'rune' && m.text.startsWith('Bonded:')))
   // The skill itself is in socketedItems too: it isn't a rune, and its sockets are in gemSockets
   const worn = arr(item.socketedItems), isGem = (s: Any) => Array.isArray(s?.gemSockets) || s?.frameTypeId === 'Gem', gems = worn.filter(isGem)
@@ -78,7 +76,7 @@ export function readListing(r: Any | null): Listing | null {
   const name = str(item.name), base = str(item.baseType) || str(item.typeLine)
   return {
     id: r.id, amount: Number.isFinite(l.price?.amount) ? l.price.amount : null, currency: str(l.price?.currency) || null, at: str(l.indexed) || null,
-    seller: str(l.account?.name) || str(l.account?.lastCharacterName), state: state(l.account), instant: l.fee !== undefined && l.fee !== null, whisper: str(l.whisper) || null, gone: r.gone === true,
+    seller: str(l.account?.name) || str(l.account?.lastCharacterName), state: state(l.account), instant: l.fee !== undefined && l.fee !== null, gone: r.gone === true,
     name: name || str(item.typeLine) || base, base, rarity: RARITY.includes(item.rarity) ? (item.rarity as Rarity) : 'Normal', ilvl: Number.isFinite(item.ilvl) && item.ilvl > 0 ? item.ilvl : null, quality: Number(props.map((p) => /^Quality\b.*?(\d+)%/.exec(p)?.[1]).find(Boolean)) || 0,
     sockets: arr(item.sockets).length, runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, ...(needs ? { needs } : {}), mods,
     flags: [item.identified === false && 'Unidentified', item.corrupted && 'Corrupted', item.duplicated && 'Mirrored', item.sanctified && 'Sanctified'].filter((x): x is string => !!x),

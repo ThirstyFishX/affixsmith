@@ -120,7 +120,7 @@ export function parseItem(ds: Dataset, text: string): ParseResult {
   item.extras = extras(sections.slice(ilvlAt + 1))
 
   const candidates = candidatesOf(ds, found.def)
-  item.mods = item.detailed ? parseDetailed(sections.slice(1)) : parseBasic(ds, candidates, sections.slice(1))
+  item.mods = item.detailed ? parseDetailed(sections.slice(1)) : parseBasic(ds, candidates, sections.slice(1), item.rarity === 'Unique')
   for (const m of item.mods) if (m.affix && !m.pending && !m.def) m.def = resolve(ds, candidates, m)
   return { ok: true, item }
 }
@@ -194,8 +194,8 @@ function addLine(mod: ItemMod, raw: string): void {
   mod.lines.push(line)
 }
 
-/** Copy without headers: matched by the text alone; for hybrid mods two lines are tried together. */
-function parseBasic(ds: Dataset, candidates: ModDef[], sections: string[][]): ItemMod[] {
+/** Copy without headers: matched by the text alone; for hybrid mods two lines are tried together. A Unique's lines are its own, never a prefix or suffix. */
+function parseBasic(ds: Dataset, candidates: ModDef[], sections: string[][], unique: boolean): ItemMod[] {
   const out: ItemMod[] = []
   const from = sections.findIndex((s) => s.some((l) => l.startsWith('Item Level:')))
   const implicit: ItemMod = { ...blank(), kind: 'implicit' }
@@ -203,6 +203,7 @@ function parseBasic(ds: Dataset, candidates: ModDef[], sections: string[][]): It
     for (let i = 0; i < sec.length; i++) {
       if (/\(implicit\)$/i.test(sec[i]!)) { addLine(implicit, sec[i]!); continue }
       if (/\((?:rune|added rune|enchant)\)$/i.test(sec[i]!)) continue
+      if (unique) { if (ds.uniqueLines[template(sec[i]!)]) { const mod: ItemMod = { ...blank(), kind: 'unique' }; addLine(mod, sec[i]!); out.push(mod) } continue }
       for (const n of [2, 1]) {
         if (i + n > sec.length) continue
         const mod = blank()

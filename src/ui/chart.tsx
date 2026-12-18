@@ -23,6 +23,14 @@ export const Change = ({ d, title }: { d: number | null; title: string }) => {
   return <small class={d > 0 ? 'up' : 'down'} title={title}>{d > 0 ? '+' : '−'}{percent(Math.round(p).toLocaleString(locale()))}</small>
 }
 
+/** The same days as one small line, for where there is no room for more. */
+export function Trend({ days }: { days: Day[] | null }) {
+  if (!days || days.length < 2) return null
+  const p = days.map((x) => x.p), lo = Math.min(...p), hi = Math.max(...p), y = (v: number) => (hi === lo ? 9 : 16 - ((v - lo) / (hi - lo)) * 14)
+  return <span class="trend" title={`${T(`Last ${days.length} days`, `Son ${days.length} gün`)}\n${days.map((d) => `${day(d.d)}: ${d.p.toLocaleString(locale(), { maximumFractionDigits: 2 })} ex`).join('\n')}`}>
+    <svg viewBox="0 0 56 18" aria-hidden="true"><path d={p.map((v, i) => `${i ? 'L' : 'M'}${1 + (i / (p.length - 1)) * 54} ${y(v)}`).join('')} /></svg><Change d={weekChange(days)} title={T('Compared with 7 days ago', 'Yedi gün öncesine göre')} /></span>
+}
+
 /** Average price per day on top, amount sold below: two measures in two strips over the same days. */
 export function Week({ days, what }: { days: Day[]; /** Word after the number of the lower strip. */ what: string }) {
   const [on, setOn] = useState<number | null>(null)

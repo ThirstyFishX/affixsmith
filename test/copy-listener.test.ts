@@ -135,10 +135,6 @@ test('kısayollar yalnızca öndeyken kayıtlıdır; kayıtlı olmayan bildirili
   s.set({ open: 'F9', market: 'Alt+K' }); assert.deepEqual([[...held].sort(), s.state().taken], [['Alt+K', 'F9'], []])
   front = false; s.tick(); assert.equal(held.size, 0)
 })
-test('satıcı mesajı panoya yazılınca sıradaki Alt+C onu item sanmaz', async () => {
-  const { l, s, press } = rig(); await press(ALT); s.counter++; l.skip()
-  await press(ALT); assert.deepEqual([s.reads, s.visible, s.missed], [1, true, ['same']])
-})
 test('Ctrl+Alt+C yeni item getirmezse eski item sessizce kalmaz: nedeni yazılır, klavye bırakılır', async () => {
   const self = rig({ isGameFront: () => false, isSelfFront: () => true }); self.s.visible = true
   await self.press(BOTH); assert.deepEqual([self.s.reads, self.s.missed, self.s.back, self.s.visible], [0, ['self'], 1, true])

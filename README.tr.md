@@ -25,7 +25,7 @@
 <td width="50%" valign="top">
 <h3>Fiyat kontrolü</h3>
 <img src="docs/price.png" alt="Filtreli item kartı, altında arama düğmesi">
-<p>Itemin üstünde <b>Alt+E</b>'ye bas, arama başlasın. Item kartı aynı zamanda filtredir: önemli modlara bas, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer ve en ucuz satıcılar gelir.</p>
+<p>Itemin üstünde <b>Alt+E</b>'ye bas, arama başlasın. Item kartı aynı zamanda filtredir: önemli modlara bas, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer ve en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar.</p>
 </td>
 <td width="50%" valign="top">
 <h3>Bu nasıl yapılmış?</h3>
@@ -62,7 +62,7 @@
 Bunlar da var:
 
 - **Kendi tuşların:** bunların hepsine ve tek tek sekmelere tuş verebilirsin. Farenin altındaki itemde çalışırlar, önce kopyalamak gerekmez.
-- **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir. Oyunda unique modların kademesi yoktur; onlarda gelebilecekleri aralık yazar.
+- **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir. Oyunda unique modların kademesi yoktur; onlarda gelebilecekleri aralık yazar. Rünler ve itemin verdiği skiller de fiyat aramasına eklenebilir.
 - İtemin bir kopyası üstünde **deneme**, geri almalı. Gerçek iteme bir şey olmaz.
 - Orb, omen, rün ve unique'ler için yedi günlük grafikli **fiyat listesi**.
 

@@ -1,0 +1,78 @@
+import './tr.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { test } from 'node:test'
+import { gaps, paperOf } from '../src/core/compare.ts'
+import { readListing, type Listing } from '../src/core/listings.ts'
+import { buildQuery, headOf, listingQuery, loosened, marketRows, numberIn, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
+import { parseItem } from '../src/core/parse.ts'
+import type { Dataset } from '../src/core/types.ts'
+import { lineStats, skillStat } from '../src/data/trade-lines.ts'
+import * as S from './samples.ts'
+
+const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
+const read = (t: string) => { const p = parseItem(ds, t); assert.ok(p.ok); return p.item }
+const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false, anyKind: false }
+interface Q { query: { status: object; name?: string; type?: string; stats: { type: string; value?: { min: number }; filters: { id: string; value?: { min?: number; max?: number } }[] }[]; filters: Record<string, { filters: Record<string, unknown> }> } }
+const ask = (text: string, e: (r: Row[]) => Record<string, Edit>, f: Partial<Form> = {}) => { const it = read(text), rows = marketRows(ds, it), q = JSON.parse(JSON.stringify(buildQuery(it, rows, e(rows), { ...FORM, ...f }))) as Q; return { rows, q: q.query, ids: q.query.stats.flatMap((s) => s.filters) } }
+const on = (min = true) => (rows: Row[]): Record<string, Edit> => Object.fromEntries(rows.map((r) => [r.id, { on: true, min: min && r.value !== null ? String(r.value) : '', max: '' }]))
+const wide = (rows: Row[]) => presetEdits(rows, 'wide', 10, () => 1)
+const ALL = Object.entries(S).filter(([n]) => n !== 'TURKISH' && n !== 'TIME_LOST') as [string, string][]
+
+test('arama: seçilen her satır siteye giden aramada vardır; sayılan grup en az satır sayısı kadar eşleşme ister', () => {
+  for (const [name, text] of ALL) for (const anyKind of [false, true]) {
+    const { rows, q, ids } = ask(text, on(), { anyKind }), seen = new Set(ids.map((f) => f.id)), groups = q.stats.filter((s) => s.type === 'count')
+    for (const r of rows.filter((x) => !x.path)) assert.ok((anyKind ? r.any : r.ids).some((id) => seen.has(id)) || [...seen].some((id) => id.startsWith('pseudo.pseudo_total_')), `${name}: "${r.label}" aranmıyor`)
+    for (const r of rows.filter((x) => x.path)) assert.ok(q.filters[r.path![0]]?.filters[r.path![1]], `${name}: ${r.id}`)
+    const single = q.stats.filter((s) => s.type === 'and').flatMap((s) => s.filters).length
+    assert.equal(single + (groups[0]?.value?.min ?? 0), rows.filter((r) => !r.path).length, `${name}: satır sayısı`); assert.ok(groups.length <= 1)
+  }
+})
+test("arama: Screamcatcher'ın her satırı tek filtreyle aranır; rün ve yetenek de seçilebilir", () => {
+  const { rows, ids, q } = ask(S.SCREAM, on(), { corrupted: true }), of = (x: RegExp) => { const r = rows.find((y) => x.test(y.label)); assert.ok(r, String(x)); return ids.find((f) => r.ids.includes(f.id)) }
+  assert.deepEqual(q.stats.map((s) => s.type), ['and']); assert.equal(ids.length, rows.filter((r) => !r.path).length)
+  assert.deepEqual(of(/more Spell Damage/), { id: 'explicit.stat_2886964002', value: { min: 97 } }, "staff'ın kendi filtresi")
+  assert.deepEqual(of(/Critical Hit Chance for Spells/), { id: 'rune.stat_737908626', value: { min: 24 } }); assert.deepEqual(of(/Level of all Spell Skills/), { id: 'rune.stat_124131830', value: { min: 1 } })
+  assert.deepEqual([of(/Unleash/), of(/Level 19 Eternal Screams/)], [{ id: 'skill.unleash', value: { min: 19 } }, { id: 'skill.eternal_screams', value: { min: 19 } }])
+  assert.equal(q.name, 'Screamcatcher'); assert.deepEqual(q.filters.misc_filters, { filters: { corrupted: { option: 'true' } } })
+})
+test('arama: unique\'te yalnızca değeri değişen satırlar açık gelir, pay aralığın yüzdesidir; kusursuz değer olduğu gibi kalır', () => {
+  const rows = marketRows(ds, read(S.SCREAM)), e = wide(rows), open = rows.filter((r) => e[r.id]!.on)
+  assert.deepEqual(open.map((r) => [headOf(r), e[r.id]!.min]), [['more Spell Damage', '95'], ['Slow Magnitude', '20']])
+  assert.ok(rows.find((r) => /Intelligence/.test(r.label))!.fixed)
+  assert.equal(loosened({ value: 100, span: [80, 100] }, 10), '100'); assert.equal(loosened({ value: 81, span: [80, 100] }, 10), '80'); assert.equal(loosened({ value: 1.5, span: [1, 2] }, 10), '1.4'); assert.equal(loosened({ value: 19, mark: 'skill' }, 50), '19'); assert.equal(loosened({ value: 50 }, 10), '45')
+  const plain = marketRows(ds, read(S.SCREAM.replace(/\(\d+-\d+\)/g, '').replace(/^\{.*\r?\n/gm, ''))), p = wide(plain)
+  assert.ok(plain.some((r) => r.mod?.kind === 'unique' && p[r.id]!.on), 'aralıksız kopyada da boş başlamaz'); assert.ok(!plain.some((r) => r.fixed), 'aralık yazmıyorsa hiçbir satıra sabit denmez')
+})
+test('arama: rünler, implicit ve yetenek kendiliğinden açılmaz; craft edilen itemde mirrored istenmez', () => {
+  for (const [name, text] of ALL) { const rows = marketRows(ds, read(text)), e = wide(rows); assert.ok(!rows.some((r) => ['rune', 'implicit', 'skill'].includes(r.mark ?? '') && e[r.id]!.on), name) }
+  assert.deepEqual(ask(S.WAND_REAL, wide).q.filters.misc_filters, { filters: { mirrored: { option: 'false' }, corrupted: { option: 'false' } } })
+})
+test('arama: aynı yazılı satırda sitenin o item türü için tuttuğu filtre seçilir, hiçbir satır karşılıksız kalmaz', () => {
+  const uniq = (cls: string, base: string, line: string) => marketRows(ds, read(['Item Class: ' + cls, 'Rarity: Unique', 'Deneme', base, '--------', 'Item Level: 80', '--------', '{ Unique Modifier }', line].join('\r\n'))).find((r) => r.mod?.kind === 'unique')?.ids
+  const speed = '12(10-15)% increased Attack Speed', es = '+40(30-50) to maximum Energy Shield', slots = 'Has 3(1-3) Charm Slots'
+  assert.deepEqual([uniq('Bows', 'Heavy Bow', speed), uniq('Rings', 'Gold Ring', speed)], [['explicit.stat_210067635'], ['explicit.stat_681332047']])
+  assert.deepEqual([uniq('Body Armours', 'Vile Robe', es), uniq('Rings', 'Gold Ring', es)], [['explicit.stat_4052037485'], ['explicit.stat_3489782002']])
+  assert.deepEqual([uniq('Belts', 'Heavy Belt', slots), uniq('Wands', 'Attuned Wand', '90(80-100)% more Spell Damage')], [['explicit.stat_2582079000'], ['explicit.stat_586295982']])
+  assert.equal(uniq('Rings', 'Gold Ring', '90(80-100)% more Spell Damage')?.length, 3, 'türü bilinmeyende üçü birden sorulur')
+})
+test('tek ilanı sitede açma: satıcı, unique adı ya da taban ve item level', () => {
+  const l = { name: 'Screamcatcher', base: 'Roaring Staff', rarity: 'Unique' as const, ilvl: 70, seller: 'Deneme#0000' }, q = (listingQuery(l) as unknown as Q).query
+  assert.deepEqual(q, { status: { option: 'any' }, name: 'Screamcatcher', type: 'Roaring Staff', stats: [{ type: 'and', filters: [] }], filters: { trade_filters: { filters: { account: { input: 'Deneme#0000' } } }, type_filters: { filters: { ilvl: { min: 70, max: 70 } } } } })
+  const rare = (listingQuery({ ...l, rarity: 'Rare', name: 'Doom Song', ilvl: null }) as unknown as Q).query; assert.equal(rare.name, undefined); assert.equal(rare.filters.type_filters, undefined)
+})
+test('tablo sütunu: ilanın değeri doğru satırdan okunur; rünün satırı modla karışmaz', () => {
+  const it = read(S.SCREAM), rows = marketRows(ds, it), row = (x: RegExp) => rows.find((r) => x.test(r.label))!
+  const l = readListing({ id: 'a', listing: { price: { amount: 2, currency: 'divine' }, account: { name: 'Deneme#0000' }, fee: 1 }, item: { name: 'Screamcatcher', baseType: 'Roaring Staff', rarity: 'Unique', ilvl: 70, corrupted: true, sockets: [{}, {}], runeMods: [{ description: '30% increased [CriticalHit|Critical Hit] Chance for Spells', hash: 'stat.rune.stat_737908626' }],
+    grantedSkills: [{ values: [['Level 18 Unleash', 25]] }], explicitMods: [{ description: '71% more [Spell] Damage', hash: 'stat.explicit.stat_2886964002', mods: [{ magnitudes: [{ min: '80', max: '100' }] }] }, { description: '9% increased [CriticalHit|Critical Hit] Chance for Spells', hash: 'stat.explicit.stat_737908626', mods: [{}] }, { description: 'x', hash: 'y', mods: [{}, {}] }] } }) as Listing
+  assert.deepEqual([row(/more Spell/), row(/for Spells/), row(/Unleash/), row(/Slow/), row(/Item Level/), row(/^Sockets/)].map((r) => valueIn(l, r)), [71, 30, 18, null, 70, 2])
+  assert.deepEqual([headOf(row(/for Spells/)), headOf(row(/Unleash/)), headOf(row(/all Spell Skills/))], ['Critical Hit Chance for Spells', 'Unleash', 'Level of all Spell Skills'])
+  assert.deepEqual(l.mods.filter((m) => m.kind === 'explicit').map((m) => m.range), [['80–100'], undefined, undefined])
+  const mine = paperOf(it, rows, () => null, []), g = gaps(l, mine).mods, by = (x: RegExp) => g.get(l.mods.find((m) => x.test(m.text))!)
+  assert.deepEqual([by(/more Spell/)?.by, by(/30%/)?.by, by(/9%/)], [-26, 6, undefined])
+  assert.equal(numberIn('5% increased Attack Speed per 20 Dexterity'), 5); assert.equal(numberIn('Adds 5 to 12 Fire Damage'), 8.5); assert.equal(numberIn('Deal no Elemental Damage'), null)
+})
+test('site filtreleri: rün satırlarının ve yeteneklerin karşılığı bilinir', () => {
+  assert.deepEqual([skillStat('Unleash'), skillStat('Azmerian Wolf'), skillStat('Yok Böyle Yetenek')], ['skill.unleash', 'skill.summon_azmerian_wolf', null])
+  assert.deepEqual(lineStats('yok', 'rune'), []); assert.deepEqual(lineStats('¤ to level of all spell skills', 'implicit'), [])
+})

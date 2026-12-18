@@ -23,7 +23,7 @@
 <td width="50%" valign="top">
 <h3>Price check</h3>
 <img src="docs/price.png" alt="The item card with filters and the search button below it">
-<p>Press <b>Alt+E</b> on an item and the search starts. The item card is the filter: click the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimated value and the cheapest sellers.</p>
+<p>Press <b>Alt+E</b> on an item and the search starts. The item card is the filter: click the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimate and the cheapest listings, with their values next to your own.</p>
 </td>
 <td width="50%" valign="top">
 <h3>How was this made?</h3>
@@ -60,7 +60,7 @@
 Also in there:
 
 - **Your own shortcuts** for all of this, and for single tabs. They work on the item under your mouse, no copying first.
-- **The item card** shows the tier of each mod, how high it rolled, how sought after it is, and the rune, bone or orb it came from. Unique mods have no tier in the game, so they show the range they can roll in.
+- **The item card** shows the tier of each mod, how high it rolled, how sought after it is, and the rune, bone or orb it came from. Unique mods have no tier in the game, so they show the range they can roll in. Runes and granted skills can be picked for a price check too.
 - **Try it out** on a copy of your item, with undo. Nothing happens to the real one.
 - **Price list** for orbs, omens, runes and uniques, with a seven day chart.
 

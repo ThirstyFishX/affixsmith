@@ -24,7 +24,6 @@ contextBridge.exposeInMainWorld('helper', {
   tradeMore: (no: number) => ipcRenderer.invoke('trade-more', no) as Promise<Answer>,
   tradeBulk: (league: string, code: string) => ipcRenderer.invoke('trade-bulk', league, code) as Promise<BulkAnswer>,
   tradeOpen: (no: number) => ipcRenderer.send('trade-open', no),
-  copy: (text: string) => ipcRenderer.send('copy', text),
   typing: (on: boolean): void => ipcRenderer.send('typing', on),
   onShoot: (f: (source: string, h: number, what: PictureKey) => void): void => { ipcRenderer.on('shoot', (_e, source: string, h: number, what: PictureKey) => f(source, h, what)) },
   pictureRead: (how: string): void => ipcRenderer.send('picture-read', how),

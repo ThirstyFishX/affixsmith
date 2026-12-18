@@ -1,6 +1,6 @@
 import { affixes, slots, tiersOf, type Slots } from './engine.ts'
 import type { Listing, ListingMod } from './listings.ts'
-import { dpsLines, type Row } from './market.ts'
+import { dpsLines, numberIn, type Row } from './market.ts'
 import { rangeOf, rollOf } from './origin.ts'
 import { blank, candidatesOf, resolve } from './parse.ts'
 import { atLeast, isSkill } from './skill.ts'
@@ -16,13 +16,13 @@ const kindOf = (m: ItemMod): ListingMod['kind'] => (m.pending ? 'unrevealed' : m
 
 /** The copied item, laid out like a listing. rows: output of marketRows (the stat ids come from there), runes: names of the socketed runes. */
 export function paperOf(item: Item, rows: Row[], tierOf: (m: ItemMod) => string | null, runes: string[]): Paper {
-  const own = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t')), stat = (text: string, m?: ItemMod) => own.find((r) => r.label === text && (!r.mod || r.mod === m))?.ids[0] ?? null
-  const plain = (kind: ListingMod['kind'], lines: string[]) => lines.map((l): ListingMod => ({ text: tidy(l), kind, tier: null, stat: stat(tidy(l)) }))
+  const own = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t')), stat = (text: string, of: ItemMod | ListingMod['kind']) => own.find((r) => r.label === text && (r.mod ?? r.mark) === of)?.ids[0] ?? null
+  const plain = (kind: ListingMod['kind'], lines: string[]) => lines.map((l): ListingMod => ({ text: tidy(l), kind, tier: null, stat: stat(tidy(l), kind) }))
   const mods = item.mods.flatMap((m): ListingMod[] => {
     const kind = kindOf(m), tier = m.affix ? tierOf(m) : null, mine = own.filter((r) => r.mod === m)
     if (m.pending) return [{ text: m.affix === 's' ? 'Unrevealed Suffix' : 'Unrevealed Prefix', kind, tier: null, stat: null }]
     const more = (text: string) => { const l = m.lines.filter((x) => tidy(x) === text); return { def: m.def, roll: rollOf(l), range: rangeOf(l) } }
-    return mine.length ? mine.map((r) => ({ text: r.label, kind, tier, stat: r.ids[0] ?? null, ...more(r.label) })) : m.lines.map((l) => ({ text: tidy(l), kind, tier, stat: m.kind === 'implicit' ? null : stat(tidy(l), m), ...more(tidy(l)) }))
+    return mine.length ? mine.map((r) => ({ text: r.label, kind, tier, stat: r.ids[0] ?? null, ...more(r.label) })) : m.lines.map((l) => ({ text: tidy(l), kind, tier, stat: stat(tidy(l), m.kind === 'implicit' ? 'implicit' : m), ...more(tidy(l)) }))
   })
   const props = item.props.filter((l) => !l.startsWith('Requires')).map((l) => l.replace(/ \((?:augmented|unmet)\)/g, ''))
   if (item.quality && !props.some((p) => p.startsWith('Quality'))) props.unshift(`Quality: +${item.quality.value}%`)
@@ -58,20 +58,20 @@ export function recognize(ds: Dataset, l: Listing): Paper {
 const mean = (t: string): number | null => { const n = [...t.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0])); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null }
 const FIXED = new Set<ListingMod['kind']>(['skill', 'enchant', 'rune', 'implicit'])
 export interface Gap { by: number; /** Whether higher is better; not known for lines with "reduced", "taken" and so on. */ clear: boolean }
-const gap = (mine: string, theirs: string): Gap | null => {
-  const a = mean(mine), b = mean(theirs)
+const gap = (mine: string, theirs: string, of: (t: string) => number | null): Gap | null => {
+  const a = of(mine), b = of(theirs)
   return a === null || b === null ? null : { by: Math.round((a - b) * 100) / 100, clear: !/\b(reduced|less|taken|Requirements?)\b/i.test(mine) }
 }
 /** How much higher or lower a line on your item is than the same line on the listing. Lines without a match are left out; a stat from a rune is never matched with the same stat from a mod. */
 export function gaps(own: Paper, other: Paper): { mods: Map<ListingMod, Gap>; props: Map<string, Gap> } {
   const num = (m: ListingMod) => m.stat?.replace(/^\w+\./, ''), mods = new Map<ListingMod, Gap>(), props = new Map<string, Gap>(), used = new Set<ListingMod>()
   for (const m of own.mods) {
-    const t = num(m) && other.mods.find((x) => !used.has(x) && num(x) === num(m) && FIXED.has(x.kind) === FIXED.has(m.kind)), g = t ? gap(m.text, t.text) : null
+    const t = num(m) && other.mods.find((x) => !used.has(x) && num(x) === num(m) && FIXED.has(x.kind) === FIXED.has(m.kind)), g = t ? gap(m.text, t.text, numberIn) : null
     if (t) used.add(t)
     if (g) mods.set(m, g)
   }
   for (const p of own.props) {
-    const name = /^([^:]+): /.exec(p)?.[1], t = name && other.props.find((x) => x.startsWith(`${name}: `)), g = t ? gap(p, t) : null
+    const name = /^([^:]+): /.exec(p)?.[1], t = name && other.props.find((x) => x.startsWith(`${name}: `)), g = t ? gap(p, t, mean) : null
     if (g) props.set(p, g)
   }
   return { mods, props }

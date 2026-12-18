@@ -1,16 +1,15 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
-import { priceNote, type Offer } from '../core/bulk.ts'
+import type { Offer } from '../core/bulk.ts'
 import { SURE, estimate, type Asked } from '../core/estimate.ts'
 import { gaps, recognize, type Gap, type Paper } from '../core/compare.ts'
 import { RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
-import type { On } from '../core/origin.ts'
+import { headOf, valueIn, wants, type Row } from '../core/market.ts'
 import type { Dataset } from '../core/types.ts'
-import { VALUED, worthOf } from '../core/value.ts'
-import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, SkillLine, TIER_HEAD, rangeLabel, tagOf, tierTip } from './card.tsx'
-import { Art, Came, Money, Pips, PriceContext, Rule, since } from './parts.tsx'
+import { tagOf, tierTip } from './card.tsx'
+import { Art, Links, Money, PriceContext, since } from './parts.tsx'
 import { Side } from './side.tsx'
 
 /** Result of the last search. Kept here, in memory only, so it survives a change of tab. */
@@ -30,38 +29,51 @@ export function useRate(): (code: string) => number | null {
 
 interface Col<T> { id: string; name: string; title?: string; /** Value to sort by. */ of: (x: T) => number | string; cell: (x: T) => ComponentChildren }
 /** A table you can sort. Sorting only uses the rows at hand and asks the site nothing. */
-function Table<T extends { id: string }>({ cls, cols, list, lead, under, tone }: { cls: string; cols: Col<T>[]; list: T[]; lead: (x: T) => ComponentChildren; /** The part that opens below the row. */ under?: (x: T) => ComponentChildren; tone?: (x: T) => string }) {
-  const [by, setBy] = useState({ id: cols[0]!.id, up: true }), col = cols.find((c) => c.id === by.id)!
+function Table<T extends { id: string }>({ cls, cols, list, top, press, under, tone }: { cls: string; cols: Col<T>[]; list: T[]; /** A row that always stays first. */ top?: ComponentChildren; press?: (x: T) => void; /** The part that opens below the row. */ under?: (x: T) => ComponentChildren; tone?: (x: T) => string }) {
+  const [by, setBy] = useState({ id: cols[0]!.id, up: true }), col = cols.find((c) => c.id === by.id) ?? cols[0]!
   const rows = [...list].sort((a, b) => { const x = col.of(a), y = col.of(b); return (typeof x === 'string' || typeof y === 'string' ? String(x).localeCompare(String(y), T('en', 'tr')) : x - y) * (by.up ? 1 : -1) })
   return <table class={`deals ${cls}`}>
-    <thead><tr><th aria-label={T('Inspect', 'İncele')} />{cols.map((c) => <th class={`c-${c.id}`} aria-sort={by.id === c.id ? (by.up ? 'ascending' : 'descending') : 'none'}><button title={c.title ?? T('Sort', 'Sırala')} onClick={() => setBy({ id: c.id, up: by.id === c.id ? !by.up : true })}>{by.id === c.id && <i class={`arrow ${by.up ? '' : 'down'}`} />}{c.name}</button></th>)}</tr></thead>
-    <tbody>{rows.map((x) => { const more = under?.(x); return <><tr key={x.id} class={`${tone?.(x) ?? ''} ${more ? 'open' : ''}`}><td>{lead(x)}</td>{cols.map((c) => <td class={`c-${c.id}`}>{c.cell(x)}</td>)}</tr>{more && <tr key={`${x.id}+`} class="under"><td colSpan={cols.length + 1}>{more}</td></tr>}</> })}</tbody>
+    <thead><tr>{cols.map((c) => <th class={`c-${c.id}`} aria-sort={col.id === c.id ? (by.up ? 'ascending' : 'descending') : 'none'}><button title={c.title ?? T('Sort', 'Sırala')} onClick={() => setBy({ id: c.id, up: by.id === c.id ? !by.up : true })}>{col.id === c.id && <i class={`arrow ${by.up ? '' : 'down'}`} />}{c.name}</button></th>)}</tr></thead>
+    <tbody>{top}{rows.map((x) => { const more = under?.(x); return <><tr key={x.id} class={`${tone?.(x) ?? ''} ${more ? 'open' : ''}`} onClick={press && (() => press(x))}>{cols.map((c) => <td class={`c-${c.id}`}>{c.cell(x)}</td>)}</tr>{more && <tr key={`${x.id}+`} class="under"><td colSpan={cols.length}>{more}</td></tr>}</> })}</tbody>
   </table>
 }
-const Eye = () => <svg viewBox="0 0 16 16"><path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></svg>
 /** Background of the line: a mod that says CoW instead of a tier comes from league crafting. */
 const ground = (m: ListingMod): string => (/cow/i.test(m.tier ?? '') ? 'cow' : m.kind)
-const Sheets = () => <svg viewBox="0 0 16 16"><path d="M6 2.5h7v8.5H6zM3.5 5v8.5h7" /></svg>
 const Who = ({ seller, state, instant }: { seller: string; state: Offer['state']; instant?: boolean }) => <span class="who" title={`${seller}${instant ? T(', instant buyout', ', anında satın alınabilir') : `, ${STATE[state]}`}`}>{!instant && <i class={`lamp ${state}`} />}{seller}</span>
 
-/** Item listings. Clicking the eye opens the card of the listed item below its row; your own item stands next to the window meanwhile. */
-export function Listings({ ds, found, wanted, mine, busy, onMore }: { ds: Dataset; found: Found; /** Your own item; if given, it is shown in the side window while a listing is open. */ mine?: Paper | undefined; /** Stat numbers selected in the filter; highlighted on the card. */ wanted: Set<string>; busy: boolean; onMore: () => void }) {
+/** How many chosen mods fit into the table as columns. */
+function useRoom(): number {
+  const fit = () => (innerWidth < 450 ? 2 : innerWidth < 560 ? 3 : 4), [n, setN] = useState(fit)
+  useEffect(() => { const on = () => setN(fit()); addEventListener('resize', on); return () => removeEventListener('resize', on) }, [])
+  return n
+}
+/** The sign behind a number in such a column. */
+const unit = (r: Row) => (/\d%/.test(r.label) || /%/.test(r.label) && r.kind !== 'mod' || r.id === 'res' ? '%' : '')
+/**
+ * Item listings. The table shows what each one has of the mods you searched for, with your own item on top. A click on a row opens the
+ * listed item below it; your own item can stand next to the window meanwhile.
+ */
+export function Listings({ ds, found, wanted, rows = [], mine, beside, busy, onMore, onSite }: { ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
   const [open, setOpen] = useState<string | null>(null), [/** The side window could not be opened: your item comes below the listing. */ inline, setInline] = useState(false), rate = useRate()
   const ex = (l: Listing) => (l.amount === null || !l.currency ? Infinity : l.amount * (rate(l.currency) ?? 1e9)), next = Math.min(10, found.left)
-  const seen = found.list.find((l) => l.id === open), cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> × <Coin ds={ds} code={l.currency} /></span>)
-  const own = (l: Listing, who?: string) => mine && <Sheet ds={ds} p={mine} wanted={wanted} who={who} diff={gaps(mine, l)} />
+  const room = useRoom(), cols = useMemo(() => rows.filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room]), plain = !cols.length
+  const seen = beside && mine ? found.list.find((l) => l.id === open) : undefined, cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> × <Coin ds={ds} code={l.currency} /></span>)
+  const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
+  /** Better than yours is green, worse is red; a tie and a line where less is better stay plain. */
+  const tone = (v: number, r: Row) => (v === r.value || r.flip || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
   return <>
-    <Table cls="t-item" list={found.list} tone={(l) => `${l.gone ? 'gone' : ''} ${open === l.id ? 'open' : ''}`} under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><ListingCard ds={ds} l={l} wanted={wanted} no={found.no} />{inline && own(l, T('Your item', 'Senin itemin'))}</div>}
-      lead={(l) => <button class={`look ${open === l.id ? 'on' : ''}`} aria-expanded={open === l.id} aria-label={T(`Open the card of ${l.name}`, `${l.name} kartını aç`)} onClick={() => setOpen(open === l.id ? null : l.id)}><Eye /></button>}
+    <Table cls="t-item" list={found.list} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
+      top={cols.length > 0 && <tr class="own"><td class="c-price">{T('Yours', 'Seninki')}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{num(r.value!)}{unit(r)}</td>)}<td class="c-at" /></tr>}
+      under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><Opened ds={ds} l={l} wanted={wanted} mine={cols.length ? mine : undefined} onSite={() => onSite(l)} />{beside && inline && own(l, T('Your item', 'Senin itemin'))}</div>}
       cols={[
-        { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: cost },
-        { id: 'ilvl', name: 'iLvl', title: 'Item level', of: (l) => l.ilvl ?? 0, cell: (l) => l.ilvl ?? '–' },
-        { id: 'q', name: 'Q%', title: T('Quality', 'Kalite'), of: (l) => l.quality, cell: (l) => `${l.quality}%` },
-        { id: 'who', name: T('Seller', 'Hesap'), of: (l) => l.seller, cell: (l) => <Who {...l} /> },
+        { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: (l) => <button class="row-at" aria-expanded={open === l.id} aria-label={T(`Open ${l.name}`, `${l.name} ilanını aç`)}><i class="chev" />{cost(l)}</button> },
+        ...cols.map((r, i): Col<Listing> => ({ id: `v${i}`, name: headOf(r), title: r.label, of: (l) => valueIn(l, r) ?? -1, cell: (l) => { const v = valueIn(l, r); return v === null ? '–' : <b class={tone(v, r)}>{num(v)}{unit(r)}</b> } })),
+        ...(plain && found.list.some((l) => l.quality) ? [{ id: 'q', name: 'Q%', title: T('Quality', 'Kalite'), of: (l: Listing) => l.quality, cell: (l: Listing) => `${l.quality}%` }] : []),
+        ...(plain ? [{ id: 'who', name: T('Seller', 'Satıcı'), of: (l: Listing) => l.seller, cell: (l: Listing) => <Who {...l} /> }] : []),
         { id: 'at', name: T('Listed', 'İlanda'), title: T('How long it has been listed', 'İlan ne zamandır duruyor'), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => since(l.at) },
       ]} />
     {next > 0 && found.list.length > 0 && <button class="chip wide" disabled={busy} onClick={onMore}>{T(`Show ${next} more`, `${next} ilan daha göster`)}</button>}
-    {!inline && mine && seen && <Side width={380} head={<b>{T('Your item', 'Senin itemin')}</b>} onClose={() => setOpen(null)} onFail={() => setInline(true)}>{own(seen)}</Side>}
+    {!inline && seen && <Side width={360} head={<b>{T('Your item', 'Senin itemin')}</b>} onClose={() => setOpen(null)} onFail={() => setInline(true)}>{own(seen)}</Side>}
   </>
 }
 
@@ -69,41 +81,37 @@ const Diff = ({ g }: { g: Gap | undefined }) => <em class={g?.by ? `gap ${g.clea
 /** A mod with a single tier has no number. */
 const star = (tier: string) => (/^[PS]$/.test(tier) ? `${tier}★` : tier)
 const LOW = ['implicit', 'skill', 'enchant', 'rune']
-/** A listed item or your own one on the shared card; with `diff` each line also says how far it is from the other item. */
-function Sheet({ ds, p, wanted, who, diff, under }: { ds: Dataset; p: Paper; wanted: Set<string>; who?: string | undefined; diff?: ReturnType<typeof gaps> | undefined; under?: ComponentChildren }) {
-  const on: On = { base: p.base, runes: p.runes, corrupted: p.flags.includes('Corrupted') }, def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = p.mods.filter((m) => !LOW.includes(m.kind))
+/** An item the way the trade site lists it: its name, its base, then one line per mod. With `diff` each line also says how far it is from the other item. */
+function Peek({ ds, p, wanted, head, diff }: { ds: Dataset; p: Paper; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
+  const corrupted = p.flags.includes('Corrupted'), def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = p.mods.filter((m) => !LOW.includes(m.kind)), unique = p.rarity === 'Unique'
   const row = (m: ListingMod) => {
-    if (m.kind === 'skill') return <SkillLine ds={ds} line={m.text} sockets={m.sockets} />
-    const plain = p.rarity === 'Unique' && m.kind === 'explicit', [tag, tip] = tagOf(plain ? 'unique' : m.kind, on.corrupted), label = tag || (plain || m.kind === 'implicit' ? rangeLabel(m.range, [m.text], plain && high.some((x) => x.range?.length)) : ''), w = m.def && def && VALUED.has(def.k) ? worthOf(def.k, m.def) : null
-    const affix = m.tier?.[0] === 'P' ? 'p' : m.tier ? 's' : null, many = (m.from?.length ?? 0) > 1 ? m.from!.map((f) => ({ label: star(f.tier), affix: f.tier[0] === 'P' ? 'p' as const : 's' as const })) : undefined
-    return <Line kind={ground(m)} lines={[m.text]} affix={affix} label={m.tier ? star(m.tier) : label} labels={many} tip={affix ? tierTip(affix, m.def, m.def && p.tiers?.get(m.def), ground(m) === 'cow') : tip} roll={m.roll} hit={!!m.stat && wanted.has(m.stat.replace(/^\w+\./, ''))} stars={w && { n: w.stars, why: w.why }}
-      came={<span class="end">{diff && <Diff g={diff.mods.get(m)} />}<Came ds={ds} on={on} line={{ kind: m.kind, text: m.text, league: ground(m) === 'cow', ...(m.def ? { def: m.def } : {}) }} /></span>} />
+    const plain = unique && m.kind === 'explicit', [tag, tip] = tagOf(plain ? 'unique' : m.kind, corrupted), affix = m.tier?.[0] === 'P' ? 'p' : m.tier ? 's' : null, many = m.from && m.from.length > 1 ? m.from : null
+    const side = m.kind === 'skill' ? '' : affix ? (many ? many.map((f) => star(f.tier)).join('+') : star(m.tier!)) : tag || (m.range?.length ? m.range.slice(0, 2).join('\n') : '')
+    return <p class={`peek-row k-${ground(m)} ${wants(wanted, m) ? 'hit' : ''}`}><small class={affix ?? ''} title={(affix ? tierTip(affix, m.def, m.def && p.tiers?.get(m.def), ground(m) === 'cow') : tip) || undefined}>{side}</small><span>{m.kind === 'skill' ? <>{m.text}<Links s={m.sockets} /></> : m.text}</span>{diff ? <Diff g={diff.mods.get(m)} /> : <i />}</p>
   }
-  return <Card cls={`k-${p.rarity}`} who={who} title={p.name} sub={p.base} tall={def?.z[1] ?? 2} kinds={high.map(ground)} flags={p.flags} under={under}
-    figure={<Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} />}
-    facts={<Facts a={{ ...p, k: def?.k, quality: null }} more={(id) => { const x = diff && p.props.find((l) => l.startsWith(`${id}: `)), g = x ? diff.props.get(x) : undefined; return g?.by ? { after: <Diff g={g} /> } : undefined }} />}>
-    {low.length > 0 && <Block>{low.map(row)}</Block>}
-    {high.length > 0 && <Block head={high.some((m) => m.tier) ? TIER_HEAD(!!def && VALUED.has(def.k)) : high.some((m) => m.range?.length) ? RANGE_HEAD : undefined}>
-      {p.rarity === 'Unique' && <Rolls of={high.flatMap((m) => m.roll ?? [])} />}
-      {p.slots && p.slots.p.max + p.slots.s.max > 0 && <div class="slots"><Pips s={p.slots.p} label="Prefix" /><Rule /><Pips s={p.slots.s} label="Suffix" /></div>}
-      {high.map(row)}</Block>}
-  </Card>
+  const facts = [p.ilvl ? `Item Level ${p.ilvl}` : '', p.sockets ? T(`${p.sockets} socket${plural(p.sockets)}`, `${p.sockets} soket`) : '', ...p.flags].filter(Boolean)
+  return <section class={`peek k-${p.rarity}`} lang="en">
+    {head && <header lang={T('en', 'tr')}>{head}</header>}
+    <div class="peek-name"><Art class="peek-art" a={(unique ? ds.uniqueArt[p.name] : null) ?? def?.a} title={p.base} />
+      <h4>{p.name}{p.base !== p.name && <small>{p.base}</small>}</h4>
+      <p class="peek-facts">{facts.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
+      {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l); return <span>{l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
+    {low.length > 0 && <div class="peek-mods">{low.map(row)}</div>}
+    {high.length > 0 && <div class="peek-mods">{high.map(row)}</div>}
+  </section>
 }
-function ListingCard({ ds, l, wanted, no, who }: { ds: Dataset; l: Listing; wanted: Set<string>; no: number; who?: string | undefined }) {
-  const p = useMemo(() => recognize(ds, l), [ds, l]), [done, setDone] = useState<string | null>(null), copy = (what: string, text: string) => { window.helper.copy(text); setDone(what) }
-  return <Sheet ds={ds} p={p} wanted={wanted} who={who} under={<p class="acts">
-    {l.amount !== null && l.currency && <button class="chip" title={T('Copies the price note for an item in your stash. You paste it into the game yourself.', 'Sandıktaki itemine yazılacak fiyat notunu panoya kopyalar; oyuna kendin yapıştırırsın')} onClick={() => copy('price', priceNote(l.amount!, l.currency!))}>{done === 'price' ? T('Copied', 'Kopyalandı') : T('Copy price', 'Fiyatı kopyala')}</button>}
-    {!l.instant && l.whisper && <button class="chip" title={T('Copies the message to the clipboard. You paste it into the game chat yourself.', 'Mesajı panoya kopyalar; oyunda sohbete kendin yapıştırırsın')} onClick={() => copy('whisper', l.whisper!)}>{done === 'whisper' ? T('Copied', 'Kopyalandı') : T('Copy message', 'Mesajı kopyala')}</button>}
-    <button class="chip" title={T('Opens this search on the official site, in your browser', 'Bu aramayı resmi sitede, tarayıcında açar')} onClick={() => window.helper.tradeOpen(no)}>{T('Open on the site', 'Sitede aç')}</button></p>} />
+/** The listed item, opened below its row: who sells it, the way to it on the site, and the item. */
+function Opened({ ds, l, wanted, mine, onSite }: { ds: Dataset; l: Listing; wanted: Set<string>; mine?: Paper | undefined; onSite: () => void }) {
+  const p = useMemo(() => recognize(ds, l), [ds, l]), diff = useMemo(() => mine && gaps(p, mine), [p, mine])
+  return <Peek ds={ds} p={p} wanted={wanted} diff={diff} head={<><Who {...l} /><button class="chip" title={T("Opens the official site in your browser with only this seller's item on it", 'Resmi siteyi tarayıcında açar; sayfada yalnızca bu satıcının bu itemi çıkar')} onClick={onSite}>{T('Open on the site', 'Sitede aç')}</button></>} />
 }
 
 /** Sellers of orbs and other stackables; one request brings them all, the currency is filtered here. */
 export function Offers({ ds, list, fair }: { ds: Dataset; list: Offer[]; /** Trade price in Exalted; a listing far below it is drawn faded. */ fair: number | null }) {
-  const rate = useRate(), [done, setDone] = useState<string | null>(null), ex = (o: Offer) => (o.pay / o.get) * (rate(o.currency) ?? 1e9)
+  const rate = useRate(), ex = (o: Offer) => (o.pay / o.get) * (rate(o.currency) ?? 1e9)
   const odd = (o: Offer) => fair !== null && ex(o) < fair * 0.5
   return <>
     <Table cls="t-bulk" list={list.slice(0, 60)} tone={(o) => (odd(o) ? 'odd' : '')}
-      lead={(o) => <button class={`look ${done === o.id ? 'on' : ''}`} title={done === o.id ? T('Copied', 'Kopyalandı') : T('Copy price', 'Fiyatı kopyala')} aria-label={T('Copy price', 'Fiyatı kopyala')} onClick={() => { window.helper.copy(priceNote(o.pay, o.currency, o.get)); setDone(o.id) }}><Sheets /></button>}
       cols={[
         { id: 'price', name: T('Price', 'Fiyat'), title: T('Each', 'Tanesi'), of: ex, cell: (o) => <span class="sum" title={T(`${num(o.pay)} for ${num(o.get)}`, `${num(o.get)} adet için ${num(o.pay)}`)}><b>{num(o.pay / o.get)}</b> × <Coin ds={ds} code={o.currency} /></span> },
         { id: 'stock', name: T('Stock', 'Stok'), of: (o) => o.stock, cell: (o) => num(o.stock, 0) },
@@ -114,15 +122,13 @@ export function Offers({ ds, list, fair }: { ds: Dataset; list: Offer[]; /** Tra
   </>
 }
 
-/** The estimated value box: from the listings if there are any, otherwise from what poe2scout measured. */
-export function Value({ list, total, before, children }: { list: Asked[] | null; total: number; /** Price shown before the search. */ before: ComponentChildren; children?: ComponentChildren }) {
-  const rate = useRate(), e = list && estimate(list, rate)
-  return <section class="value"><small>{T('Estimated value', 'Tahmini Değer')}</small>
-    {e ? <><p class="big">≈ <Money ex={e.value} /></p><p class="span">{T('Range:', 'Aralık:')} <Money ex={e.low} /> {T('to', '–')} <Money ex={e.high} /><span>{T('Confidence:', 'Güvenilirlik:')} <b class={`sure-${e.sure}`}>{SURE()[e.sure]}</b></span></p>
-      <p class="hint">{total > e.n ? T(`Based on the ${e.n} cheapest seller${plural(e.n)} of ${total.toLocaleString(locale())} listings`, `${total.toLocaleString(locale())} ilanın en ucuz ${e.n} satıcısına göre`) : T(`Based on ${e.n} seller${plural(e.n)}`, `${e.n} satıcıya göre`)}{T('. These are asking prices, not sale prices.', '; istenen fiyattır, satılan değil.')}</p></>
-      : list?.length ? <p class="hint">{T("Couldn't convert the listing prices to Exalted.", "İlanların fiyatı Exalted'a çevrilemedi.")}</p> : before}
-    {children}
-  </section>
+/** The estimated value from the listings, in one line. What it is based on is in the tooltip. */
+export function Value({ list, total, trend }: { list: Asked[]; total: number; /** The last days, drawn small. */ trend?: ComponentChildren }) {
+  const rate = useRate(), e = estimate(list, rate)
+  if (!e) return list.length ? <p class="est"><span class="hint">{T("Couldn't convert the listing prices to Exalted.", "İlanların fiyatı Exalted'a çevrilemedi.")}</span></p> : null
+  return <p class="est" title={`${total > e.n ? T(`Based on the ${e.n} cheapest seller${plural(e.n)} of ${total.toLocaleString(locale())} listings`, `${total.toLocaleString(locale())} ilanın en ucuz ${e.n} satıcısına göre`) : T(`Based on ${e.n} seller${plural(e.n)}`, `${e.n} satıcıya göre`)}${T('. These are asking prices, not sale prices.', '; istenen fiyattır, satılan değil.')}`}>
+    <span>{T('Estimate', 'Tahmini')}</span><b class="big">≈ <Money ex={e.value} /></b>{e.high > e.low * 1.05 && <span><Money ex={e.low} /> – <Money ex={e.high} /></span>}
+    <span class={`trust sure-${e.sure}`}>{T(`${SURE()[e.sure]} confidence`, `Güven: ${SURE()[e.sure].toLocaleLowerCase(locale())}`)}</span>{trend}</p>
 }
 
 /** State of the search: running, or done without a listing. In a box so it isn't missed. */
@@ -144,9 +150,8 @@ export function Strip({ state, onSite, again, off = false }: { state: TradeState
     {state && !isLocked(state) && <Rights r={state.rights} />}
   </div>
 }
-/** The line "245 listings found, 10 of them below". */
-export const Total = ({ seen, total, at }: { seen: number; total: number; at: number }) => <p class="source"><span><b>{total.toLocaleString(locale())}</b> {T(`listing${plural(total)} found`, 'ilan bulundu')}</span>
-  <span>{T(`${seen} below, as of ${new Date(at).toLocaleTimeString(locale(), HM)}`, `${seen} tanesi aşağıda, saat ${new Date(at).toLocaleTimeString(locale(), HM)}`)}</span></p>
+/** The line "245 listings, 14:05" above the table, with what belongs to the table on its right. */
+export const Total = ({ total, at, children }: { total: number; at: number; children?: ComponentChildren }) => <div class="source"><span><b>{total.toLocaleString(locale())}</b> {T(`listing${plural(total)}`, 'ilan')}, {new Date(at).toLocaleTimeString(locale(), HM)}</span>{children}</div>
 const HM = { hour: '2-digit', minute: '2-digit' } as const
 
 /** Time left to wait; the ticker only runs while waiting. */

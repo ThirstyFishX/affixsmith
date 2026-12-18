@@ -89,11 +89,14 @@ export const Line = ({ kind, lines, affix, label, labels, tip, roll, stars, came
   {came ?? <span class="came" />}
   {x.range}
 </div>
-export const SkillLine = ({ ds, line, sockets }: { ds: Dataset; line: string; sockets: Sockets | null | undefined }) => <Skill ds={ds} line={clean(line)} sockets={sockets} />
+/** The skill an item grants. With `x` it can be picked for the search, like any other line. */
+export const SkillLine = ({ ds, line, sockets, x }: { ds: Dataset; line: string; sockets: Sockets | null | undefined; x?: Extra | undefined }) => x
+  ? <div class={`skill-row ${state(x)}`} onClick={x.press}><button role="checkbox" aria-checked={!!x.on} aria-label={clean(line)}><Skill ds={ds} line={clean(line)} sockets={sockets} /></button>{x.range}</div> : <Skill ds={ds} line={clean(line)} sockets={sockets} />
 
-/** Stands where a prefix or suffix has its tier. The game gives Unique and implicit mods none, so the range the value rolled in is shown. sure: the copied text has ranges, so a number without one never changes. */
-export const rangeLabel = (ranges: string[] | undefined, lines: string[], sure: boolean): string => ranges?.length ? ranges.slice(0, 2).join('\n') : sure && lines.some((l) => /\d/.test(l)) ? T('fixed', 'sabit') : ''
-export const spanLabel = (lines: string[], sure: boolean): string => rangeLabel(rangeOf(lines), lines, sure)
+/** Stands where a prefix or suffix has its tier. The game gives Unique and implicit mods none, so the range the value rolled in is shown. sure: the copied text has ranges and nothing changed the values since, so a number without a range is the same on every copy. */
+export const spanLabel = (lines: string[], sure: boolean): string => rangeOf(lines).slice(0, 2).join('\n') || (sure && lines.some((l) => /\d/.test(l)) ? T('fixed', 'sabit') : '')
+/** A corruption can change the numbers of a Unique, also the ones that are the same on every other copy. */
+export const sureOf = (item: Item): boolean => item.rarity === 'Unique' && item.detailed && !item.corrupted
 export const RANGE_HEAD = T('Range', 'Aralık')
 /** In place of the prefix and suffix dots on a Unique: how high its values rolled, all in all. */
 export function Rolls({ of }: { of: number[] }) {

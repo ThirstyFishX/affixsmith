@@ -1,9 +1,7 @@
 import { CHANGELOG } from './changelog.ts'
 import { KeysPanel, type KeyState } from './keys.tsx'
-import { useState } from 'preact/hooks'
 import { COPY_THEN, type CopyThen } from '../core/keys.ts'
 import { LeagueMenu, type League } from './league.tsx'
-import { readSaved, writeSaved } from './market.tsx'
 import { Back, Menu } from './parts.tsx'
 import { LANGS, T, type Lang } from '../core/lang.ts'
 
@@ -18,7 +16,7 @@ const Toggle = ({ on, name, hint, set }: { on: boolean; name: string; hint: stri
   <span class="text"><b>{name}</b><small>{hint}</small></span><i class={`switch ${on ? 'on' : ''}`} /></button>
 
 export function SettingsPanel({ page, setPage, keys, options, league, back }: { page: Page; setPage: (p: Page) => void; keys: KeyState; options: Options | null; league: League; back: () => void }) {
-  const [compare, setCompare] = useState(() => readSaved().compare), unread = hasNews(), open = (p: Page) => { if (p === 'news') localStorage.setItem('seen-version', LATEST); setPage(p) }, set = (name: keyof Options) => (on: boolean) => window.helper.setOption(name, on)
+  const unread = hasNews(), open = (p: Page) => { if (p === 'news') localStorage.setItem('seen-version', LATEST); setPage(p) }, set = (name: keyof Options) => (on: boolean) => window.helper.setOption(name, on)
   return <>
     <Back on={back} />
     <h2>{T('Settings', 'Ayarlar')}</h2>
@@ -31,7 +29,6 @@ export function SettingsPanel({ page, setPage, keys, options, league, back }: { 
         <Toggle on={options.listings} name={T('Show listings inside the app', 'İlanları uygulamada göster')} hint={T('Uses a service of the trade site that GGG hasn\'t documented for apps. Low risk, not zero. When this is off, searches only open on the site.', 'Pazar sitesinin GGG tarafından uygulamalar için belgelenmemiş servisini kullanır. Riski düşüktür, sıfır değildir. Kapalıyken aramalar yalnızca sitede açılır.')} set={set('listings')} />
         <div class="keyrow tall"><span class="text"><b>{T('When Ctrl+Alt+C brings a new item', 'Ctrl+Alt+C yeni item getirince')}</b><small>{T('To check the price in one press, pick “search listings too”. Every new item uses up one search.', 'Tek basışta fiyat bakmak için “ilanları da ara”yı seç. Her yeni item bir arama hakkı harcar.')}</small></span><Menu name={T('When Ctrl+Alt+C brings a new item', 'Ctrl+Alt+C yeni item getirince')} value={options.copyThen} list={COPY_THEN()} on={(v) => window.helper.setOption('copyThen', v)} /></div>
         <Toggle on={options.openOnCopy} name={T('Open the window with Ctrl+C', 'Ctrl+C ile pencereyi aç')} hint={T('When this is off, the window only opens with its own shortcut or Ctrl+Alt+C.', 'Kapalıyken pencere yalnızca kendi tuşuyla veya Ctrl+Alt+C ile açılır.')} set={set('openOnCopy')} />
-        <Toggle on={compare} name={T('Compare with my item', 'Kendi itemimle karşılaştır')} hint={T('While a listing is open, your own item stands in a small window on the right. When this is off, you only see the listed item.', 'Bir ilan açıkken kendi itemin sağda küçük bir pencerede durur. Kapalıyken yalnızca ilandaki item görünür.')} set={(on) => { writeSaved({ compare: on }); setCompare(on) }} />
         {options.autoStart !== null && <Toggle on={options.autoStart} name={T('Start with Windows', 'Windows açılınca başlat')} hint={T('It starts in the tray next to the clock, without opening the window.', 'Pencere açılmadan, saatin yanındaki simgede bekler.')} set={set('autoStart')} />}</>}
     </>}
     {page === 'keys' && <KeysPanel state={keys}>{options && <Toggle on={options.pressCopy} name={T('Shortcuts copy the item themselves', 'Kısayollar itemi kendisi kopyalasın')} hint={T("When you press a shortcut, the app presses the game's copy key once for the item under the mouse. Nothing else is ever sent, and never on its own. When this is off, copy the item with Ctrl+Alt+C first.", 'Kısayola bastığında uygulama, farenin altındaki item için oyunun kopyalama tuşuna bir kez basar. Başka hiçbir şey göndermez, kendiliğinden de basmaz. Kapalıyken itemi önce Ctrl+Alt+C ile kopyalaman gerekir.')} set={set('pressCopy')} />}</KeysPanel>}

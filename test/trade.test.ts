@@ -6,7 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { SEARCH_SEED, learn, readyAt, spend } from '../src/core/limits.ts'
 import { readListing, unmark } from '../src/core/listings.ts'
-import { bulkBody, goodCode, isNote, priceNote } from '../src/core/bulk.ts'
+import { bulkBody, goodCode } from '../src/core/bulk.ts'
 import { createTrade } from '../src/main/trade.ts'
 
 /** Sitenin gerçek yanıtının biçimi; satıcı ve item uydurma. */
@@ -160,10 +160,7 @@ test('toplu ilan: 0.10.0 sayacı okununca arama hakkı sıfırlanmaz', async () 
   const { exchange: _, ...old } = JSON.parse(fs.readFileSync(file, 'utf8')); fs.writeFileSync(file, JSON.stringify(old))
   const next = site(undefined, file), a = await next.trade.search('Standard', other()); assert.ok(!a.ok && a.why === 'wait'); assert.equal(calls.length, 6); assert.equal(next.calls.length, 0)
 })
-test('fiyat notu: oyunun biçiminde; panoya başka metin geçmez', () => {
-  assert.deepEqual([priceNote(20, 'divine'), priceNote(33, 'exalted', 1000), priceNote(2.5, 'chaos')], ['~b/o 20 divine', '~b/o 33/1000 exalted', '~b/o 2.5 chaos'])
-  for (const s of [priceNote(20, 'divine'), priceNote(33, 'exalted', 1000), priceNote(0.5, 'regal')]) assert.ok(isNote(s))
-  for (const s of ['~b/o', '~b/o 5 divine\n/hideout', '/hideout', '~b/o x divine', 'a ~b/o 5 divine', 5, null]) assert.equal(isNote(s), false)
+test('toplu ilan: para birimi kodu dışında bir şey adrese geçmez', () => {
   assert.deepEqual(['divine', 'a', '', 'a/b', '-x', 'x'.repeat(90)].map(goodCode), [true, false, false, false, false, false])
 })
 

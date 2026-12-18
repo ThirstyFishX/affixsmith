@@ -1,4 +1,4 @@
-import { render } from 'preact'
+import { render, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { NAME, newer } from '../core/brand.ts'
 import { language, T, locale, type Lang } from '../core/lang.ts'
@@ -27,7 +27,7 @@ import { AdviceTab, type Choice } from './advice.tsx'
 import { HowTo } from './howto.tsx'
 import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
-import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, tagOf, tipOf } from './card.tsx'
+import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
 import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, makePrices, since, clean, flat, setNames } from './parts.tsx'
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
@@ -40,13 +40,13 @@ import { RuneLabels, RunesPanel, scanRunes, type Scan } from './runes.tsx'
 import { StashLabels, readyIcons, scanStash, stashLog, type StashScan } from './stash.tsx'
 import { Badge } from './logo.tsx'
 import { LATEST, SettingsPanel, hasNews, type Options, type Page } from './settings.tsx'
-import { Week, useDays } from './chart.tsx'
+import { Trend, useDays } from './chart.tsx'
 import type { League } from './league.tsx'
 import { PricesPanel, UniquePrice, usePriceList, type Row } from './prices.tsx'
 import { ThingView, type Thing } from './thing.tsx'
 
 declare global {
-  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Writes the message to the seller or the price note to the clipboard. */ copy(text: string): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number, what: PictureKey) => void): void; /** The stash was read; how it went, for the log. */ pictureRead(how: string): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }): void; onLabelsGone(f: () => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null): Promise<Reading>; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the reason if it can't. */ setKey(a: KeyAction, keys: string | null): Promise<string | null>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
+  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number, what: PictureKey) => void): void; /** The stash was read; how it went, for the log. */ pictureRead(how: string): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }): void; onLabelsGone(f: () => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null): Promise<Reading>; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the reason if it can't. */ setKey(a: KeyAction, keys: string | null): Promise<string | null>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -223,7 +223,7 @@ function App() {
           {tab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={ADVICE ? (mods) => { setTargets(mods); setChoice('own'); go('advice') } : null} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
           {tab === 'mods' && <ReachTab key={jump.n} ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} targets={targets} toggle={pickTarget} start={jump} lab={lab} toAdvice={ADVICE ? () => { setChoice('own'); go('advice') } : null} toMarket={() => go('market', { preset: 'goal' })} />}
           {tab === 'ways' && <MethodsTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} view={jump.view ?? 'ways'} setView={(view, group) => setJump((j) => ({ tab: 'ways', n: j.n, view, ...(group ? { group } : {}) }))} group={jump.group} toMarket={(sockets) => go('market', { preset: 'base', sockets })} />}
-          {tab === 'market' && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.n : 0} league={where} before={<Known ds={ds} scout={scout} item={item} />}><Weekly scout={scout} item={item} league={where.name} /></MarketTab>}
+          {tab === 'market' && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.n : 0} league={where} before={<Known ds={ds} scout={scout} item={item} trend={<Weekly scout={scout} item={item} league={where.name} />} />} trend={<Weekly scout={scout} item={item} league={where.name} />} />}
         </main>
       </div>}
       {trials.length > 0 && <div class="trial"><span class="text"><b>{T(`Trial, step ${trials.length}`, `Deneme, ${trials.length}. adım`)} <Price names={trials.flatMap((t) => t.used)} /></b><small>{trials.at(-1)!.text}</small></span><button class="chip" onClick={() => { setMessage(null); setTrials((l) => l.slice(0, -1)) }}>{T('Undo', 'Geri al')}</button><button class="chip" onClick={() => { setMessage(null); setTrials([]) }}>{T('Reset', 'Sıfırla')}</button></div>}
@@ -249,15 +249,15 @@ const MISSED = {
 }
 const Listed = (p: { ds: Dataset; scout: ScoutBook | null; league: League; back: () => void; toRunes: () => void; open: (r: Row) => void }) => <PricesPanel {...p} rows={usePriceList(p.ds, p.scout)} />
 const uniqueRow = (rows: Row[], item: Item) => (item.rarity === 'Unique' ? rows.find((r) => r.k === 'Unique' && r.n === item.name) : undefined)
-/** The value box before a search: the cheapest known listing of a unique; the price of a crafted item is only known after a search. */
-function Known({ ds, scout, item }: { ds: Dataset; scout: ScoutBook | null; item: Item }) {
+/** Before a search: the cheapest known listing of a unique. The price of a crafted item is only known after a search, so nothing is said about it. */
+function Known({ ds, scout, item, trend }: { ds: Dataset; scout: ScoutBook | null; item: Item; trend: ComponentChildren }) {
   const row = uniqueRow(usePriceList(ds, scout), item)
-  return row ? <><p class="big"><Money ex={row.p} /></p><p class="hint">{T(`Cheapest ${row.q ? `of ${row.q.toLocaleString(locale())} listings` : 'listing'}${row.t ? `, checked ${since(row.t)} ago` : ''} (poe2scout). One that has good rolls or is corrupted sells for a different price.`, `En ucuz ilan${row.q ? `, ${row.q.toLocaleString(locale())} ilan arasından` : ''}${row.t ? `, ${since(row.t)} önce ölçüldü` : ''} (poe2scout). Zarı iyi veya corrupted olanı farklı fiyata satılır.`)}</p></> : <p class="hint">{T('Pick the mods above and check the price. Once similar listings come in, an estimated value shows up here.', 'Yukarıdan modları seç, fiyatına bak: benzer ilanlar gelince burada tahmini değer yazar.')}</p>
+  return row ? <p class="est" title={T('From poe2scout. One that has good rolls or is corrupted sells for a different price.', 'poe2scout ölçümü. Zarı iyi veya corrupted olanı farklı fiyata satılır.')}><span>{T('Cheapest', 'En ucuz ilan')}</span><b class="big"><Money ex={row.p} /></b>{row.t ? <span>{T(`${since(row.t)} ago`, `${since(row.t)} önce`)}</span> : null}{trend}</p> : null
 }
 /** The last seven days of a unique. */
 function Weekly({ scout, item, league }: { scout: ScoutBook | null; item: Item; league: string }) {
   const days = useDays(league, item.rarity === 'Unique' ? scout?.refs[item.name]?.[0] : undefined)
-  return days && <Week days={days} what={T('listed', 'ilan')} />
+  return <Trend days={days} />
 }
 /** The price line of a unique; not shown at all if the price is unknown. */
 function Worth({ ds, scout, name, onSite }: { ds: Dataset; scout: ScoutBook | null; name: string; onSite: () => void }) {
@@ -315,7 +315,7 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
   const worn = (sk.options[0] ?? []).map((a) => a.n), on: On = { base: item.base, corrupted: item.corrupted, runes: worn }
   /** The copied text names no runes, only their effects; some effects fit more than one rune. */
   const unclear = sk.options.length > 1 ? T(`The text also fits ${sk.options.slice(1, 3).map(countNames).join(' or ')}`, `Metin şuna da uyuyor: ${sk.options.slice(1, 3).map(countNames).join(' ya da ')}`) : sk.options.length ? undefined : T("The text doesn't show which rune it is", 'Hangi rün olduğu metinden çıkarılamadı')
-  const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label || (kind === 'unique' || kind === 'implicit' ? spanLabel([l], kind === 'unique' && item.detailed) : '')} tip={tip} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
+  const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label || (kind === 'unique' || kind === 'implicit' ? spanLabel([l], kind === 'unique' && sureOf(item)) : '')} tip={tip} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
   return <section class="card">
     <Card title={item.name} sub={item.base} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags} fold={{ closed, set: (c) => { writeSaved({ itemFolded: c }); setClosed(c) }, brief: `${item.rarity} · ${item.base}` }}
       figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={sk.total} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} onEmpty={() => go('ways', { view: 'items', group: 'Runes and sockets' })} />}
@@ -325,8 +325,8 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
         {item.extras.filter(isSkill).map((l) => <SkillLine ds={ds} line={l} sockets={atLeast(l)} />)}
         {item.extras.filter((l) => !isSkill(l)).map((l) => plain('enchant', l))}
         {item.runes.map((l) => plain('rune', l))}</Block>}
-      <Block head={mods.length ? TIER_HEAD(mods.some((m) => rating?.mods.some((j) => j.mod === m && j.verdict !== 'unknown'))) : unique.length && item.detailed ? RANGE_HEAD : undefined}>
-        {item.rarity === 'Unique' && <Rolls of={rollOf(unique)} />}
+      <Block head={mods.length ? TIER_HEAD(mods.some((m) => rating?.mods.some((j) => j.mod === m && j.verdict !== 'unknown'))) : unique.length && item.detailed && !item.corrupted ? RANGE_HEAD : undefined}>
+        {item.rarity === 'Unique' && !item.corrupted && <Rolls of={rollOf(unique)} />}
         {s.p.max + s.s.max > 0 && <div class="slots"><Pips s={s.p} label="Prefix" later={later ? later.p - s.p.max : 0} onClick={() => go('mods', { only: 'p' })} /><Rule /><Pips s={s.s} label="Suffix" later={later ? later.s - s.s.max : 0} onClick={() => go('mods', { only: 's' })} /></div>}
         {unique.map((l) => plain('unique', l))}
         {mods.map((m) => <CardMod ds={ds} on={on} mod={m} judged={rating?.mods.find((j) => j.mod === m)} fam={m.def ? famOf.get(m.def) : undefined} open={openMod === m} onOpen={() => setOpenMod(openMod === m ? null : m)} wanted={!!m.def && targets.includes(m.def)} toggle={toggle} go={go} />)}

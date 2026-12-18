@@ -18,7 +18,3 @@ export function readOffer(r: any): Offer | null {
   if (typeof r?.id !== 'string' || !o || !PAY.some(([c]) => c === currency) || !more(o.exchange.amount) || !more(o.item?.amount)) return null
   return { id: r.id, seller: str(l.account?.name) || str(l.account?.lastCharacterName), state: state(l.account), at: str(l.indexed) || null, stock: more(o.item.stock) ? o.item.stock : 0, get: o.item.amount, pay: o.exchange.amount, currency }
 }
-
-/** Price note for a stash tab in the game: "~b/o 20 divine", in bulk "~b/o 33/1000 exalted". */
-export const priceNote = (pay: number, currency: string, get = 1): string => `~b/o ${pay}${get === 1 ? '' : `/${get}`} ${currency}`
-export const isNote = (x: unknown): x is string => typeof x === 'string' && /^~b\/o \d+(\.\d+)?(\/\d+(\.\d+)?)? [a-z][a-z-]{1,40}$/.test(x)

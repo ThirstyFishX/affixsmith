@@ -6,7 +6,6 @@ import { registerArtScheme, serveArt } from './art.ts'
 import { createCopyListener } from './copy-listener.ts'
 import { pressCopy } from './copy-key.ts'
 import { createUpdater, readData } from './data.ts'
-import { isNote } from '../core/bulk.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
 import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, caps, isAction, isCopyThen, keyProblem, readKeys, split, type CopyThen, type Keys } from '../core/keys.ts'
@@ -248,7 +247,6 @@ else {
     ipcMain.handle('trade-bulk', (_e, league: unknown, code: unknown) => trade.bulk(league, code))
     ipcMain.handle('trade-more', (_e, no: unknown) => trade.more(no))
     ipcMain.on('trade-open', (_e, no: unknown) => { const url = trade.page(no); if (url && !pace.take()) void shell.openExternal(url).catch(() => {}) })
-    ipcMain.on('copy', (_e, text: unknown) => { if (typeof text === 'string' && (text.startsWith('@') || isNote(text))) { clipboard.writeText(text.slice(0, 500)); listener.skip() } }) // message to a seller or a price note, when the user presses the button; pasting it in the game is still up to the user
     ipcMain.handle('prices', (_e, league: unknown) => prices.book(String(league)))
     ipcMain.handle('market-prices', (_e, league: unknown) => (NO_UPDATE ? null : scout.book(String(league))))
     ipcMain.handle('price-days', (_e, league: unknown, id: unknown) => (NO_UPDATE ? null : scout.days(league, id)))

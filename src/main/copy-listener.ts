@@ -188,7 +188,6 @@ export function createCopyListener(d: Deps) {
       await (a === 'open' ? pressed({ ctrlKey: false, altKey: true }) : act(a))
     },
     /** The app itself wrote to the clipboard (a message to a seller): the next press shouldn't take that for an item and read it. */
-    skip(): void { seen = d.counter() },
     keyup(e: KeyEvent): void {
       if (e.keycode === d.keyC && isOwn('up')) return
       if (e.keycode === d.keyC) held = false
