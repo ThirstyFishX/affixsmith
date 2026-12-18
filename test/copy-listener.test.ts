@@ -146,13 +146,13 @@ test('Ctrl+Alt+C yeni item getirmezse eski item sessizce kalmaz: nedeni yazılı
   away.s.visible = true; await away.press(BOTH); assert.deepEqual([away.s.reads, away.s.missed, away.s.back], [0, ['away'], 0])
   const empty = rig({ counter: () => 5 }); await empty.press(BOTH); empty.s.time += 1000; await empty.press(BOTH); assert.deepEqual([empty.s.reads, empty.s.missed], [1, ['empty', 'empty']])
 })
-test('Runeshape tuşu: yalnızca oyun öndeyken, basış başına bir resim; pano okunmaz', async () => {
+test('Runeshape ve stash tuşları: yalnızca oyun öndeyken, basış başına bir resim; pano okunmaz', async () => { for (const k of ['runes', 'stash'] as const) {
   let game = true; const { l, s } = rig({ isGameFront: () => game, isSelfFront: () => !game })
-  for (let i = 0; i < 30; i++) { s.time += 40; await l.press('runes') } // basılı tutma
-  assert.deepEqual([s.shots, s.reads], [1, 0]); s.time += 1200; await l.press('runes'); assert.equal(s.shots, 2)
-  s.labels = true; s.time += 1200; await l.press('runes'); assert.deepEqual([s.shots, s.labels], [2, false], 'fiyatlar ekrandayken aynı tuş onları kaldırır, yeni resim almaz')
-  game = false; s.time += 1200; await l.press('runes'); assert.equal(s.shots, 2, 'oyun önde değilken resim alınmaz')
-})
+  for (let i = 0; i < 30; i++) { s.time += 40; await l.press(k) } // basılı tutma
+  assert.deepEqual([s.shots, s.reads], [1, 0]); s.time += 1200; await l.press(k); assert.equal(s.shots, 2)
+  s.labels = true; s.time += 1200; await l.press(k); assert.deepEqual([s.shots, s.labels], [2, false], 'fiyatlar ekrandayken aynı tuş onları kaldırır, yeni resim almaz')
+  game = false; s.time += 1200; await l.press(k); assert.equal(s.shots, 2, 'oyun önde değilken resim alınmaz')
+} })
 test('Ctrl+Alt+C yeni item getirince seçilen işi yapar; yeni item gelmezse yapmaz', async () => {
   const a = rig({ copyThen: () => 'search' }); await a.press(BOTH); assert.deepEqual(a.s.then, ['search'])
   const b = rig({ copyThen: () => 'search', wait: async () => {} }); await b.press(BOTH); await b.press(BOTH); assert.deepEqual([b.s.then, b.s.acts], [[null], []]); assert.deepEqual(b.s.missed, ['empty', 'empty'])
@@ -208,7 +208,7 @@ test('uygulamanın kendi C basışı oyuncunun basışı sayılmaz', async () =>
 })
 test('kopyalama tuşu gönderilmez: göster/gizle, fiyat listesi, Runeshape, elle kopya; oyun önde değilken; fare bu pencerenin üstündeyken', async () => {
   const { s, g, tap, press } = direct(); await tap('search')
-  for (const a of ['toggle', 'toggle', 'prices', 'runes'] as const) await tap(a); await press(CTRL); await press(BOTH); assert.equal(g.sent.length, 1)
+  for (const a of ['toggle', 'toggle', 'prices', 'runes', 'stash'] as const) await tap(a); await press(CTRL); await press(BOTH); assert.equal(g.sent.length, 1)
   g.onSelf = true; const reads = s.reads; await tap('search'); assert.deepEqual([g.sent.length, s.reads, s.acts.at(-1), s.missed.includes('same')], [1, reads, 'search', false], 'eldeki itemi arar')
   const away = direct({ over: { isGameFront: () => false, isSelfFront: () => false } }); for (const a of ['search', 'open', 'how'] as const) await away.tap(a); assert.deepEqual([away.g.sent, away.s.reads], [[], 0])
   const off = direct({ over: { copies: () => false } }); for (const a of ['search', 'open', 'how'] as const) await off.tap(a); assert.deepEqual(off.g.sent, [])

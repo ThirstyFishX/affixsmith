@@ -1,4 +1,4 @@
-import type { KeyAction } from '../core/keys.ts'
+import { takesPicture, type KeyAction, type PictureKey } from '../core/keys.ts'
 
 export interface KeyEvent { keycode: number; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }
 export interface Deps {
@@ -29,7 +29,7 @@ export interface Deps {
   /** Code of the key that belongs to the shortcut (without Ctrl, Alt, Shift); null if it isn't known. */
   codeOf: (a: KeyAction) => number | null
   /** Asks for a single picture of the game window. */
-  onShoot: () => void
+  onShoot: (a: PictureKey) => void
   /** Prices stand on top of the game. */
   labelled: () => boolean
   unlabel: () => void
@@ -129,12 +129,12 @@ export function createCopyListener(d: Deps) {
     return 'clipboard read once'
   }
 
-  /** Runeshape key: the clipboard isn't read; with the game in front, one press is one picture. While the prices are shown it takes them away. */
-  function shoot(): void {
-    if (d.labelled()) { d.unlabel(); d.log('key runes: prices hidden'); return }
-    if (!d.isGameFront()) { d.log('key runes: ignored (the game is not in front)'); return }
-    d.log('key runes: asked for one picture of the game window')
-    d.onShoot()
+  /** Runeshape and stash keys: the clipboard isn't read; with the game in front, one press is one picture. While the prices are shown they take them away. */
+  function shoot(a: PictureKey): void {
+    if (d.labelled()) { d.unlabel(); d.log(`key ${a}: prices hidden`); return }
+    if (!d.isGameFront()) { d.log(`key ${a}: ignored (the game is not in front)`); return }
+    d.log(`key ${a}: asked for one picture of the game window`)
+    d.onShoot(a)
   }
 
   /** A key the user picked: at most one read of the clipboard, then the window. Only "toggle" hides it: pressing a key twice because nothing seemed to happen must not close anything. */
@@ -184,7 +184,7 @@ export function createCopyListener(d: Deps) {
     /** The shortcut registered in Windows reported it. For "open" the same press can also come from the listener; repeats from holding a key down don't count. */
     async press(a: KeyAction): Promise<void> {
       if (repeated(a) || (a === 'open' && (samePress(SAME_PRESS_MS) || held))) return
-      if (a === 'runes') { shoot(); return }
+      if (takesPicture(a)) { shoot(a); return }
       await (a === 'open' ? pressed({ ctrlKey: false, altKey: true }) : act(a))
     },
     /** The app itself wrote to the clipboard (a message to a seller): the next press shouldn't take that for an item and read it. */

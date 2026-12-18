@@ -3,6 +3,18 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.14.0', date: T('18 December 2026', '18 Aralık 2026'), items: [
+    T('New: price a whole stash tab with one key. What each stack is worth appears on the item itself, with the total of the tab above. The key is empty at first: pick one in Settings > Shortcuts.', 'Yeni: bir stash sekmesinin tamamını tek tuşla fiyatla. Her yığının değeri itemin kendi kutusunda, sekmenin toplamı üstte çıkar. Tuş başta boştur: Ayarlar > Tuşlar bölümünden seç.'),
+    T('It works for everything with a list price: orbs, runes, essences, omens, keys and so on. If the app is not certain about an amount, the price turns orange and gets a ~. Gear and uniques still need a price check of their own.', 'Liste fiyatı olan her şeyde çalışır: orb, rün, essence, omen, anahtar gibi. Adedinden emin olamadığı fiyatı turuncu yazar ve başına ~ koyar. Ekipman ve uniquelere yine tek tek bakılır.'),
+    T('Runeshape prices now appear in the game, next to the rows of the list. The app window stays closed. Your next click or key takes them away.', 'Runeshape fiyatları artık oyunda, listedeki satırların yanında çıkar. Uygulama penceresi açılmaz. Sonraki tıklaman ya da tuşun onları kaldırır.'),
+    T("Fixed: the Runeshape list often wasn't recognized although it was open.", 'Düzeltildi: Runeshape listesi açık olduğu halde sık sık okunamıyordu.'),
+    T('Searches come back twice as fast: one every 15 seconds instead of 30.', 'Arama hakkı iki kat hızlı dolar: 30 saniye yerine her 15 saniyede bir.'),
+    T('The searches you have left, the Refresh button and where the prices come from stay in sight while you scroll.', 'Kalan arama hakkın, Yenile düğmesi ve fiyatın kaynağı, sayfayı kaydırsan da görünür kalır.'),
+    T('The league is set in one place, Settings > General, and counts for the whole app.', 'Lig tek yerden seçilir: Ayarlar > Genel. Bütün uygulamada geçerlidir.'),
+    T('The item card can be folded away with its arrow. The app remembers how you left it.', 'Item kartı okuyla kapanıp açılır. Uygulama bıraktığın hali hatırlar.'),
+    T('Comparing a listing with your own item has a clear on and off switch.', 'İlanı kendi iteminle karşılaştırmanın artık belirgin bir aç/kapat düğmesi var.'),
+    T('More than 120 items in the price list had no picture, mostly keys, fragments and lineage gems. They have one now, and most of them show what they really traded for instead of the cheapest listing.', 'Fiyat listesinde 120’den fazla itemin resmi yoktu; çoğu anahtar, fragment ve lineage gemdi. Artık var. Çoğunda en ucuz ilan yerine gerçek takas fiyatı yazar.'),
+  ] },
   { version: '0.13.0', date: T('18 December 2026', '18 Aralık 2026'), items: [
     T('First public version, with a name and a logo: Affixsmith. Settings and shortcuts from older builds are kept.', 'Herkese açık ilk sürüm. Adı ve logosu var: Affixsmith. Eski sürümdeki ayarların ve tuşların korunur.'),
     T("Shortcuts work on the item under the mouse. Hover it and press Alt+E: the price check starts at once, with no copying first. For this the app presses the game's copy key once per press. You can turn that off in Settings > Shortcuts.", 'Kısayollar farenin altındaki itemde doğrudan çalışır. Üstündeyken Alt+E bas: önce kopyalamadan fiyat araması başlar. Uygulama bunun için her basışta oyunun kopyalama tuşuna bir kez basar; Ayarlar > Tuşlar bölümünden kapatabilirsin.'),

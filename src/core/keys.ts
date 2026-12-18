@@ -12,7 +12,8 @@ const ALL = () => [
   ['toggle', T('Show / hide the window', 'Pencereyi göster / gizle'), T('The only key that hides the window. Opens it the way you left it.', 'Pencereyi yalnızca bu tuş gizler. Açınca bıraktığın hali gelir.')],
   ['search', T('Price check the item under the mouse', 'Farenin altındaki itemin fiyatına bak'), T('Searches right away and lists similar items. Uses one search each time.', 'Hemen arar, benzer itemlerin ilanlarını listeler. Her basış bir arama hakkı harcar.')],
   ['prices', T('Open the price list', 'Fiyat listesini aç'), T('Prices of orbs, omens, runes and uniques.', 'Orb, omen, rün ve unique fiyatları.')],
-  ['runes', T('Price the Runeshape rewards', 'Runeshape ödüllerini fiyatla'), T("Press it while the Runeshape Combinations list is open in an Expedition. The prices appear next to the rows, on top of the game, and go away with your next click or key. For this it takes a single picture of the game window, which isn't saved and never leaves your PC.", 'Expedition\'daki Runeshape Combinations listesi açıkken bas. Fiyatlar oyunda satırların yanında çıkar, bir sonraki tıklamanda veya tuşunda kaybolur. Bunun için oyun penceresinin tek bir resmini alır; resim saklanmaz ve bilgisayarından çıkmaz.')],
+  ['runes', T('Price the Runeshape rewards', 'Runeshape ödüllerini fiyatla'), T("With the Runeshape Combinations list open in an Expedition: the prices appear next to the rows, and go away with your next click or key. Takes one picture of the game window, which isn't saved and never leaves your PC.", "Expedition'da Runeshape Combinations listesi açıkken: fiyatlar satırların yanında çıkar, sonraki tıklaman ya da tuşunla kaybolur. Oyun penceresinin tek bir resmini alır; resim saklanmaz, bilgisayarından çıkmaz.")],
+  ['stash', T('Price the open stash tab', 'Açık stash sekmesini fiyatla'), T('With a stash tab open: what each stack is worth appears on the item, the total above. For orbs, runes, essences and everything else with a list price. Takes one picture, like the key above.', 'Stash sekmen açıkken: her yığının değeri itemin üstünde, toplamı yukarıda çıkar. Orb, rün, essence ve liste fiyatı olan her şey için. Üstteki tuş gibi tek bir resim alır.')],
   ['advice', T('Open the Advice tab', 'Öneri sekmesini aç'), ''],
   ['how', T('Open the How to tab', 'Nasıl yapılır? sekmesini aç'), ''],
   ['mods', T('Open the Possible mods tab', 'Ne gelebilir? sekmesini aç'), ''],
@@ -25,6 +26,10 @@ export const COPY_THEN = () => [['stay', T('The tab I was on', 'Kaldığım sekm
 export type CopyThen = ReturnType<typeof COPY_THEN>[number][0]
 export const isCopyThen = (x: unknown): x is CopyThen => COPY_THEN().some(([id]) => id === x)
 export type KeyAction = ReturnType<typeof KEY_ACTIONS>[number][0]
+/** The keys that read the screen: one press, one picture (main.ts). */
+export const PICTURE_KEYS = ['runes', 'stash'] as const
+export type PictureKey = typeof PICTURE_KEYS[number]
+export const takesPicture = (a: KeyAction): a is PictureKey => (PICTURE_KEYS as readonly KeyAction[]).includes(a)
 export type Keys = Partial<Record<KeyAction, string>>
 export const isAction = (x: unknown): x is KeyAction => KEY_ACTIONS().some(([id]) => id === x)
 export const DEFAULT_OPEN = 'Alt+C'

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { CopyThen, KeyAction, Keys } from '../core/keys.ts'
+import type { CopyThen, KeyAction, Keys, PictureKey } from '../core/keys.ts'
 import type { Lang } from '../core/lang.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Picture } from '../core/plates.ts'
@@ -26,7 +26,8 @@ contextBridge.exposeInMainWorld('helper', {
   tradeOpen: (no: number) => ipcRenderer.send('trade-open', no),
   copy: (text: string) => ipcRenderer.send('copy', text),
   typing: (on: boolean): void => ipcRenderer.send('typing', on),
-  onShoot: (f: (source: string, h: number) => void): void => { ipcRenderer.on('shoot', (_e, source: string, h: number) => f(source, h)) },
+  onShoot: (f: (source: string, h: number, what: PictureKey) => void): void => { ipcRenderer.on('shoot', (_e, source: string, h: number, what: PictureKey) => f(source, h, what)) },
+  pictureRead: (how: string): void => ipcRenderer.send('picture-read', how),
   labelsAt: (box: { x: number; y: number; width: number; height: number }) => ipcRenderer.send('labels-at', box),
   onLabelsGone: (f: () => void): void => { ipcRenderer.on('labels-gone', () => f()) },
   readPicture: (picture: Picture | null) => ipcRenderer.invoke('read-picture', picture) as Promise<Reading>,

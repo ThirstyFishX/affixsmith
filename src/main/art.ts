@@ -6,19 +6,19 @@ import type { Send } from './wire.ts'
 
 /**
  * art://i/<path> : pictures of items and runes. They don't come with the app; each is downloaded from RePoE-fork when it is first needed
- * and kept on disk. It can only go to this one address.
+ * and kept on disk. It can only go to this one address. The stash key compares what it sees with these pictures (ui/stash.tsx).
  */
 const SOURCE = 'https://repoe-fork.github.io/poe2/Art/'
 const SAFE = /^[\w '()&,.-]+(?:\/[\w '()&,.-]+)*$/
 const MAX_BYTES = 3_000_000
 
-export const registerArtScheme = (): void => protocol.registerSchemesAsPrivileged([{ scheme: 'art', privileges: { standard: true, secure: true } }])
+export const registerArtScheme = (): void => protocol.registerSchemesAsPrivileged([{ scheme: 'art', privileges: { standard: true, secure: true, corsEnabled: true } }])
 
 export function serveArt(send: Send): void {
   const dir = path.join(app.getPath('userData'), 'art')
   const missing = new Set<string>()
   const none = () => new Response(null, { status: 404 })
-  const image = (b: Buffer) => new Response(new Uint8Array(b), { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'max-age=86400' } })
+  const image = (b: Buffer) => new Response(new Uint8Array(b), { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'max-age=86400', 'Access-Control-Allow-Origin': '*' } })
   protocol.handle('art', async (req) => {
     const name = decodeURIComponent(new URL(req.url).pathname.slice(1))
     if (!SAFE.test(name) || name.includes('..') || missing.has(name)) return none()

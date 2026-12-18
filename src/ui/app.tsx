@@ -32,11 +32,12 @@ import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, m
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
 import { ReachTab } from './reach.tsx'
-import { DEFAULT_KEYS, type CopyThen, type KeyAction, type Keys } from '../core/keys.ts'
+import { DEFAULT_KEYS, takesPicture, type CopyThen, type KeyAction, type Keys, type PictureKey } from '../core/keys.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Day, ScoutBook } from '../core/scout.ts'
 import { Caps, type KeyState } from './keys.tsx'
 import { RuneLabels, RunesPanel, scanRunes, type Scan } from './runes.tsx'
+import { StashLabels, readyIcons, scanStash, stashLog, type StashScan } from './stash.tsx'
 import { Badge } from './logo.tsx'
 import { LATEST, SettingsPanel, hasNews, type Options, type Page } from './settings.tsx'
 import { Week, useDays } from './chart.tsx'
@@ -45,7 +46,7 @@ import { PricesPanel, UniquePrice, usePriceList, type Row } from './prices.tsx'
 import { ThingView, type Thing } from './thing.tsx'
 
 declare global {
-  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Writes the message to the seller or the price note to the clipboard. */ copy(text: string): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number) => void): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }): void; onLabelsGone(f: () => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null): Promise<Reading>; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the reason if it can't. */ setKey(a: KeyAction, keys: string | null): Promise<string | null>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
+  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Writes the message to the seller or the price note to the clipboard. */ copy(text: string): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number, what: PictureKey) => void): void; /** The stash was read; how it went, for the log. */ pictureRead(how: string): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }): void; onLabelsGone(f: () => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null): Promise<Reading>; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the reason if it can't. */ setKey(a: KeyAction, keys: string | null): Promise<string | null>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -66,7 +67,7 @@ function App() {
   const current = useRef<Item | null>(null)
   const setItem = (i: Item) => { current.current = i; setTrials([]); setReal(i) }
   /** The screen shown instead of the item. */
-  const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | null>(null), [scan, setScan] = useState<Scan | null>(null), [/** Prices stand on top of the game, this high. */ above, setAbove] = useState<number | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
+  const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | null>(null), [scan, setScan] = useState<Scan | null>(null), [stash, setStash] = useState<StashScan | null>(null), nthStash = useRef(0), [/** Prices stand on top of the game, this high. */ above, setAbove] = useState<{ h: number; what: PictureKey } | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
   /** Something you don't craft but want the price of. */
   const [asked, setThing] = useState<Thing | null>(null), thing = useRef<Thing | null>(null), nth = useRef(0)
   const setAsked = (t: Thing | null) => { thing.current = t; setThing(t) }
@@ -107,13 +108,16 @@ function App() {
     const again = last.current && parseItem(ds, last.current)
     if (again && again.ok) setItem(again.item)
   }, [ds])
-  shootNow = (source, h) => {
+  shootNow = (source, h, what) => {
     if (!ds) { void window.helper.readPicture(null); return }
-    setScan({ busy: true }); setAbove(h)
-    void scanRunes(ds, scout, source).then(setScan)
+    setAbove({ h, what })
+    if (what === 'runes') { setScan({ busy: true }); void scanRunes(ds, scout, source).then(setScan); return }
+    const n = ++nthStash.current, show = (s: StashScan) => { if (n === nthStash.current) setStash(s) }, at = performance.now() // a late answer must not replace a newer one
+    show({ busy: T('Reading the stash tab…', 'Stash sekmesi okunuyor…') })
+    void scanStash(ds, scout, book, source, show).then((s) => { show(s); window.helper.pictureRead(`${stashLog(s)}, ${Math.round(performance.now() - at)} ms`) })
   }
   useEffect(() => {
-    window.helper.onShoot((source, h) => shootNow(source, h))
+    window.helper.onShoot((source, h, what) => shootNow(source, h, what))
     window.helper.onLabelsGone(() => setAbove(null))
     window.helper.onItemText((t, asked, then) => showText(t, asked, then))
     window.helper.onAction((a) => doAction(a))
@@ -142,6 +146,8 @@ function App() {
   }, [league, priceTick])
   const prices = useMemo(() => makePrices(ds, book), [ds, book]), where: League = { name: league, set: pickLeague, all: book?.leagues ?? [], gone, toSettings: () => { setPage('general'); setPanel('settings') } }
   const [scout, setScout] = useState<ScoutBook | null>(null)
+  // The item pictures are fetched as soon as the stash key is picked, so the first press in the game doesn't have to wait for them
+  useEffect(() => { if (panel === 'settings' && keyState.keys.stash && ds) void readyIcons(ds, scout, book) }, [keyState.keys.stash])
 
   const actions = useMemo(() => (ds ? buildActions(ds) : []), [ds])
   const rating = useMemo(() => (ds && item ? rateItem(ds, item, wantTheme ?? undefined) : null), [ds, item, wantTheme])
@@ -160,7 +166,7 @@ function App() {
 
   /** A shortcut was pressed (if an item was read, it is on screen already). */
   doAction = (a) => {
-    if (a === 'open' || a === 'toggle' || a === 'runes') return
+    if (a === 'open' || a === 'toggle' || (a !== 'settings' && takesPicture(a))) return
     if (a === 'settings' || a === 'prices') { setPanel(a); return }
     setPanel(null)
     if (a === 'search' && thing.current) { setAsked({ ...thing.current, auto: ++nth.current }); return } // sellers of the orb or other item on screen
@@ -223,14 +229,14 @@ function App() {
         <button class="repo" title={`${NAME} ${LATEST}. ${T('Source code, downloads and bug reports', 'Kaynak kodu, indirme ve hata bildirimi')}`} onClick={() => window.helper.openRepo()}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.7 4 .3.2.6.7.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2z" /></svg>GitHub <small>v{LATEST}</small></button>
         <span class="legal" lang="en">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</span>
       </footer>
-      {above !== null && scan && ds && <RuneLabels ds={ds} scout={scout} scan={scan} h={above} />}
+      {above?.what === 'runes' && scan && ds && <RuneLabels ds={ds} scout={scout} scan={scan} h={above.h} />}{above?.what === 'stash' && stash && ds && <StashLabels ds={ds} scout={scout} scan={stash} h={above.h} />}
     </div></PriceContext.Provider>
   )
 }
 let manualRead: () => void = () => {}
 let showText: (text: string, asked: boolean, then?: KeyAction | null) => void = () => {}
 let doAction: (a: KeyAction | 'settings') => void = () => {}
-let shootNow: (source: string, h: number) => void = () => {}
+let shootNow: (source: string, h: number, what: PictureKey) => void = () => {}
 const MISSED = {
   self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),

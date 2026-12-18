@@ -47,20 +47,21 @@
 </tr>
 <tr>
 <td valign="top">
-<h3>Runeshape ödülleri</h3>
-<img src="docs/runeshape.png" alt="Runeshape ödülleri fiyatlarıyla">
-<p>Expedition'da Runeshape Combinations listesi açıkken tuşuna bas; gördüğün her ödülün fiyatı gelir.</p>
+<h3>Stash'in, fiyatlarıyla</h3>
+<img src="docs/stash.png" alt="Her yığının değeri itemin üstünde, toplamı yukarıda yazan bir stash sekmesi">
+<p>Bir sekme aç, tuşuna bas. Her yığının değeri itemin üstünde, sekmenin toplamı yukarıda çıkar. Liste fiyatı olan her şeyde çalışır: orb, rün, essence, omen, anahtar ve benzerleri.</p>
 </td>
 <td valign="top">
-<h3>Kendi tuşların</h3>
-<img src="docs/shortcuts.png" alt="Tuş ayarları">
-<p>Fiyat için bir tuş, craft yardımı için bir tuş; istersen fiyat listesi, Runeshape ödülleri ve sekmeler için de. Farenin altındaki itemde çalışırlar, önce kopyalamak gerekmez.</p>
+<h3>Runeshape ödülleri</h3>
+<img src="docs/runeshape.png" alt="Runeshape ödülleri, satırların yanında fiyatlarıyla">
+<p>Expedition'da Runeshape Combinations listesi açıkken tuşuna bas. Her ödülün fiyatı satırının hemen yanında çıkar, en değerlisi yeşil olur.</p>
 </td>
 </tr>
 </table>
 
 Bunlar da var:
 
+- **Kendi tuşların:** bunların hepsine ve tek tek sekmelere tuş verebilirsin. Farenin altındaki itemde çalışırlar, önce kopyalamak gerekmez.
 - **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir.
 - İtemin bir kopyası üstünde **deneme**, geri almalı. Gerçek iteme bir şey olmaz.
 - Orb, omen, rün ve unique'ler için yedi günlük grafikli **fiyat listesi**.
@@ -88,9 +89,11 @@ Bunlar da var:
 | İtemin üstünde **Alt+E** | Fiyatına bakar: benzer itemlerin ilanlarını bulur |
 | İtemin üstünde **Alt+C** | İtemi craft sekmelerinde açar |
 | **Alt+H** | Pencereyi gizler, geri getirir |
+| Stash sekmesi açıkken *seçtiğin tuş* | Bütün sekmeyi fiyatlar, değerler itemlerin üstünde çıkar |
+| Runeshape listesi açıkken *seçtiğin tuş* | Ödülleri fiyatlar, satırlarının yanında |
 | İtemin üstünde **Ctrl+Alt+C** | Oyunun kendi kopyalama tuşu. Kendin kopyalamak istersen itemi bu da gösterir |
 
-İlk üç tuşu **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden değiştirebilir, yenilerini ekleyebilirsin. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
+Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. *Seçtiğin tuş* yazan ikisi, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
 
 ## İzin var mı?
 
@@ -106,7 +109,7 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarına dokunmaz
 |---|---|
 | Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar. Zamanlayıcı, zincirleme, tekrar yok |
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
-| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır |
+| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash ya da Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır. Oyunun üstüne yazılan fiyatlar sonraki tıklaman ya da tuşunla kaybolur |
 | Oyun ve dosyaları değiştirilmez | Değiştirmez. Öndeki pencere oyun mu diye yalnızca başlığına bakar |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
 | Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Aşağıda anlatılıyor |
@@ -128,7 +131,7 @@ Bunları istemiyorsan **Sitede aç**'ı seç. Yalnızca [resmi pazar sitesini](h
 
 Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini hiçbir zaman istemez; isteyen hiçbir programa da verme.
 
-**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, baktığın itemlerin resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri ve her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
+**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri ve her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
 
 <details>
 <summary><b>Uygulamanın bağlandığı bütün adresler</b></summary>
@@ -136,7 +139,7 @@ Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini
 | Adres | Neden | Ne zaman |
 |---|---|---|
 | `raw.githubusercontent.com` | bu depodaki yeni craft verisi | saatte bir küçük bir dosya; verinin kendisi yalnızca değiştiyse |
-| `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde |
+| `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde. Stash fiyatları için tuş seçersen, liste fiyatı olan her şeyin resmi bir kez (yaklaşık 4 MB) |
 | `web.poecdn.com` | GGG'nin herkese açık saatlik Currency Exchange özeti | saatte bir |
 | `api.poe2scout.com` | unique ve öbür eşyaların fiyatı ve geçmişi | pencereyi kullanırken, en sık 10 dakikada bir |
 | `www.pathofexile.com` | ilanlar | yalnızca fiyata baktığında |

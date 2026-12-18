@@ -1,0 +1,47 @@
+import type { Picture } from '../plates.ts'
+import type { Box } from './cells.ts'
+import type { IconGroup } from './icons.ts'
+import { compared, distance, FINE, SIG, signature } from './image.ts'
+
+/**
+ * A second look at what is in a cell, by brightness only. Runes of one kind differ in a thin glyph, and a picture of a window arrives with
+ * half the color resolution, so comparing colors (icons.ts) sometimes takes one for another. The light and dark of the glyph stay sharp.
+ */
+
+/** Likeness the best icon needs, and how far ahead of the next one it has to be: essences of one tier only differ in color, so this can't tell them apart. */
+const ALIKE = 0.95, AHEAD = 0.008
+/** Icons looked at, and the most their average color may be away from the one color comparison found. */
+const NEAREST = 24, HUE = 12
+/** Shifts tried, in pixels. */
+const SHIFT = 2
+
+const K = FINE / SIG
+const USED = Array.from({ length: FINE * FINE }, (_, p) => p).filter((p) => compared(Math.floor((p % FINE) / K), Math.floor(p / FINE / K)))
+
+/** The brightness of the compared part, average 0 and length 1. */
+function light(fine: Uint8Array): Float32Array {
+  const v = Float32Array.from(USED, (p) => fine[p * 3]! * 0.3 + fine[p * 3 + 1]! * 0.59 + fine[p * 3 + 2]! * 0.11), mean = v.reduce((a, b) => a + b, 0) / v.length
+  const size = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0)) || 1
+  return v.map((x) => (x - mean) / size)
+}
+/** Average red-green and yellow-blue. */
+function hue(fine: Uint8Array): [number, number] {
+  let a = 0, b = 0
+  for (const p of USED) { const r = fine[p * 3]!, g = fine[p * 3 + 1]!; a += r - g; b += (r + g) / 2 - fine[p * 3 + 2]! }
+  return [a / USED.length, b / USED.length]
+}
+const dot = (a: Float32Array, b: Float32Array): number => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]! * b[i]!; return s }
+
+/** nearest: the icon color comparison came up with, right or not; at: where it was found. Returns the icon if one stands out by its shape. */
+export function createShapes(icons: IconGroup[]): (img: Picture, at: Box, nearest: IconGroup) => IconGroup | null {
+  const known = new Map<IconGroup, { light: Float32Array; hue: [number, number] }>()
+  const of = (g: IconGroup) => { let k = known.get(g); if (!k) known.set(g, k = { light: light(g.fine), hue: hue(g.fine) }); return k }
+  return (img, at, nearest) => {
+    const base = signature(img, at.x, at.y, at.w, at.h), [a, b] = of(nearest).hue
+    const list = icons.filter((g) => g.w === nearest.w && g.h === nearest.h).map((g) => ({ g, d: distance(base, g.sig) })).sort((x, y) => x.d - y.d).slice(0, NEAREST).map((x) => ({ g: x.g, ...of(x.g) })).filter((x) => Math.hypot(x.hue[0] - a, x.hue[1] - b) < HUE)
+    const cells: Float32Array[] = []
+    for (let dy = -SHIFT; dy <= SHIFT; dy++) for (let dx = -SHIFT; dx <= SHIFT; dx++) cells.push(light(signature(img, at.x + dx, at.y + dy, at.w, at.h, FINE)))
+    const best = list.map((x) => ({ g: x.g, c: Math.max(...cells.map((c) => dot(c, x.light))) })).sort((x, y) => y.c - x.c)
+    return best[0] && best[0].c >= ALIKE && best[0].c - (best[1]?.c ?? 0) >= AHEAD ? best[0].g : null
+  }
+}

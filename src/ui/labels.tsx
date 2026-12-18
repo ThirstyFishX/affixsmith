@@ -6,7 +6,7 @@ import { PriceContext } from './parts.tsx'
 /** Height of the text, in game heights: as large as the game's own text. */
 const TEXT = 0.0148
 /** A label on top of the game. x, y: its place in game heights from the top left corner of the game, so it fits every resolution. */
-export interface Tag { x: number; y: number; /** The label starts here and is centered on y; otherwise x, y is its top left corner. */ beside?: boolean; cls?: string; body: ComponentChildren }
+export interface Tag { x: number; y: number; /** The label starts here and is centered on y; otherwise x, y is its top left corner. */ beside?: boolean; /** The label ends here and is centered on x. */ under?: boolean; cls?: string; body: ComponentChildren }
 
 /** Draws the labels in a see-through window above the game (main/labels.ts). h: the height of the game in page units. */
 export function Labels({ h, tags }: { h: number; tags: Tag[] }) {
@@ -26,7 +26,7 @@ export function Labels({ h, tags }: { h: number; tags: Tag[] }) {
     if (!ready || !box) return
     box.style.left = box.style.top = '0px'; box.style.fontSize = `${Math.max(12, h * TEXT)}px`
     // Another window is another tree: the exchange rate and the currency pictures have to be handed over
-    render(<PriceContext.Provider value={prices}>{tags.map((t) => <div class={`pricetag ${t.beside ? 'beside' : ''} ${t.cls ?? ''}`} style={{ left: `${t.x * h}px`, top: `${t.y * h}px` }}>{t.body}</div>)}</PriceContext.Provider>, box)
+    render(<PriceContext.Provider value={prices}>{tags.map((t) => <div class={`pricetag ${t.beside ? 'beside' : t.under ? 'under' : ''} ${t.cls ?? ''}`} style={{ left: `${t.x * h}px`, top: `${t.y * h}px` }}>{t.body}</div>)}</PriceContext.Provider>, box)
     for (const i of box.querySelectorAll('img')) i.loading = 'eager' // the window is tiny until they are measured
     const all = [...box.children].map((e) => e.getBoundingClientRect())
     if (!all.length) return

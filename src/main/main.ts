@@ -9,7 +9,7 @@ import { createUpdater, readData } from './data.ts'
 import { isNote } from '../core/bulk.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
-import { DEFAULT_KEYS, DEFAULT_TOGGLE, caps, isAction, isCopyThen, keyProblem, readKeys, split, type CopyThen, type Keys } from '../core/keys.ts'
+import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, caps, isAction, isCopyThen, keyProblem, readKeys, split, type CopyThen, type Keys } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
 import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
@@ -199,7 +199,7 @@ else {
     const wire = createWire({ fetch: (url, init) => net.fetch(url, init), now: steady, log })
     // The window itself can never reach the internet; every request goes through wire
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (r, done) => done({ cancel: r.webContentsId !== undefined }))
-    // Permission for a picture of the screen: only when the Runeshape key is pressed, once for that press. Camera, microphone,
+    // Permission for a picture of the screen: only when the Runeshape or the stash key is pressed, once for that press. Camera, microphone,
     // location and all other permissions are off
     const shot = createTicket(steady, 3000)
     /** The press whose picture is being read; 0: none. */
@@ -294,11 +294,11 @@ else {
       altCOpens: () => config.keys.open === 'Alt+C',
       onItemText: (text, asked, then) => { if (then === 'search') ticket.give(); drawing = asked; win?.webContents.send('item-text', text, asked, then) },
       onAction: (a) => { if (a === 'search') ticket.give(); win?.webContents.send('action', a) },
-      onShoot: () => {
+      onShoot: (what) => {
         const id = shooting ? null : gameWindow(), at = id && boundsOf(id)
         if (!at || !win) { log(`no picture taken (${shooting ? 'still reading the last one' : "the game's window wasn't found"})`); return }
         const n = shooting = ++presses
-        shot.give(); win.webContents.send('shoot', `window:${id}:0`, labels.begin(at))
+        shot.give(); win.webContents.send('shoot', `window:${id}:0`, labels.begin(at), what)
         setTimeout(() => { if (shooting === n) shooting = 0 }, 20_000)
       },
       labelled: labels.shown,
@@ -334,6 +334,7 @@ else {
       log(`runeshape: ${'rows' in r ? `${r.rows.length} rows read in ${Math.round(performance.now() - t)} ms` : r.error}`)
       return r
     })
+    ipcMain.on('picture-read', (_e, how: unknown) => { if (!shooting) return; shooting = 0; log(`stash: ${String(how).slice(0, 160)}`) }) // the stash is read in the window's own worker
     ipcMain.on('labels-at', (_e, box: unknown) => labels.put(box))
     ipcMain.on('typing', (_e, on: unknown) => typing(on === true))
     ipcMain.handle('keys', shortcuts.state)
@@ -349,7 +350,7 @@ else {
     win!.on('show', () => void scout.refresh()) // look for new prices when the window opens
     // The prices on top of the game go with the next thing the player does. Ctrl, Alt, Shift and the shortcut itself don't count: they may still be held
     const modifiers = new Set<number>([UiohookKey.Ctrl, UiohookKey.CtrlRight, UiohookKey.Alt, UiohookKey.AltRight, UiohookKey.Shift, UiohookKey.ShiftRight])
-    uIOhook.on('keydown', (e) => { if (labels.shown() && !modifiers.has(e.keycode) && e.keycode !== hookCode(split(config.keys.runes ?? '')?.key ?? '')) labels.hide(); if (!shortcuts.paused()) void listener.keydown(e) })
+    uIOhook.on('keydown', (e) => { if (labels.shown() && !modifiers.has(e.keycode) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.hide(); if (!shortcuts.paused()) void listener.keydown(e) })
     uIOhook.on('mousedown', () => { if (labels.shown()) labels.hide() })
     uIOhook.on('wheel', () => { if (labels.shown()) labels.hide() })
     uIOhook.on('keyup', (e) => listener.keyup(e))

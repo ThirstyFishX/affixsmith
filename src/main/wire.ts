@@ -7,7 +7,7 @@ const HOSTS: Record<string, readonly (readonly [max: number, seconds: number])[]
   'www.pathofexile.com': [[6, 10], [24, 60], [55, 300], [240, 3600], [900, 86_400]],
   'web.poecdn.com': [[20, 60], [40, 600], [80, 3600]],
   'api.poe2scout.com': [[12, 60], [40, 600], [120, 3600]],
-  'repoe-fork.github.io': [[300, 60], [2000, 3600]],
+  'repoe-fork.github.io': [[900, 60], [2500, 3600]],
   'raw.githubusercontent.com': [[6, 60], [20, 3600]],
 }
 export type Send = (url: string, init?: RequestInit) => Promise<Response>

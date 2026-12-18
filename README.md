@@ -45,20 +45,21 @@
 </tr>
 <tr>
 <td valign="top">
-<h3>Runeshape rewards</h3>
-<img src="docs/runeshape.png" alt="Runeshape rewards listed with their prices">
-<p>Press your key while the Runeshape Combinations list is open in an Expedition, and every reward you can see gets its price.</p>
+<h3>Your stash, priced</h3>
+<img src="docs/stash.png" alt="A stash tab with the value of each stack on the item and the total above">
+<p>Open a tab and press your key. What each stack is worth appears on the item, and the total above. Works for everything with a list price: orbs, runes, essences, omens, keys and more.</p>
 </td>
 <td valign="top">
-<h3>Your own shortcuts</h3>
-<img src="docs/shortcuts.png" alt="The shortcut settings">
-<p>One key for the price check, one for crafting help, and more if you want: the price list, Runeshape rewards, single tabs. They work on the item under your mouse, no copying first.</p>
+<h3>Runeshape rewards</h3>
+<img src="docs/runeshape.png" alt="Runeshape rewards with their prices next to the rows">
+<p>Press your key while the Runeshape Combinations list is open in an Expedition. Each reward gets its price right next to the row, and the best one turns green.</p>
 </td>
 </tr>
 </table>
 
 Also in there:
 
+- **Your own shortcuts** for all of this, and for single tabs. They work on the item under your mouse, no copying first.
 - **The item card** shows the tier of each mod, how high it rolled, how sought after it is, and the rune, bone or orb it came from.
 - **Try it out** on a copy of your item, with undo. Nothing happens to the real one.
 - **Price list** for orbs, omens, runes and uniques, with a seven day chart.
@@ -86,9 +87,11 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 | **Alt+E** on an item | Price check: finds listings for items like it |
 | **Alt+C** on an item | Opens the item on the crafting tabs |
 | **Alt+H** | Hides the window, or brings it back |
+| *Your pick* with a stash tab open | Prices the whole tab, right on the items |
+| *Your pick* with the Runeshape list open | Prices the rewards, next to their rows |
 | **Ctrl+Alt+C** on an item | The game's own copy key. Shows the item too, if you'd rather copy it yourself |
 
-You can change the first three and add more in **Settings > Shortcuts**. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch to Turkish, go to **Settings > General > Language**.
+You set the keys in **Settings > Shortcuts**. The two marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch to Turkish, go to **Settings > General > Language**.
 
 ## Is it allowed?
 
@@ -104,7 +107,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 |---|---|
 | Key presses sent to the game have to be started by hand, do one thing, and be one action in the game | One copy of the item under the mouse per press of your shortcut. No timers, no chains, no repeats |
 | The clipboard may be read once per key press | One read per press, and only while the game is in front |
-| The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the Runeshape key. It's read on your PC, then thrown away |
+| The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash or the Runeshape key. It's read on your PC, then thrown away. Prices drawn over the game go away with your next click or key |
 | No changes to the game and its files | None. It only looks at the title of the window in front, to know whether that's the game |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
 | Only documented APIs are supported | **The list of listings doesn't meet this one.** See below |
@@ -126,7 +129,7 @@ If you don't want any of this, choose **Open on the site**. It only opens the [o
 
 There's no account, no tracking and no server of ours. The app never asks for your Path of Exile login, and you shouldn't give it to any program that does.
 
-**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items you've looked at, prices you typed in yourself, the times of your searches for the limit, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
+**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
 
 <details>
 <summary><b>Every address the app connects to, and when</b></summary>
@@ -134,7 +137,7 @@ There's no account, no tracking and no server of ours. The app never asks for yo
 | Address | Why | When |
 |---|---|---|
 | `raw.githubusercontent.com` | new craft data from this repository | every hour, a tiny file. The data itself only if it changed |
-| `repoe-fork.github.io` | item pictures | the first time an item is shown |
+| `repoe-fork.github.io` | item pictures | the first time an item is shown. If you pick a key for stash prices, the pictures of everything with a list price, once (about 4 MB) |
 | `web.poecdn.com` | GGG's public hourly summary of the Currency Exchange | every hour |
 | `api.poe2scout.com` | prices and price history of uniques and other items | while you use the window, every 10 minutes at most |
 | `www.pathofexile.com` | listings | only when you check a price |
