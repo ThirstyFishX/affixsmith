@@ -2,10 +2,12 @@ import './tr.ts'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
+import { gunzipSync } from 'node:zlib'
+import { MAX_URL, TRADE_PAGE, tradeUrl } from '../src/main/site.ts'
 import { canVaalSocket, interactions, lordOf, omensOf, stageOf, vaalChecklist } from '../src/core/abyss.ts'
 import { buildActions, type Action } from '../src/core/actions.ts'
 import { affixes, families, rollable, slots } from '../src/core/engine.ts'
-import { MAX_URL, TRADE_PAGE, buildQuery, buildsUrl, lowered, marketRows, presetEdits, targetRows, tradeUrl, type Form } from '../src/core/market.ts'
+import { buildQuery, buildsUrl, lowered, marketRows, presetEdits, targetRows, type Form } from '../src/core/market.ts'
 import { parseItem } from '../src/core/parse.ts'
 import { canTry, reveal, revealOptions, rollText, tryAction, tryVaal, vaalOutcomes } from '../src/core/simulate.ts'
 import type { Dataset, Item } from '../src/core/types.ts'
@@ -161,11 +163,15 @@ test('pazar: hedef satırı seçilen kademenin en düşüğünü ister', () => {
 test('pazar: adres yalnızca resmi siteye gider, her örnek item sığar ve geri okunur', () => {
   for (const text of SAMPLES) {
     const it = read(text), rows = marketRows(ds, it), q = buildQuery(it, rows, on(rows), FORM), url = tradeUrl(FORM.league, q)
-    assert.ok(url.startsWith(TRADE_PAGE)); assert.equal(new URL(url).host, 'www.pathofexile.com')
-    assert.deepEqual(JSON.parse(new URL(url).searchParams.get('q')!), JSON.parse(JSON.stringify(q)))
+    assert.ok(url.startsWith(TRADE_PAGE)); assert.equal(new URL(url).host, 'pathofexile2.com')
+    assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(url.split('/').at(-1)!, 'base64url')).toString()), JSON.parse(JSON.stringify(q.query)))
     assert.ok(url.length < MAX_URL, `${it.name}: ${url.length}`)
   }
-  assert.equal(new URL(tradeUrl('../../evil?x=#', {})).pathname.startsWith('/trade2/search/poe2/'), true)
+  assert.equal(new URL(tradeUrl('../../evil?x=#', { query: {} })).pathname.startsWith('/trade/search/poe2/'), true)
+  assert.throws(() => tradeUrl('Standard', { query: 'x' })); assert.throws(() => tradeUrl('Standard', null as never))
+  // Sitenin kendi verdiği gerçek bir arama numarası: adresin sonu, aramanın sıkıştırılmış halidir
+  const real = 'H4sIAAAAAAAAA6tWKi5JLCktVrKqVsovKMnMz1OyUipOTS4tSkzKSVWq1VEqqSxIBYqFZeakKgTlJ6Uq6YC1AHVEV8MkE_NSgMJpmTklqUUgidja2FoAcQz7Z1oAAAA'
+  assert.deepEqual(JSON.parse(gunzipSync(Buffer.from(real, 'base64url')).toString()), { status: { option: 'securable' }, type: 'Vile Robe', stats: [{ type: 'and', filters: [] }] })
 })
 
 test('deneme maliyeti: Echoes yalnızca seçenekler yenilenince ve bir kez sayılır', () => {

@@ -10,7 +10,7 @@ import { createTrade } from '../src/main/trade.ts'
 const IDS = Array.from({ length: 23 }, (_, i) => String(i).padStart(64, 'a'))
 function desk(status = () => 200) {
   const clock = { now: 1e12 }, sent: string[] = [], file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rights-')), 'limit.json'); let n = 0
-  const make = () => createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, fetch: async (url) => {
+  const make = () => createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: async (url) => {
     const kind = url.includes('/search/') ? 'search' : url.includes('/exchange/') ? 'exchange' : 'fetch', code = status(); sent.push(kind)
     return { status: code, headers: { get: (h) => (h === 'content-type' ? 'application/json' : h === 'x-rate-limit-rules' ? 'Ip' : null) }, text: async () => JSON.stringify(kind === 'search' ? { id: 'Abc', total: 23, result: IDS } : kind === 'exchange' ? { id: 'B', total: 0, result: {} } : { result: [] }) }
   } })

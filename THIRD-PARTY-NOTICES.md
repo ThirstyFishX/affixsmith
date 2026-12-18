@@ -12,12 +12,12 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 | [RePoE-fork](https://github.com/repoe-fork/poe2) | game data (mods, bases, currency texts) and item pictures | data: like above. Pictures: loaded by the app when an item is shown and kept on your disk, not shipped with the app | game content belongs to Grinding Gear Games |
 | [Path of Exile developer API](https://www.pathofexile.com/developer/docs) | hourly Currency Exchange summary | loaded by the app while it runs | Grinding Gear Games |
 | [poe2scout](https://github.com/poe2scout/poe2scout) | lowest listed price and daily price history of uniques and other items | loaded by the app while it runs, from its public API | code under MIT |
-| [Path of Exile trade site](https://www.pathofexile.com/trade2) | listings for a search you start yourself | only when you press Search | Grinding Gear Games |
+| [Path of Exile trade site](https://www.pathofexile.com/trade2) | listings for a search you start yourself | only when you check a price | Grinding Gear Games |
 
 ## Code and methods from other projects
 
 - [Path of Building](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2) (MIT, Copyright (c) 2016 David Gowor): how the number of a trade stat is calculated (`src/data/trade-hash.ts`) and the extra stat name of Time-Lost jewels (`src/data/build.ts`).
-- [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, Copyright (c) 2020 Alexander Drozdov): the list of stat numbers that can be searched on the trade site (`src/data/trade-explicit.ts`).
+- [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2) (MIT, Copyright (c) 2020 Alexander Drozdov): the list of stat numbers that can be searched on the trade site and the kinds each one has there (`src/data/trade-kinds.ts`).
 - [portlek](https://github.com/portlek) (MIT, Copyright (c) 2026 portlek): finding the reward rows of the Runeshape list by color (`src/core/plates.ts`) and matching their names (`src/core/rewards.ts`).
 
 ## Software shipped with the app

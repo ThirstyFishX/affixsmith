@@ -1,3 +1,4 @@
+import type { Gem } from './gems.ts'
 import type { BaseDef, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
 
 const SEP = /^-{4,}$/
@@ -7,10 +8,10 @@ const LINE_TAG = /\s*\((fractured|desecrated|crafted|implicit|rune|added rune|en
 
 export type ParseResult =
   | { ok: true; item: Item }
-  /** not-item: alakasız pano metni. language: item ama İngilizce değil. unsupported: item ama craftlanabilir taban değil. */
-  | { ok: false; why: 'not-item' | 'language' | 'unsupported'; detail?: string; /** unsupported: fiyatına bakılabilecek adlar ve yığındaki adet. */ names?: string[]; stack?: number; /** Gem seviyesi. */ level?: number }
+  /** not-item: text that isn't an item. language: an item, but not in English. unsupported: an item, but not a base that can be crafted. */
+  | { ok: false; why: 'not-item' | 'language' | 'unsupported'; detail?: string; /** unsupported: the names to look up a price with, and how many are in the stack. */ names?: string[]; stack?: number; /** Gem level. */ level?: number; gem?: Gem }
 
-/** Sayıları ve aralıkları tek simgeye indirger; "+72(70-84) to maximum Life" ile "+(70-84) to maximum Life" aynı olur. */
+/** Turns numbers and ranges into one symbol, so "+72(70-84) to maximum Life" and "+(70-84) to maximum Life" become the same. */
 export function template(text: string): string {
   return text
     .replace(/[—–]/g, '-')
@@ -23,7 +24,7 @@ export function template(text: string): string {
     .toLowerCase()
 }
 
-/** Satırdaki atılmış değerler (parantez içindeki aralıklar hariç). */
+/** The rolled values in the line (without the ranges in brackets). */
 function rolled(text: string): number[] {
   return [...text.replace(/\([^)]*\)/g, '').matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Math.abs(Number(m[0])))
 }
@@ -35,7 +36,7 @@ function modTemplate(m: ModDef): string {
   return t
 }
 
-/** Atılan değer modun metnindeki aralıklara ne kadar uzak (0 = hepsi içinde). */
+/** How far the rolled value is from the ranges in the mod's text (0 = all inside). */
 function distance(m: ModDef, values: number[]): number {
   const ranges = [...m.x.matchAll(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)|(\d+(?:\.\d+)?)/g)].map((r) =>
     r[3] !== undefined ? [Number(r[3]), Number(r[3])] : [Math.abs(Number(r[1])), Math.abs(Number(r[2]))].sort((a, b) => a - b),
@@ -47,8 +48,14 @@ function distance(m: ModDef, values: number[]): number {
   }, 0)
 }
 
-/** Itemdeki satırı veri setindeki moda bağlar: önce metin, sonra ad, en son değer aralığı. "Tier" numarasına güvenilmez. */
-function resolve(ds: Dataset, candidates: ModDef[], mod: Pick<ItemMod, 'affix' | 'name' | 'lines'>): ModDef | null {
+/** Every mod that can be on this base, whatever put it there. */
+export function candidatesOf(ds: Dataset, base: BaseDef): ModDef[] {
+  const pool = ds.pools[base.p]!
+  return [...new Set([...pool.normal.map((x) => x[0]), ...Object.values(pool.unlock).flat(), ...pool.desecrated, ...pool.breach, ...pool.genesis, ...pool.bloodmark, ...pool.guaranteed.map((x) => x[1])])].map((i) => ds.mods[i]!)
+}
+
+/** Links a line on the item to a mod in the data: by the text first, then by the name, last by the value range. The "Tier" number isn't trusted. */
+export function resolve(ds: Dataset, candidates: ModDef[], mod: Pick<ItemMod, 'affix' | 'name' | 'lines'>): ModDef | null {
   const text = template(mod.lines.join(' '))
   const values = rolled(mod.lines.join(' '))
   const pick = (list: ModDef[]) => {
@@ -65,7 +72,7 @@ function findBase(ds: Dataset, raw: string, cls: string, exact: boolean): { name
   const direct = ds.bases[raw] ?? ds.bases[name]
   if (direct) return { name: ds.bases[raw] ? raw : name, def: direct }
   if (exact) return null
-  // Magic item adı: "<önek> <taban> <sonek>" -> içindeki en uzun taban adı
+  // Name of a Magic item: "<prefix> <base> <suffix>" -> the longest base name in it
   let best: { name: string; def: BaseDef } | null = null
   for (const [b, def] of Object.entries(ds.bases)) {
     if (def.c !== cls || (best && b.length <= best.name.length)) continue
@@ -74,10 +81,14 @@ function findBase(ds: Dataset, raw: string, cls: string, exact: boolean): { name
   return best
 }
 
+/** What gem crafting looks at. */
+const gemOf = (lines: string[], level: string | undefined): Gem => ({ level: level ? Number(level) : null, quality: Number(lines.map((l) => /^Quality: \+?(\d+)%/.exec(l)?.[1]).find(Boolean) ?? 0), sockets: lines.find((l) => l.startsWith('Sockets: '))?.match(/\bG\b/g)?.length ?? 0, corrupted: lines.some((l) => l === 'Corrupted' || l === 'Twice Corrupted') })
+
 export function parseItem(ds: Dataset, text: string): ParseResult {
-  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim())
+  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim().replace(/\s+[—–-]\s+Unscalable Value$/i, '')) // the game's note that nothing raises this value
   while (lines.length && !lines[0]) lines.shift()
   if (!lines.some((l) => SEP.test(l))) return { ok: false, why: 'not-item' }
+  if (lines[0] === 'Rarity: Gem') lines.unshift('Item Class: Skill Gems') // some copies of a gem come without this line
   const cls = /^Item Class: (.+)$/.exec(lines[0] ?? '')?.[1]
   if (!cls) return /^[^:]{2,30}[:：] ?\S/.test(lines[0] ?? '') && /^[^:]{2,30}[:：] ?\S/.test(lines[1] ?? '') ? { ok: false, why: 'language' } : { ok: false, why: 'not-item' }
   const rarity = /^Rarity: (.+)$/.exec(lines[1] ?? '')?.[1] as Rarity
@@ -86,7 +97,7 @@ export function parseItem(ds: Dataset, text: string): ParseResult {
   for (const l of lines) SEP.test(l) ? sections.push([]) : l && sections.at(-1)!.push(l)
   const head = sections[0]!.slice(2)
   const level = lines.map((l) => /^(?:Gem )?Level: (\d+)/.exec(l)?.[1]).find(Boolean), stack = Number(/^Stack Size: ([\d.,]+)/m.exec(lines.join('\n'))?.[1]?.replace(/[.,]/g, '')) || 1
-  const other = (detail: string): ParseResult => ({ ok: false, why: 'unsupported', detail, stack, ...(level ? { level: Number(level) } : {}), names: head.flatMap((n) => (level ? [`${n} (Level ${level})`, n] : [n])) })
+  const other = (detail: string): ParseResult => ({ ok: false, why: 'unsupported', detail, stack, ...(level ? { level: Number(level) } : {}), ...((rarity as string) === 'Gem' ? { gem: gemOf(lines, level) } : {}), names: head.flatMap((n) => (level ? [`${n} (Level ${level})`, n] : [n])) })
   if (!RARITIES.includes(rarity)) return other(cls)
   const has = (s: string) => lines.includes(s)
   const unidentified = lines.some((l) => /^Unidentified(?: \(|$)/.test(l))
@@ -108,8 +119,7 @@ export function parseItem(ds: Dataset, text: string): ParseResult {
   item.props = sections.slice(1, Math.max(1, ilvlAt)).flat().filter((l) => /^[A-Z][^{}]*: \S/.test(l) && !/^(Sockets|Quality)\b/.test(l)).map((l) => l.replace(/ \((augmented|unmet)\)/g, ''))
   item.extras = extras(sections.slice(ilvlAt + 1))
 
-  const pool = ds.pools[found.def.p]!
-  const candidates = [...new Set([...pool.normal.map((x) => x[0]), ...Object.values(pool.unlock).flat(), ...pool.desecrated, ...pool.breach, ...pool.genesis, ...pool.bloodmark, ...pool.guaranteed.map((x) => x[1])])].map((i) => ds.mods[i]!)
+  const candidates = candidatesOf(ds, found.def)
   item.mods = item.detailed ? parseDetailed(sections.slice(1)) : parseBasic(ds, candidates, sections.slice(1))
   for (const m of item.mods) if (m.affix && !m.pending && !m.def) m.def = resolve(ds, candidates, m)
   return { ok: true, item }
@@ -123,7 +133,7 @@ function quality(lines: string[]): Item['quality'] {
   return null
 }
 
-/** Mod olmayan etkiler: "Grants Skill: …", (enchant) satırları ve { … Enhancement } başlığının altındakiler. */
+/** Effects that are not mods: "Grants Skill: …", (enchant) lines and whatever is under a { … Enhancement } header. */
 function extras(sections: string[][]): string[] {
   const out: string[] = []
   for (const sec of sections) {
@@ -136,18 +146,18 @@ function extras(sections: string[][]): string[] {
   return out
 }
 
-function blank(): ItemMod {
+export function blank(): ItemMod {
   return { kind: 'other', affix: null, name: null, tier: null, lines: [], fractured: false, desecrated: false, crafted: false, pending: false, def: null }
 }
 
-/** `{ Fractured Prefix Modifier "Hale" (Tier: 8) — Life }` başlıklı kopya. */
+/** Copy with headers like `{ Fractured Prefix Modifier "Hale" (Tier: 8) — Life }`. */
 function parseDetailed(sections: string[][]): ItemMod[] {
   const out: ItemMod[] = []
   for (const sec of sections) {
     let cur: ItemMod | null = null
     for (const line of sec) {
       const h = /^\{\s*(.*?)\s*\}$/.exec(line)
-      if (h && /Enhancement/i.test(h[1]!)) { cur = null; continue } // enchant; extras() okur
+      if (h && /Enhancement/i.test(h[1]!)) { cur = null; continue } // enchant; extras() reads it
       if (h) {
         const label = h[1]!.split('"')[0]!
         cur = blank()
@@ -159,12 +169,12 @@ function parseDetailed(sections: string[][]): ItemMod[] {
         cur.desecrated = /\bDesecrated\b/i.test(label)
         cur.crafted = /\bCrafted\b/i.test(label)
         cur.pending = /Unrevealed|(?:Forge|Blood)mark\b/i.test(h[1]!)
-        // Fractured modda kademenin yazmaması da Forgemark demektir: Fracturing Orb kademeyi silmez
+        // A fractured mod without a tier is a Forgemark too: Fracturing Orb doesn't remove the tier
         cur.league = !cur.pending && (/\bCoW\b|Conquerors of Wraeclast|Bloodforged/i.test(h[1]!) || (cur.fractured && !!cur.affix && cur.tier === null))
         out.push(cur)
         continue
       }
-      if (!cur || /^\(.*\)$/.test(line) || RUNE.test(line)) continue // açıklama satırı ya da rün
+      if (!cur || /^\(.*\)$/.test(line) || RUNE.test(line)) continue // reminder text or a rune
       addLine(cur, line)
     }
   }
@@ -184,13 +194,15 @@ function addLine(mod: ItemMod, raw: string): void {
   mod.lines.push(line)
 }
 
-/** Başlıksız kopya: yalnızca satır metninden eşleştirir; hibrit modlar iki satırı birlikte dener. */
+/** Copy without headers: matched by the text alone; for hybrid mods two lines are tried together. */
 function parseBasic(ds: Dataset, candidates: ModDef[], sections: string[][]): ItemMod[] {
   const out: ItemMod[] = []
   const from = sections.findIndex((s) => s.some((l) => l.startsWith('Item Level:')))
+  const implicit: ItemMod = { ...blank(), kind: 'implicit' }
   for (const sec of sections.slice(from + 1)) {
     for (let i = 0; i < sec.length; i++) {
-      if (/\((?:implicit|rune|added rune|enchant)\)$/i.test(sec[i]!)) continue
+      if (/\(implicit\)$/i.test(sec[i]!)) { addLine(implicit, sec[i]!); continue }
+      if (/\((?:rune|added rune|enchant)\)$/i.test(sec[i]!)) continue
       for (const n of [2, 1]) {
         if (i + n > sec.length) continue
         const mod = blank()
@@ -207,5 +219,5 @@ function parseBasic(ds: Dataset, candidates: ModDef[], sections: string[][]): It
       }
     }
   }
-  return out
+  return implicit.lines.length ? [implicit, ...out] : out
 }

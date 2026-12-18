@@ -1,10 +1,10 @@
 /**
- * Runeshape Combinations listesindeki ödül satırlarını tek bir resimde renklerinden bulur ve yazısını okunacak hale getirir.
- * Yöntem portlek'in MIT lisanslı çalışmasından uyarlandı (NOTICE.md). Her ödül, koyu sayfa üstünde açık renk bir şerittir: solda
- * simgeler, sağa dayalı "6x Ad". Liste oyunun yüksekliğiyle ölçeklendiği için sabit konum değil renk aranır.
+ * Finds the reward rows of the Runeshape Combinations list in a single picture by their color and gets their text ready for reading.
+ * The method is adapted from portlek's MIT-licensed work (THIRD-PARTY-NOTICES.md). Every reward is a light strip on a dark page: icons
+ * on the left, "6x Name" against the right edge. The list scales with the height of the game, so this looks for colors, not fixed positions.
  */
 export interface Picture { width: number; height: number; /** RGBA */ data: Uint8Array | Uint8ClampedArray }
-export interface Plate { x0: number; y0: number; x1: number; y1: number; /** Yazının sol kenarı. */ textX: number; textY0: number; textY1: number }
+export interface Plate { x0: number; y0: number; x1: number; y1: number; /** Left edge of the text. */ textX: number; textY0: number; textY1: number }
 
 const PLATE = 1, INK = 2
 const isPlate = (r: number, g: number, b: number) => r >= 150 && r >= g && g >= b - 4 && r - b >= 8 && r - b <= 70
@@ -12,7 +12,7 @@ const isInk = (r: number, g: number, b: number) => Math.max(r, g, b) < 95
 const lin = (v: number) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
 const srgb = (l: number) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.min(1, l) ** (1 / 2.4) - 0.055)
 
-/** Her nokta şerit mi, yazı mı. gain: HDR'de resim parlak, bazı ekranlarda koyu gelir; renkler oyunun çizdiği hale geri alınır. */
+/** Is each pixel strip or text. gain: HDR pictures come out bright and some screens give dark ones; this brings the colors back to what the game draws. */
 function classify(img: Picture, xb: number, gain: number): Uint8Array {
   const lo = Uint8Array.from({ length: 256 }, (_, v) => Math.round(srgb(lin(v) / gain))), hi = Uint8Array.from({ length: 256 }, (_, v) => (v === 255 ? 255 : lo[v]!))
   const { data, width, height } = img, out = new Uint8Array(width * height)
@@ -27,7 +27,7 @@ function classify(img: Picture, xb: number, gain: number): Uint8Array {
 interface Seen { img: Picture; kind: Uint8Array }
 const is = (s: Seen, x: number, y: number, k: number) => s.kind[y * s.img.width + x] === k
 
-/** Satırdaki en uzun şerit parçası; harf ve simge kenarlarının açtığı küçük boşluklar sayılmaz. */
+/** The longest piece of strip in a row of pixels; small gaps from the edges of letters and icons don't count. */
 function longestRun(s: Seen, y: number, xa: number, xb: number, gap: number): [number, number] {
   let best: [number, number] = [0, 0], start = -1, last = -1
   for (let x = xa; x < xb; x++) if (is(s, x, y, PLATE)) {
@@ -41,7 +41,7 @@ const median = (xs: number[]): number => xs.slice().sort((a, b) => a - b)[Math.f
 interface Band { y0: number; y1: number; runs: [number, number][] }
 const left = (b: Band) => median(b.runs.map((r) => r[0])), right = (b: Band) => median(b.runs.map((r) => r[1]))
 
-/** Yazının sol kenarı: sağ uçtaki, kelime boşluğundan geniş bir açıklıkla simgelerden ayrılan mürekkep öbeği. Sağda yazı yoksa null. */
+/** Left edge of the text: the block of ink at the right end, set apart from the icons by a gap wider than a space. null if there is no text on the right. */
 function textStart(s: Seen, x0: number, y0: number, x1: number, y1: number): number | null {
   const H = s.img.height, edge = Math.round((y1 - y0) * 0.15), ink: boolean[] = []
   for (let x = x0; x < x1; x++) { let hit = false; for (let y = y0 + edge; y < y1 - edge && !hit; y++) hit = is(s, x, y, INK); ink.push(hit) }
@@ -53,7 +53,7 @@ function textStart(s: Seen, x0: number, y0: number, x1: number, y1: number): num
   for (; x >= 0; x--) if (ink[x]) { at = x; blank = 0 } else if (++blank > split) break
   return x0 + at
 }
-/** Yazı satırının üstü ve altı; uzun şeritlerde simgeler yazının üstündedir, bu yüzden en alttaki öbek alınır. */
+/** Top and bottom of the line of text; on tall strips the icons are above the text, so the lowest block is taken. */
 function textLine(s: Seen, textX: number, x1: number, y0: number, y1: number): [number, number] {
   const H = s.img.height, xb = x1 - Math.round(H * 0.006), join = Math.max(2, Math.round(H * 0.005)), min = Math.round(H * 0.008)
   let best: [number, number] | null = null, start = -1, last = -2 * join
@@ -73,7 +73,7 @@ function textLine(s: Seen, textX: number, x1: number, y0: number, y1: number): [
 function platesAt(img: Picture, gain: number): Plate[] {
   const H = img.height, xb = Math.min(img.width, H), s: Seen = { img, kind: classify(img, xb, gain) }, minRun = Math.round(H * 0.25), gap = Math.max(2, Math.round(H * 0.006))
   const weak = Math.round(H * 0.05), maxMiss = Math.max(2, Math.round(H * 0.0035)), bands: Band[] = []
-  // Yazının geçtiği satırlar şeridi böler ama bitirmez; şeritlerin arasındaki koyu sayfa bitirir
+  // Rows with text in them break the strip up but don't end it; the dark page between strips does
   const crosses = (y: number, b: Band) => { const [xa, xz] = b.runs[b.runs.length - 1]!, r = longestRun(s, y, xa, xz, gap); return r[1] - r[0] >= weak }
   let cur: Band | null = null, miss = 0
   for (let y = 0; y < H; y++) {
@@ -84,7 +84,7 @@ function platesAt(img: Picture, gain: number): Plate[] {
     } else if (!cur || !crosses(y, cur)) miss++
   }
   const minH = H * 0.025, maxH = H * 0.1, joined: Band[] = []
-  for (const b of bands) { // süsler uzun şeridi ikiye bölebilir: sağında yazı olmayan parça alttakine katılır
+  for (const b of bands) { // ornaments can split a tall strip in two: a piece without text on the right joins the one below
     const p = joined[joined.length - 1]
     if (p && b.y0 - p.y1 <= Math.round(H * 0.02) && b.y1 - p.y0 <= maxH && p.y1 - p.y0 >= minH && Math.abs(right(p) - right(b)) <= gap * 2 && textStart(s, left(p), p.y0, right(p), p.y1) === null) { p.y1 = b.y1; p.runs.push(...b.runs) } else joined.push(b)
   }
@@ -94,26 +94,26 @@ function platesAt(img: Picture, gain: number): Plate[] {
     const x0 = left(b), x1 = right(b), textX = textStart(s, x0, b.y0, x1, b.y1)
     if (textX === null) continue
     const [textY0, textY1] = textLine(s, textX, x1, b.y0, b.y1), plate: Plate = { x0, y0: b.y0, x1, y1: b.y1, textX, textY0, textY1 }
-    const g = groups.find((g) => Math.abs(g[0]!.x1 - x1) <= gap * 2) // aynı listenin satırları sağ kenarda hizalıdır
+    const g = groups.find((g) => Math.abs(g[0]!.x1 - x1) <= gap * 2) // rows of the same list line up on the right edge
     if (g) g.push(plate); else groups.push([plate])
   }
   return groups.sort((a, b) => b.length - a.length)[0] ?? []
 }
 
-/** Denenen parlaklıklar; eşitlikte ilki kazanır. */
+/** The brightness levels to try; on a tie the first one wins. */
 const GAINS = [1, 0.85, 0.7, 0.55, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4, 5], NEAR = 1.35
-/** Parlaklık çok kaçıksa şerit sayfayla birleşir ve kenarı yazı sanılır. */
+/** If the brightness is far off, the strip merges with the page and its edge passes for text. */
 const clear = (p: Plate) => p.textY1 - p.textY0 < (p.y1 - p.y0) * 0.8
-/** Tek karede şeritlerin hepsi aynı parlaklıkta değildir (altta solar, fare altındaki parlar): eksikler yakın parlaklıktan tamamlanır. */
+/** The strips in one picture aren't all equally bright (they fade at the bottom, the one under the mouse glows): missing rows are filled in from a nearby brightness. */
 function fillIn(rows: Plate[], others: Plate[], H: number): Plate[] {
   if (!rows.length) return rows
   const edge = median(rows.map((r) => r.x1)), textH = median(rows.map((r) => r.textY1 - r.textY0)), slack = H * 0.005
   const same = others.filter((o) => { const h = o.textY1 - o.textY0; return Math.abs(o.x1 - edge) <= H * 0.012 && h >= textH * 0.7 && h <= textH * 1.5 })
   const kept = rows.filter((r) => same.filter((o) => o.y0 >= r.y0 - slack && o.y1 <= r.y1 + slack).length < 2)
-  const cut = (o: Plate) => kept.length > 0 && kept.every((r) => o.y0 < r.y0 && Math.abs(o.y1 - o.y0 - (r.y1 - r.y0)) > (r.y1 - r.y0) * 0.15) // listenin üstünden yarım görünen satır
+  const cut = (o: Plate) => kept.length > 0 && kept.every((r) => o.y0 < r.y0 && Math.abs(o.y1 - o.y0 - (r.y1 - r.y0)) > (r.y1 - r.y0) * 0.15) // a row cut in half at the top of the list
   return [...kept, ...same.filter((o) => kept.every((r) => o.y1 <= r.y0 || o.y0 >= r.y1) && !cut(o))].sort((a, b) => a.y0 - b.y0)
 }
-/** Ödül satırları, yukarıdan aşağı. Liste ekranda değilse boş. */
+/** The reward rows, top to bottom. Empty if the list isn't on the screen. */
 export function findPlates(img: Picture): Plate[] {
   const found = GAINS.map((gain) => ({ gain, rows: platesAt(img, gain) }))
   let best = found[0]!, bestN = 0, bestH = 0
@@ -125,7 +125,7 @@ export function findPlates(img: Picture): Plate[] {
   return found.filter((f) => f !== best && Math.max(f.gain / best.gain, best.gain / f.gain) <= NEAR).reduce((rows, f) => fillIn(rows, f.rows, img.height), best.rows)
 }
 
-/** Satırın yazısı: beyaz üstüne siyah, yaklaşık 64 nokta yüksek; gri tonlu. */
+/** The text of a row: black on white, about 64 pixels high, grayscale. */
 export function textOf(img: Picture, p: Plate): { width: number; height: number; gray: Uint8Array } {
   const pad = Math.round(img.height * 0.008), x0 = Math.max(p.x0, p.textX - pad), x1 = p.x1 - Math.round(img.height * 0.004), y0 = Math.max(p.y0, p.textY0 - pad), y1 = Math.min(p.y1, p.textY1 + pad), w = x1 - x0, h = y1 - y0
   const dark = new Uint8Array(w * h), hist = new Uint32Array(256)

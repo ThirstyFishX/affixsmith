@@ -3,14 +3,14 @@ import { goodLeague } from '../core/market.ts'
 import { readDays, readScout, type Day, type ScoutBook } from '../core/scout.ts'
 
 /**
- * poe2scout fiyatlarını getirir ve son halini saklar. Kendi kendine indirmez: yalnızca pencere kullanılırken, eldeki veri
- * FRESH_MS'den eskiyse sorar. Yanıtlar o sitenin önbelleğinden gelir (beş dakikada bir yenilenir).
+ * Gets the poe2scout prices and keeps the latest ones. It doesn't download on its own: it only asks while the window is in use and the data
+ * at hand is older than FRESH_MS. The answers come from that site's cache (renewed every five minutes).
  */
 export const SCOUT_URL = 'https://api.poe2scout.com/poe2/Leagues/'
 const FRESH_MS = 10 * 60_000, RETRY_MS = 15 * 60_000, MAX_BYTES = 20_000_000
-/** Aynı anda akılda tutulan lig sayısı; ligler arasında gidip gelmek yeniden indirmesin. */
+/** Number of leagues kept in memory, so switching back and forth doesn't download again. */
 const LEAGUES = 3
-/** Yedi günlük geçmiş: eşya başına saatte bir, en çok bu kadar eşya; yalnızca bellekte. */
+/** Seven-day history: once an hour per item, for at most this many items; in memory only. */
 const DAYS_MS = 3_600_000, DAYS_KEEP = 60
 export interface ScoutDeps {
   file: string
@@ -20,14 +20,14 @@ export interface ScoutDeps {
   onChange: () => void
 }
 export function createScout(d: ScoutDeps) {
-  /** En son kullanılan başta. Diske yalnızca sonuncusu yazılır. */
+  /** Last used first. Only the latest one is written to disk. */
   let books: ScoutBook[] = [], busy = false, enabled = true, wanted = ''
   const bookOf = (league: string) => books.find((b) => b.league === league) ?? null, put = (b: ScoutBook) => { books = [b, ...books.filter((x) => x.league !== b.league)].slice(0, LEAGUES) }
   const days = new Map<string, { at: number; list: Promise<Day[] | null> }>()
-  /** Lig başına: bu ana kadar yeniden sorma. */
+  /** Per league: don't ask again before this moment. */
   const quiet = new Map<string, number>(), DAYS = '\n'
   function load(): void {
-    try { const b = JSON.parse(fs.readFileSync(d.file, 'utf8')) as ScoutBook; if (typeof b.league === 'string' && b.at <= d.now() && Array.isArray(b.quotes) && b.refs) put(b) } catch { /* henüz yok */ }
+    try { const b = JSON.parse(fs.readFileSync(d.file, 'utf8')) as ScoutBook; if (typeof b.league === 'string' && b.at <= d.now() && Array.isArray(b.quotes) && b.refs) put(b) } catch { /* nothing saved yet */ }
   }
   async function get(url: string, league: string): Promise<unknown> {
     const r = await d.fetch(url)
@@ -37,7 +37,7 @@ export function createScout(d: ScoutDeps) {
       throw new Error(`HTTP ${r.status}`)
     }
     const text = await r.text()
-    if (text.length > MAX_BYTES) throw new Error('yanıt fazla büyük')
+    if (text.length > MAX_BYTES) throw new Error('answer too large')
     return JSON.parse(text)
   }
   async function refresh(): Promise<void> {
@@ -49,19 +49,19 @@ export function createScout(d: ScoutDeps) {
       const book = readScout(league, items, await get(`${base}/PriceHistory`, league), d.now())
       put(book)
       fs.writeFileSync(d.file, JSON.stringify(book))
-      d.log(`piyasa: ${book.quotes.length} fiyat alındı`)
+      d.log(`market prices: ${book.quotes.length} received`)
       d.onChange()
     } catch (e) {
       quiet.set(league, Math.max(quiet.get(league) ?? 0, d.now() + RETRY_MS))
-      d.log(`piyasa: alınamadı (${e instanceof Error ? e.message : 'hata'})`)
+      d.log(`market prices: not received (${e instanceof Error ? e.message : 'error'})`)
     } finally { busy = false }
-    if (wanted !== league) void refresh() // bu sırada lig değişti
+    if (wanted !== league) void refresh() // the league changed in the meantime
   }
   load()
   return {
     refresh,
     book(league: string): ScoutBook | null { wanted = league.trim(); void refresh(); return enabled ? bookOf(wanted) : null },
-    /** Bir eşyanın son günleri; yalnızca o eşyanın fiyatı ekrana gelince sorulur. Alınamazsa null. */
+    /** The last days of one item; only asked for when the price of that item comes on screen. null if it can't be had. */
     async days(league: unknown, id: unknown): Promise<Day[] | null> {
       if (!enabled || !goodLeague(league) || !Number.isSafeInteger(id) || (id as number) < 1) return null
       const key = `${league.trim()}/${id}`, old = days.get(key), now = d.now()
@@ -72,7 +72,7 @@ export function createScout(d: ScoutDeps) {
           const r = await d.fetch(`${SCOUT_URL}${encodeURIComponent(league.trim())}/Items/${id}/DailyStatsHistory?dayCount=8`)
           if (r.ok) return readDays(JSON.parse((await r.text()).slice(0, 200_000)))
           if (r.status !== 404) quiet.set(DAYS, d.now() + Math.max(RETRY_MS, (Number(r.headers.get('retry-after')) || 0) * 1000))
-          else return null // bu eşyanın geçmişi yok
+          else return null // no history for this item
         } catch { quiet.set(DAYS, d.now() + RETRY_MS) }
         days.delete(key)
         return null

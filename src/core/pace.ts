@@ -1,15 +1,17 @@
+import { T } from './lang.ts'
+
 /**
- * "Pazarda ara" freni. Aramayı resmi site yapar ve sınırı da o koyar; ama her tıklama orada bir arama demektir. Çok sık
- * basılınca site kullanıcıyı bekletmesin diye uygulama her sınırın bir altında durur ve sayfayı açmaz.
- * Sayılar sitenin kendi yazdıklarıdır (18 Aralık 2026): 10 saniyede 5, dakikada 15, 5 dakikada 30, 6 saatte 600.
+ * Brake for "Open on site". The official site does the search and sets the limit, but every click is a search there. So that the
+ * site doesn't make the user wait, the app stops one below each limit and doesn't open the page.
+ * The numbers are the site's own (18 December 2026): 5 in 10 seconds, 15 a minute, 30 in 5 minutes, 600 in 6 hours.
  */
 const TIERS = [[5, 10], [15, 60], [30, 300], [600, 21_600]] as const
 
-/** Zamanlar yalnızca bellekte durur; ne arandığı tutulmaz. */
+/** The times stay in memory only; what was searched for isn't kept. */
 export function createPace(now: () => number) {
   let times: number[] = []
   return {
-    /** Açılabilirse 0 döner ve sayar; açılamazsa kaç saniye bekleneceğini döner, saymaz. */
+    /** Returns 0 and counts it if the page may open; otherwise returns how many seconds to wait and doesn't count it. */
     take(): number {
       const t = now()
       times = times.filter((x) => x > t - TIERS.at(-1)![1] * 1000)
@@ -20,4 +22,4 @@ export function createPace(now: () => number) {
     },
   }
 }
-export const inWords = (s: number): string => (s >= 3600 ? `${Math.floor(s / 3600)} saat ${Math.ceil((s % 3600) / 60)} dakika` : s >= 60 ? `${Math.floor(s / 60)} dakika ${s % 60} saniye` : `${s} saniye`)
+export const inWords = (s: number): string => (s >= 3600 ? T(`${Math.floor(s / 3600)} h ${Math.ceil((s % 3600) / 60)} min`, `${Math.floor(s / 3600)} saat ${Math.ceil((s % 3600) / 60)} dakika`) : s >= 60 ? T(`${Math.floor(s / 60)} min ${s % 60} sec`, `${Math.floor(s / 60)} dakika ${s % 60} saniye`) : T(`${s} sec`, `${s} saniye`))

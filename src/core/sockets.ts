@@ -1,7 +1,7 @@
 import { template } from './parse.ts'
 import type { Augment, Dataset, Item } from './types.ts'
 
-/** Bu item sınıfına takılınca verdiği satırlar; takılamıyorsa null. */
+/** The lines it gives in this item class; null if it can't be socketed there. */
 export function effectOn(a: Augment, kind: string): { x: string[]; b: string[] } | null {
   const fx = a.fx.filter((f) => f.k.includes(kind))
   return fx.length ? { x: fx.flatMap((f) => f.x), b: fx.flatMap((f) => f.b) } : null
@@ -9,15 +9,15 @@ export function effectOn(a: Augment, kind: string): { x: string[]; b: string[] }
 
 export interface Sockets {
   total: number
-  /** Rün satırlarını birebir açıklayan diziler; ilki en olası. Boşsa hangi rünler olduğu çıkarılamadı. */
+  /** Sets of runes that explain the rune lines exactly; the first is the most likely. Empty: no way to tell which runes they are. */
   options: Augment[][]
 }
 
 const nums = (s: string) => [...s.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0]))
 
 /**
- * Oyun metninde takılı rünlerin adı yazmaz, yalnızca toplam etkileri yazar. Aynı toplamı veren rün
- * dizilerini arar; birden fazla olabilir (ör. 50% = 1 Greater Iron ya da 2 Lesser Iron).
+ * The item text doesn't name the socketed runes, it only has their total effect. This looks for sets of runes
+ * with the same total; there can be several (50% = 1 Greater Iron or 2 Lesser Iron).
  */
 export function resolveSockets(ds: Dataset, item: Item): Sockets {
   const total = item.sockets

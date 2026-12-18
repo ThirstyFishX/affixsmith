@@ -2,15 +2,15 @@ import './tr.ts'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
-import { gaps, paperOf } from '../src/core/compare.ts'
+import { gaps, paperOf, recognize } from '../src/core/compare.ts'
 import { readListing } from '../src/core/listings.ts'
 import { originOf, place, rollOf } from '../src/core/origin.ts'
-import { parseItem } from '../src/core/parse.ts'
+import { candidatesOf, parseItem } from '../src/core/parse.ts'
 import { beside } from '../src/core/place.ts'
 import { findPlates, textOf } from '../src/core/plates.ts'
 import { createMatcher, distance } from '../src/core/rewards.ts'
 import { atLeast, skillOf } from '../src/core/skill.ts'
-import type { Dataset } from '../src/core/types.ts'
+import type { Dataset, ModDef } from '../src/core/types.ts'
 import { readRuneshapes } from '../src/data/build.ts'
 
 const ds: Dataset = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8'))
@@ -70,4 +70,16 @@ test('Runeshape listesi: sayfadan okunur, veride tam', () => {
   const page = `<div id="RuneshapeCombinations">${card("Medved's Boon", 'questitem QuestItem', ['Rage', 'Wisdom'])}${card('Divine Orb</a> x10 <a>', 'item_currency', ['Death', 'Soul'])}</div><div id="Alloys" class="tab-pane"><div class="col">${card('Yanlış', '', ['Rage'])}</div>`
   assert.deepEqual(readRuneshapes(page), [{ n: "Medved's Boon", q: 1, l: [78, null], r: ['Rage', 'Wisdom'], quest: 1 }, { n: 'Divine Orb', q: 10, l: [78, null], r: ['Death', 'Soul'] }]); assert.deepEqual(readRuneshapes('boş'), [])
   assert.ok(ds.runeshapes.length >= 300); assert.equal(ds.runeshapes.filter((r) => r.quest).length, 4); assert.ok(ds.runeshapes.every((r) => r.r.length >= 2 && r.q > 0 && r.l[0] > 0))
+})
+
+test('ilandaki item kendi itemin gibi tanınır: mod, dolu yerler, hibrit tek mod sayılır, toplanan satır iki modu söyler', () => {
+  const line = (text: string, stat: number, kind: string, ...mods: { name: string; tier: string }[]) => ({ description: text, hash: `stat.${kind}.stat_${stat}`, mods: mods.map((m) => ({ ...m, magnitudes: [] })) })
+  const base = 'Vile Robe', all = candidatesOf(ds, ds.bases[base]!), num = (d: ModDef, i = 0) => Math.abs(d.h![i]!), says = (d: ModDef) => d.x.replace(/\(([\d.]+)-[\d.]+\)/g, '$1').split('\n')
+  const find = (re: RegExp) => all.find((d) => re.test(d.x) && d.h?.length === d.x.split('\n').length)!, life = find(/^\+\(\d+-\d+\) to maximum Life$/), hybrid = find(/increased Energy Shield\n\+.*Life$/), fire = find(/% to Fire Resistance$/), es = find(/^\(\d+-\d+\)% increased Energy Shield$/)
+  const raw = (item: object) => readListing({ id: 'x', listing: { account: { name: 'a#1' } }, item: { name: 'Torment Keep', typeLine: base, baseType: base, rarity: 'Rare', ilvl: 80, corrupted: true, sockets: [{}, {}], socketedItems: [{ typeLine: 'Greater Iron Rune' }], ...item } })!
+  const l = raw({ fracturedMods: [line(says(fire)[0]!, num(fire), 'fractured', { name: fire.n, tier: 'S3' })], explicitMods: [line(says(hybrid)[0]!, num(hybrid), 'explicit', { name: es.n, tier: 'P4' }, { name: hybrid.n, tier: 'P2' }), line(says(hybrid)[1]!, num(hybrid, 1), 'explicit', { name: hybrid.n, tier: 'P2' }), line(says(life)[0]!, num(life), 'explicit', { name: life.n, tier: 'P5' })] })
+  const p = recognize(ds, l)
+  assert.deepEqual([p.slots!.p.used, p.slots!.s.used, p.slots!.p.max], [3, 1, 3]); assert.equal(p.mods.find((m) => m.kind === 'fractured')!.def, fire); assert.ok(p.mods.some((m) => m.def === life) && p.mods.some((m) => m.def === hybrid))
+  assert.equal(p.mods.find((m) => m.from?.length === 2)!.def, undefined); assert.ok(p.tiers!.get(life)!.of > 3); assert.deepEqual([p.sockets, p.runes, p.flags], [2, ['Greater Iron Rune'], ['Corrupted']])
+  for (const odd of [raw({ baseType: 'Yeni Taban', explicitMods: [] }), raw({ rarity: 'Unique' }), raw({ explicitMods: [line('bilinmeyen mod', 1, 'explicit', { name: 'Yok', tier: 'P1' })] })]) assert.ok(recognize(ds, odd).mods.every((m) => !m.def), 'tanınmayan şey kartı bozmaz')
 })

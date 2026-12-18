@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { estimate, type Asked } from '../src/core/estimate.ts'
+import { kindsOnSite } from '../src/data/trade-kinds.ts'
+import * as S from './samples.ts'
 import { buildQuery, marketRows, plainQuery, presetEdits, type Form, type Row } from '../src/core/market.ts'
 import { parseItem } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
@@ -24,7 +26,7 @@ const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Datase
 const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', status: 'securable', corrupted: 'any', currency: '', priceMin: '', priceMax: '', listed: '', anyKind: true }
 const ring = ['Item Class: Rings', 'Rarity: Rare', 'Dusk Loop', 'Gold Ring', '--------', 'Item Level: 80', '--------', '{ Prefix Modifier "Robust" (Tier: 5) — Life }', '+52(40-59) to maximum Life', '{ Suffix Modifier "of the Drake" (Tier: 3) — Elemental, Fire, Resistance }', '+33(31-35)% to Fire Resistance', '{ Suffix Modifier "of the Cloud" (Tier: 7) — Elemental, Lightning, Resistance }', '+12(11-15)% to Lightning Resistance'].join('\n')
 const item = () => { const p = parseItem(ds, ring); assert.ok(p.ok); return p.item }
-const groups = (q: object) => (q as { query: { stats: { type: string; filters: { id: string }[] }[] } }).query.stats
+const groups = (q: object) => (q as { query: { stats: { type: string; value?: object; filters: { id: string }[] }[] } }).query.stats
 test('hazır filtre: tek tek dirençler yerine toplamı aranır; hızlı tam değeri, geniş düşüğünü ister', () => {
   const rows = marketRows(ds, item()), res = rows.find((r) => r.id === 'res')!, on = (e: ReturnType<typeof presetEdits>) => rows.filter((r) => e[r.id]!.on).map((r) => r.id)
   assert.equal(res.value, 45); assert.equal(res.parts!.length, 2)
@@ -32,10 +34,28 @@ test('hazır filtre: tek tek dirençler yerine toplamı aranır; hızlı tam de�
   assert.deepEqual(on(quick), on(wide)); assert.ok(on(wide).includes('res')); assert.ok(rows.every((r) => !/% to (Fire|Lightning) Resistance/.test(r.label) || !wide[r.id]!.on))
   assert.deepEqual([quick.res!.min, wide.res!.min], ['45', '41']); assert.deepEqual(on(base), ['ilvl'])
 })
-test('girişsiz arama: site tek mod grubu tanır; tür genişletme ve çift anlamlı satır yalnızca sitede açılan aramaya girer', () => {
+test('arama, mod türü "itemdeki gibi": girişsiz aramada grup yok, çift anlamlı satır yalnızca sitede açılana girer', () => {
   const it = item(), rows: Row[] = [...marketRows(ds, it), { id: 'u', kind: 'mod', label: 'çift', side: null, ids: ['explicit.stat_1', 'explicit.stat_2'], any: ['explicit.stat_1', 'explicit.stat_2'], value: 5, flip: false }]
-  const all = Object.fromEntries(rows.map((r) => [r.id, { on: true, min: String(r.value ?? ''), max: '' }])), guest = groups(buildQuery(it, rows, all, FORM, true)), full = groups(buildQuery(it, rows, all, FORM))
-  assert.deepEqual(guest.map((g) => g.type), ['and']); assert.ok(guest[0]!.filters.length >= 4 && !JSON.stringify(guest).includes('stat_2"')); assert.ok(full.length > 2)
+  const all = Object.fromEntries(rows.map((r) => [r.id, { on: true, min: String(r.value ?? ''), max: '' }])), guest = groups(buildQuery(it, rows, all, { ...FORM, anyKind: false }, true)), full = groups(buildQuery(it, rows, all, { ...FORM, anyKind: false }))
+  assert.deepEqual(guest.map((g) => g.type), ['and']); assert.ok(guest[0]!.filters.length >= 4 && !JSON.stringify(guest).includes('stat_2"'))
+  assert.deepEqual(full.map((g) => [g.type, g.filters.length]), [['and', guest[0]!.filters.length], ['count', 2]])
+})
+const BIG = [ring, S.WAND_REAL, S.RING_RARE, S.UNIQUE].map((t) => { const p = parseItem(ds, t); assert.ok(p.ok); return p.item })
+test('arama, fractured ve desecrated dahil: her item için tek bir ek grup, her modun her türü, en az mod sayısı kadar eşleşme', () => {
+  for (const it of BIG) {
+    const rows = marketRows(ds, it), all = Object.fromEntries(rows.map((r) => [r.id, { on: true, min: String(r.value ?? ''), max: '' }])), g = groups(buildQuery(it, rows, all, FORM, true)), any = g.find((x) => x.type === 'count')
+    assert.deepEqual(g, groups(buildQuery(it, rows, all, FORM)), 'uygulamadaki arama ile sitede açılan aynı')
+    assert.ok(g.filter((x) => x.type === 'count').length <= 1 && g.length <= 2, it.base)
+    const asked = new Set(g.flatMap((x) => x.filters.map((f) => f.id))), wide = rows.filter((r) => r.kind === 'mod' && r.any.length > 1 && r.any.every((id) => asked.has(id)))
+    if (any) assert.deepEqual([any.value, any.filters.length], [{ min: wide.length }, wide.reduce((n, r) => n + r.any.length, 0)], it.base)
+    for (const id of asked) { const m = /^(explicit|fractured|desecrated)\.stat_(\d+)$/.exec(id); if (m && kindsOnSite(Number(m[2])).length) assert.ok(kindsOnSite(Number(m[2])).includes(m[1]!), `site ${id} tanımıyor`) }
+  }
+})
+test('toplam süzgeci: yalnızca direnç ve statlarda, o da itemde tek kaynak varsa; life ve mana hiç çevrilmez', () => {
+  const ask = (t: string, anyKind = false) => { const p = parseItem(ds, t); assert.ok(p.ok); const rows = marketRows(ds, p.item), g = groups(buildQuery(p.item, rows, Object.fromEntries(rows.map((r) => [r.id, { on: r.kind === 'mod', min: String(r.value ?? ''), max: '' }])), { ...FORM, anyKind }, true)); return g.flatMap((x) => x.filters) as { id: string; value?: object }[] }
+  const one = ask(ring); assert.ok(one.some((f) => f.id === 'explicit.stat_3299347043'), 'life olduğu gibi')
+  const fire = one.filter((f) => /3372524247|total_fire/.test(f.id)); assert.equal(fire.length, 1); assert.match(fire[0]!.id, /^pseudo\.pseudo_total_fire_resistance$/)
+  const two = ask(ring.replace('of the Cloud" (Tier: 7) — Elemental, Lightning, Resistance }\n+12(11-15)% to Lightning', 'of the Cloud" (Tier: 7) — Elemental, Lightning, Resistance }\n+12(11-15)% to all Elemental')); assert.ok(two.some((f) => f.id === 'explicit.stat_3372524247') && !two.some((f) => /total_fire/.test(f.id)), 'ikinci kaynak varsa modun kendisi aranır')
 })
 test('craftlanmayan eşya araması: ad, taban, gem seviyesi ve seçili süzgeçler', () => {
   const f = { status: 'securable', currency: '', listed: '' } as const

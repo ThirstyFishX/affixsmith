@@ -13,9 +13,9 @@ test('tuş adı: basılan tuştan okunur, yalnızca Ctrl/Alt beklenir, bilinmeye
 test('tuş seçimi: oyunun kopyalama tuşu, yazmayı bozan, Windows\'un ve kullanılan tuşlar reddedilir', () => {
   for (const x of ['Ctrl+C', 'Ctrl+Shift+C', 'Ctrl+Alt+C', 'E', 'Shift+E', 'Space', 'Ctrl+Alt+Q', 'Alt+F4', 'Ctrl+V', 'bozuk']) assert.ok(keyProblem(x, 'market', {}), x)
   for (const x of ['F9', 'Shift+F2', 'Alt+E', 'Ctrl+num8', 'Ctrl+Delete', 'Alt+Left', 'Alt+C']) assert.equal(keyProblem(x, 'market', {}), null, x)
-  assert.match(keyProblem('Alt+C', 'market', { open: 'Alt+C' })!, /zaten kullanılıyor: Itemi göster/); assert.equal(keyProblem('Alt+C', 'open', { open: 'Alt+C' }), null)
+  assert.match(keyProblem('Alt+C', 'market', { open: 'Alt+C' })!, /zaten kullanılıyor: Kopyaladığın itemi göster/); assert.equal(keyProblem('Alt+C', 'open', { open: 'Alt+C' }), null)
 })
 test('kayıtlı tuşlar: ayar yoksa varsayılan, kaldırılan tuş geri gelmez, bozuk ve yinelenen atılır', () => {
-  assert.deepEqual([readKeys(undefined), readKeys({}), readKeys('x')], [{ open: 'Alt+C' }, {}, { open: 'Alt+C' }])
+  assert.deepEqual([readKeys(undefined), readKeys({}), readKeys('x')], [{ open: 'Alt+C', toggle: 'Alt+H' }, {}, { open: 'Alt+C', toggle: 'Alt+H' }])
   assert.deepEqual(readKeys({ open: 'Alt+E', toggle: 'Alt+E', market: 5, ways: 'Ctrl+C', how: 'F8', hideout: 'F5' }), { open: 'Alt+E', how: 'F8' })
 })

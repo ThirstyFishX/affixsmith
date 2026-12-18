@@ -4,19 +4,19 @@ import { place } from './origin.ts'
 import { atLeast, skillOf, type Sockets } from './skill.ts'
 import type { ModDef, Rarity } from './types.ts'
 
-/** Pazar sitesinin ilan yanıtından pencerede gösterilecek kısım. Yanıt dışarıdan gelir: hiçbir alanın varlığına güvenilmez. */
-export interface ListingMod { text: string; kind: 'skill' | 'enchant' | 'rune' | 'implicit' | 'explicit' | 'fractured' | 'desecrated' | 'crafted' | 'unrevealed'; /** "P2" gibi. */ tier: string | null; /** Arama filtresiyle karşılaştırmak için: "explicit.stat_123". */ stat: string | null; /** Her sayının kendi aralığındaki yeri, 0-1. */ roll?: number[]; /** Yalnızca kendi iteminde. */ def?: ModDef | null; /** Yalnızca yetenek satırında. */ sockets?: Sockets | null }
+/** The part of the market site's answer that the window shows. The answer comes from outside: no field is trusted to be there. */
+export interface ListingMod { text: string; kind: 'skill' | 'enchant' | 'rune' | 'implicit' | 'explicit' | 'fractured' | 'desecrated' | 'crafted' | 'unrevealed'; /** Like "P2". */ tier: string | null; /** To compare with the search filter: "explicit.stat_123". */ stat: string | null; /** Where each number sits in its own range, 0-1. */ roll?: number[]; /** Name and tier of every mod that adds to this line. */ from?: { name: string; tier: string }[]; /** The mod in our data: always there on the user's own item, on a listing once it is recognized. */ def?: ModDef | null; /** Only on a skill line. */ sockets?: Sockets | null }
 export interface Listing {
   id: string
   amount: number | null
   currency: string | null
-  /** İlanın konduğu an. */
+  /** When it was listed. */
   at: string | null
   seller: string
   state: 'online' | 'afk' | 'offline'
-  /** Anında satın alınabilir (satıcının çevrimiçi olması gerekmez). */
+  /** Can be bought instantly (the seller doesn't have to be online). */
   instant: boolean
-  /** Oyunda satıcıya yazılacak hazır mesaj; yalnızca kullanıcı düğmeye basınca panoya kopyalanır. */
+  /** Ready-made message for the seller in the game; it is copied to the clipboard only when the user presses the button. */
   whisper: string | null
   gone: boolean
   name: string
@@ -30,13 +30,13 @@ export interface Listing {
   mods: ListingMod[]
   flags: string[]
 }
-export interface Problem { why: 'wait' | 'check' | 'error'; text: string; /** why 'wait' ise ne zaman yeniden aranabileceği (ms). */ until?: number }
-export interface Found { ok: true; /** Sitenin yanıtladığı an. */ at: number; no: number; total: number; left: number; list: Listing[]; problem?: Problem }
+export interface Problem { why: 'wait' | 'check' | 'error'; text: string; /** The site won't take this many filters without a login. */ complex?: true; /** For why 'wait': when the next search is possible (ms). */ until?: number }
+export interface Found { ok: true; /** When the site answered. */ at: number; no: number; total: number; left: number; list: Listing[]; problem?: Problem }
 export type Answer = Found | ({ ok: false } & Problem)
-/** Toplu ilanların yanıtı; hepsi tek istekte gelir. */
+/** Answer with the bulk listings; they all come in one request. */
 export interface Bulk { ok: true; at: number; no: number; total: number; list: Offer[] }
 export type BulkAnswer = Bulk | ({ ok: false } & Problem)
-export interface TradeState { /** Yeniden aranabilecek an; şimdi aranabiliyorsa 0. */ until: number; /** Toplu ilanlar için aynısı. */ bulk: number; /** Sınır dolmadı; site reddettiği veya yanıt vermediği için ara verildi. */ resting: boolean; /** Fiyat ekranı kilitli: hak bitti ya da site reddetti. */ lock: Lock | null; rights: { left: number; max: number; /** Sıradaki hakkın geleceği an; hepsi doluysa 0. */ nextAt: number; every: number } }
+export interface TradeState { /** When the next search is possible; 0 if it is now. */ until: number; /** The same for bulk listings. */ bulk: number; /** The limit isn't full; it is pausing because the site refused or didn't answer. */ resting: boolean; /** The user agreed to listings inside the app. */ allowed: boolean; /** The price screen is locked: no searches left, or the site refused; then text says what is known about it. */ lock: (Lock & { text?: string }) | null; rights: { left: number; max: number; /** When the next search comes back; 0 if all are there. */ nextAt: number; every: number } }
 
 type Any = Record<string, any>
 export const str = (x: unknown): string => (typeof x === 'string' ? x.slice(0, 400) : '')
@@ -54,9 +54,10 @@ export function readListing(r: Any | null): Listing | null {
   const mods = MODS.flatMap(([field, kind]) => arr(item[field]).map((m): ListingMod => {
     const text = unmark(str(typeof m === 'string' ? m : m?.description)), hash = str(m?.hash).replace(/^stat\./, '')
     const seen = [...text.matchAll(/\d+(?:\.\d+)?/g)].map((x) => Number(x[0])), roll = arr(m?.mods?.[0]?.magnitudes).map((g: Any, i) => (seen[i] === undefined ? null : place(seen[i]!, Math.abs(Number(g?.min)), Math.abs(Number(g?.max))))).filter((x): x is number => x !== null)
-    return { text, kind, tier: str(m?.mods?.[0]?.tier) || null, stat: /^\w+\.stat_\d+/.test(hash) ? hash : null, ...(roll.length ? { roll } : {}) }
+    const from = arr(m?.mods).map((x: Any) => ({ name: str(x?.name), tier: str(x?.tier) })).filter((x) => /^[PS]\d*/.test(x.tier))
+    return { text, kind, tier: str(m?.mods?.[0]?.tier) || null, stat: /^\w+\.stat_\d+/.test(hash) ? hash : null, ...(roll.length && arr(m?.mods).length === 1 ? { roll } : {}), ...(from.length ? { from } : {}) }
   })).filter((m) => m.text && !(m.kind === 'rune' && m.text.startsWith('Bonded:')))
-  // Yeteneğin kendisi de socketedItems'ta durur: rün değildir, soketleri gemSockets'tedir
+  // The skill itself is in socketedItems too: it isn't a rune, and its sockets are in gemSockets
   const worn = arr(item.socketedItems), isGem = (s: Any) => Array.isArray(s?.gemSockets) || s?.frameTypeId === 'Gem', gems = worn.filter(isGem)
   mods.unshift(...arr(item.grantedSkills).map((g: Any): ListingMod | null => {
     const text = `Grants Skill: ${unmark(str(arr(g?.values)[0]?.[0]))}`, name = skillOf(text)?.[1], gem = gems.find((s) => str(s?.typeLine) === name), n = arr(gem?.gemSockets).length || arr(gem?.sockets).length
@@ -77,7 +78,7 @@ export function readListing(r: Any | null): Listing | null {
   }
 }
 
-/** Sitenin para kodu -> oyundaki ad. Listede olmayan kod olduğu gibi yazılır. */
+/** Currency code on the site -> name in the game. A code that isn't listed is shown as it is. */
 export const CURRENCY: Record<string, string> = {
   exalted: 'Exalted Orb', divine: 'Divine Orb', chaos: 'Chaos Orb', annul: 'Orb of Annulment', regal: 'Regal Orb', alch: 'Orb of Alchemy', transmute: 'Orb of Transmutation', aug: 'Orb of Augmentation', vaal: 'Vaal Orb', mirror: 'Mirror of Kalandra', chance: 'Orb of Chance',
   'greater-exalted-orb': 'Greater Exalted Orb', 'perfect-exalted-orb': 'Perfect Exalted Orb', 'greater-chaos-orb': 'Greater Chaos Orb', 'perfect-chaos-orb': 'Perfect Chaos Orb', 'greater-regal-orb': 'Greater Regal Orb', 'perfect-regal-orb': 'Perfect Regal Orb',

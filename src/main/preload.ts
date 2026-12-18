@@ -40,7 +40,7 @@ contextBridge.exposeInMainWorld('helper', {
   onItemText: (f: (text: string, asked: boolean, then: KeyAction | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: KeyAction | null) => f(t, asked, then ?? null)) },
   onAction: (f: (a: KeyAction | 'settings') => void) => { ipcRenderer.on('action', (_e, a: KeyAction | 'settings') => f(a)) },
   keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
-  options: () => ipcRenderer.invoke('options') as Promise<{ prices: boolean; openOnCopy: boolean; copyThen: CopyThen; lang: Lang; autoStart: boolean | null }>,
+  options: () => ipcRenderer.invoke('options') as Promise<{ prices: boolean; listings: boolean; openOnCopy: boolean; copyThen: CopyThen; lang: Lang; autoStart: boolean | null }>,
   setOption: (name: string, on: boolean | CopyThen | Lang) => ipcRenderer.send('set-option', name, on),
   setKey: (action: KeyAction, keys: string | null) => ipcRenderer.invoke('set-key', action, keys) as Promise<string | null>,
   resetKeys: () => ipcRenderer.send('reset-keys'),

@@ -1,16 +1,18 @@
+import { affixes, slots, tiersOf, type Slots } from './engine.ts'
 import type { Listing, ListingMod } from './listings.ts'
 import type { Row } from './market.ts'
 import { rollOf } from './origin.ts'
+import { blank, candidatesOf, resolve } from './parse.ts'
 import { atLeast, isSkill } from './skill.ts'
-import type { Item, ItemMod } from './types.ts'
+import type { Affix, Dataset, Item, ItemMod, ModDef } from './types.ts'
 
-/** Yan yana okunacak item kartı: ilandaki de kendi itemin de aynı kalıpla çizilir. */
-export type Paper = Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'sockets' | 'runes' | 'props' | 'mods' | 'flags'>
+/** An item card to read side by side: the listed item and your own are drawn the same way. */
+export type Paper = Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'sockets' | 'runes' | 'props' | 'mods' | 'flags'> & { slots?: Record<Affix, Slots>; tiers?: Map<ModDef, { tier: number; of: number }> }
 
 const tidy = (l: string) => l.replace(/\(-?[\d.]+--?[\d.]+\)/g, '')
 const kindOf = (m: ItemMod): ListingMod['kind'] => (m.pending ? 'unrevealed' : m.kind === 'implicit' ? 'implicit' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : 'explicit')
 
-/** Kopyalanan item, ilan kartı düzeninde. rows: marketRows çıktısı (stat numaraları oradan), runes: takılı rünlerin adları. */
+/** The copied item, laid out like a listing. rows: output of marketRows (the stat ids come from there), runes: names of the socketed runes. */
 export function paperOf(item: Item, rows: Row[], tierOf: (m: ItemMod) => string | null, runes: string[]): Paper {
   const own = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t')), stat = (text: string, m?: ItemMod) => own.find((r) => r.label === text && (!r.mod || r.mod === m))?.ids[0] ?? null
   const plain = (kind: ListingMod['kind'], lines: string[]) => lines.map((l): ListingMod => ({ text: tidy(l), kind, tier: null, stat: stat(tidy(l)) }))
@@ -25,18 +27,39 @@ export function paperOf(item: Item, rows: Row[], tierOf: (m: ItemMod) => string 
   return {
     name: item.name || item.base, base: item.base, rarity: item.rarity, ilvl: item.ilvl || null, sockets: item.sockets, runes, props,
     mods: [...item.extras.filter(isSkill).map((l): ListingMod => ({ text: l, kind: 'skill', tier: null, stat: null, sockets: atLeast(l) })), ...plain('enchant', item.extras.filter((l) => !isSkill(l))), ...plain('rune', item.runes.filter((l) => !/^Bonded/i.test(l))), ...mods],
-    flags: [item.unidentified && 'Unidentified', item.corrupted && 'Corrupted', item.mirrored && 'Mirrored', item.sanctified && 'Sanctified'].filter((x): x is string => !!x),
+    slots: slots(item), flags: [item.unidentified && 'Unidentified', item.corrupted && 'Corrupted', item.mirrored && 'Mirrored', item.sanctified && 'Sanctified'].filter((x): x is string => !!x),
   }
+}
+
+/**
+ * Recognizes the mods of a listed item, so its card can say as much as the card of a copied one. The site sends the name and the tier
+ * of every mod; a hybrid mod fills several lines, and a line can add up two mods.
+ */
+export function recognize(ds: Dataset, l: Listing): Paper {
+  const base = ds.bases[l.base]
+  if (!base || (l.rarity !== 'Rare' && l.rarity !== 'Magic')) return l
+  const all = candidatesOf(ds, base), found = new Map<string, ItemMod>(), key = (m: ListingMod, f: { name: string; tier: string }) => `${m.kind}|${f.tier}|${f.name}`
+  for (const m of l.mods) {
+    if (m.kind === 'unrevealed') found.set(`?${found.size}`, { ...blank(), kind: /Suffix/.test(m.text) ? 'suffix' : 'prefix', affix: /Suffix/.test(m.text) ? 's' : 'p', pending: true })
+    for (const f of m.from ?? []) {
+      const id = key(m, f), affix: Affix = f.tier[0] === 'P' ? 'p' : 's', mod = found.get(id) ?? { ...blank(), kind: affix === 'p' ? 'prefix' as const : 'suffix' as const, affix, name: f.name || null, fractured: m.kind === 'fractured', desecrated: m.kind === 'desecrated', crafted: m.kind === 'crafted' }
+      mod.lines.push(m.text); found.set(id, mod)
+    }
+  }
+  const stats = (id: string) => l.mods.filter((m) => m.from?.some((f) => key(m, f) === id)).map((m) => Number(m.stat?.split('_')[1]))
+  for (const [id, mod] of found) if (!mod.pending) mod.def = all.find((d) => d.t === mod.affix && d.n === mod.name && stats(id).every((h) => d.h?.some((x) => Math.abs(x) === h))) ?? resolve(ds, all, mod)
+  const item: Item = { cls: base.c, rarity: l.rarity, name: l.name, base: l.base, baseDef: base, ilvl: l.ilvl ?? 0, corrupted: l.flags.includes('Corrupted'), sanctified: false, mirrored: false, unidentified: false, detailed: true, mods: [...found.values(), ...l.mods.filter((m) => m.kind === 'implicit').map((m): ItemMod => ({ ...blank(), kind: 'implicit', lines: [m.text] }))], sockets: l.sockets, runes: l.mods.filter((m) => m.kind === 'rune').map((m) => m.text), quality: null, props: [], extras: [] }
+  return { ...l, mods: l.mods.map((m) => { const own = (m.from ?? []).map((f) => found.get(key(m, f))!); return own.length === 1 ? { ...m, def: own[0]!.def } : m }), ...(affixes(item).length ? { slots: slots(item) } : {}), tiers: tiersOf(ds, item) }
 }
 
 const mean = (t: string): number | null => { const n = [...t.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0])); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null }
 const FIXED = new Set<ListingMod['kind']>(['skill', 'enchant', 'rune', 'implicit'])
-export interface Gap { by: number; /** Büyük olması iyi mi; "reduced", "taken" gibi satırlarda bilinmez. */ clear: boolean }
+export interface Gap { by: number; /** Whether higher is better; not known for lines with "reduced", "taken" and so on. */ clear: boolean }
 const gap = (mine: string, theirs: string): Gap | null => {
   const a = mean(mine), b = mean(theirs)
   return a === null || b === null ? null : { by: Math.round((a - b) * 100) / 100, clear: !/\b(reduced|less|taken|Requirements?)\b/i.test(mine) }
 }
-/** Kendi itemindeki satır, ilandaki aynı satırdan ne kadar fazla ya da az. Karşılığı olmayan satır listede bulunmaz; aynı stat'ın rün ile mod hali birbirine karıştırılmaz. */
+/** How much higher or lower a line on your item is than the same line on the listing. Lines without a match are left out; a stat from a rune is never matched with the same stat from a mod. */
 export function gaps(own: Paper, other: Paper): { mods: Map<ListingMod, Gap>; props: Map<string, Gap> } {
   const num = (m: ListingMod) => m.stat?.replace(/^\w+\./, ''), mods = new Map<ListingMod, Gap>(), props = new Map<string, Gap>(), used = new Set<ListingMod>()
   for (const m of own.mods) {

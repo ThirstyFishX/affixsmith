@@ -1,85 +1,107 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import type { ComponentChildren } from 'preact'
+import type { ComponentChildren, RefObject } from 'preact'
 import type { Rating } from '../core/advice.ts'
 import { paperOf, type Paper } from '../core/compare.ts'
-import { families, normalPool, poolOf } from '../core/engine.ts'
+import { poolOf, slots, tiersOf } from '../core/engine.ts'
+import { T, locale, percent, s as plural } from '../core/lang.ts'
 import type { Answer, Found, Problem } from '../core/listings.ts'
-import { MAX_URL, buildQuery, hasCategory, lowered, marketRows, presetEdits, targetRows, tradeUrl, type Edit, type Form, type Preset, type Row } from '../core/market.ts'
+import { WAYSTONE_FILTER, buildQuery, hasCategory, lowered, marketRows, presetEdits, targetRows, type Edit, type Form, type Preset, type Row } from '../core/market.ts'
 import { rollOf, type On } from '../core/origin.ts'
+import { atLeast, isSkill } from '../core/skill.ts'
 import { resolveSockets } from '../core/sockets.ts'
 import type { Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import { VALUED, worthOf } from '../core/value.ts'
 import { LeagueBar, type League } from './league.tsx'
-import { Listings, LockCard, Notice, Searching, Source, isLocked, TradeNote, Value, clockLeft, keep, keptFor, useLeft, useTrade, type Shown } from './listings.tsx'
-import { Came, Figure, Legend, Level, Menu, Stars, aura, auraOf, isLeague, clean, flat } from './parts.tsx'
+import { Listings, LockCard, Notice, Rights, Searching, Source, isLocked, TradeNote, Value, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
+import { Block, Card, Facts, Figure, Line, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, tagOf, tipOf, type Extra } from './card.tsx'
+import { Came, Menu, Pips, Rule, auraOf, isLeague, clean } from './parts.tsx'
 
-export type Saved = Pick<Form, 'league' | 'status' | 'currency' | 'listed' | 'anyKind'> & { tolerance: number; /** Son seçilen hazır arama. */ way: 'quick' | 'wide'; /** İlanın yanında kendi itemi de dursun. */ compare: boolean }
+export type Saved = Pick<Form, 'league' | 'status' | 'currency' | 'listed' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Show your own item next to the listing. */ compare: boolean }
 interface Recent { at: number; label: string; league: string; query: string }
 const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', status: 'securable', currency: '', listed: '', anyKind: false, tolerance: 10, way: 'wide', compare: true }
 export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('market') ?? '{}') } } catch { return DEFAULTS } }
 export const writeSaved = (x: Partial<Saved>): Saved => { const n = { ...readSaved(), ...x }; localStorage.setItem('market', JSON.stringify(n)); return n }
-/** Tablonun üstündeki üç liste; item ve eşya aramasında ortak. */
-const CURRENCIES = [['', 'Her para birimi'], ['exalted_divine', 'Exalted ve Divine'], ['exalted', 'Exalted Orb'], ['divine', 'Divine Orb'], ['chaos', 'Chaos Orb'], ['annul', 'Orb of Annulment'], ['mirror', 'Mirror of Kalandra']] as const
-const STATUS = [['securable', 'Anında satın al'], ['available', 'Anında + yüz yüze'], ['online', 'Yüz yüze, çevrimiçi'], ['any', 'Hepsi']] as const
-const LISTED = [['', 'Tüm tarihler'], ['1day', 'Son 1 gün'], ['3days', 'Son 3 gün'], ['1week', 'Son 1 hafta']] as const
-export const Where = ({ saved, save }: { saved: Saved; save: (x: Partial<Saved>) => void }) => <div class="where">
-  <Menu name="Fiyat birimi" value={saved.currency} list={CURRENCIES} on={(currency) => save({ currency })} /><Menu name="Satış şekli" value={saved.status} list={STATUS} on={(status) => save({ status })} /><Menu name="İlan tarihi" value={saved.listed} list={LISTED} on={(listed) => save({ listed })} /></div>
+/** The three dropdowns above the table, shared by all searches. */
+const CURRENCIES = [['', T('Any currency', 'Her para birimi')], ['exalted_divine', T('Exalted and Divine', 'Exalted ve Divine')], ['exalted', 'Exalted Orb'], ['divine', 'Divine Orb'], ['chaos', 'Chaos Orb'], ['annul', 'Orb of Annulment'], ['mirror', 'Mirror of Kalandra']] as const
+const STATUS = [['securable', T('Instant buyout', 'Anında satın al')], ['available', T('Instant + in person', 'Anında + yüz yüze')], ['online', T('In person, online', 'Yüz yüze, çevrimiçi')], ['any', T('Any', 'Hepsi')]] as const
+const LISTED = [['', T('Any time', 'Tüm tarihler')], ['1day', T('Last day', 'Son 1 gün')], ['3days', T('Last 3 days', 'Son 3 gün')], ['1week', T('Last week', 'Son 1 hafta')]] as const
+const Pick = <V extends string>({ name, value, list, on }: { name: string; value: V; list: readonly (readonly [V, string])[]; on: (v: V) => void }) => <div class="opt"><span>{name}</span><Menu name={name} value={value} list={list} on={on} /></div>
+export const Where = ({ saved, save }: { saved: Saved; save: (x: Partial<Saved>) => void }) => <>
+  <Pick name={T('Sale type', 'Satış şekli')} value={saved.status} list={STATUS} on={(status) => save({ status })} /><Pick name={T('Listed', 'İlan tarihi')} value={saved.listed} list={LISTED} on={(listed) => save({ listed })} /><Pick name={T('Currency', 'Para birimi')} value={saved.currency} list={CURRENCIES} on={(currency) => save({ currency })} /></>
 
 const kindOf = (r: Row): string | undefined => (r.mod && isLeague(r.mod) ? 'cow' : r.mark ?? (r.mod && auraOf(r.mod)))
-/** Son aramalar yalnızca bellekte durur; uygulama kapanınca silinir. */
+/** Recent searches stay in memory only and are gone when the app closes. */
 let recentSearches: Recent[] = []
-localStorage.removeItem('recent') // 0.8.0 ve öncesi diske yazıyordu
+localStorage.removeItem('recent') // 0.8.0 and older wrote them to disk
 let lastAuto = 0
 const isGoal = (r: Row) => r.id.startsWith('t'), OFF: Edit = { on: false, min: '', max: '' }
-/** Her zaman görünen satırlar; kalanı "gizli mod" düğmesinin ardındadır. */
-const MAIN = new Set(['ilvl', 'quality', 'dps', 'pdps', 'edps', 'ar', 'ev', 'es', 'spirit'])
+/** Plain names for the filters that look at the whole item instead of one mod. */
+const WHOLE: Record<string, string> = { res: T('Total Elemental Resistance', 'Toplam elemental direnç'), empty_p: T('Free prefix slots', 'Boş prefix yeri'), empty_s: T('Free suffix slots', 'Boş suffix yeri'), rune_sockets: T('Sockets', 'Soket sayısı'), dps: T('Total DPS', 'Toplam DPS'), pdps: T('Physical DPS', 'Fiziksel DPS'), edps: T('Elemental DPS', 'Elemental DPS') }
+/** The ways to search, with what each one does. */
+const PRESETS: Record<Preset, [name: string, what: (tolerance: number) => string]> = {
+  base: [T('Crafting base', 'Üretim tabanı'), () => T('Ignores the mods: a white item on the same base, with the same item level.', 'Modlar sayılmaz: aynı taban, aynı item level, beyaz item.')],
+  quick: [T('Exact', 'Birebir'), () => T('The useful mods, with at least the values on your item.', 'İşe yarayan modlar, en az itemindeki değerlerle.')],
+  wide: [T('Similar', 'Benzer'), (t) => T(`The useful mods, values up to ${t}% lower are fine too. Finds more listings.`, `İşe yarayan modlar, %${t} düşük değerler de olur. Daha çok ilan bulur.`)],
+  goal: [T('My picks', 'Seçtiklerim'), () => T('The mods you picked yourself.', 'Kendi seçtiğin modlar.')],
+}
+/** One search option: its name on the left, the choices on the right. */
+const Choice = <V extends string>({ name, value, list, on }: { name: string; value: V; list: (readonly [V, string])[]; on: (v: V) => void }) => <div class="opt"><span>{name}</span>
+  <div class="seg" role="radiogroup" aria-label={name}>{list.map(([v, text]) => <button role="radio" aria-checked={v === value} class={v === value ? 'on' : ''} onClick={() => on(v)}>{text}</button>)}</div></div>
+/** A property on the card -> its filter. */
+const FILTER: Record<string, string> = { ilvl: 'ilvl', quality: 'quality', sockets: 'rune_sockets', Armour: 'ar', 'Evasion Rating': 'ev', 'Energy Shield': 'es', Spirit: 'spirit', 'Block chance': 'block', 'Block Chance': 'block', 'Critical Hit Chance': 'crit', 'Attacks per Second': 'aps', ...WAYSTONE_FILTER }
 
-/** Aramayı yürütür: bir basış bir arama. Item ve craftlanmayan eşya ekranları ortak kullanır. */
+/** Runs the search: one press, one search. Shared by the screens for items and for things you don't craft. */
 export function useSearch(of: object, league: League) {
-  const [problem, setProblem] = useState<Problem | null>(null), [busy, setBusy] = useState(false), [last, setLast] = useState<Shown | null>(() => keptFor(of)), state = useTrade(), left = useLeft(state?.until ?? 0)
+  const [problem, setProblem] = useState<Problem | null>(null), [busy, setBusy] = useState(false), [last, setLast] = useState<Shown | null>(() => keptFor(of)), state = useTrade(), left = useLeft(state?.until ?? 0), consent = useConsent(of)
   useEffect(() => { setLast(keptFor(of)); setProblem(null) }, [of])
-  const shown = last?.of === of && last.league === league.name && 'left' in last.found ? (last as Shown & { found: Found }) : null // başka ligin ilanı bu ligin fiyatı değildir
+  const shown = last?.of === of && last.league === league.name && 'left' in last.found ? (last as Shown & { found: Found }) : null // a listing from another league is not a price in this one
   const run = (ask: Promise<Answer>, done: (f: Found) => void) => { setBusy(true); setProblem(null); void ask.then((a) => { if (!a.ok) { setProblem(a); return } done(a); setProblem(a.problem ?? null) }).finally(() => setBusy(false)) }
   const put = (s: Shown) => { keep(s); setLast(s) }
+  const openSite = (query: string) => { if (shown?.query === query) window.helper.tradeOpen(shown.found.no); else void window.helper.openTrade(league.name, query).then((bad) => setProblem(bad ? { why: 'error', text: bad } : null)) }
   return {
-    shown, problem, setProblem, busy, left, state,
-    search(query: string, on: string, then: () => void) { if (!busy) run(window.helper.tradeSearch(on, query), (found) => { put({ of, league: on, query, found }); then() }) },
+    shown, problem, setProblem, busy, left, state, consent: consent.card,
+    /** site: the search to open on the site, if the user would rather have it there. */
+    search(query: string, on: string, then: () => void, site = query) { if (!busy) consent.first(() => run(window.helper.tradeSearch(on, query), (found) => { put({ of, league: on, query, found }); then() }), () => openSite(site)) },
     more() { if (!busy && shown) run(window.helper.tradeMore(shown.found.no), (f) => put({ ...shown, found: { ...f, list: [...shown.found.list, ...f.list] } })) },
-    /** query: sitede açılacak arama; uygulamadakinden geniş olabilir. */
-    onSite(query: string) { if (shown?.query === query) window.helper.tradeOpen(shown.found.no); else void window.helper.openTrade(league.name, query).then((bad) => setProblem(bad ? { why: 'error', text: bad } : null)) },
+    /** query: the search to open on the site; can be wider than the one in the app. */
+    onSite: openSite,
   }
 }
 export type Search = ReturnType<typeof useSearch>
-/** Ara düğmesi, değer kutusu, kaynak satırı, üç liste ve tablo. */
-export function Results({ ds, s, text, site = text, count, wanted, mine, onSearch, long, saved, save, before, children, gated = false, ease }: { /** Sonuç çıkmayınca filtreleri gevşetir; arama yine basışla başlar. */ ease?: () => void; /** Kilidi üstteki kart gösteriyor. */ gated?: boolean; ds: Dataset; s: Search; text: string; /** Sitede açılacak arama; verilmezse aynısı. */ site?: string; count: string; wanted: Set<string>; /** Açılan ilanın yanında gösterilecek kendi itemin. */ mine?: Paper; onSearch: () => void; /** Adres tarayıcı için fazla uzun. */ long: boolean; saved: Saved; save: (x: Partial<Saved>) => void; before: ComponentChildren; children?: ComponentChildren }) {
-  const { shown } = s, fresh = shown?.query === text, off = s.busy || s.left > 0, locked = isLocked(s.state)
+/** Search button with the searches left, value box, source line and the table. The button stays in sight at the bottom of the window. */
+export function Results({ ds, s, text, site = text, count, wanted, mine, onSearch, options, note, anchor, saved, save, before, children, gated = false, ease }: { /** Loosens the filters when nothing was found; the search still needs a press. */ ease?: () => void; /** The card above already shows the lock. */ gated?: boolean; ds: Dataset; s: Search; text: string; /** The search to open on the site; the same one if not given. */ site?: string; count: string; wanted: Set<string>; /** Your own item, shown next to the open listing. */ mine?: Paper; onSearch: () => void; /** The choices that belong to the search. */ options: ComponentChildren; /** Shown above the results. */ note?: ComponentChildren; /** Where the window scrolls to when the listings are in. */ anchor?: RefObject<HTMLDivElement | null>; saved: Saved; save: (x: Partial<Saved>) => void; before: ComponentChildren; children?: ComponentChildren }) {
+  const { shown } = s, fresh = shown?.query === text, off = s.busy || s.left > 0, locked = isLocked(s.state), bar = !fresh && !locked && !s.consent, rights = s.state && !locked && <Rights r={s.state.rights} />
   return <>
-    {locked && (shown ? <p class="warn mid">Arama kapalı, {clockLeft(s.left)} sonra açılır. Son sonuçların aşağıda.</p> : !gated && <LockCard state={s.state} onSite={() => s.onSite(site)} />)}
-    {!fresh && !locked && <div class="go"><button class="primary" disabled={off} onClick={onSearch}>{s.busy ? 'Aranıyor…' : s.left > 0 ? `${clockLeft(s.left)} bekle` : <>{shown ? 'Filtreler değişti, yeniden ara' : 'Fiyatına bak'} <small>{count}</small></>}</button></div>}
-    {s.busy ? <Searching /> : shown && fresh && !shown.found.total && <Notice title="İlan bulunamadı"><p>Arama bitti: {shown.league} liginde bu filtrelere uyan satılık item yok.</p>
-      {ease ? <><button class="chip" onClick={ease}>Filtreleri gevşet</button><p class="hint">Ya da kartta birkaç modu kapat, “en az” değerlerini düşür.</p></> : <p class="hint">Satış şeklini “Hepsi” yapıp yeniden dene.</p>}</Notice>}
+    {options}
+    {locked && (shown ? <p class="warn mid">{T(`Searching is off for another ${clockLeft(s.left)}. Your last results are below.`, `Arama kapalı, ${clockLeft(s.left)} sonra açılır. Son sonuçların aşağıda.`)}</p> : !gated && <LockCard state={s.state} onSite={() => s.onSite(site)} />)}
+    {s.consent}
+    {bar && <div class="go"><button class="primary" disabled={off} onClick={onSearch}>{s.busy ? T('Searching…', 'Aranıyor…') : s.left > 0 ? T(`Wait ${clockLeft(s.left)}`, `${clockLeft(s.left)} bekle`) : <>{shown ? T('Filters changed, search again', 'Filtreler değişti, yeniden ara') : T('Check price', 'Fiyatına bak')} <small>{count}</small></>}</button>{rights}</div>}
+    {s.busy ? <Searching /> : shown && fresh && !shown.found.total && <Notice title={T('No listings found', 'İlan bulunamadı')}><p>{T(`The search is done: nothing for sale in ${shown.league} matches these filters.`, `Arama bitti: ${shown.league} liginde bu filtrelere uyan satılık item yok.`)}</p>
+      {ease ? <><button class="chip" onClick={ease}>{T('Loosen the filters', 'Filtreleri gevşet')}</button><p class="hint">{T('Or turn off a few mods on the card and lower the “min” values.', 'Ya da kartta birkaç modu kapat, “en az” değerlerini düşür.')}</p></> : <p class="hint">{T('Set the sale type to “Any” and try again.', 'Satış şeklini “Hepsi” yapıp yeniden dene.')}</p>}</Notice>}
+    <div ref={anchor} class="anchor" />
+    {note}
     <TradeNote state={s.state} problem={s.problem} left={s.left} />
     <div class={shown && !fresh ? 'stale' : ''}>
       {!(shown && fresh && !shown.found.total) && <Value list={shown?.found.list ?? null} total={shown?.found.total ?? 0} before={before}>{children}</Value>}
       {shown && <Source seen={shown.found.list.length} total={shown.found.total} at={shown.found.at} off={off} again={onSearch} onSite={() => s.onSite(site)} />}
     </div>
-    <Where saved={saved} save={save} />
-    {shown && mine && shown.found.total > 0 && <label class="tick"><input type="checkbox" checked={saved.compare} onChange={(e) => save({ compare: e.currentTarget.checked })} /><span>İlana bakarken kendi itemimle karşılaştır</span></label>}
+    {!bar && rights}
+    {shown && mine && shown.found.total > 0 && <label class="tick"><input type="checkbox" checked={saved.compare} onChange={(e) => save({ compare: e.currentTarget.checked })} /><span>{T('Compare listings with my own item', 'İlana bakarken kendi itemimle karşılaştır')}</span></label>}
     {shown && shown.found.total > 0 && <div class={fresh ? '' : 'stale'}><Listings ds={ds} found={shown.found} wanted={wanted} mine={saved.compare ? mine : undefined} busy={off} onMore={s.more} /></div>}
-    {!shown && <p class="mid"><button class="link" disabled={long} title={long ? 'Adres tarayıcı için fazla uzun; birkaç filtreyi kapat' : ''} onClick={() => s.onSite(site)}>Aramayı resmi sitede aç</button></p>}
+    {!shown && <p class="mid"><button class="link" onClick={() => s.onSite(site)}>{T('Open the search on the official site', 'Aramayı resmi sitede aç')}</button></p>}
   </>
 }
 
-/** Fiyat kontrolü: itemin kartı aynı zamanda filtredir; modlara basarak aranacaklar seçilir. */
-export function MarketTab({ ds, item, rating, targets, start, only, sockets, auto, league, before, children }: { /** Tuşla istenen arama: 0 değilse ve daha önce yapılmadıysa sekme açılınca bir kez aranır. */ auto: number; ds: Dataset; item: Item; rating: Rating | null; targets: ModDef[]; start: Preset | null; /** Kartta seçilen mod: yalnızca o açık gelir. */ only: ItemMod | null; /** Craft tabanında istenen en az soket; 0 ise itemdekine bakılır. */ sockets: number; league: League; /** Aramadan önce değer kutusunda yazan. */ before: ComponentChildren; children?: ComponentChildren }) {
+/** Price check: the item's card is also the filter; you click mods to choose what to search for. */
+export function MarketTab({ ds, item, rating, targets, start, only, sockets, auto, league, before, children }: { /** Search asked for by shortcut: if not 0 and not done before, it runs once when the tab opens. */ auto: number; ds: Dataset; item: Item; rating: Rating | null; targets: ModDef[]; start: Preset | null; /** The mod picked on the card: only that one starts switched on. */ only: ItemMod | null; /** Fewest sockets wanted on the crafting base; 0 means as many as the item has. */ sockets: number; league: League; /** What the value box says before the search. */ before: ComponentChildren; children?: ComponentChildren }) {
   const [saved, setSaved] = useState<Saved>(readSaved), save = (x: Partial<Saved>) => setSaved(writeSaved(x))
-  const [preset, setPreset] = useState<Preset>(start ?? saved.way), [all, setAll] = useState(false)
+  const [preset, setPreset] = useState<Preset>(start ?? saved.way)
   const [local, setLocal] = useState<Pick<Form, 'scope' | 'rarity' | 'corrupted' | 'priceMin' | 'priceMax'>>({ scope: 'class', rarity: 'any', corrupted: 'any', priceMin: '', priceMax: '' })
   const [recent, setRecent] = useState<Recent[]>(recentSearches), s = useSearch(item, league)
   const [edits, setEdits] = useState<Record<string, Edit>>({})
   const rows = useMemo(() => [...targetRows(targets), ...marketRows(ds, item)], [ds, item, targets])
-  const tiers = useMemo(() => new Map(families(ds, item, normalPool(ds, item).map(([i]) => ds.mods[i]!)).flatMap((f) => f.tiers.map((t) => [t.mod, { tier: t.tier, of: f.tiers.length }] as const))), [ds, item])
-  /** Öneri sekmesinin hükmü; hükmü olmayan modda T1, T2 ve kademesiz özel modlar "iyi" sayılır. */
+  const tiers = useMemo(() => tiersOf(ds, item), [ds, item])
+  /** The verdict of the Advice tab; without one, T1, T2 and special mods without tiers count as "good". */
   const worth = useMemo(() => {
     const special = new Set([...poolOf(ds, item).desecrated, ...poolOf(ds, item).bloodmark].map((i) => ds.mods[i]!))
     return (r: Row): 0 | 1 | 2 => {
@@ -95,7 +117,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     setEdits(e)
     setLocal((l) => ({ ...l, scope: p === 'base' || !hasCategory(item) ? 'type' : 'class', rarity: p === 'base' ? 'normal' : 'any', corrupted: p === 'quick' || p === 'wide' ? 'any' : 'false' }))
   }
-  /** Önce geniş aramaya geçer; zaten genişse payı büyütür. */
+  /** Switches to the wide search first; if it is wide already, widens the margin. */
   const ease = () => {
     if (preset !== 'wide') { choose('wide'); return }
     const t = Math.min(50, saved.tolerance + 15); save({ tolerance: t })
@@ -107,75 +129,95 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   useEffect(() => { if (auto && ready && auto !== lastAuto) { lastAuto = auto; if (!s.left) search(text, label, form.league) } }, [ready])
   const set = (id: string, x: Partial<Edit>) => setEdits((e) => ({ ...e, [id]: { ...(e[id] ?? OFF), ...x } }))
 
-  const form: Form = { ...saved, ...local, league: league.name }, full = buildQuery(item, rows, edits, form), site = JSON.stringify(full), text = JSON.stringify(buildQuery(item, rows, edits, form, true)), long = tradeUrl(form.league, full).length > MAX_URL
-  const count = rows.filter((r) => edits[r.id]?.on).length, unique = item.rarity === 'Unique', k = item.baseDef!.k
-  const label = `${unique ? item.name : local.scope === 'type' ? item.base : item.cls} · ${count} filtre`, box = useRef<HTMLDivElement>(null)
-  /** Bir basış, bir arama. */
+  const unique = item.rarity === 'Unique', k = item.baseDef!.k, form: Form = { ...saved, ...local, anyKind: saved.anyKind && !unique, league: league.name }, site = JSON.stringify(buildQuery(item, rows, edits, form)), text = JSON.stringify(buildQuery(item, rows, edits, form, true))
+  const count = rows.filter((r) => edits[r.id]?.on).length
+  /** The search with every kind of mod that the site refused without a login. It isn't sent again: the choice goes back, and the next press searches the plain way. */
+  const [refused, setRefused] = useState<string | null>(null)
+  useEffect(() => { if (s.problem?.complex && form.anyKind) { setRefused(site); save({ anyKind: false }); s.setProblem(null) } }, [s.problem])
+  useEffect(() => setRefused(null), [item])
+  const label = `${unique ? item.name : local.scope === 'type' ? item.base : item.cls} · ${T(`${count} filter${plural(count)}`, `${count} filtre`)}`, box = useRef<HTMLDivElement>(null)
+  /** One press, one search. */
   const search = (q: string, name: string, on: string) => s.search(q, on, () => {
     recentSearches = [{ at: Date.now(), label: name, league: on, query: q }, ...recent.filter((r) => r.query !== q || r.league !== on)].slice(0, 8)
     setRecent(recentSearches)
     if (on !== league.name) league.set(on)
     requestAnimationFrame(() => box.current?.scrollIntoView({ block: 'start' }))
-  })
+  }, q === text ? site : q)
   const locked = isLocked(s.state), wanted = new Set(rows.filter((r) => r.kind === 'mod' && edits[r.id]?.on).flatMap((r) => r.ids.map((i) => i.replace(/^\w+\./, ''))))
 
-  const tierOf = (m: ItemMod): string => { if (isLeague(m)) return 'CoW'; const t = m.def && tiers.get(m.def); return `${m.affix === 'p' ? 'P' : 'S'}${t ? t.tier : '★'}` }
-  const mine = useMemo(() => paperOf(item, rows, tierOf, (resolveSockets(ds, item).options[0] ?? []).map((a) => a.n)), [ds, item, rows, tiers])
-  const tip = (m: ItemMod): string => { const t = m.def && tiers.get(m.def); return `${m.affix === 'p' ? 'Prefix' : 'Suffix'}, ${t ? `${t.of} kademeden ${t.tier}. (1 en iyisi)` : 'kademesi yok'}${m.def ? `: ${flat(m.def)}` : ''}` }
-  const on: On = useMemo(() => ({ base: item.base, corrupted: item.corrupted, runes: (resolveSockets(ds, item).options[0] ?? []).map((a) => a.n) }), [ds, item])
+  const tierOf = (m: ItemMod): string => levelOf(m, m.def && tiers.get(m.def)?.tier), worn = useMemo(() => (resolveSockets(ds, item).options[0] ?? []).map((a) => a.n), [ds, item]), holes = useMemo(() => resolveSockets(ds, item).total, [ds, item])
+  const mine = useMemo(() => ({ ...paperOf(item, rows, tierOf, worn), tiers }), [ds, item, rows, tiers])
+  const tip = (m: ItemMod): string => tipOf(m, m.def ? tiers.get(m.def) : null)
+  const on: On = useMemo(() => ({ base: item.base, corrupted: item.corrupted, runes: worn }), [item, worn])
+  const field = (r: Row, end: 'min' | 'max') => <input inputMode="decimal" aria-label={end === 'min' ? T(`Min: ${r.label}`, `En az: ${r.label}`) : T(`Max: ${r.label}`, `En çok: ${r.label}`)} placeholder={end} value={edits[r.id]?.[end] ?? ''} onInput={(x) => set(r.id, { [end]: x.currentTarget.value, on: true })} />
+  /** Lines of the mod the site has no filter for (what a Waystone mod pays for): they are still shown, under its first line. */
+  const unmatched = (r: Row): string[] => { const list = r.mod ? rows.filter((x) => x.mod === r.mod && x.kind === 'mod') : []; return list[0] === r && r.mod!.affix ? r.mod!.lines.map(clean).filter((l) => !list.some((x) => x.label.includes(l))) : [] }
+  /** Makes a line of the card a filter: the line switches it, the fields on the right narrow it. */
+  const pick = (r: Row): Extra => ({ on: !!edits[r.id]?.on, press: () => set(r.id, { on: !edits[r.id]?.on }), range: r.value !== null && <span class="range" onClick={(e) => e.stopPropagation()}>{field(r, 'min')}{field(r, 'max')}</span> })
   const line = (r: Row) => {
-    const e = edits[r.id] ?? OFF, mods = isGoal(r) ? [] : r.mod?.affix ? [r.mod] : r.parts?.filter((m) => m.affix) ?? [], w = r.mod?.def && VALUED.has(k) ? worthOf(k, r.mod.def) : null
-    return <div class={`fl is-${r.kind} ${e.on ? 'on' : ''} ${r.kind === 'mod' ? aura(kindOf(r)) : ''} ${r.mod?.fractured ? 'is-fractured' : ''}`}>
-      <span class="fl-left">{mods.length === 1 ? <Level label={tierOf(mods[0]!)} of={mods[0]!.affix ?? ''} title={tip(mods[0]!)} roll={r.mod ? rollOf(r.mod.lines.filter((l) => clean(l) === r.label)) : []} /> : <span class="fl-tier" title={mods.map(tip).join('\n')}>{mods.map((m, i) => <>{i > 0 && <>+<wbr /></>}<i class={m.affix ?? ''}>{tierOf(m)}</i></>)}</span>}
-        {w && <Stars n={w.stars} why={w.why} />}</span>
-      <button class="fl-text" role="checkbox" aria-checked={e.on} lang="en" onClick={() => set(r.id, { on: !e.on })}><span>{r.value === null || r.kind === 'mod' ? r.label : r.kind === 'sum' ? `${r.value}% ${r.label}` : `${r.label}: ${r.value.toLocaleString('tr-TR')}`}</span></button>
-      {r.kind === 'mod' && !isGoal(r) ? <Came ds={ds} on={on} line={{ kind: r.mark ?? (r.mod?.affix ? 'explicit' : 'implicit'), text: r.label, league: !!r.mod && isLeague(r.mod), ...(r.mod?.def ? { def: r.mod.def } : {}) }} /> : <span class="came" />}
-      <span class="fl-range">{r.value !== null && <><input inputMode="decimal" aria-label={`En az: ${r.label}`} placeholder="min" value={e.min} onInput={(x) => set(r.id, { min: x.currentTarget.value, on: true })} /><input inputMode="decimal" aria-label={`En çok: ${r.label}`} placeholder="max" value={e.max} onInput={(x) => set(r.id, { max: x.currentTarget.value, on: true })} /></>}</span>
-    </div>
+    const mods = isGoal(r) ? [] : r.mod?.affix ? [r.mod] : r.parts?.filter((m) => m.affix) ?? [], w = r.mod?.def && VALUED.has(k) ? worthOf(k, r.mod.def) : null, one = mods.length === 1 ? mods[0]! : null
+    return <Line key={r.id} kind={r.kind === 'mod' ? kindOf(r) || (r.mod?.affix || isGoal(r) ? 'explicit' : 'unique') : 'sum'} affix={one?.affix} label={one ? tierOf(one) : r.mark === 'enchant' ? tagOf('enchant', item.corrupted)[0] : ''} labels={mods.length > 1 ? mods.map((m) => ({ label: tierOf(m), affix: m.affix })) : undefined}
+      tip={r.mark === 'enchant' ? tagOf('enchant', item.corrupted)[1] : mods.map(tip).join('\n')} roll={r.mod ? rollOf(r.mod.lines.filter((l) => clean(l) === r.label)) : []} stars={w && { n: w.stars, why: w.why }}
+      lines={[r.id === 'uses' ? `${r.value} ${r.value === 1 ? 'use' : 'uses'} remaining` : r.value === null || r.kind === 'mod' ? r.label : r.kind === 'sum' ? `${r.value}% ${r.label}` : `${r.label}: ${r.value.toLocaleString(locale())}`, ...unmatched(r)]}
+      came={r.kind === 'mod' && !isGoal(r) ? <Came ds={ds} on={on} line={{ kind: r.mark ?? (r.mod?.affix ? 'explicit' : 'implicit'), text: r.label, league: !!r.mod && isLeague(r.mod), ...(r.mod?.def ? { def: r.mod.def } : {}) }} /> : undefined}
+      x={{ ...pick(r), title: r.mod && merged.has(r.mod) ? T('Already counted in the total resistance below', 'Aşağıdaki toplam dirence zaten sayılıyor') : undefined }} />
   }
-  /** Değeri olmayan seçim: nadirlik, taban, corrupted. */
-  const fact = (on: boolean, text: ComponentChildren, title: string, press: () => void, lang = 'en') => <div class={`fl ${on ? 'on' : ''}`}><span /><button class="fl-text" role="checkbox" aria-checked={on} title={title} lang={lang} onClick={press}><span>{text}</span></button></div>
-  const merged = new Set(edits.res?.on ? rows.find((r) => r.id === 'res')?.parts : []), rarity = local.rarity === 'any' ? item.rarity : local.rarity[0]!.toUpperCase() + local.rarity.slice(1)
-  const hidden = (r: Row) => !edits[r.id]?.on && (r.kind === 'mod' ? !!r.mod && !r.mark && merged.has(r.mod) : r.id === 'rune_sockets' ? (r.value ?? 0) < 2 : r.id !== 'res' && !MAIN.has(r.id))
-  const show = (list: Row[]) => list.filter((r) => all || !hidden(r)).map(line), many = rows.filter(hidden).length
-  const goals = rows.filter(isGoal), own = rows.filter((r) => r.kind === 'mod' && !isGoal(r)), enchants = own.filter((r) => r.mark === 'enchant'), mods = own.filter((r) => r.mark !== 'enchant')
-  const implicits = item.mods.filter((m) => m.kind === 'implicit').flatMap((m) => m.lines), tops = rows.filter((r) => r.kind === 'base'), sums = rows.filter((r) => r.kind === 'sum' || r.kind === 'stat')
+  /** A line that can't be searched for, drawn like in the craft tabs. */
+  const plain = (kind: string, l: string[], m?: ItemMod) => { const [label, t] = tagOf(kind, item.corrupted); return <Line kind={m?.pending ? 'unrevealed' : m ? auraOf(m) || kind : kind} lines={l} affix={m?.affix} label={m?.affix ? tierOf(m) : label} tip={m?.affix ? tip(m) : t} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf(l)} came={m?.pending ? undefined : <Came ds={ds} on={on} line={{ kind, text: l.map(clean).join('\n') }} />} /> }
+  const merged = new Set(edits.res?.on ? rows.find((r) => r.id === 'res')?.parts : [])
+  const about = aboutOf(item, holes), facts = new Set([...(about.ilvl ? ['ilvl'] : []), ...(about.sockets ? ['sockets'] : []), ...(about.quality ? ['quality'] : []), ...item.props.map((l) => l.slice(0, Math.max(0, l.indexOf(':'))))].map((x) => FILTER[x]))
+  const goals = rows.filter(isGoal), own = rows.filter((r) => r.kind === 'mod' && !isGoal(r)), enchants = own.filter((r) => r.mark === 'enchant'), totals = rows.filter((r) => r.kind !== 'mod' && r.id !== 'uses' && !facts.has(r.id))
+
+  const slot = slots(item), implicits = item.mods.filter((m) => m.kind === 'implicit').flatMap((m) => m.lines), rest = item.mods.filter((m) => m.kind !== 'implicit'), loose = item.extras.filter((l) => !isSkill(l) && !enchants.some((r) => r.label === clean(l)))
+  const more = (id: string): Extra | undefined => {
+    const r = rows.find((x) => x.id === FILTER[id])
+    return r && pick(r)
+  }
   const unknown = item.mods.filter((m) => !m.pending && m.kind !== 'implicit' && m.lines.length && !own.some((r) => r.mod === m) && !(unique && m.kind === 'unique')).length
-  const way = (p: Preset, name: string, title: string) => <button class={preset === p ? 'on' : ''} role="radio" aria-checked={preset === p} title={title} onClick={() => choose(p)}><i />{name}</button>
+  /** A filter for the whole item, in the options box. */
+  const whole = (r: Row) => { const x = pick(r); return <div class={`opt ${x.on ? 'on' : ''}`} key={r.id}><button class="check" role="checkbox" aria-checked={!!x.on} onClick={x.press}><i />{WHOLE[r.id] ?? r.label}</button>{x.range}</div> }
+  const ways: Preset[] = [...(unique ? [] : ['base' as const]), 'quick', 'wide', ...(goals.length ? ['goal' as const] : [])]
+  const low = item.rarity.toLowerCase() as Form['rarity'], rarities = [...new Set<Form['rarity']>(['any', low, local.rarity])]
+  const widen = (t: number) => { save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && r.kind !== 'base') set(r.id, { min: lowered(r.value, t) }) }
+  const options = <section class="opts" inert={locked}><h3>{T('What to search for', 'Ne aransın?')}</h3>
+    <Choice name={T('How', 'Arama şekli')} value={preset} list={ways.map((p) => [p, PRESETS[p][0]] as const)} on={choose} />
+    <p class="hint">{PRESETS[preset][1](saved.tolerance)}</p>
+    {preset === 'wide' && <label class="slider"><span>{T('How much lower', 'Ne kadar düşük olabilir')}</span><input type="range" min="0" max="50" step="5" value={saved.tolerance} onInput={(e) => widen(Number(e.currentTarget.value))} /><b>{percent(saved.tolerance)}</b></label>}
+    {!unique && hasCategory(item) && <Choice name={T('Base', 'Taban')} value={local.scope} list={[['class', T(`Any ${item.cls}`, `Bütün ${item.cls}`)], ['type', item.base]]} on={(scope) => setLocal({ ...local, scope })} />}
+    {!unique && <Choice name={T('Rarity', 'Nadirlik')} value={local.rarity} list={rarities.map((v) => [v, v === 'any' ? T('Any', 'Fark etmez') : v[0]!.toUpperCase() + v.slice(1)] as const)} on={(rarity) => setLocal({ ...local, rarity })} />}
+    <Choice name="Corrupted" value={local.corrupted} list={[['any', T('Any', 'Fark etmez')], ['false', T('No', 'Olmasın')], ['true', T('Yes', 'Olsun')]]} on={(corrupted) => setLocal({ ...local, corrupted })} />
+    {own.length > 0 && !unique && <Choice name={T('Mods may be', 'Mod türü')} value={saved.anyKind ? 'any' : 'same'} list={[['same', T('The same kind', 'Itemdeki gibi')], ['any', T('Fractured or desecrated too', 'Fractured, desecrated da olur')]]} on={(v) => { setRefused(null); save({ anyKind: v === 'any' }) }} />}
+    {totals.length > 0 && <><h3>{T('The item as a whole', 'Itemin tamamı')}</h3>{totals.map(whole)}</>}
+    <h3>{T('The listing', 'İlan')}</h3>
+    <Where saved={saved} save={save} />
+    <div class="opt"><span>{T('Price', 'Fiyat')}</span><span class="pair"><input inputMode="decimal" aria-label={T('Lowest price', 'En az fiyat')} placeholder={T('min', 'en az')} value={local.priceMin} onInput={(e) => setLocal({ ...local, priceMin: e.currentTarget.value })} /><input inputMode="decimal" aria-label={T('Highest price', 'En çok fiyat')} placeholder={T('max', 'en çok')} value={local.priceMax} onInput={(e) => setLocal({ ...local, priceMax: e.currentTarget.value })} /></span></div>
+  </section>
+
+  const note = refused && <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{T('It didn\'t accept fractured and desecrated mods in a search without a login. “Mods may be” is back on “The same kind”, so you can search again right away.', 'Fractured ve desecrated modları girişsiz aramada kabul etmedi. “Mod türü” yeniden “Itemdeki gibi” oldu, hemen yeniden arayabilirsin.')}</p>
+    <button class="chip" onClick={() => s.onSite(refused)}>{T('Open the wide search on the site', 'Geniş aramayı sitede aç')}</button></Notice>
 
   return <div class="pricing">
     <LeagueBar league={league} />
-    <div class={`gate ${locked ? 'locked' : ''}`}><LockCard state={s.state} onSite={long ? null : () => s.onSite(site)} /><section class="price-card" inert={locked}>
-      <p class="heads end">En az – en çok</p>
-      <div class={`top h${Math.min(item.baseDef!.z[1], 3)}`}><Figure ds={ds} item={item} /><div>
-      {unique && <p class="plain" lang="en">Item Rarity: <b class="r-Unique">Unique</b></p>}
-      {!unique && fact(local.rarity !== 'any', <>Item Rarity: <b class={`r-${rarity}`}>{rarity}</b></>, 'Açıkken yalnızca bu nadirlik aranır', () => setLocal({ ...local, rarity: local.rarity === 'any' ? (item.rarity.toLowerCase() as Form['rarity']) : 'any' }))}
-      {!unique && hasCategory(item) && fact(local.scope === 'type', item.base, local.scope === 'type' ? `Yalnızca ${item.base} aranır` : `Bütün ${item.cls} aranır`, () => setLocal({ ...local, scope: local.scope === 'type' ? 'class' : 'type' }))}
-      {show(tops)}</div></div>
-      {implicits.length + enchants.length > 0 && <hr />}
-      {implicits.map((l) => <p class="plain" lang="en">{clean(l)}</p>)}{show(enchants)}
-      {goals.length > 0 && <><hr /><p class="plain dim">Hedefindeki modlar</p>{goals.map(line)}</>}
-      {mods.length + sums.length > 0 && <>{mods.some((r) => r.mod?.affix) && <p class="heads">{VALUED.has(k) ? 'Kademe, talep' : 'Kademe'}</p>}<hr /></>}
-      {show(mods)}{show(sums)}
-      <Legend kinds={own.filter((r) => all || !hidden(r)).map(kindOf)} />
-      {(many > 0 || all) && <button class="hidden-mods" onClick={() => setAll(!all)}>{all ? 'Gizli modları daralt' : `${many} gizli modu göster`}</button>}
-      <hr />
-      {fact(local.corrupted !== 'any', local.corrupted === 'true' ? 'Corrupted' : 'Değiştirilebilir', 'Tıkladıkça değişir: fark etmez, corrupted olmasın, corrupted olsun', () => setLocal({ ...local, corrupted: local.corrupted === 'any' ? 'false' : local.corrupted === 'false' ? 'true' : 'any' }), local.corrupted === 'true' ? 'en' : 'tr')}
-      <div class="ways" role="radiogroup" aria-label="Hazır aramalar">
-        {!unique && way('base', 'Üretim Tabanı', 'Üstündeki modlar sayılmaz: aynı taban, aynı item level, boş item')}
-        {way('quick', 'Hızlı Fiyat', 'İşe yarayan modlar, itemindeki değerlerle')}
-        {way('wide', `Geniş (−%${saved.tolerance})`, 'Aynı modlar, biraz düşük değerler de olur; daha çok ilan bulur')}
-        {goals.length > 0 && way('goal', 'Hedefim', 'Öneri sekmesinde seçtiğin modlar')}
-      </div>
-    </section></div>
-    {unknown > 0 && <p class="hint">{unknown} modun pazar karşılığı bulunamadı; aramaya eklenemiyor.</p>}
-    <div ref={box}><Results gated ease={ease} ds={ds} s={s} text={text} site={site} count={count ? `${count} filtre` : 'filtresiz'} wanted={wanted} mine={mine} onSearch={() => search(text, label, form.league)} long={long} saved={saved} save={save} before={before}>{children}</Results></div>
+    {!locked && <p class="hint mid">{T('Click the lines that matter. The boxes on the right are the lowest and highest value you accept.', 'Önemli olan satırlara bas. Sağdaki kutular kabul ettiğin en az ve en çok değer.')}</p>}
+    <div class={`gate ${locked ? 'locked' : ''}`}><LockCard state={s.state} onSite={() => s.onSite(site)} /><div inert={locked}>
+      <Card cls="pick" title={item.name} corner={T('Min / max', 'En az – en çok')} tall={item.baseDef!.z[1]} flags={flagsOf(item)} kinds={rest.filter((m) => m.affix).map(auraOf)}
+        figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={holes} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} />}
+        facts={<Facts a={about} more={more} />}>
+        {implicits.length + item.extras.length + item.runes.length > 0 && <Block>
+          {implicits.map((l) => { const r = /^\d+ uses? remaining/.test(l) && rows.find((x) => x.id === 'uses'); return r ? line(r) : plain('implicit', [l]) })}
+          {item.extras.filter(isSkill).map((l) => <SkillLine ds={ds} line={l} sockets={atLeast(l)} />)}
+          {enchants.map(line)}{loose.map((l) => plain('enchant', [l]))}
+          {item.runes.map((l) => plain('rune', [l]))}</Block>}
+        {goals.length > 0 && <Block><p class="hint">{T('Mods you picked', 'Seçtiğin modlar')}</p>{goals.map(line)}</Block>}
+        <Block head={rest.some((m) => m.affix) ? TIER_HEAD(VALUED.has(k)) : undefined}>
+          {slot.p.max + slot.s.max > 0 && <div class="slots"><Pips s={slot.p} label="Prefix" /><Rule /><Pips s={slot.s} label="Suffix" /></div>}
+          {rest.flatMap((m) => { const list = own.filter((r) => r.mod === m && r.mark !== 'enchant'); return list.length ? list.map(line) : hiddenMod(m).map((l) => plain(m.affix ? 'explicit' : 'unique', [l], m)) })}
+          {!rest.length && <p class="hint">{T('No mods on it yet.', 'Üzerinde henüz mod yok.')}</p>}
+        </Block>
+      </Card></div></div>
+    {unknown > 0 && <p class="hint">{T(`${unknown} mod${plural(unknown)} couldn't be matched to the market, so ${unknown === 1 ? 'it' : 'they'} can't be added to the search.`, `${unknown} modun pazar karşılığı bulunamadı; aramaya eklenemiyor.`)}</p>}
+    <Results anchor={box} gated ease={ease} ds={ds} s={s} text={text} site={site} count={count ? T(`${count} filter${plural(count)}`, `${count} filtre`) : T('no filters', 'filtresiz')} wanted={wanted} mine={mine} onSearch={() => search(text, label, form.league)} options={options} note={note} saved={saved} save={save} before={before}>{children}</Results>
 
-    <details class="more"><summary>Arama ayarları</summary>
-      <label class="slider"><span>Geniş aramada değer payı <b>%{saved.tolerance}</b></span><input type="range" min="0" max="50" step="5" value={saved.tolerance} onInput={(e) => { const t = Number(e.currentTarget.value); save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && r.kind !== 'base') set(r.id, { min: lowered(r.value, t) }) }} /></label>
-      {own.length > 0 && !unique && <label class="tick"><input type="checkbox" checked={saved.anyKind} onChange={(e) => save({ anyKind: e.currentTarget.checked })} /><span>Sitede açarken fractured ve desecrated halleri de ara <small class="dim">(site bunu girişsiz aramada kabul etmiyor)</small></span></label>}
-      <div class="field"><small>Fiyat aralığı (seçili para biriminde)</small><span class="pair"><input inputMode="decimal" aria-label="En az fiyat" placeholder="en az" value={local.priceMin} onInput={(e) => setLocal({ ...local, priceMin: e.currentTarget.value })} /><input inputMode="decimal" aria-label="En çok fiyat" placeholder="en çok" value={local.priceMax} onInput={(e) => setLocal({ ...local, priceMax: e.currentTarget.value })} /></span></div>
-    </details>
-    {recent.length > 0 && <details class="more"><summary>Son aramalar ({recent.length})</summary>{recent.map((r) => <button class="line again" title={`Aynı aramayı yeniden aç (${r.league})`} disabled={s.busy || s.left > 0} onClick={() => search(r.query, r.label, r.league)}><span class="text" lang="en">{r.label}</span><span class="why">{new Date(r.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span></button>)}</details>}
+    {recent.length > 0 && <details class="more"><summary>{T('Recent searches', 'Son aramalar')} ({recent.length})</summary>{recent.map((r) => <button class="line again" title={T(`Run the same search again (${r.league})`, `Aynı aramayı yeniden aç (${r.league})`)} disabled={s.busy || s.left > 0} onClick={() => search(r.query, r.label, r.league)}><span class="text" lang="en">{r.label}</span><span class="why">{new Date(r.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span></button>)}</details>}
   </div>
 }

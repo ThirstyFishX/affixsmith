@@ -1,4 +1,4 @@
-/** Tek bir resmi okuyup kapanan iş parçacığı: belleği ve işlemciyi yalnızca o an kullanır, internete çıkmaz. */
+/** Thread that reads a single picture and closes: it only uses memory and processor during that time and never goes online. */
 import fs from 'node:fs'
 import path from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
@@ -12,7 +12,7 @@ async function read({ dir, picture }: { dir: string; picture: Picture }): Promis
   const core = await createCore({ wasmBinary: fs.readFileSync(path.join(dir, 'reader.wasm')), print: () => {}, printErr: () => {} }), api = new core.TessBaseAPI()
   core.FS.writeFile('./eng.traineddata', gunzipSync(fs.readFileSync(path.join(dir, 'eng.gz'))))
   api.Init(null, 'eng', 1)
-  api.SetVariable('tessedit_pageseg_mode', '7') // tek satır
+  api.SetVariable('tessedit_pageseg_mode', '7') // a single line
   api.SetVariable('user_defined_dpi', '300')
   return plates.map((p) => {
     const t = textOf(picture, p), m = 10, W = t.width + 2 * m, H = t.height + 2 * m, page = new Uint8Array(W * H).fill(255)

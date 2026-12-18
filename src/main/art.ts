@@ -5,8 +5,8 @@ import path from 'node:path'
 import type { Send } from './wire.ts'
 
 /**
- * art://i/<yol> : item ve rün resimleri. Uygulamayla birlikte gelmez; ilk gerektiğinde RePoE-fork'tan
- * indirilir ve diskte saklanır. Yalnızca bu tek adrese gidebilir.
+ * art://i/<path> : pictures of items and runes. They don't come with the app; each is downloaded from RePoE-fork when it is first needed
+ * and kept on disk. It can only go to this one address.
  */
 const SOURCE = 'https://repoe-fork.github.io/poe2/Art/'
 const SAFE = /^[\w '()&,.-]+(?:\/[\w '()&,.-]+)*$/
@@ -23,7 +23,7 @@ export function serveArt(send: Send): void {
     const name = decodeURIComponent(new URL(req.url).pathname.slice(1))
     if (!SAFE.test(name) || name.includes('..') || missing.has(name)) return none()
     const file = path.join(dir, `${createHash('sha1').update(name).digest('hex')}.webp`)
-    try { return image(await fs.promises.readFile(file)) } catch { /* önbellekte yok */ }
+    try { return image(await fs.promises.readFile(file)) } catch { /* not in the cache */ }
     try {
       const r = await send(SOURCE + (name.startsWith('SkillIcons/') ? '2DArt/' : '2DItems/') + name.split('/').map(encodeURIComponent).join('/') + '.webp', { signal: AbortSignal.timeout(15_000) })
       if (r.status === 404) { missing.add(name); return none() }
@@ -32,6 +32,6 @@ export function serveArt(send: Send): void {
       await fs.promises.mkdir(dir, { recursive: true })
       await fs.promises.writeFile(file, body)
       return image(body)
-    } catch { return none() } // internet yok: panel resimsiz çalışır
+    } catch { return none() } // no internet: the window works without pictures
   })
 }

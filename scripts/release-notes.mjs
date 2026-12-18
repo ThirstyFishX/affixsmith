@@ -1,22 +1,32 @@
 #!/usr/bin/env node
 /**
- * Writes the text of a release from the changelog of the app: node scripts/release-notes.mjs v0.13.0 notes.md
+ * Writes the text of a release: node scripts/release-notes.mjs v0.13.0 notes.md
+ * The downloads come first. Below them stands docs/releases/<version>.md if there is one, otherwise the app's own changelog.
  * Fails if the tag, package.json and the newest changelog entry don't name the same version.
  */
 import fs from 'node:fs'
 import { CHANGELOG } from '../src/ui/changelog.ts'
 
-const [tag = '', out = 'notes.md'] = process.argv.slice(2)
-const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')), latest = CHANGELOG[0]
+const REPO = 'https://github.com/ThirstyFishX/affixsmith'
+const [tag = '', out = 'notes.md'] = process.argv.slice(2), file = (p) => new URL(`../${p}`, import.meta.url)
+const { version } = JSON.parse(fs.readFileSync(file('package.json'), 'utf8')), latest = CHANGELOG[0]
 const wanted = /^v(\d+\.\d+\.\d+)(?:-[\w.]+)?$/.exec(tag)?.[1]
 if (!wanted) throw new Error(`"${tag}" is not a version tag like v1.2.3`)
 if (wanted !== version || wanted !== latest.version) throw new Error(`versions differ: tag ${wanted}, package.json ${version}, changelog ${latest.version}`)
-fs.writeFileSync(out, `${latest.items.map((t) => `- ${t}`).join('\n')}
 
-### Which file?
-- **Affixsmith-Setup-${version}.exe** installs the app for your Windows user. No admin rights needed.
-- **Affixsmith-${version}-win-x64.zip** runs without installing: unpack it anywhere and start \`Affixsmith.exe\`.
+const own = file(`docs/releases/${version}.md`)
+// Pictures point to the tag, so an old release keeps its own pictures.
+const body = fs.existsSync(own) ? fs.readFileSync(own, 'utf8').trim().replaceAll('/raw/TAG/', `/raw/${tag}/`) : `### What's new\n\n${latest.items.map((t) => `- ${t}`).join('\n')}`
+const get = (name) => `[**${name}**](${REPO}/releases/download/${tag}/${name})`
+fs.writeFileSync(out, `| Download | |
+|---|---|
+| ${get(`Affixsmith-Setup-${version}.exe`)} | Installs the app for your Windows user. No admin rights needed. |
+| ${get(`Affixsmith-${version}-win-x64.zip`)} | Runs without installing: unpack it anywhere and start \`Affixsmith.exe\`. |
 
-The files aren't signed, so Windows SmartScreen may warn you on the first start: **More info**, then **Run anyway**. They are built from this tag by the [Release workflow](https://github.com/ThirstyFishX/affixsmith/actions/workflows/release.yml); \`SHA256SUMS.txt\` holds their checksums.
+${body}
+
+### If Windows warns you
+
+The files aren't signed, so SmartScreen may stop the first start: click **More info**, then **Run anyway**. They were built from this tag by the [Release workflow](${REPO}/actions/workflows/release.yml) on GitHub, and \`SHA256SUMS.txt\` holds their checksums.
 `)
-console.log(`${out}: ${version}, ${latest.items.length} changes`)
+console.log(`${out}: ${version}, ${fs.existsSync(own) ? 'own text' : `${latest.items.length} changes`}`)

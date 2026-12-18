@@ -6,91 +6,84 @@ export interface Deps {
   isGameFront: () => boolean
   isSelfFront: () => boolean
   isVisible: () => boolean
-  /** "Ctrl+C ile otomatik aç" ayarı. */
+  /** The "Open the window with Ctrl+C" setting. */
   openOnCopy: () => boolean
   counter: () => number
   readText: () => Promise<string>
   wait: (ms: number) => Promise<void>
   now: () => number
-  /** Alt+C'yi bu dinleyici de "itemi göster" saysın mı; kullanıcı başka tuş seçtiyse hayır. */
+  /** Should this listener treat Alt+C as "show the item" too; no if the user picked another key. */
   altCOpens: () => boolean
-  /** Ctrl+Alt+C yeni item getirince yapılacak iş; null: yalnızca gösterilir. */
+  /** What to do when Ctrl+Alt+C brings in a new item; null: just show it. */
   copyThen: () => KeyAction | null
-  /** asked: oyuncu pencereyi özellikle istedi; item yoksa nedeni de yazılmalı. then: item okunduktan sonra ne yapılacağı. */
+  /** asked: the player wanted the window; if there is no item, the reason has to be shown too. then: what to do after the item is read. */
   onItemText: (text: string, asked: boolean, then: KeyAction | null) => void
-  /** Panoda yeni bir şey yok; iş eldeki itemle yapılır. */
+  /** Nothing new on the clipboard; use the item at hand. */
   onAction: (a: KeyAction) => void
-  /** Oyun penceresinin tek karesi istenir; kare alınınca pencere açılır. */
+  /** Asks for a single picture of the game window; the window opens once it is taken. */
   onShoot: () => void
-  /** Klavye bizim pencerede kalmış: bırakılır. */
+  /** The keyboard was left in our window: give it back. */
   release: () => void
-  /** Ctrl+Alt+C yeni item getirmedi; ekranda eski item kalacağı için nedeni yazılır. */
+  /** Ctrl+Alt+C brought no new item; the old one stays on screen, so the reason is shown. */
   onMissed: (why: Missed) => void
   open: () => void
   hide: () => void
-  /** Yalnızca ne olduğunu yazar, pano içeriğini asla. */
+  /** Only writes what happened, never the contents of the clipboard. */
   log: (what: string) => void
 }
 
-/** self: tuşa basılınca klavye bizim penceredeydi; away: başka bir programdaydı; empty: oyun bir şey kopyalamadı; same: pencere açıldı ama yeni kopya yok. */
+/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy. */
 export type Missed = 'self' | 'away' | 'empty' | 'same'
 
 const STEP_MS = 15
 const MAX_WAIT_MS = 400
-/** Aynı Alt+C basışı iki yoldan (pasif dinleyici + Windows kısayolu) gelebilir; bu süre içindeki ikincisi sayılmaz. */
+/** The same press of Alt+C can arrive in two ways (passive listener + Windows shortcut); a second one within this time doesn't count. */
 const SAME_PRESS_MS = 300
-/** Tuş basılı tutulunca Windows kısayolu yaklaşık yarım saniye sonra tekrarlayabilir. */
+/** While a key is held down, the Windows shortcut can repeat after about half a second. */
 const REPEAT_MS = 600
 
 /**
- * Oyuncunun kendi bastığı tuşları dinler:
- *  - Alt+C: pencereyi panodaki itemle açar; yeni bir kopya yoksa gizler,
- *  - Ctrl+Alt+C: oyun itemi kopyalar, pencere aynı basışta açılır,
- *  - Ctrl+C: pencere zaten açıksa (ya da ayar açıksa) itemi yeniler,
- *  - kullanıcının seçtiği diğer tuşlar (core/keys.ts): pencereyi ilgili sekmede açar.
- * GGG kuralı: pano, her elle tuş basışında en fazla bir kez okunabilir. Bu yüzden
- *  - tuş basılı tutulunca gelen tekrarlar yok sayılır,
- *  - oyun metni yazana kadar içerik değil yalnızca değişim sayacı izlenir, sonra tek okuma yapılır,
- *  - oyun ya da bu pencere önde değilken pano hiç okunmaz.
+ * Listens to the keys the player presses:
+ *  - Alt+C: opens the window with the item on the clipboard; says so if there is no new copy. It never hides the window,
+ *  - Ctrl+Alt+C: the game copies the item, the window opens with the same press,
+ *  - Ctrl+C: updates the item if the window is already open (or the setting is on),
+ *  - the other keys the user picked (core/keys.ts): open the window on that tab; only "toggle" hides it.
+ * GGG's rule: the clipboard may be read at most once for every key press made by hand. That's why
+ *  - repeats from holding a key down are ignored,
+ *  - until the game has written the text only the change counter is watched, not the contents, and then it is read once,
+ *  - the clipboard is never read while neither the game nor this window is in front.
  */
 export function createCopyListener(d: Deps) {
   let held = false
   let busy = false
-  /** Son okumadaki sayaç: değişmediyse panoda yeni bir şey yoktur. */
+  /** Counter at the last read: if it hasn't changed, there is nothing new on the clipboard. */
   let seen = -1
-  /** Pencerenin en son istendiği andaki sayaç: aynıysa Alt+C "gizle" demektir. */
-  let shownAt = -1
-  let last: KeyAction | null = null
   const lastAt = new Map<KeyAction, number>()
   const samePress = (within: number, a: KeyAction = 'open'): boolean => { const t = d.now(), same = t - (lastAt.get(a) ?? -Infinity) < within; lastAt.set(a, t); return same }
 
   async function readOnce(asked: boolean, then: KeyAction | null = null, tell = asked): Promise<string> {
-    if (d.counter() === seen) { if (then) d.onAction(then); if (tell && (!then || then === 'search' || then === 'market')) d.onMissed('same'); return 'panoda yeni bir şey yok' }
+    if (d.counter() === seen) { if (then) d.onAction(then); if (tell && (!then || then === 'search' || then === 'market')) d.onMissed('same'); return 'nothing new on the clipboard' }
     seen = d.counter()
     d.onItemText(await d.readText(), asked, then)
-    return 'pano bir kez okundu'
+    return 'clipboard read once'
   }
 
-  /** Runeshape tuşu: pano okunmaz, oyun öndeyken bir basış bir resim. */
+  /** Runeshape key: the clipboard isn't read; with the game in front, one press is one picture. */
   function shoot(): void {
-    if (!d.isGameFront()) { d.log('tuş runes: yok sayıldı (oyun önde değil)'); return }
-    last = 'runes'
-    d.log('tuş runes: oyun penceresinin bir resmi istendi')
+    if (!d.isGameFront()) { d.log('key runes: ignored (the game is not in front)'); return }
+    d.log('key runes: asked for one picture of the game window')
     d.onShoot()
   }
 
-  /** Seçilen tuş: en çok bir pano okuması, sonra pencere. Aynı tuşa yeniden basmak gizler; "pazarda ara" gizlemez. */
+  /** A key the user picked: at most one read of the clipboard, then the window. Only "toggle" hides it: pressing a key twice because nothing seemed to happen must not close anything. */
   async function act(a: KeyAction): Promise<void> {
     if (busy || !(d.isGameFront() || d.isSelfFront())) return
     busy = true
     try {
-      const again = d.isVisible() && (a === 'toggle' || (a !== 'search' && last === a && d.counter() === shownAt))
-      last = a
-      if (again) { d.hide(); d.log(`tuş ${a}: gizlendi`); return }
-      d.log(`tuş ${a}: ${a === 'toggle' || a === 'prices' ? 'pano okunmadı' : await readOnce(true, a)}`)
+      if (a === 'toggle' && d.isVisible()) { d.hide(); d.log(`key ${a}: hidden`); return }
+      d.log(`key ${a}: ${a === 'toggle' || a === 'prices' ? 'clipboard not read' : await readOnce(true, a)}`)
       if (a === 'prices') d.onAction(a)
       d.open()
-      shownAt = d.counter()
     } finally { busy = false }
   }
 
@@ -99,27 +92,24 @@ export function createCopyListener(d: Deps) {
     const game = d.isGameFront()
     if (busy || !(game || (d.isSelfFront() && !e.ctrlKey))) {
       const self = !busy && d.isSelfFront()
-      d.log(`${keys}: yok sayıldı (${busy ? 'önceki basış sürüyor' : self ? 'klavye bu penceredeydi' : 'oyun önde değil'})`)
+      d.log(`${keys}: ignored (${busy ? 'the last press is still running' : self ? 'the keyboard was in this window' : 'the game is not in front'})`)
       if (!busy && e.altKey && d.isVisible()) { if (self) d.release(); d.onMissed(self ? 'self' : 'away') }
       return
     }
-    if (!e.altKey && !d.isVisible() && !d.openOnCopy()) { d.log(`${keys}: pencere kapalı, pano okunmadı`); return }
+    if (!e.altKey && !d.isVisible() && !d.openOnCopy()) { d.log(`${keys}: window closed, clipboard not read`); return }
     busy = true
     let missed = false
     try {
-      if (!e.ctrlKey) {
-        if (d.isVisible() && d.counter() === shownAt) { d.hide(); d.log(`${keys}: gizlendi`); return }
-      } else {
+      if (e.ctrlKey) {
         const before = d.counter()
         for (let t = 0; t < MAX_WAIT_MS && d.counter() === before; t += STEP_MS) await d.wait(STEP_MS)
-        // Oyun panoyu birkaç adımda yazar; yarım metin okunmasın
+        // The game writes the clipboard in a few steps; don't read half a text
         for (let n = d.counter(), i = 0; n !== before && i < 4; i++) { await d.wait(STEP_MS); if (d.counter() === n) break; n = d.counter() }
         missed = e.altKey && d.counter() === before
       }
       d.log(`${keys}: ${await readOnce(e.altKey, e.ctrlKey && e.altKey && !missed ? d.copyThen() : null, e.altKey && !missed)}`)
-      if (missed) d.onMissed('empty') // okumadan sonra: panoda kalmış eski bir item ekrana gelse bile uyarı silinmesin
-      if (e.altKey) { d.open(); last = 'open' }
-      if (e.altKey || d.openOnCopy()) shownAt = seen
+      if (missed) d.onMissed('empty') // after the read: even if an old item still on the clipboard comes on screen, the warning shouldn't be cleared
+      if (e.altKey) d.open()
     } finally {
       busy = false
     }
@@ -133,14 +123,14 @@ export function createCopyListener(d: Deps) {
       if (!e.ctrlKey && (!d.altCOpens() || samePress(SAME_PRESS_MS))) return
       await pressed(e)
     },
-    /** Windows'un kayıtlı kısayolu bildirdi. "open" aynı basışta dinleyiciden de gelebilir; basılı tutma tekrarı sayılmaz. */
+    /** The shortcut registered in Windows reported it. For "open" the same press can also come from the listener; repeats from holding a key down don't count. */
     async press(a: KeyAction): Promise<void> {
       if ((a === 'open' && held) || samePress(REPEAT_MS, a)) return
       if (a === 'runes') { shoot(); return }
       await (a === 'open' ? pressed({ ctrlKey: false, altKey: true }) : act(a))
     },
-    /** Panoya uygulamanın kendisi yazdı (satıcı mesajı): sıradaki basış bunu item sanıp okumasın. */
-    skip(): void { seen = shownAt = d.counter() },
+    /** The app itself wrote to the clipboard (a message to a seller): the next press shouldn't take that for an item and read it. */
+    skip(): void { seen = d.counter() },
     keyup(e: KeyEvent): void {
       if (e.keycode === d.keyC) held = false
     },

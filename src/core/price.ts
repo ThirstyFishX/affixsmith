@@ -1,39 +1,41 @@
+import { T, locale } from './lang.ts'
+
 /**
- * Craft eşyalarının fiyatı: GGG'nin herkese açık "Currency Exchange" özetlerinden, oyundaki takas penceresinde gerçekten
- * yapılmış işlemlerle hesaplanır. Veri saatliktir; içinde bulunulan saat hiçbir zaman gelmez.
+ * Prices of crafting items, worked out from GGG's public "Currency Exchange" summaries: trades that really happened in the
+ * in-game exchange window. The data is hourly; the hour in progress never comes.
  */
 export const HOUR = 3600
 const EX = 'CurrencyAddModToRare', DIVINE = 'CurrencyModValues', CHAOS = 'CurrencyRerollRare'
 const QUOTES = [EX, DIVINE, CHAOS]
-/** Yeterli sayılan adet; buna ulaşınca daha eski saatlere bakılmaz. */
+/** How many units are enough; once reached, older hours are not looked at. */
 const ENOUGH = 30
 
-/** [lig, eşya, para, eşya adedi, para adedi]; eşyalar oyun kimliğinin son parçasıyla. */
+/** [league, item, currency, units of the item, units of the currency]; items by the last part of their id in the game. */
 export type Trade = [league: string, item: string, quote: string, items: number, paid: number]
 export interface Digest { id: number; trades: Trade[] }
-/** p: Exalted cinsinden birim fiyat, n: hesaba giren adet. */
+/** p: price of one in Exalted, n: units counted. */
 export interface Price { p: number; n: number }
 export interface PriceBook {
   league: string
-  /** Son özetin kapsadığı saatin bitişi (saniye). */
+  /** End of the hour covered by the last summary (seconds). */
   at: number
   divine: number | null
   items: Record<string, Price>
-  /** En çok işlem görenden aza, verideki herkese açık ligler. Yeni lig ilk takaslarıyla buraya kendiliğinden girer. */
+  /** Public leagues in the data, most trades first. A new league shows up here on its own with its first trades. */
   leagues: string[]
-  /** Kaç saatlik özete dayanıyor. */
+  /** How many hourly summaries it is based on. */
   hours: number
 }
-/** Az takas edilen lig tek saatte görünmeyebilir; seçimi değiştirmek için en az bu kadar saat gerekir. */
+/** A league with few trades can be missing from a single hour; at least this many hours are needed before the choice is changed. */
 const SURE_HOURS = 6
-/** Kayıtlı lig: takas verisinde kalmadıysa (bitmiş ya da hatalı ad) en kalabalık lig. */
+/** The saved league, or the busiest one if the saved one is gone from the trade data (it ended, or the name was wrong). */
 export const leagueFor = (saved: string, b: Pick<PriceBook, 'leagues' | 'hours'>): string => (b.hours >= SURE_HOURS && b.leagues.length && !b.leagues.includes(saved) ? b.leagues[0]! : saved)
 
 interface RawMarket { league: string; market_pair: [string, string]; volume_traded: Record<string, number> }
-/** Sunucunun yanıtını denetleyip küçültür; saat henüz kapanmadıysa null. */
+/** Checks the server's answer and makes it smaller; null if the hour hasn't closed yet. */
 export function readDigest(id: number, raw: unknown): Digest | null {
   const d = raw as { next_change_id?: unknown; markets?: unknown }
-  if (!d || typeof d.next_change_id !== 'number' || !Array.isArray(d.markets)) throw new Error('beklenmeyen fiyat yanıtı')
+  if (!d || typeof d.next_change_id !== 'number' || !Array.isArray(d.markets)) throw new Error('unexpected price answer')
   if (d.next_change_id <= id) return null
   const last = (s: string) => s.slice(s.lastIndexOf('/') + 1)
   const trades = (d.markets as RawMarket[]).flatMap((m): Trade[] => {
@@ -45,7 +47,7 @@ export function readDigest(id: number, raw: unknown): Digest | null {
   return { id, trades }
 }
 
-/** Adetle ağırlıklı orta fiyat: tek bir saçma işlem sonucu kaydırmaz. Yeterli adet bulununca eski saatlere inilmez. */
+/** Median weighted by units: one silly trade can't move the result. Once there are enough units, older hours are not used. */
 function middle(list: { id: number; p: number; n: number }[]): Price | null {
   const used: { p: number; n: number }[] = []
   let units = 0, hour = Infinity
@@ -77,21 +79,21 @@ export function priceBook(digests: Digest[], league: string): PriceBook | null {
   return { league, at: Math.max(...digests.map((d) => d.id)) + HOUR, divine: quotes[DIVINE] ?? null, items, leagues: [...count].sort((a, b) => b[1] - a[1]).map(([l]) => l).filter((l) => !l.includes('(PL')), hours: digests.length }
 }
 
-/** Eşyaların toplamı; fiyatı bilinmeyenler ayrıca sayılır. */
-export interface Cost { ex: number; missing: string[]; /** En az işlem gören eşyanın adedi: küçükse fiyat güvenilmez. */ thin: number }
+/** Total of the items; the ones without a known price are counted separately. */
+export interface Cost { ex: number; missing: string[]; /** Units of the least traded item: if it is small, the price can't be trusted. */ thin: number }
 export function costOf(price: (name: string) => Price | null, names: Iterable<string>): Cost {
   const out: Cost = { ex: 0, missing: [], thin: Infinity }
   for (const n of names) { const x = price(n); if (x) { out.ex += x.p; out.thin = Math.min(out.thin, x.n) } else out.missing.push(n) }
   return out
 }
-/** Karşılaştırılacak fiyatlar: hepsi aynı birimde. En büyüğü bir Divine'ı geçiyorsa Divine, değilse Exalted. */
+/** Prices to compare, all in the same unit: Divine if the largest is worth at least one Divine, otherwise Exalted. */
 export function sameUnit(ex: number, among: number[], divine: number | null): string {
   const big = divine !== null && Math.max(ex, ...among) >= divine, v = big ? ex / divine : ex
-  const text = v > 0 && v < 0.01 ? '<0,01' : v.toLocaleString('tr-TR', { maximumFractionDigits: v < 0.1 ? 2 : v < 10 ? 1 : 0 })
+  const text = v > 0 && v < 0.01 ? T('<0.01', '<0,01') : v.toLocaleString(locale(), { maximumFractionDigits: v < 0.1 ? 2 : v < 10 ? 1 : 0 })
   return `${text} ${big ? 'Divine' : 'Exalted'}`
 }
-/** Divine'ı geçen fiyat Divine ile söylenir. */
+/** A price of one Divine or more is given in Divine. */
 export function money(ex: number, divine: number | null): { amount: string; unit: 'Divine Orb' | 'Exalted Orb' } {
   const big = divine !== null && ex >= divine, v = big ? ex / divine : ex
-  return { amount: v > 0 && v < 0.1 ? '<0,1' : v.toLocaleString('tr-TR', { maximumFractionDigits: v < 10 ? 1 : 0 }), unit: big ? 'Divine Orb' : 'Exalted Orb' }
+  return { amount: v > 0 && v < 0.1 ? T('<0.1', '<0,1') : v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 }), unit: big ? 'Divine Orb' : 'Exalted Orb' }
 }

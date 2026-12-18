@@ -5,42 +5,42 @@ export type Rarity = 'Normal' | 'Magic' | 'Rare' | 'Unique'
 
 export interface ModDef {
   id: string
-  /** Oyundaki ad ("Hale", "of the Volcano"). */
+  /** Name in the game ("Hale", "of the Volcano"). */
   n: string
   t: Affix | null
-  /** Modun gerektirdiği item level. */
+  /** Item level the mod needs. */
   l: number
-  /** Dışlama grupları: aynı gruptan iki mod bir itemde bulunamaz. */
+  /** Mod groups: an item can't have two mods from the same group. */
   g: string[]
   tags: string[]
   x: string
   s: [id: string, min: number, max: number][]
-  /** Her metin satırının pazar sitesindeki stat numarası; eksi ise site değeri ters işaretle tutar ("reduced"). */
+  /** Stat number on the trade site for each line of text; negative if the site stores the value with the opposite sign ("reduced"). */
   h?: number[] | undefined
 }
 
 export interface Pool {
-  /** Ağırlık kaynağı sayıları: [poe2db kendi sayfası, başka sınıftan ödünç, bilinmiyor]. */
+  /** How many weights come from where: [the base's own page on the data site, borrowed from another class, unknown]. */
   wq: [number, number, number]
   normal: [mod: number, weight: number][]
   desecrated: number[]
-  /** Altered Collarbone'un açtığı "otherworldly" modlar. */
+  /** The "otherworldly" mods an Altered Collarbone can reveal. */
   breach: number[]
-  /** Yalnızca Genesis Tree'de yetişen itemlerde bulunan modlar. */
+  /** Mods found only on items grown on the Genesis Tree. */
   genesis: number[]
-  /** "Can roll X modifiers" rünü takılıyken havuza eklenen modlar (X küçük harfle). */
+  /** Mods added to the pool while a "Can roll X modifiers" rune is socketed (X in lower case). */
   unlock: Record<string, number[]>
   corrupted: number[]
-  /** corrupted ile aynı sırada, Orb of Sacrifice sonrası hali (-1: yok). */
+  /** Same order as corrupted: what it becomes after an Orb of Sacrifice (-1: nothing). */
   corruptedUp: number[]
   bloodmark: number[]
   guaranteed: [currency: string, mod: number][]
 }
 
-/** a: resim yolu, z: envanterdeki en ve boy. */
+/** a: picture path, z: width and height in the inventory. */
 export interface BaseDef { c: string; k: string; l: number; p: number; page: string | null; a: string | null; z: [number, number] }
 
-/** Soketlere takılan rün, soul core, idol vb. fx: item_class listesine göre verdiği satırlar (b: yalnızca "bonded" iken). */
+/** Runes, soul cores, idols and so on. fx: the lines it gives, by item class (b: only when "bonded"). */
 export interface Augment { n: string; t: string; l: number; a: string | null; lim: string | null; fx: { k: string[]; x: string[]; b: string[] }[] }
 
 export interface Dataset {
@@ -51,23 +51,23 @@ export interface Dataset {
   pools: Pool[]
   bases: Record<string, BaseDef>
   currencies: Record<string, { d: string; id: string; a: string | null }>
-  /** Oyunun sonradan adını değiştirdiği eşyalar: yöntem kodunun bildiği ad -> oyundaki yeni ad. */
+  /** Items the game renamed later: the name the methods know -> the new name in the game. */
   renamed?: Record<string, string>
   augments: Augment[]
-  /** Oyun kimliğinin son parçası -> para birimi veya rün adı; takas fiyatlarını eşlemek için. */
+  /** Last part of the game id -> currency or rune name; used to match trade prices. */
   priceIds: Record<string, string>
   uniqueArt: Record<string, string>
-  /** Yetenek adı -> simgesi ("SkillIcons/..."). */
+  /** Skill name -> icon ("SkillIcons/..."). */
   skillArt: Record<string, string>
-  /** Unique mod satırının kalıbı -> pazar stat numaraları (aynı metin birden çok stat olabilir). */
+  /** Pattern of a Unique mod line -> stat numbers on the trade site (the same text can be several stats). */
   uniqueLines: Record<string, number[]>
-  /** Verisium Anvil: u (varsa Unique adı) / b tabanı + c malzemeleri -> r tabanı. */
+  /** Verisium Anvil: u (the Unique's name, if any) / base b + ingredients c -> base r. */
   forge: { r: string; u: string | null; b: string; c: [name: string, count: number][] }[]
-  /** Reforging Bench tarifleri. */
+  /** Reforging Bench recipes. */
   bench: { r: string; i: [name: string, count: number][] }[]
-  /** Anoint: n Notable'ı için e sırasındaki Liquid Emotion'lar. */
+  /** Anoint: the Liquid Emotions for Notable n, in the order of e. */
   notables: { n: string; e: string[]; x: string[] }[]
-  /** Expedition'daki Runeshape Combinations listesi. */
+  /** The Runeshape Combinations list from Expedition. */
   runeshapes: Runeshape[]
 }
 
@@ -80,12 +80,12 @@ export interface ItemMod {
   fractured: boolean
   desecrated: boolean
   crafted: boolean
-  /** Açığa çıkmamış desecrated mod veya işlenmemiş Forgemark/Bloodmark. */
+  /** An unrevealed Desecrated mod, or a Forgemark/Bloodmark that hasn't been reforged. */
   pending: boolean
   def: ModDef | null
-  /** Lig craft'ından gelen mod (Forgemark veya Bloodmark): oyun kademe yerine CoW yazar. */
+  /** A mod from league crafting (Forgemark or Bloodmark): the game shows CoW instead of a tier. */
   league?: boolean
-  /** Yalnızca denemede (simülasyon): açılmamış modun hangi kemik ve omen ile geldiği. */
+  /** Trials only: which bone and omen the unrevealed mod came from. */
   bone?: { min: number; lord: string | null; altered: boolean }
 }
 
@@ -100,17 +100,17 @@ export interface Item {
   sanctified: boolean
   mirrored: boolean
   unidentified: boolean
-  /** Augment soketi sayısı (dolu ve boş). */
+  /** Number of Augment sockets, full and empty. */
   sockets: number
-  /** Takılı rünlerin verdiği satırlar; aynı stat toplanmış olarak gelir. */
+  /** The lines the socketed runes give; the same stat comes added up. */
   runes: string[]
-  /** type: yüzük/amulet/jewel catalyst türü ("Life Modifiers"); diğerlerinde null. */
+  /** type: catalyst type on rings, amulets and jewels ("Life Modifiers"); null on the rest. */
   quality: { value: number; type: string | null } | null
-  /** Hasar, zırh, gereksinim gibi oyunun üstte gösterdiği satırlar. */
+  /** The lines the game shows at the top: damage, armour, requirements. */
   props: string[]
-  /** Corruption enchantment, "Grants Skill" ve diğer başlıksız etkiler. */
+  /** Corruption enchantments, "Grants Skill" and other effects without a header. */
   extras: string[]
-  /** Metinde { ... Modifier } başlıkları var mı (gelişmiş kopya). */
+  /** Whether the text has { ... Modifier } headers (advanced copy). */
   detailed: boolean
   mods: ItemMod[]
 }

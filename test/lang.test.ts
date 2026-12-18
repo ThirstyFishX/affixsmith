@@ -20,16 +20,17 @@ import * as S from './samples.ts'
 
 /* Runs in English, the default. Everything the core can say about many items must be English. */
 const ds: Dataset = JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8'))
-const TURKISH = /[ğşıİĞŞçöüÇÖÜ]|\b(ve|veya|icin|ile|bir|bu|yok|var|gibi|itemin?e?|itemi|mod(u|un|lar)|yeni|eski|hedef|fiyat|adet|tane(si)?|olmaz|gelir|seviye|dolu|saat|dakika|saniye|kalite|rastgele|normalde)\b/i
-/** Names from the game that happen to look Turkish ("Tecrod's…" does not, but mod names may hold an ö). */
-const GAME = new Set([...Object.keys(ds.currencies), ...Object.keys(ds.bases), ...ds.augments.map((a) => a.n), ...ds.mods.flatMap((m) => [m.n, m.x])])
+const TURKISH = /[ğşıİĞŞçöüÇÖÜ]|(?<!['’])\b(ve|veya|icin|ile|bir|bu|yok|var|gibi|itemin?e?|itemi|mod(u|un|lar)|yeni|eski|hedef|fiyat|adet|tane(si)?|olmaz|gelir|seviye|dolu|saat|dakika|saniye|kalite|rastgele|normalde)\b/i
+/** Words from the game's own data that have such letters ("Mjölner"); they are taken out before a text is checked. */
+const GAME = new Set(JSON.stringify(ds).match(/[\p{L}']*[ğşıİĞŞçöüÇÖÜ][\p{L}']*/gu) ?? [])
+const bare = (t: string) => t.replace(/[\p{L}']*[ğşıİĞŞçöüÇÖÜ][\p{L}']*/gu, (w) => (GAME.has(w) ? '' : w))
 const texts = (x: unknown, seen = new Set<unknown>()): string[] => {
   if (typeof x === 'string') return [x]
   if (!x || typeof x !== 'object' || seen.has(x) || x instanceof RegExp) return []
   seen.add(x)
   return (x instanceof Map || x instanceof Set ? [...x].flat() : Object.values(x)).flatMap((v) => texts(v, seen))
 }
-const english = (what: string, x: unknown) => { for (const t of texts(x)) if (!GAME.has(t)) assert.doesNotMatch(t, TURKISH, what) }
+const english = (what: string, x: unknown) => { for (const t of texts(x)) assert.doesNotMatch(bare(t), TURKISH, what) }
 
 test('English is the default, and both languages follow their own rules', () => {
   assert.equal(language(), 'en'); assert.equal(T('yes', 'evet'), 'yes'); assert.equal(percent(12), '12%'); assert.equal(`1 mod${s(1)}, 2 mod${s(2)}`, '1 mod, 2 mods')
@@ -55,11 +56,11 @@ test('the crafting core speaks English about every kind of item', () => {
     const what = `${item.rarity} ${item.base}`
     const rating = rateItem(ds, item), reach = reachAll(ds, item, actions)
     english(`${what}: rating`, rating?.mods.map((m) => [m.why, m.worth.why])); english(`${what}: rating text`, (rating as { text?: string } | null)?.text)
-    english(`${what}: reach`, reach.map((r) => [r.why, r.worth.why, r.ways.map((w) => ({ ...w, mod: null }))].flat().map((x) => (typeof x === 'object' && x ? (x as { need?: string }).need : x))))
+    english(`${what}: reach`, reach.map((r) => [r.why, r.worth.why, [...r.ways.values()].flat().map((w) => w.need)]))
     english(`${what}: recipes`, recipes(ds, item)); english(`${what}: recipe states`, recipeStates(ds, item, actions).map((r) => r.blocked))
     english(`${what}: sources`, sourcesOf(ds, item).map((x) => Object.values(x).filter((v) => typeof v === 'string')))
     english(`${what}: clues`, clues(item)); english(`${what}: vaal`, vaalChecklist(item))
-    for (const side of ['prefix', 'suffix', null] as const) for (const echoes of [true, false]) english(`${what}: abyss`, interactions(item, { side, lord: 'Amanamu', echoes, putrefaction: echoes }))
+    for (const side of ['p', 's', null] as const) for (const echoes of [true, false]) english(`${what}: abyss`, interactions(item, { side, lord: 'Amanamu', echoes, putrefaction: echoes }))
     english(`${what}: blocked`, actions.map((a) => { const r = tryAction(ds, item, a, new Set(a.omens.slice(0, 1)), () => 0.4); return typeof r === 'string' ? r : r.text }))
     if (rating) {
       const plans = propose(ds, item, actions, price, rating.theme); english(`${what}: proposals`, plans.map((p) => [p.name, p.about]))

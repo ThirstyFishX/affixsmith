@@ -1,13 +1,13 @@
-/** Okunan ödül satırını ("6x Blacksmith's Whetstone") adede ve bilinen bir ada çevirir. */
-export interface Reward { /** Okunamadıysa null; tek adet sayılmaz. */ stack: number | null; name: string }
-/** Oyunda olabilecek ödül. q: bilinen adetleri; l: en düşük ve en yüksek bölge seviyesi. */
-export interface Runeshape { n: string; q: number; l: [number, number | null]; r: string[]; /** Görev eşyası, satılamaz. */ quest?: 1 }
+/** Turns a reward line that was read ("6x Blacksmith's Whetstone") into a count and a known name. */
+export interface Reward { /** null if it couldn't be read; it doesn't count as one. */ stack: number | null; name: string }
+/** A reward that exists in the game. q: the counts we know of; l: lowest and highest area level. */
+export interface Runeshape { n: string; q: number; l: [number, number | null]; r: string[]; /** Quest item, can't be sold. */ quest?: 1 }
 
 const SLIPS: Record<string, string> = { i: '1', l: '1', I: '1', '|': '1', t: '1', o: '0', O: '0', b: '6', G: '6', S: '5', s: '5', Z: '2', z: '2', A: '4' }
 const digits = (t: string) => Number(t.replace(/./g, (c) => SLIPS[c] ?? c))
 const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
 
-/** Harf düzeltme sayısı; limit aşılınca bırakılır. */
+/** Number of letters to change; gives up once it passes the limit. */
 export function distance(a: string, b: string, limit = Infinity): number {
   if (Math.abs(a.length - b.length) > limit) return limit + 1
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i)
@@ -22,7 +22,7 @@ export function distance(a: string, b: string, limit = Infinity): number {
 }
 
 const LEVEL = /\(?\s*l[ec]ve[l1i|]\s*([0-9ilIoObGSsZz|]{1,2})\s*\)?\s*$/i
-/** Adı bilinen adların en yakınıyla eşler; iki ad birbirine yakın uzaklıktaysa tahmin etmez. names: olası bütün adlar. */
+/** Finds the known name closest to the text; if two names are about equally close it doesn't guess. names: all possible names. */
 export function createMatcher(names: Iterable<string>, known: Runeshape[] = []) {
   const list = [...new Set(names)].map((n) => ({ n, base: plain(n.replace(/ \(Level \d+\)$/, '')), level: Number(/ \(Level (\d+)\)$/.exec(n)?.[1]) || null }))
   const bases = new Map<string, typeof list>()

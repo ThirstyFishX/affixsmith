@@ -11,7 +11,7 @@ export const poolOf = (ds: Dataset, item: Item): Pool => ds.pools[item.baseDef!.
 export const affixes = (item: Item): ItemMod[] => item.mods.filter((m) => m.affix)
 export const canBeRare = (item: Item): boolean => !MAGIC_ONLY.has(item.baseDef!.k)
 
-/** Rarity'nin izin verdiği ön/son ek sayısı (jewel rare: 2/2) ve "+1 Suffix Modifier allowed" gibi değişiklikler. */
+/** How many prefixes and suffixes the rarity allows (Rare jewel: 2/2), plus changes like "+1 Suffix Modifier allowed". */
 export function maxSlots(item: Item, rarity = item.rarity): Record<Affix, number> {
   const base = rarity === 'Magic' ? 1 : rarity === 'Rare' ? (item.baseDef!.k === 'Jewel' ? 2 : 3) : 0
   const max = { p: base, s: base }
@@ -31,40 +31,46 @@ export function slots(item: Item, rarity = item.rarity, mods = affixes(item)): R
   return { p: one('p'), s: one('s') }
 }
 
-/** Takılı "Can roll Berserking modifiers" rünlerinin havuza eklediği modlar (ağırlıkları bilinmez). */
+/** Mods that socketed "Can roll Berserking modifiers" runes add to the pool (their weights aren't known). */
 export function unlocked(ds: Dataset, item: Item): number[] {
   const pool = poolOf(ds, item)
   return item.runes.flatMap((l) => pool.unlock[/^Can roll (.+) modifiers$/.exec(l)?.[1]?.toLowerCase() ?? ''] ?? [])
 }
 
-/** Itemin şu anda alabileceği normal havuz; rünle açılanlar 0 (bilinmeyen) ağırlıkla sona eklenir. */
+/** No source gives mod weights for this item type (jewels, flasks, charms, Waystones…): its odds treat every mod as equally likely. */
+export const evenOdds = (ds: Dataset, item: Item): boolean => { const { wq, normal } = poolOf(ds, item); return normal.length > 0 && wq[0] + wq[1] === 0 }
+
+/** The normal pool the item can roll right now; mods opened by a rune go last with weight 0 (unknown). */
 export const normalPool = (ds: Dataset, item: Item): [mod: number, weight: number][] => [...poolOf(ds, item).normal, ...unlocked(ds, item).map((i): [number, number] => [i, 0])]
 
-/** Aynı statın farklı tier'ları aynı ailedir (grup + stat kimlikleri + ön/son ek). */
+/** Tier of every mod that can roll here, and how many tiers its family has. */
+export const tiersOf = (ds: Dataset, item: Item): Map<ModDef, { tier: number; of: number }> => new Map(families(ds, item).flatMap((f) => f.tiers.map((t) => [t.mod, { tier: t.tier, of: f.tiers.length }] as const)))
+
+/** The tiers of one stat are a family (group + stat ids + prefix/suffix). */
 export const family = (m: ModDef): string => `${m.t}|${m.g.join(',')}|${m.s.map((s) => s[0]).join('+')}`
 export const groupsOf = (mods: ItemMod[]): Set<string> => new Set(mods.flatMap((m) => m.def?.g ?? []))
 
 export interface AddOptions {
-  /** Item'de kalacak modlar (chaos gibi önce silen işlemler için). */
+  /** Mods that stay on the item (for orbs that remove first, like Chaos). */
   keep?: ItemMod[]
   rarity?: Item['rarity']
   minLevel?: number
   only?: Affix
   sameTypeAsExisting?: boolean
-  /** Slot kontrolünü yapma: "bu tabana hiç gelebilir mi" sorusu için. */
+  /** Don't check slots: for the question "can this base ever get it". */
   ignoreSlots?: boolean
 }
 
 /**
- * Rastgele bir mod eklendiğinde gelebilecekler ve olasılıkları.
- * Kurallar: item level, dolu slot, grup çakışması, Minimum Modifier Level. Oyun metni: minimumun altındaki
- * modlar elenir, ancak bir mod türü tamamen elenecekse en yüksek tier'ı kalır.
+ * What one random mod can be, with the odds.
+ * Rules: item level, full slots, group clashes, Minimum Modifier Level. Game text: mods below the minimum are
+ * left out, but if that would remove a whole mod type, its highest tier stays.
  */
 export function rollable(ds: Dataset, item: Item, o: AddOptions = {}): Roll[] {
   const keep = o.keep ?? affixes(item)
   const sl = slots(item, o.rarity ?? item.rarity, keep)
   const taken = groupsOf(keep)
-  const tags = o.sameTypeAsExisting ? new Set(keep.flatMap((m) => m.def?.tags ?? []).filter((t) => t !== 'resource')) : null // "resource" oyunda görünmeyen bir etiket
+  const tags = o.sameTypeAsExisting ? new Set(keep.flatMap((m) => m.def?.tags ?? []).filter((t) => t !== 'resource')) : null // "resource" is a tag the game doesn't show
   const pool = normalPool(ds, item)
   const known = pool.map((x) => x[1]).filter(Boolean).sort((a, b) => a - b)
   const fallback = known[known.length >> 1] ?? 1000
@@ -85,14 +91,14 @@ export function rollable(ds: Dataset, item: Item, o: AddOptions = {}): Roll[] {
 
 const asItemMod = (def: ModDef): ItemMod => ({ kind: def.t === 'p' ? 'prefix' : 'suffix', affix: def.t, name: def.n, tier: null, lines: [], fractured: false, desecrated: false, crafted: false, pending: false, def })
 
-/** Tekrarlanabilir rastgelelik: aynı item her zaman aynı yüzdeyi göstersin. */
+/** Repeatable randomness: the same item always shows the same percentages. */
 function rng(seed: number): () => number {
   return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
 }
 
 /**
- * Art arda `count` mod eklenince her modun sonuçta bulunma olasılığı.
- * Tek mod için kesin; birden çok mod için her adımın koşullu olasılıkları örnekleme ile ortalanır.
+ * The chance of each mod being on the item after adding `count` mods in a row.
+ * Exact for one mod; for more, the odds of each step are averaged over samples.
  */
 export function rollMany(ds: Dataset, item: Item, count: number, o: AddOptions = {}): Roll[] {
   if (count <= 1) return rollable(ds, item, o)
@@ -116,7 +122,7 @@ export function rollMany(ds: Dataset, item: Item, count: number, o: AddOptions =
   return [...sum.values()]
 }
 
-/** Önce `removable` içinden eşit olasılıkla biri silinir, sonra bir mod eklenir. */
+/** Removes one of `removable` first, each equally likely, then adds a mod. */
 export function rollAfterRemoval(ds: Dataset, item: Item, removable: ItemMod[], o: AddOptions = {}): Roll[] {
   const sum = new Map<ModDef, Roll>()
   for (const gone of removable) {
@@ -131,7 +137,7 @@ export function rollAfterRemoval(ds: Dataset, item: Item, removable: ItemMod[], 
 export interface Tier { mod: ModDef; tier: number; p: number; locked: boolean }
 export interface Family { key: string; affix: Affix; label: string; tags: string[]; p: number; tiers: Tier[]; have: ItemMod | null }
 
-/** Tabana gelebilecek tüm mod aileleri; tier numarası 1 = en yüksek. Iteme gerçekten gelip gelemeyeceğini `reachAll` söyler: o, kullanılan eşyaya bağlıdır. */
+/** All mod families the base can roll; tier 1 is the highest. Whether the item can really get one is up to `reachAll`, since that depends on what you use. */
 export function families(ds: Dataset, item: Item, defs = normalPool(ds, item).map((x) => ds.mods[x[0]]!), rolls: Roll[] = []): Family[] {
   const prob = new Map(rolls.map((r) => [r.mod, r.p]))
   const taken = new Map(affixes(item).flatMap((m) => (m.def?.g ?? []).map((g) => [g, m] as const)))

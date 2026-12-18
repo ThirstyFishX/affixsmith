@@ -1,8 +1,10 @@
+import { T } from './lang.ts'
+
 /**
- * Takas fiyatı gelmediğinde (internet yok, kapalı, az oynanan lig) craft planının kullandığı yedek fiyatlar, Exalted cinsinden.
- * Kaynak: GGG'nin saatlik takas geçmişi, Conquerors of Wraeclast. Yalnızca yolları karşılaştırmaya yarar; arayüz bunu söyler.
+ * Backup prices (in Exalted) the craft plan uses when no trade prices came in: no internet, prices turned off, or a quiet league.
+ * Source: GGG's hourly trade history, Conquerors of Wraeclast. Only good for comparing paths; the window says so.
  */
-export const SNAPSHOT_DATE = '17 Aralık 2026'
+export const SNAPSHOT_DATE = T('17 December 2026', '17 Aralık 2026')
 export const SNAPSHOT: Readonly<Record<string, number>> = {
   "Adaptive Alloy": 3.7,
   "Altered Collarbone": 143,

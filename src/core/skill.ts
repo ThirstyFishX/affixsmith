@@ -1,12 +1,12 @@
-/** Itemin verdiği yeteneğin destek taşı soketleri. */
-export interface Sockets { n: number; /** Sayı sitenin yanıtından; değilse seviyeden hesaplanan en az sayıdır. */ sure: boolean }
+/** Support gem sockets of the skill an item grants. */
+export interface Sockets { n: number; /** true: the number comes from the trade site; false: the minimum worked out from the level. */ sure: boolean }
 
 export const isSkill = (line: string): boolean => line.startsWith('Grants Skill: ')
-/** "Grants Skill: Level 18 Power Siphon" -> [18, "Power Siphon"]; seviye yazmayan satırda null. */
+/** "Grants Skill: Level 18 Power Siphon" -> [18, "Power Siphon"]; null if the line has no level. */
 export const skillOf = (line: string): [level: number | null, name: string] | null => { const m = /^Grants Skill: (?:Level (\d+) )?(.+)$/.exec(line); return m ? [m[1] ? Number(m[1]) : null, m[2]!.trim()] : null }
 /**
- * Oyun, kopyalanan metne soket sayısını yazmaz. Düşen itemde 3. soket yetenek level 10'da, 4. soket level 15'te açılır; Jeweller's Orb
- * sonradan artırabildiği için bu en az sayıdır. Level 20'de 5 yazan kaynak var ama level 20 olup 4 soketli gerçek ilan da var: 4 sayılır.
+ * The copied text doesn't have the number of sockets. On a dropped item the 3rd socket opens at skill level 10 and the 4th at level 15;
+ * a Jeweller's Orb can add more later, so this is a minimum. One source says 5 at level 20, but there are real level 20 listings with 4: counted as 4.
  */
 export function atLeast(line: string): Sockets | null {
   const level = skillOf(line)?.[0]

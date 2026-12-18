@@ -21,7 +21,7 @@ test('kural: giriş, çerez ve hesap kodda yok; pazar adresine yalnızca trade.t
 })
 test('kural: yalnızca bilinen adreslere gidilir', () => {
   const hosts = new Set(code.flatMap(([, s]) => [...s.matchAll(/https?:\/\/([\w.-]+)/g)].map((m) => m[1])))
-  assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com']) // github.com, poe.ninja ve pathofexile.com yalnızca tarayıcıda açılır
+  assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'pathofexile2.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com']) // github.com, poe.ninja ve pathofexile2.com yalnızca tarayıcıda açılır
   // poe2db'ye uygulama değil, yalnızca depodaki veri betiği gider: sayfaları her kullanıcı için ayrı ayrı istenmez
   assert.deepEqual(code.filter(([, s]) => /data\/source|createSource|buildDataset/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')).sort(), ['data/build.ts', 'data/source.ts'])
   for (const [f, s] of code) if (/TRADE_PAGE|BUILDS_PAGE/.test(s)) assert.doesNotMatch(s, /fetch\((TRADE_PAGE|BUILDS_PAGE|tradeUrl|buildsUrl)/, f)

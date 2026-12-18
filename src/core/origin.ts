@@ -3,16 +3,16 @@ import { template } from './parse.ts'
 import { effectOn } from './sockets.ts'
 import type { Dataset, ModDef } from './types.ts'
 
-/** Satırı iteme ekleyen eşya. names: oyundaki adları; craft'ta birden çoksa "ya da" demektir, rün ve anoint'te hepsi takılıdır. */
+/** The thing that put this line on the item. names: its names in the game; several mean "or" for a craft, while for runes and anoints all of them are on the item. */
 export interface Origin { by: 'rune' | 'corrupt' | 'anoint' | 'bone' | 'fracture' | 'forgemark' | 'bloodmark' | 'craft'; names: string[]; art: (string | null)[] }
-/** kind: satırın türü. league: kademe yerine CoW yazan mod. def: biliniyorsa mod. */
+/** kind: kind of the line. league: a mod that says CoW instead of a tier. def: the mod, if it is known. */
 export interface Line { kind: string; text: string; league?: boolean; def?: ModDef | null }
-/** base: itemin tabanı. runes: takılı rünlerin adları. */
+/** base: base of the item. runes: names of the runes in it. */
 export interface On { base: string; runes: string[]; corrupted: boolean }
 
 const pick = (k: string, of: { weapon: string; armour: string; jewellery: string; jewel: string; map?: string }): string | undefined =>
   WEAPONS.has(k) || k === 'Quiver' ? of.weapon : ARMOURS.has(k) || k === 'Belt' ? of.armour : k === 'Ring' || k === 'Amulet' ? of.jewellery : k === 'Jewel' ? of.jewel : of.map
-/** Oyun metni hangi kemik veya Forgemark kademesi olduğunu yazmaz; resim o itemde kullanılan türündür. */
+/** The game text doesn't say which bone or which grade of Forgemark it was; the picture is the type used on that kind of item. */
 const BONE = { weapon: 'Preserved Jawbone', armour: 'Preserved Rib', jewellery: 'Preserved Collarbone', jewel: 'Preserved Cranium', map: 'Preserved Vertebrae' }
 const FORGE = { weapon: 'Crimson Iron', armour: 'Scarlet Hide', jewellery: 'Vermilion Gold', jewel: 'Raw Bloodstone' }
 const VIAL = { weapon: 'Bloodvial of Komaki', armour: 'Bloodvial of Eldra', jewellery: 'Bloodvial of Rithva', jewel: 'Bloodstone of Sevira' }
@@ -38,7 +38,7 @@ export function originOf(ds: Dataset, on: On, line: Line): Origin | null {
   return line.kind === 'crafted' ? from('craft', [...new Set(pool.guaranteed.filter(([, i]) => is(i)).map(([n]) => n))].slice(0, 3)) : null
 }
 
-/** "37(33-38)%" yazan her sayı için zarın aralıktaki yeri: 0 en düşük, 1 en yüksek. Aralığı yazmayan sayı sayılmaz. */
+/** For every number written like "37(33-38)%": where the roll sits in its range, 0 is the lowest and 1 the highest. A number without a range is skipped. */
 export function rollOf(lines: string[]): number[] {
   return lines.flatMap((l) => [...l.matchAll(/(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g)].map((m) => place(Number(m[1]), Number(m[2]), Number(m[3])))).filter((x): x is number => x !== null)
 }

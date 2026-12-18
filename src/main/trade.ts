@@ -3,23 +3,26 @@ import { RIGHTS, createGuard, type Kind } from '../core/guard.ts'
 import { bulkBody, goodCode, readOffer, type Offer } from '../core/bulk.ts'
 import { BULK_SEED, FETCH_SEED, SEARCH_SEED, askedWait, learn, readyAt, spend, type Limits } from '../core/limits.ts'
 import { readListing, type Answer, type BulkAnswer, type Found, type Listing, type Problem, type TradeState } from '../core/listings.ts'
-import { BULK_PAGE, TRADE_PAGE, goodLeague } from '../core/market.ts'
+import { goodLeague } from '../core/market.ts'
+import { BULK_PAGE, TRADE_PAGE } from './site.ts'
+import { T } from '../core/lang.ts'
 
 /**
- * İlanları uygulamanın içinde listeler. Kullandığı üç adres (search, fetch, exchange) GGG'nin belgelerinde YOKTUR; pazar sitesinin
- * kendi sayfası ve benzer araçlar kullanır. Kullanıcı bunu bilerek istedi. Bu yüzden burada değişmeyecek kurallar:
- *  - İstek yalnızca kullanıcının tıklamasıyla atılır: bir arama + ilk on ilan; sonraki onluk yine tıklamayla. Tıklamayı
- *    pencere değil ana süreç görür (gesture); penceredeki bir hata kendi başına arama başlatamaz.
- *  - Orb gibi yığınların ilanları tek istekle gelir (exchange). Gövdesini pencere değil core/bulk.ts kurar ve bu istek de
- *    arama sayılır: aynı tavandan yer, kendine ayrı bir hak açmaz.
- *  - Zamanlayıcı, kendiliğinden yenileme, yeniden deneme, canlı izleme yoktur.
- *  - Sitenin yazdığı sınırın dörtte üçünde durulur (core/limits.ts); ayrıca sınırdan bağımsız kendi tavanı vardır (core/guard.ts).
- *  - Site reddederse her seferinde daha uzun susulur; reddedilen aramanın aynısı yeniden gönderilmez.
- *  - Aynı arama bir dakika içinde yeniden sorulmaz, eldeki ilanlar gösterilir.
- *  - İstek uygulamanın kendi adıyla atılır. Site doğrulama isterse geçilmeye çalışılmaz, durulur.
- *  - Satıcıya mesaj atma ve hideout'a gitme istekleri gönderilmez.
- *  - Giriş YOKTUR: istekte çerez veya hesap bilgisi bulunmaz, site yalnızca IP adresini görür.
- *  - Diske yalnızca arama sayacı (istek zamanları) yazılır; arama, ilan veya satıcı bilgisi yazılmaz.
+ * Lists the results inside the app. The three addresses it uses (search, fetch, exchange) are NOT in GGG's documents; the market site's
+ * own page and similar tools use them. Using them anyway is a deliberate choice, so these rules stay as they are:
+ *  - A request is only sent when the user clicks: one search + the first ten listings; the next ten take another click. The click is seen
+ *    by the main process, not by the window (gesture); a bug in the window can't start a search on its own.
+ *  - Listings of stackable items like orbs come in one request (exchange). Its body is made by core/bulk.ts, not by the window, and this
+ *    request counts as a search too: it uses up the same ceiling and doesn't get its own allowance.
+ *  - No timer, no refreshing on its own, no retries, no live watching.
+ *  - It stops at three quarters of the limit the site reports (core/limits.ts); it also has a ceiling of its own that
+ *    doesn't depend on that limit (core/guard.ts).
+ *  - Each time the site refuses, the silence gets longer; a search that was refused is not sent again.
+ *  - The same search isn't asked again within a minute, the listings at hand are shown.
+ *  - Requests carry the app's own name. If the site wants a browser check, the app doesn't try to get past it, it stops.
+ *  - It never sends requests that message a seller or travel to a hideout.
+ *  - There is NO login: no cookies or account data in the requests, the site only sees the IP address.
+ *  - Only the search counter (times of the requests) is written to disk; no searches, listings or sellers.
  */
 export const API = 'https://www.pathofexile.com/api/trade2/'
 const PAGE = 10, SAME_MS = 60_000, RUNS = 12
@@ -27,38 +30,42 @@ const PAGE = 10, SAME_MS = 60_000, RUNS = 12
 export interface TradeDeps {
   fetch: (url: string, init: { method: 'GET' | 'POST'; body?: string }) => Promise<{ status: number; headers: { get(name: string): string | null }; text(): Promise<string> }>
   now: () => number
-  /** Kullanıcı az önce gerçekten bir şeye bastı mı; her basış bir kez sayılır. */
+  /** Did the user really press something just now; each press counts once. */
   gesture: () => boolean
   log: (s: string) => void
-  /** Sayaç burada saklanır; uygulamayı kapatıp açmak sınırı aşmanın yolu olmasın. */
+  /** The counter is kept here, so restarting the app isn't a way around the limit. */
   file: string
   onState: (s: TradeState) => void
+  /** The user agreed to listings inside the app. Asked once before the first search, can be taken back in the settings. */
+  allowed: () => boolean
 }
 
-interface Run { no: number; key: string; at: number; id: string; league: string; total: number; /** Henüz istenmeyenler. */ ids: string[]; list: Listing[] }
+interface Run { no: number; key: string; at: number; id: string; league: string; total: number; /** Not asked for yet. */ ids: string[]; list: Listing[] }
 interface Offers extends Omit<Run, 'ids' | 'list'> { list: Offer[] }
-/** Sitenin ayrı saydığı adresler; emniyet açısından toplu ilan da bir aramadır. */
+/** Addresses the site counts separately; for the safety net a bulk listing is a search too. */
 type Place = Kind | 'exchange'
 const kindOf = (p: Place): Kind => (p === 'exchange' ? 'search' : p)
 
 export function createTrade(d: TradeDeps) {
   let book: Record<Place, Limits> = { search: SEARCH_SEED(), fetch: FETCH_SEED(), exchange: BULK_SEED() }, busy = false, no = 0
-  /** Son aramalar, yalnızca bellekte; aynısı istenirse siteye gidilmez. */
+  /** The last searches, in memory only; asking for the same one again sends nothing to the site. */
   let runs: Run[] = [], offers: Offers[] = []
-  /** Site toplu ilanı girişsiz vermiyorsa bu oturumda bir daha sorulmaz. */
+  /** If the site doesn't give bulk listings without a login, it isn't asked again in this session. */
   let closed = false
-  const refused = new Map<string, string>()
+  const refused = new Map<string, Pick<Problem, 'text' | 'complex'>>()
   let saved: any
   try { saved = JSON.parse(fs.readFileSync(d.file, 'utf8')) } catch (e) { saved = (e as { code?: string }).code === 'ENOENT' ? undefined : null }
   const fine = (l: Limits) => Array.isArray(l?.tiers) && l.tiers.length > 0 && l.tiers.every((t) => t.max > 0 && t.window > 0 && Array.isArray(t.hits)) && Number.isFinite(l.until)
   const capped = (l: Limits): Limits => ({ ...l, until: Math.min(l.until, d.now() + 86_400_000) })
-  if (fine(saved?.search) && fine(saved?.fetch)) book = { search: capped(saved.search), fetch: capped(saved.fetch), exchange: fine(saved?.exchange) ? capped(saved.exchange) : BULK_SEED() } // 0.10.0 toplu ilanı bilmiyordu
+  if (fine(saved?.search) && fine(saved?.fetch)) book = { search: capped(saved.search), fetch: capped(saved.fetch), exchange: fine(saved?.exchange) ? capped(saved.exchange) : BULK_SEED() } // 0.10.0 didn't know bulk listings
   const guard = createGuard(saved === undefined ? undefined : saved?.guard ?? null, d.now())
 
   const ready = (kind: Place, now: number) => Math.max(readyAt(book[kind], now), guard.readyAt(kindOf(kind), now))
-  const state = (): TradeState => { const now = d.now(); return { until: Math.max(ready('search', now), ready('fetch', now)), bulk: ready('exchange', now), resting: guard.resting(now), lock: guard.lock(now), rights: guard.rights(now) } }
-  const keep = () => { try { fs.writeFileSync(d.file, JSON.stringify({ ...book, guard: guard.state(d.now()) })) } catch { /* diske yazılamasa da bellekte sayılır */ } d.onState(state()) }
-  const wait = (until: number): Problem => ({ why: 'wait', until, text: 'Arama sınırı doldu.' })
+  /** What the site said when it refused, for the screen that counts down. */
+  let last = ''
+  const state = (): TradeState => { const now = d.now(), lock = guard.lock(now); return { until: Math.max(ready('search', now), ready('fetch', now)), bulk: ready('exchange', now), resting: guard.resting(now), allowed: d.allowed(), lock: lock && { ...lock, ...(lock.why === 'site' && last ? { text: last } : {}) }, rights: guard.rights(now) } }
+  const keep = () => { try { fs.writeFileSync(d.file, JSON.stringify({ ...book, guard: guard.state(d.now()) })) } catch { /* still counted in memory */ } d.onState(state()) }
+  const wait = (until: number): Problem => ({ why: 'wait', until, text: T('Search limit reached.', 'Arama sınırı doldu.') })
 
   async function ask(kind: Place, url: string, body?: string): Promise<{ data: any } | (Problem & { status?: number })> {
     const at = ready(kind, d.now())
@@ -67,30 +74,35 @@ export function createTrade(d: TradeDeps) {
     let r: Awaited<ReturnType<TradeDeps['fetch']>>, text: string
     try { r = await d.fetch(url, body === undefined ? { method: 'GET' } : { method: 'POST', body }); text = await r.text() } catch (e) {
       guard.noAnswer(d.now()); keep()
-      d.log(`pazar: yanıt yok (${e instanceof Error ? e.name : 'hata'})`)
-      return { why: 'error', text: 'Siteden yanıt gelmedi. İnternetini denetle.' }
+      d.log(`market: no answer (${e instanceof Error ? e.name : 'error'})`)
+      return { why: 'error', text: T("The site didn't answer. Check your internet connection.", 'Siteden yanıt gelmedi. İnternetini denetle.') }
     }
     const get = (n: string) => r.headers.get(n), now = d.now()
     book = { ...book, [kind]: learn(book[kind], get, now) }
-    // 429 üç türlüdür: GGG'nin sınırı (x-rate-limit başlıkları), Cloudflare'in süreli engeli (yalnızca retry-after), tarayıcı doğrulaması (ikisi de yok)
+    // A 429 comes in three kinds: GGG's limit (x-rate-limit headers), a timed block by Cloudflare (retry-after only), a browser check
+    // (neither of them)
     const json = /json/i.test(get('content-type') ?? ''), ours = !!get('x-rate-limit-rules'), after = get('retry-after')
-    const check = !!get('cf-mitigated') || (r.status === 429 ? !ours && !after : !json && r.status < 500)
-    if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || [401, 403, 429].includes(r.status) ? Math.max(RIGHTS.lock, r.status === 429 ? askedWait(after, now) : 0) : 0)
+    /** The address itself is gone or closed. Seen on 18 December 2026, a week after PoE2 got its own trade site: 405 and no limit headers. */
+    const closed = !json && !ours && !get('cf-mitigated') && [404, 405, 410].includes(r.status)
+    const check = !closed && (!!get('cf-mitigated') || (r.status === 429 ? !ours && !after : !json && r.status < 500))
+    if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status) ? Math.max(RIGHTS.lock, r.status === 429 ? askedWait(after, now) : 0) : 0)
     else if (r.status !== 200) guard.noAnswer(now)
     else guard.fine()
+    last = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')
+      : closed ? T("The trade site isn't taking searches from apps at this address right now. It's not about you: there was no account in the request, and the site didn't mention a limit.", 'Pazar sitesi şu anda bu adresten uygulama araması kabul etmiyor. Seninle ilgili değil: istekte hesap bilgisi yoktu, site bir sınırdan da söz etmedi.') : ''
     keep()
-    d.log(`pazar: ${kind} ${r.status}, sınır ${get('x-rate-limit-rules') ?? 'yazmıyor'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}`)
-    if (check) return { why: 'check', text: 'Site bu aramada tarayıcı doğrulaması istedi; uygulama bunu geçmeye çalışmaz. Aramayı sitede aç.' }
+    d.log(`market: ${kind} ${r.status}, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? '').trim()}”`}`)
+    if (check || closed) return { why: 'check', text: last }
     if (r.status === 429) return wait(ready(kind, d.now()))
     let data: any
-    try { data = JSON.parse(text) } catch { return { why: 'error', text: 'Sitenin yanıtı okunamadı.' } }
-    if (r.status === 401 || r.status === 403) return { why: 'error', status: r.status, text: 'Site bu aramayı kabul etmedi. Aramayı sitede aç.' }
-    if (/too complex/i.test(data?.error?.message ?? '')) return { why: 'error', status: r.status, text: 'Site bu kadar çok filtreyi girişsiz aramada kabul etmiyor. Birkaç filtreyi kapat ya da aramayı sitede aç.' }
-    if (r.status !== 200 || data?.error) return { why: 'error', status: r.status, text: `Site aramayı kabul etmedi: ${String(data?.error?.message ?? r.status).slice(0, 160)}` }
+    try { data = JSON.parse(text) } catch { return { why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') } }
+    if (r.status === 401 || r.status === 403) return { why: 'error', status: r.status, text: T("The site didn't accept this search. Open it on the site instead.", 'Site bu aramayı kabul etmedi. Aramayı sitede aç.') }
+    if (/too complex/i.test(data?.error?.message ?? '')) return { why: 'error', status: r.status, complex: true, text: T("The site doesn't accept this many filters without a login. Turn off a few or open the search on the site.", 'Site bu kadar çok filtreyi girişsiz aramada kabul etmiyor. Birkaç filtreyi kapat ya da aramayı sitede aç.') }
+    if (r.status !== 200 || data?.error) return { why: 'error', status: r.status, text: T(`The site didn't accept the search: ${String(data?.error?.message ?? r.status).slice(0, 160)}`, `Site aramayı kabul etmedi: ${String(data?.error?.message ?? r.status).slice(0, 160)}`) }
     return { data }
   }
 
-  /** Aramanın sıradaki on ilanı. */
+  /** The next ten listings of the search. */
   async function page(s: Run): Promise<{ list: Listing[]; problem?: Problem }> {
     const ids = s.ids.slice(0, PAGE)
     if (!ids.length) return { list: [] }
@@ -105,67 +117,71 @@ export function createTrade(d: TradeDeps) {
 
   type No = { ok: false } & Problem
   async function alone<T>(work: () => Promise<T>): Promise<T | No> {
-    if (busy) return { ok: false, why: 'error', text: 'Önceki arama sürüyor.' }
+    if (busy) return { ok: false, why: 'error', text: T('The last search is still running.', 'Önceki arama sürüyor.') }
     busy = true
     try { return await work() } finally { busy = false }
   }
-  const noClick = (): No => { d.log('pazar: tıklama olmadan arama istendi, atılmadı'); return { ok: false, why: 'error', text: 'Arama yalnızca senin basmanla başlar. Yeniden bas.' } }
+  const off = (): No => ({ ok: false, why: 'error', text: T('Listings inside the app are turned off. You can turn them on in the settings.', 'Uygulamanın içinde ilan listesi kapalı. Ayarlardan açabilirsin.') })
+  const noClick = (): No => { d.log('market: search without a click, not sent'); return { ok: false, why: 'error', text: T('A search only starts when you click or press a key yourself. Try again.', 'Arama yalnızca senin basmanla başlar. Yeniden bas.') } }
   return {
     state,
     search: (league: unknown, query: unknown): Promise<Answer> => alone(async (): Promise<Answer> => {
-      if (!goodLeague(league)) return { ok: false, why: 'error', text: 'Lig adı geçersiz.' }
+      if (!d.allowed()) return off()
+      if (!goodLeague(league)) return { ok: false, why: 'error', text: T("That league name isn't valid.", 'Lig adı geçersiz.') }
       let body: string
-      try { const q = JSON.parse(String(query).slice(0, 20_000)); if (!q?.query) throw new Error(); body = JSON.stringify({ query: q.query, sort: { price: 'asc' } }) } catch { return { ok: false, why: 'error', text: 'Arama hazırlanamadı.' } }
+      try { const q = JSON.parse(String(query).slice(0, 20_000)); if (!q?.query) throw new Error(); body = JSON.stringify({ query: q.query, sort: { price: 'asc' } }) } catch { return { ok: false, why: 'error', text: T("Couldn't prepare the search.", 'Arama hazırlanamadı.') } }
       const key = `${league.trim()}\n${body}`, same = runs.find((r) => r.key === key && d.now() - r.at < SAME_MS), no4 = refused.get(key)
-      if (same) { // ilanları gelmediyse yalnızca onlar istenir, arama yinelenmez
+      if (same) { // if its listings didn't come, only those are asked for, the search isn't repeated
         if (same.list.length || !same.ids.length) return found(same, { list: same.list })
         const at = ready('fetch', d.now())
         return at ? { ok: false, ...wait(at) } : d.gesture() ? found(same, await page(same)) : noClick()
       }
-      if (no4) return { ok: false, why: 'error', text: no4 }
+      if (no4) return { ok: false, why: 'error', ...no4 }
       const at = ready('search', d.now())
       if (at) return { ok: false, ...wait(at) }
       if (!d.gesture()) return noClick()
       const a = await ask('search', `${API}search/poe2/${encodeURIComponent(league.trim())}`, body)
-      if ('why' in a) { if (a.status && a.status < 500 && a.status !== 401 && a.status !== 403) refused.set(key, a.text); return { ok: false, why: a.why, text: a.text, ...(a.until ? { until: a.until } : {}) } }
+      if ('why' in a) { if (a.status && a.status < 500 && a.status !== 401 && a.status !== 403) refused.set(key, { text: a.text, ...(a.complex ? { complex: true } : {}) }); return { ok: false, why: a.why, text: a.text, ...(a.complex ? { complex: true } : {}), ...(a.until ? { until: a.until } : {}) } }
       const id = a.data?.id, ids = (Array.isArray(a.data?.result) ? a.data.result : []).filter((x: unknown) => typeof x === 'string' && /^[\w-]{8,128}$/.test(x))
-      if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id)) return { ok: false, why: 'error', text: 'Sitenin yanıtı okunamadı.' }
+      if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id)) return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
       const run: Run = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Number(a.data?.total) || ids.length, ids, list: [] }
       runs = [run, ...runs.filter((r) => r.key !== key)].slice(0, RUNS)
       return found(run, await page(run))
     }),
-    /** Yığınlanan eşyanın satıcıları; code, eşyanın sitedeki kodudur. Tek istek, devamı yoktur. */
+    /** Sellers of a stackable item; code is its code on the site. One request, nothing after it. */
     bulk: (league: unknown, code: unknown): Promise<BulkAnswer> => alone(async (): Promise<BulkAnswer> => {
-      if (!goodLeague(league)) return { ok: false, why: 'error', text: 'Lig adı geçersiz.' }
-      if (!goodCode(code)) return { ok: false, why: 'error', text: 'Bu eşya toplu satılmıyor.' }
+      if (!d.allowed()) return off()
+      if (!goodLeague(league)) return { ok: false, why: 'error', text: T("That league name isn't valid.", 'Lig adı geçersiz.') }
+      if (!goodCode(code)) return { ok: false, why: 'error', text: T("This item isn't sold in bulk.", 'Bu eşya toplu satılmıyor.') }
       const key = `${league.trim()}\n${code}`, same = offers.find((r) => r.key === key && d.now() - r.at < SAME_MS), no4 = refused.get(key)
       if (same) return { ok: true, at: same.at, no: same.no, total: same.total, list: same.list }
-      if (closed) return { ok: false, why: 'error', text: 'Site satıcı listesini girişsiz vermiyor. Sitede açabilirsin.' }
-      if (no4) return { ok: false, why: 'error', text: no4 }
+      if (closed) return { ok: false, why: 'error', text: T("The site doesn't give the seller list without a login. You can open it on the site.", 'Site satıcı listesini girişsiz vermiyor. Sitede açabilirsin.') }
+      if (no4) return { ok: false, why: 'error', ...no4 }
       const at = ready('exchange', d.now())
       if (at) return { ok: false, ...wait(at) }
       if (!d.gesture()) return noClick()
       const a = await ask('exchange', `${API}exchange/poe2/${encodeURIComponent(league.trim())}`, JSON.stringify(bulkBody(code)))
       if ('why' in a) {
         if (a.status === 401 || a.status === 403) closed = true
-        else if (a.status && a.status < 500) refused.set(key, a.text)
+        else if (a.status && a.status < 500) refused.set(key, { text: a.text })
         return { ok: false, why: a.why, text: a.text, ...(a.until ? { until: a.until } : {}) }
       }
       const id = a.data?.id, rows = a.data?.result
-      if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id) || !rows || typeof rows !== 'object') return { ok: false, why: 'error', text: 'Sitenin yanıtı okunamadı.' }
+      if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id) || !rows || typeof rows !== 'object') return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
       const list = Object.values(rows).slice(0, 200).map(readOffer).filter((x): x is Offer => !!x)
       const run: Offers = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Math.max(Number(a.data?.total) || 0, list.length), list }
       offers = [run, ...offers.filter((r) => r.key !== key)].slice(0, RUNS)
       return { ok: true, at: run.at, no: run.no, total: run.total, list }
     }),
     more: (n: unknown): Promise<Answer> => alone(async (): Promise<Answer> => {
+      if (!d.allowed()) return off()
       const run = runs.find((r) => r.no === n)
-      if (!run) return { ok: false, why: 'error', text: 'Bu arama eskidi, yeniden ara.' }
+      if (!run) return { ok: false, why: 'error', text: T('This search is too old, search again.', 'Bu arama eskidi, yeniden ara.') }
       const at = run.ids.length ? ready('fetch', d.now()) : 0
       if (at) return { ok: false, ...wait(at) }
       return run.ids.length && !d.gesture() ? noClick() : found(run, await page(run))
     }),
-    /** Aramanın resmi sitedeki adresi. */
+    /** Address of the search on the official site. */
     page: (n: unknown): string | null => {
       const at = (base: string, r: { league: string; id: string }) => `${base}${encodeURIComponent(r.league)}/${encodeURIComponent(r.id)}`, r = runs.find((x) => x.no === n), o = offers.find((x) => x.no === n)
       return r ? at(TRADE_PAGE, r) : o ? at(BULK_PAGE, o) : null

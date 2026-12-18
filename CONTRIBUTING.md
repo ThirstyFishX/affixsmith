@@ -26,7 +26,8 @@ npm start
 ## Releases
 
 1. Raise the version in `package.json` and add an entry at the top of `src/ui/changelog.ts`.
-2. Push a tag with the same version: `git tag v0.13.0` and `git push origin v0.13.0`.
+2. If the release deserves more than that list, write its text in `docs/releases/<version>.md`. It replaces the list on the release page.
+3. Push a tag with the same version: `git tag v0.13.0` and `git push origin v0.13.0`.
 
 The Release workflow tests, builds and publishes. It stops if the three versions differ. A tag like `v0.13.0-beta.1` makes a pre-release.
 

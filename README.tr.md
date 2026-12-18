@@ -1,0 +1,224 @@
+<p align="center"><img src="docs/logo.png" alt="Affixsmith" width="420"></p>
+
+<p align="center"><b>Path of Exile 2 için craft yardımcısı ve fiyat kontrolü.</b><br>Oyunda bir itemi kopyala. Ondan ne çıkabileceğini, oraya nasıl varılacağını ve kaça geleceğini gör.</p>
+
+<p align="center">
+  <a href="https://github.com/ThirstyFishX/affixsmith/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-son_s%C3%BCr%C3%BCm-c8963e?style=for-the-badge" alt="Son sürümü indir"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Windows-10_%7C_11-4a4234" alt="Windows 10 ve 11">
+  <img src="https://img.shields.io/badge/Dil-English_%7C_T%C3%BCrk%C3%A7e-4a4234" alt="İngilizce ve Türkçe">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-MIT-4a4234" alt="MIT lisansı"></a>
+</p>
+
+<p align="center"><a href="#özellikler">Özellikler</a> · <a href="#indir">İndir</a> · <a href="#ilk-adımlar">İlk adımlar</a> · <a href="#izin-var-mı">İzin var mı?</a> · <a href="#verilerin">Verilerin</a> · <a href="#sorular">Sorular</a> · <a href="README.md">English</a></p>
+
+<p align="center"><img src="docs/hero.png" alt="Affixsmith içinde açılmış bir ilan ve yanında kendi itemin" width="820"><br><sub>Uygulamanın içinde açılmış bir ilan. Kendi itemin yanında durur, aradaki fark satır satır yazar.</sub></p>
+
+<p align="center"><sub>Ekran görüntüleri İngilizce. Uygulamanın tamamı Türkçe de kullanılabilir.</sub></p>
+
+## Özellikler
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<h3>Fiyat kontrolü</h3>
+<img src="docs/price.png" alt="Filtreli item kartı, altında arama düğmesi">
+<p>Item kartı aynı zamanda filtredir. Önemli modlara bas, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer ve en ucuz satıcılar gelir.</p>
+</td>
+<td width="50%" valign="top">
+<h3>Bu nasıl yapılmış?</h3>
+<img src="docs/how.png" alt="Aynı itemi yapmanın yolları ve ortalama maliyetleri">
+<p>Pazarda güzel bir şey mi gördün? En olası yapılışını, her yolun ortalama maliyetini ve seçtiğin yolun bütün adımlarını gör.</p>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<h3>Bütün craft yolları</h3>
+<img src="docs/methods.png" alt="Craft yolları sekmesi, açık bir anlatımla">
+<p>Orb'lar, essence, alloy, Liquid Emotion, Abyss, rün ve soket, catalyst, Vaal, Reforging Bench, Verisium Anvil, gem ve Soul Core. Her birinin adımları, maliyeti ve riski yazar.</p>
+</td>
+<td valign="top">
+<h3>Üstüne daha ne gelebilir</h3>
+<img src="docs/mods.png" alt="İteme gelebilecek bütün modlar ve her birinin en ucuz yolu">
+<p>İtemin alabileceği bütün modlar; en ucuz yolu, ihtimali ve fiyatıyla. Gelemeyen bir şey varsa nedenini söyler.</p>
+</td>
+</tr>
+<tr>
+<td valign="top">
+<h3>Runeshape ödülleri</h3>
+<img src="docs/runeshape.png" alt="Runeshape ödülleri fiyatlarıyla">
+<p>Expedition'da Runeshape Combinations listesi açıkken tuşuna bas; gördüğün her ödülün fiyatı gelir.</p>
+</td>
+<td valign="top">
+<h3>Kendi tuşların</h3>
+<img src="docs/shortcuts.png" alt="Tuş ayarları">
+<p>Fiyat kontrolüne, fiyat listesine, Runeshape ödüllerine ve tek tek sekmelere tuş verebilirsin.</p>
+</td>
+</tr>
+</table>
+
+Bunlar da var:
+
+- **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir.
+- İtemin bir kopyası üstünde **deneme**, geri almalı. Gerçek iteme bir şey olmaz.
+- Orb, omen, rün ve unique'ler için yedi günlük grafikli **fiyat listesi**.
+
+## İndir
+
+**[Releases sayfasından](https://github.com/ThirstyFishX/affixsmith/releases/latest)** al.
+
+| Dosya | Kime göre |
+|---|---|
+| `Affixsmith-Setup-x.y.z.exe` | Çoğu kişi için. Kendi Windows kullanıcına kurulur, yönetici izni istemez. |
+| `Affixsmith-x.y.z-win-x64.zip` | Kurmak istemeyenler için. Klasöre çıkar, `Affixsmith.exe`'yi başlat. |
+
+> [!NOTE]
+> **Windows ilk açılışta büyük ihtimalle uyarır.** Dosyalar imzalı değil, çünkü sertifika her yıl para istiyor. **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas. Her sürümü kimsenin bilgisayarı değil, bu depodaki koddan GitHub derler. Dosyaya kimsenin dokunmadığından emin olmak istersen sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştır.
+
+## İlk adımlar
+
+1. Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** olsun.
+2. Oyunda bir itemin üstüne gel ve **Ctrl+Alt+C**'ye bas. Oyun itemi kopyalar, Affixsmith o itemle açılır.
+3. Pencereyi gizlemek ve geri getirmek için **Alt+H**'ye bas.
+
+| Tuş | Ne yapar |
+|---|---|
+| İtemin üstünde **Ctrl+Alt+C** | İtemi kopyalar (oyunun kendi tuşudur) ve gösterir |
+| **Alt+C** | Ctrl+C ile kopyaladığın itemi gösterir |
+| **Alt+H** | Pencereyi gizler, geri getirir |
+| İtemin üstünde **Ctrl+C** | Pencere zaten açıksa o iteme geçer |
+
+Ctrl+Alt+C dışındaki her tuş değiştirilebilir. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
+
+## İzin var mı?
+
+Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
+
+Affixsmith senin yerine oynamaz. Oyuna **tek bir tuş basışı veya tıklama göndermez**, oyunun belleğini okumaz, dosyalarına dokunmaz, giriş bilgini istemez. Kopyala tuşuna bastığında oyunun panoya kendisinin yazdığı metinle çalışır.
+
+[GGG'nin üçüncü parti araç kurallarıyla](https://www.pathofexile.com/developer/docs) karşılaştırması:
+
+| GGG'nin kuralı | Uygulama ne yapar |
+|---|---|
+| Pano her tuş basışında bir kez okunabilir | Kopyaladığında veya Alt+C'ye bastığında bir kez okur, o da yalnızca oyun öndeyken |
+| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır |
+| Bir tuş, oyunda bir işlem | Oyunda hiçbir işlem yapmaz |
+| Oyun ve dosyaları değiştirilmez | Değiştirmez. Öndeki pencere oyun mu diye yalnızca başlığına bakar |
+| GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
+| Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Aşağıda anlatılıyor |
+
+> [!IMPORTANT]
+> **Bilmen gereken tek şey: uygulamanın içindeki ilanlar.** Bunları göstermek için uygulama GGG'nin pazar servisine, pazar sitesinin gönderdiği türden bir istek gönderir. GGG bu servisi başka programlar için belgelemedi. Bilinen öbür fiyat araçları da aynısını kullanıyor, ama bu onu resmen izinli yapmaz. Riske düşük derim. Sıfır diyemem; dürüst konuşan kimse de diyemez.
+
+Bu yüzden uygulama ilk aramadan önce bir kez sorar ve bu konuda katıdır:
+
+- İstek yalnızca **sen** isteyince gider: düğmeye veya bunun için ayarladığın tuşa basınca. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
+- **10 arama hakkın** vardır, her 30 saniyede biri geri gelir. Bittiğinde veya site ara istediğinde arama en az 10 dakika kilitlenir. Uygulamayı kapatmak sayacı sıfırlamaz.
+- Sitenin her yanıtta yazdığı sınırların epey öncesinde durur.
+- Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.
+- Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.
+
+Bunları istemiyorsan **Sitede aç**'ı seç. Yalnızca [resmi pazar sitesini](https://pathofexile2.com/trade) tarayıcında açar, uygulamanın geri kalanı aynı çalışır. Uygulama hiçbir zaman satın almaz, kimseye mesaj atmaz.
+
+## Verilerin
+
+Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini hiçbir zaman istemez; isteyen hiçbir programa da verme.
+
+**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, baktığın itemlerin resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri ve her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
+
+<details>
+<summary><b>Uygulamanın bağlandığı bütün adresler</b></summary>
+
+| Adres | Neden | Ne zaman |
+|---|---|---|
+| `raw.githubusercontent.com` | bu depodaki yeni craft verisi | saatte bir küçük bir dosya; verinin kendisi yalnızca değiştiyse |
+| `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde |
+| `web.poecdn.com` | GGG'nin herkese açık saatlik Currency Exchange özeti | saatte bir |
+| `api.poe2scout.com` | unique ve öbür eşyaların fiyatı ve geçmişi | pencereyi kullanırken, en sık 10 dakikada bir |
+| `www.pathofexile.com` | ilanlar | yalnızca fiyata baktığında |
+
+Fiyatları ayarlardan kapatabilirsin; o zaman uygulama hiç fiyat sormaz.
+</details>
+
+<details>
+<summary><b>Sayılar nereden geliyor</b></summary>
+
+- **Modlar, kademeler, item level, yazılar:** oyunun kendi verisi, [RePoE-fork](https://github.com/repoe-fork/poe2) yayımlıyor.
+- **İhtimaller:** [PoE2DB](https://poe2db.tw/us/)'deki mod ağırlıkları. Oyun gerçeklerini yayımlamaz, o yüzden **her yüzde bir tahmindir**. Jewel, flask, charm, Waystone, Tablet ve Relic için PoE2DB'de ağırlık yok; uygulama bu itemlerde bütün modları eşit sayar ve bunu yazar.
+- **Currency fiyatları:** son bir saatte Currency Exchange'te gerçekten olmuş takaslar, [GGG](https://www.pathofexile.com/developer/docs/reference) yayımlıyor.
+- **Unique'ler ve kalanı:** [poe2scout](https://poe2scout.com/)'un bulduğu en ucuz ilan.
+- **Hangi mod aranıyor:** elle yazılmış bir rehber, satış verisi değil. Çok harcamadan önce fiyatına bak.
+
+Craft maliyetleri ortalamadır. Tek bir deneme yarısına da üç katına da gelebilir.
+
+Bu depodaki bir iş üç saatte bir oyunun yeni sürümüne bakar ve veriyi herkes için bir kez derler. Yani yama, yeni sürüm beklemeden uygulamana ulaşır; kaynak siteler de her kullanıcıdan değil, günde bir ziyaret alır. Yama yepyeni bir currency türü getirirse uygulama adını söyler, ama önerebilmesi için güncellenmesi gerekir.
+</details>
+
+## Sorular
+
+<details>
+<summary><b>Bunun yüzünden ban yer miyim?</b></summary>
+
+Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı onaylamıyor. Uygulamanın ne yapıp ne yapmadığı yukarıda yazıyor, kodu da açık. Hiç şüphe istemiyorsan ilanlar yerine *Sitede aç*'ı kullan.
+</details>
+
+<details>
+<summary><b>Tuşa basınca bir şey olmuyor</b></summary>
+
+Oyunu Windowed Fullscreen yap. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
+</details>
+
+<details>
+<summary><b>"Item İngilizce değil" diyor</b></summary>
+
+Şimdilik yalnızca İngilizce oyun istemcisi çalışıyor.
+</details>
+
+<details>
+<summary><b>İlanlar gelmiyor</b></summary>
+
+Aralık 2026'da PoE2 pazar sitesi kendi adresine, pathofexile2.com'a taşındı. Uygulama hâlâ eski adrese soruyor ve o adres bazen aramayı geri çeviriyor. Uygulama bunu yazar, 10 dakika bekler ve aynı aramayı sitede açmanı önerir. Senin yaptığın bir şeyden değildir, hesabınla da ilgisi yoktur.
+</details>
+
+<details>
+<summary><b>Fiyat yanlış görünüyor</b></summary>
+
+İlanlar satıcının istediğini gösterir, aldığını değil. Her fiyatın ne zamandan kaldığı yanında yazar.
+</details>
+
+<details>
+<summary><b>Nasıl güncellerim, nasıl kaldırırım?</b></summary>
+
+Yeni sürüm çıkınca pencerenin altındaki satır söyler. İndir, kurulumu yeniden çalıştır; ayarların kalır. Her program gibi kaldırılır. Ayarlar da gitsin istersen `%APPDATA%\affixsmith` klasörünü sil.
+</details>
+
+<details>
+<summary><b>Path of Exile 1'de çalışır mı?</b></summary>
+
+Hayır.
+</details>
+
+Hata mı buldun, fikrin mi var? [Issue aç](https://github.com/ThirstyFishX/affixsmith/issues/new/choose), Türkçe yazabilirsin. Kopyalanan item metni çok işe yarar.
+
+## Kendin derle
+
+[Node.js](https://nodejs.org/) 24 veya üstü gerekir.
+
+```powershell
+git clone https://github.com/ThirstyFishX/affixsmith.git
+cd affixsmith
+npm install
+npm start
+```
+
+`npm run demo` örnek itemle başlar, oyun gerekmez. `npm test` bütün testleri çalıştırır; yukarıdaki kuralları koruyanlar da içinde. `npm run dist` kurulumu ve zip'i `release/` içine derler. Kalanı [CONTRIBUTING.md](CONTRIBUTING.md) içinde (İngilizce).
+
+## Lisans ve teşekkür
+
+Kod [MIT lisanslıdır](LICENSE). `data/craft-data.json` dosyası değildir: içinde PoE2DB'den gelen içerik vardır ve [CC BY-NC-SA 3.0](data/README.md) ile paylaşılır, yani ticari olarak kullanılamaz.
+
+Affixsmith'in kullandığı her şey [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) içinde yazar. RePoE-fork, PoE2DB, poe2scout, Path of Building ve Exiled Exchange 2'nin arkasındaki insanlara teşekkürler.
+
+Bu ürünün Grinding Gear Games ile hiçbir bağı yoktur ve onlar tarafından onaylanmamıştır. Path of Exile, Grinding Gear Games'in ticari markasıdır. Item adları, yazıları ve resimleri onlara aittir.

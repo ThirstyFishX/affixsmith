@@ -6,7 +6,7 @@ import type { Gamble } from '../core/howto.ts'
 import type { Dataset, Item, ModDef } from '../core/types.ts'
 import { unpack, work, type Done, type Job, type Plan, type ToWorker } from './wire.ts'
 
-/** Bir isteğin sonucu: undefined hesaplanıyor, null hesaplanamadı. */
+/** What came of a request: undefined means still working on it, null means it couldn't be worked out. */
 type Result = Plan | null | undefined
 type Out = Plan | Gamble[] | null
 interface Ask { key: string; kind: Job['kind']; groups: string[] | null; item: Item; targets: ModDef[]; base: number }
@@ -21,19 +21,19 @@ export function setPlanData(d: Dataset, raw: string, a: Action[]): void {
   cache.clear(); stop()
 }
 function stop(): void { worker?.terminate(); worker = null; busy = null }
-/** Pencere gizlenince hesap iş parçacığı kapanır ve belleği geri verilir; gerektiğinde yeniden açılır. */
+/** When the window is hidden the worker is closed and its memory freed; it starts again when needed. */
 document.addEventListener('visibilitychange', () => { if (document.hidden && !busy) stop() })
 function start(): Worker | null {
   if (worker || local) return worker
   try {
     const w = new Worker('route-worker.js', { name: language() })
-    w.onmessage = (e: MessageEvent<Done>) => { if (!told) { told = true; window.helper.planner(`ayrı iş parçacığında (${Math.round(e.data.ms)} ms)`) } finish(read(e.data.out)) }
-    w.onerror = () => { local = true; window.helper.planner('ana pencerede (ayrı iş parçacığı açılamadı)'); const again = busy; stop(); if (again) queue.unshift(again); next() } // iş parçacığı açılamazsa pencerede hesapla
+    w.onmessage = (e: MessageEvent<Done>) => { if (!told) { told = true; window.helper.planner(`in its own thread (${Math.round(e.data.ms)} ms)`) } finish(read(e.data.out)) }
+    w.onerror = () => { local = true; window.helper.planner('in the window (the worker thread did not start)'); const again = busy; stop(); if (again) queue.unshift(again); next() } // no worker: calculate in the window
     w.postMessage({ type: 'data', text } satisfies ToWorker)
     return (worker = w)
-  } catch { local = true; window.helper.planner('ana pencerede (ayrı iş parçacığı açılamadı)'); return null }
+  } catch { local = true; window.helper.planner('in the window (the worker thread did not start)'); return null }
 }
-/** Planlar mod ve eşya kimlikleriyle gelir; tam Abyss sonucu düz veridir. */
+/** Plans arrive with mod and currency ids; the full Abyss result is plain data. */
 const read = (out: string | null): Out => (out === null ? null : busy?.kind === 'gamble' ? JSON.parse(out) as Gamble[] : unpack(out, byMod, byAction))
 function finish(plan: Out): void { if (busy) cache.set(busy.key, plan); busy = null; if (document.hidden && !queue.length) stop(); if (cache.size > 60) cache.delete(cache.keys().next().value!); tell(); next() }
 function next(): void {
@@ -43,15 +43,15 @@ function next(): void {
   busy = job
   const w = start()
   if (w) { w.postMessage({ type: 'job', id: ++ids, kind: job.kind, groups: job.groups, item: job.item, targets: job.targets.map((t) => t.id), prices: prices(), base: job.base } satisfies ToWorker); return }
-  setTimeout(() => { let p: Out = null; try { p = read(work(ds!, actions, job, job.targets, price)) } catch { /* plan yok sayılır */ } finish(p) }, 30)
+  setTimeout(() => { let p: Out = null; try { p = read(work(ds!, actions, job, job.targets, price)) } catch { /* counts as no plan */ } finish(p) }, 30)
 }
 const prices = (): [string, number][] => actions.flatMap((a) => [a.name, ...a.omens]).filter((n, i, l) => l.indexOf(n) === i).flatMap((n): [string, number][] => { const p = price(n); return p === null ? [] : [[n, p]] })
 
-/** Canlı fiyat yoksa yedek fiyat: plan yine çalışır, arayüz bunu söyler. */
+/** The stored price when there's no live one: the plan still works, and the window says so. */
 export const withFallback = (live: (n: string) => number | null) => (n: string): number | null => live(n) ?? SNAPSHOT[n] ?? null
 
 const sign = (i: Item) => JSON.stringify([i.base, i.rarity, i.ilvl, i.corrupted, i.sanctified, i.mirrored, i.unidentified, i.runes, i.mods.map((m) => [m.def?.id ?? m.lines, m.affix, m.fractured, m.desecrated, m.crafted])])
-/** İstenen hesaplar: planlar ve tam Abyss denemeleri; hesaplandıkça dolar. Artık istenmeyen hesap yarıda kesilir. */
+/** The jobs asked for: plans and full Abyss trials, filled in as they finish. A job nobody needs anymore is cut short. */
 export interface Want { targets: ModDef[]; kind?: Job['kind']; groups?: readonly string[] | null }
 export function useJobs(item: Item, wants: Want[], base: number, live: (n: string) => number | null, stamp: string): (Out | undefined)[] {
   const [, redraw] = useState(0), head = `${sign(item)}|${base}|${stamp}|`
@@ -64,10 +64,10 @@ export function useJobs(item: Item, wants: Want[], base: number, live: (n: strin
   }, [keys.join('\n')])
   return keys.map((k) => cache.get(k))
 }
-/** Verilen hedef setlerinin planları. */
+/** Plans for the given sets of targets. */
 export const usePlans = (item: Item, sets: ModDef[][], base: number, live: (n: string) => number | null, stamp: string): Result[] => useJobs(item, sets.map((targets) => ({ targets })), base, live, stamp) as Result[]
 
-/** Beyaz tabanın kullanıcının yazdığı fiyatı, Exalted; tabana göre hatırlanır. */
+/** The price the user typed for a white base, in Exalted; remembered for each base. */
 export function useBase(name: string): [number, (n: number) => void] {
   const key = `base:${name}`, read = () => Number(localStorage.getItem(key)) || 2, [base, set] = useState(read)
   useEffect(() => set(read()), [key])

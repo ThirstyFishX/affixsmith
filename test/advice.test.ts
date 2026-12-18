@@ -150,7 +150,7 @@ test('Plan iş parçacığından kayıpsız döner', () => {
 test('Craft yolları: yazan her eşya gerçek, her craft eşyası bir yolda geçer', () => {
   const names = new Set([...Object.keys(ds.currencies), ...ds.augments.map((a) => a.n)]), items = [read(S.WAND_REAL), read(S.RING_NORMAL), white('Ruby'), white('Waystone (Tier 15)')], covered = new Set<string>()
   for (const it of items) for (const r of recipes(ds, it)) {
-    assert.ok(SECTIONS.includes(r.section))
+    assert.ok(r.section !== 'Gems' && SECTIONS.includes(r.section))
     for (const s of r.steps) for (const n of [...s.use, ...(s.omens ?? [])]) assert.ok(names.has(n), `${r.name}: ${n}`)
     for (const a of actions) if (r.covers(a)) covered.add(a.id)
   }

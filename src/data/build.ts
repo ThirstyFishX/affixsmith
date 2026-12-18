@@ -9,7 +9,7 @@
 import { template } from '../core/parse.ts'
 import type { Augment, Dataset } from '../core/types.ts'
 import type { Runeshape } from '../core/rewards.ts'
-import { KNOWN_EXPLICIT } from './trade-explicit.ts'
+import { kindsOnSite } from './trade-kinds.ts'
 import { isNegated, tradeHash } from './trade-hash.ts'
 
 export const REPOE = 'https://repoe-fork.github.io/poe2/'
@@ -45,6 +45,8 @@ const CLASS_PAGE: Record<string, string | ((b: Any) => string | null)> = {
 }
 /** These classes have hidden mods without a text; they are left out of the pool. */
 const NEEDS_TEXT = new Set(['area', 'tablet', 'sanctum_relic'])
+/** Lines of a Waystone mod that only tell what the mod pays for. */
+const REWARD = /more (Waystones found in Area|Rarity of Items found in this Area|Pack size|Magic and Rare Monsters|Effectiveness)$|^Rare Monsters have \S+ more chance/
 const JEWELS = new Set(['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost Ruby', 'Time-Lost Emerald', 'Time-Lost Sapphire', 'Time-Lost Diamond'])
 
 /** "[Crafted|Crafted] x" / "[Fire] x" markup to plain text. */
@@ -145,23 +147,30 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const load = async (f: string): Promise<Any> => JSON.parse(await must(`${REPOE}${f}.min.json`, `repoe/${f}.json`))
   const [mods, baseItems, itemClasses, augments, uniques] = [await load('mods'), await load('base_items'), await load('item_classes'), await load('augments'), await load('uniques')]
   // --- stat ids of the trade site: the site isn't asked, they are calculated from the game's stat table
-  const statGroup = new Map<string, string[]>()
-  for (const e of await load('stat_translations/stat_descriptions')) for (const id of e.ids) statGroup.set(id, e.ids)
+  const groupsOf = async (file: string) => { const g = new Map<string, string[]>(); for (const e of await load(`stat_translations/${file}_descriptions`)) for (const id of e.ids) g.set(id, e.ids); return g }
+  const statGroup = await groupsOf('stat'), mapGroup = await groupsOf('map_stat')
+  /** Waystones, Tablets and Relics have their own stat tables; the first one that knows the stat counts. */
+  const ownTables: Record<string, Map<string, string[]>[]> = { area: [await groupsOf('endgame_map_stat'), mapGroup], tablet: [await groupsOf('tablet_stat'), await groupsOf('endgame_map_stat'), mapGroup], sanctum_relic: [await groupsOf('sanctum_relic_stat')] }
   const hashCache = new Map<string, number>()
   /** Market id of every text line of a mod (negative: the site stores it with the opposite sign); null if the lines don't match. */
   const hashesOf = (m: Any, radius?: 'Small' | 'Notable'): number[] | null => {
-    const lines = plain(m.text).split('\n'), groups = new Map<string, boolean>()
+    const all = plain(m.text).split('\n'), groups = new Map<string, boolean>(), tables = [...(ownTables[m.domain] ?? []), statGroup]
+    // On a Waystone the lines about the reward ("15% more Waystones found in Area") are properties of the item; the site has no stat for them
+    const lines = m.domain === 'area' ? all.filter((l) => !REWARD.test(l)) : all
     for (const st of m.stats) {
-      const g = statGroup.get(st.id)
+      if ((m.domain === 'area' && /_final_from_map$/.test(st.id)) || (!st.min && !st.max)) continue // a stat that is always 0 has no line
+      const g = tables.map((t) => t.get(st.id)).find(Boolean)
       const key = g && [...g, ...(radius ? [`local_jewel_mod_stats_added_to_${radius.toLowerCase()}_passives`] : [])].join('|')
       if (key) groups.set(key, (groups.get(key) ?? false) || st.min < 0 || st.max < 0)
     }
     if (!groups.size || (groups.size !== lines.length && groups.size !== 1)) return null
-    return [...groups].map(([g, minus], i) => {
+    const own = [...groups].map(([g, minus], i) => {
       let h = hashCache.get(g)
       if (h === undefined) hashCache.set(g, (h = tradeHash(g.split('|'))))
       return minus && isNegated(lines[i]!) ? -h : h
     })
+    let n = 0
+    return lines.length === all.length || own.length !== lines.length ? own : all.map((l) => (REWARD.test(l) ? 0 : own[n++]!))
   }
   log(`RePoE version: ${version}`)
 
@@ -185,7 +194,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     outMods.push({
       id, n: m.name, t: affix(m), l: m.required_level, g: m.groups, tags: m.implicit_tags,
       x: radius ? text.split('\n').map((l) => `${radius} Passive Skills in Radius also grant ${l}`).join('\n') : text, s: m.stats.map((s: Any) => [s.id, s.min, s.max]),
-      ...(['item', 'misc', 'flask', 'desecrated', 'conquerors'].includes(m.domain) && m.text && !/^Map/.test(id) ? { h: hashesOf(m, radius) ?? undefined } : {}),
+      ...(['item', 'misc', 'flask', 'desecrated', 'conquerors', ...Object.keys(ownTables)].includes(m.domain) && m.text ? { h: hashesOf(m, radius) ?? undefined } : {}),
     })
     return outMods.length - 1
   }
@@ -379,8 +388,8 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   // --- currency descriptions (game text)
   const currencies: Dataset['currencies'] = {}
   for (const [id, b] of Object.entries<Any>(baseItems)) {
-    if (!['StackableCurrency', 'Omen', 'IncubatorStackable'].includes(b.item_class) || b.release_state === 'unreleased') continue
-    const text = b.properties?.description || (/ jewel to apply it/.test(b.properties?.directions ?? '') ? b.properties.directions : '') // Bloodstone of Sevira has no description in the game
+    if (!['StackableCurrency', 'Omen', 'IncubatorStackable', 'UncutSkillGemStackable', 'UncutReservationGemStackable', 'UncutSupportGemStackable'].includes(b.item_class) || b.release_state === 'unreleased') continue
+    const text = b.properties?.description || (/ jewel to apply it|at the Verisium Anvil/.test(b.properties?.directions ?? '') ? b.properties.directions : '') // Bloodstone of Sevira and the Starlit Ores have no description in the game
     if (!text) continue
     currencies[b.name] ??= { d: plain(text), id: id.split('/').pop()!, a: art(b) }
   }
@@ -406,7 +415,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   for (const m of Object.values<Any>(mods)) {
     if (m.generation_type !== 'unique' || !['item', 'misc', 'flask'].includes(m.domain) || !m.text) continue
     const h = hashesOf(m), lines = plain(m.text).split('\n')
-    if (h?.length === lines.length) lines.forEach((l, i) => { if (KNOWN_EXPLICIT.has(Math.abs(h[i]!))) { const list = (uniqueLines[template(l)] ??= []); if (!list.includes(h[i]!)) list.push(h[i]!) } })
+    if (h?.length === lines.length) lines.forEach((l, i) => { if (kindsOnSite(h[i]!).includes('explicit')) { const list = (uniqueLines[template(l)] ??= []); if (!list.includes(h[i]!)) list.push(h[i]!) } })
   }
 
   const named = new Set([...Object.keys(currencies), ...augs.map((x) => x.n)]), priceIds: Dataset['priceIds'] = {}

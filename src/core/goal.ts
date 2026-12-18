@@ -1,21 +1,22 @@
 import type { Action, Outcome } from './actions.ts'
 import { affixes, canBeRare, family, maxSlots, poolOf } from './engine.ts'
+import { T, either } from './lang.ts'
 import { GONE_OMENS } from './outcome.ts'
 import { runesFor } from './sources.ts'
 import type { Dataset, Item, ItemMod, ModDef } from './types.ts'
 
-/** Hedef: bir mod ailesinden en az bu seviyedeki tier. */
+/** A target: a tier of a mod family, at this level or higher. */
 export type Target = ModDef
-export interface TargetStatus { target: Target; state: 'done' | 'low' | 'missing' | 'impossible'; why: string | null; /** Mod yalnızca bir rün takılıyken gelebilir. */ rune?: boolean }
+export interface TargetStatus { target: Target; state: 'done' | 'low' | 'missing' | 'impossible'; why: string | null; /** The mod can only come while a rune is socketed. */ rune?: boolean }
 export interface Step {
   action: Action
   omen: string | null
   outcome: Outcome
-  /** Eksik hedeflerden en az birinin tek kullanımda gelme olasılığı (birden çok mod ekleyenlerde üst sınır). */
+  /** Chance that one use brings at least one missing target (an upper limit for actions that add several mods). */
   hit: number
-  /** Istenen bir modun silinme olasılığı. */
+  /** Chance that a wanted mod gets removed. */
   risk: number
-  /** Hedef çıkabilir ama oyun olasılığı vermiyor (Abyss, Bloodmark): kaç özel mod arasından. Yüzdesi bilinenlerde 0. */
+  /** The target can come but the game doesn't give the odds (Abyss, Bloodmark): out of how many special mods. 0 if the odds are known. */
   maybe: number
 }
 
@@ -29,43 +30,43 @@ export function checkTargets(item: Item, targets: Target[], ds?: Dataset): { sta
   const kept = mods.filter((m) => m.fractured && !targets.some((t) => satisfies(m.def, t)))
   for (const a of ['p', 's'] as const) {
     const want = targets.filter((t) => t.t === a).length, stuck = kept.filter((m) => m.affix === a).length
-    if (want + stuck > max[a]) problems.push(`${want} ${a === 'p' ? 'prefix' : 'suffix'} istiyorsun, bu itemde en fazla ${max[a] - stuck} olabilir${stuck ? ' (Fractured mod yer tutuyor)' : ''}.`)
+    if (want + stuck > max[a]) problems.push(T(`You want ${want} ${a === 'p' ? 'prefix' : 'suffix'}${want === 1 ? '' : 'es'}, but this item has room for ${max[a] - stuck} at most${stuck ? ' (a Fractured mod takes up a slot)' : ''}.`, `${want} ${a === 'p' ? 'prefix' : 'suffix'} istiyorsun, bu itemde en fazla ${max[a] - stuck} olabilir${stuck ? ' (Fractured mod yer tutuyor)' : ''}.`))
   }
   if (ds) for (const [list, what] of [[poolOf(ds, item).desecrated, 'Abyss (Desecrated)'], [poolOf(ds, item).bloodmark, 'Bloodmark']] as const) {
     const n = targets.filter((t) => list.some((i) => ds.mods[i] === t)).length
-    if (n > 1) problems.push(`${n} ${what} modu istiyorsun; bir itemde yalnızca 1 tane olabilir.`)
+    if (n > 1) problems.push(T(`You want ${n} ${what} mods, but an item can only have 1.`, `${n} ${what} modu istiyorsun; bir itemde yalnızca 1 tane olabilir.`))
   }
   for (const [i, t] of targets.entries()) for (const u of targets.slice(i + 1)) {
-    if (t.g.some((g) => u.g.includes(g))) problems.push(`"${t.x.split('\n')[0]}" ile "${u.x.split('\n')[0]}" aynı grupta; ikisi birlikte olamaz.`)
+    if (t.g.some((g) => u.g.includes(g))) problems.push(T(`"${t.x.split('\n')[0]}" and "${u.x.split('\n')[0]}" are in the same group, so an item can't have both.`, `"${t.x.split('\n')[0]}" ile "${u.x.split('\n')[0]}" aynı grupta; ikisi birlikte olamaz.`))
   }
-  if (item.corrupted || item.sanctified || item.mirrored) problems.push('Item kilitli (corrupted / sanctified / mirrored); artık normal craft yapılamaz.')
-  if (item.rarity === 'Unique') problems.push('Unique itemlere mod eklenemez.')
+  if (item.corrupted || item.sanctified || item.mirrored) problems.push(T('The item is locked (corrupted / sanctified / mirrored). Normal crafting no longer works on it.', 'Item kilitli (corrupted / sanctified / mirrored); artık normal craft yapılamaz.'))
+  if (item.rarity === 'Unique') problems.push(T("You can't add mods to a Unique item.", 'Unique itemlere mod eklenemez.'))
 
   const statuses = targets.map((target): TargetStatus => {
     if (mods.some((m) => satisfies(m.def, target))) return { target, state: 'done', why: null }
-    if (target.l > item.ilvl) return { target, state: 'impossible', why: `item level ${target.l} gerekli (bu item ${item.ilvl})` }
+    if (target.l > item.ilvl) return { target, state: 'impossible', why: T(`needs item level ${target.l} (this one is ${item.ilvl})`, `item level ${target.l} gerekli (bu item ${item.ilvl})`) }
     const clash = mods.find((m) => m.def?.g.some((g) => target.g.includes(g)))
-    if (clash?.fractured) return { target, state: 'impossible', why: 'aynı gruptan Fractured mod var' }
-    if (clash) return { target, state: 'low', why: satisfiesFamily(clash, target) ? 'düşük tier var, önce silinmeli' : `önce silinmeli: ${clash.lines[0] ?? clash.name}` }
+    if (clash?.fractured) return { target, state: 'impossible', why: T("there's a Fractured mod from the same group", 'aynı gruptan Fractured mod var') }
+    if (clash) return { target, state: 'low', why: satisfiesFamily(clash, target) ? T('the item has a lower tier, remove that first', 'düşük tier var, önce silinmeli') : T(`remove this first: ${clash.lines[0] ?? clash.name}`, `önce silinmeli: ${clash.lines[0] ?? clash.name}`) }
     return ds ? reach(ds, item, target) : { target, state: 'missing', why: null }
   })
   return { statuses, problems }
 }
 
-/** Hedef bu iteme hangi yolla gelebilir; hiçbiri yoksa "eksik" değil "olmaz" denir. */
+/** How the target can get onto this item; if there is no way it is "impossible", not "missing". */
 function reach(ds: Dataset, item: Item, target: Target): TargetStatus {
   const pool = poolOf(ds, item), any = (l: number[]) => l.some((i) => satisfies(ds.mods[i]!, target))
   if ([pool.normal.map(([i]) => i), pool.guaranteed.map(([, i]) => i), pool.desecrated, pool.breach, pool.bloodmark].some(any)) return { target, state: 'missing', why: null }
   const theme = Object.keys(pool.unlock).find((t) => any(pool.unlock[t]!))
-  if (theme) return { target, state: 'missing', rune: true, why: item.runes.some((l) => l.toLowerCase() === `can roll ${theme} modifiers`) ? 'takılı rün sayesinde normal orb\'larla gelebilir' : `önce rün gerekli: ${runesFor(ds, theme).join(' veya ')}` }
-  return { target, state: 'impossible', why: any(pool.genesis) ? 'yalnızca Genesis Tree\'de yetişen itemde çıkar' : 'bu item türüne gelmez' }
+  if (theme) return { target, state: 'missing', rune: true, why: item.runes.some((l) => l.toLowerCase() === `can roll ${theme} modifiers`) ? T('can roll from normal orbs thanks to the socketed rune', 'takılı rün sayesinde normal orb\'larla gelebilir') : `${T('needs a rune first', 'önce rün gerekli')}: ${either(runesFor(ds, theme))}` }
+  return { target, state: 'impossible', why: any(pool.genesis) ? T('only comes on items grown on the Genesis Tree', 'yalnızca Genesis Tree\'de yetişen itemde çıkar') : T("doesn't roll on this item type", 'bu item türüne gelmez') }
 }
 const satisfiesFamily = (m: ItemMod, t: Target) => !!m.def && family(m.def) === family(t)
 
-/** Oyunun olasılık vermediği, yalnızca seçenek listesi bilinen gruplar. */
+/** Groups where only the list of options is known, not the odds. */
 const UNKNOWN_ODDS: ReadonlySet<string> = new Set<Action['group']>(['Abyss (Desecration)', 'Forgemark'])
 
-/** Hedefe tek adımda yaklaştıran kullanımlar; önce isabet, eşitlikte düşük risk. Tek omenli halleri de dener. */
+/** Single uses that get closer to the target: best chance first, then lowest risk. Also tries each one with a single omen. */
 export function nextSteps(item: Item, targets: Target[], actions: Action[]): Step[] {
   const wanted = affixes(item).filter((m) => targets.some((t) => satisfies(m.def, t)))
   const missing = targets.filter((t) => !affixes(item).some((m) => satisfies(m.def, t)))
@@ -85,7 +86,7 @@ export function nextSteps(item: Item, targets: Target[], actions: Action[]): Ste
       const risk = Math.min(1, outcome.removes.reduce((s, r) => s + (wanted.includes(r.mod) ? r.p : 0), 0))
       const step = { action, omen, outcome, hit, risk, maybe }
       if (!omen) plain = step
-      // Omen yalnızca gerçekten fark yaratıyorsa ayrı satır olur.
+      // An omen only gets its own row if it really makes a difference.
       else if (plain && hit <= plain.hit * 1.02 && risk >= plain.risk - 0.01 && maybe >= plain.maybe) continue
       steps.push(step)
     }

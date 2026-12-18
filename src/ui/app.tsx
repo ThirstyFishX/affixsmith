@@ -1,12 +1,13 @@
 import { render } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { NAME, newer } from '../core/brand.ts'
-import { T, type Lang } from '../core/lang.ts'
+import { language, T, locale, type Lang } from '../core/lang.ts'
 import { changeName, summaryOf } from '../data/compare.ts'
 import { buildActions, type Action, type Group } from '../core/actions.ts'
 import { rateItem, type Judged, type Rating } from '../core/advice.ts'
 import { unknownItems } from '../core/coverage.ts'
 import { affixes, canBeRare, families, maxSlots, poolOf, slots, type Family } from '../core/engine.ts'
+import { ADVICE } from '../core/features.ts'
 import type { Target } from '../core/goal.ts'
 import type { Picture } from '../core/plates.ts'
 import type { Missed } from '../main/copy-listener.ts'
@@ -26,7 +27,8 @@ import { AdviceTab, type Choice } from './advice.tsx'
 import { HowTo } from './howto.tsx'
 import { MarketTab, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
-import { Back, Figure, Money, Came, Holes, Legend, Level, Skill, Stars, aura, auraOf, isLeague, Pips, Price, PriceContext, Rule, makePrices, shown, since, clean, flat, setNames, side } from './parts.tsx'
+import { Block, Card, Facts, Figure, Line, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, tagOf, tipOf } from './card.tsx'
+import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, makePrices, since, clean, flat, setNames } from './parts.tsx'
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
 import { ReachTab } from './reach.tsx'
@@ -35,7 +37,7 @@ import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Day, ScoutBook } from '../core/scout.ts'
 import { Caps, type KeyState } from './keys.tsx'
 import { RunesPanel, scanRunes, type Scan } from './runes.tsx'
-import { Badge, Mark } from './logo.tsx'
+import { Badge } from './logo.tsx'
 import { LATEST, SettingsPanel, hasNews, type Options, type Page } from './settings.tsx'
 import { Week, useDays } from './chart.tsx'
 import type { League } from './league.tsx'
@@ -43,38 +45,40 @@ import { PricesPanel, UniquePrice, usePriceList, type Row } from './prices.tsx'
 import { ThingView, type Thing } from './thing.tsx'
 
 declare global {
-  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** Yandaki pencerenin içeriği çizildi; yüksekliği. */ sideSize(height: number): void; /** Resmi pazar sayfasını tarayıcıda açar; olmazsa nedenini döndürür. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Dinlemeyi bitiren işlevi döndürür. */ onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Yığınlanan eşyanın satıcıları; code eşyanın sitedeki kodu. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Satıcı mesajını veya fiyat notunu panoya yazar. */ copy(text: string): void; /** Eşyanın yedi günlük geçmişi; id poe2scout numarası. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Ligin saatlik takas fiyatları; kapalıysa veya henüz inmediyse null. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Yazı kutusu kullanılıyor mu; pencere klavyeyi yalnızca o zaman alır. */ typing(on: boolean): void; onShoot(f: (source: string) => void): void; /** null: resim alınamadı. */ readPicture(p: Picture | null): Promise<Reading>; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Olmazsa nedenini döndürür. */ setKey(a: KeyAction, keys: string | null): Promise<string | null>; resetKeys(): void; /** Yeni tuş beklenirken eski tuşlar çalışmasın. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
+  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Writes the message to the seller or the price note to the clipboard. */ copy(text: string): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string) => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null): Promise<Reading>; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the reason if it can't. */ setKey(a: KeyAction, keys: string | null): Promise<string | null>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 type Tab = 'advice' | 'how' | 'mods' | 'ways' | 'market'
-/** Bir yere tıklayınca açılacak sekme ve oradaki başlangıç durumu. n değişince sekme baştan kurulur. */
-interface Jump { tab: Tab; n: number; only?: Affix; q?: string; group?: Group; view?: View; preset?: Preset; mod?: ItemMod; sockets?: number; mods?: ModDef[]; /** Pazar sekmesi açılır açılmaz arasın. */ search?: boolean }
-const TABS: [Tab, string][] = [['advice', 'Öneri'], ['how', 'Nasıl yapılır?'], ['mods', 'Ne gelebilir?'], ['ways', 'Craft yolları'], ['market', 'Fiyat']]
+/** The tab to open after a click and how it starts. A new n builds the tab from scratch. */
+interface Jump { tab: Tab; n: number; only?: Affix; q?: string; group?: Group; view?: View; preset?: Preset; mod?: ItemMod; sockets?: number; mods?: ModDef[]; /** Search as soon as the market tab opens. */ search?: boolean }
+const TABS = ([['advice', T('Advice', 'Öneri')], ['how', T('How to', 'Nasıl yapılır?')], ['mods', T('Possible mods', 'Ne gelebilir?')], ['ways', T('Methods', 'Craft yolları')], ['market', T('Price', 'Fiyat')]] as [Tab, string][]).filter(([t]) => ADVICE || t !== 'advice')
+/** The tab a new kind of item opens on. */
+const HOME: Tab = ADVICE ? 'advice' : 'mods'
 
 function App() {
   const [ds, setDs] = useState<Dataset | null>(null)
-  /** Oyundan kopyalanan gerçek item; denemeler buna dokunmaz. */
+  /** The real item copied from the game; trials don't touch it. */
   const [real, setReal] = useState<Item | null>(null)
   const [trials, setTrials] = useState<Trial[]>([])
   const item = trials.at(-1)?.item ?? real
-  /** Son okunan item; peş peşe gelen olaylar ekranın çizilmesini beklemeden buna bakar. */
+  /** The item read last; events in quick succession look here instead of waiting for the screen to be drawn. */
   const current = useRef<Item | null>(null)
   const setItem = (i: Item) => { current.current = i; setTrials([]); setReal(i) }
-  /** Itemin yerine açılan ekran. */
+  /** The screen shown instead of the item. */
   const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | null>(null), [scan, setScan] = useState<Scan | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
-  /** Craftlanmayan ama fiyatı sorulan eşya. */
+  /** Something you don't craft but want the price of. */
   const [asked, setThing] = useState<Thing | null>(null), thing = useRef<Thing | null>(null), nth = useRef(0)
   const setAsked = (t: Thing | null) => { thing.current = t; setThing(t) }
   const [keyState, setKeyState] = useState<KeyState>({ keys: DEFAULT_KEYS, taken: [] })
   const [message, setMessage] = useState<string | null>(null)
-  const [jump, setJump] = useState<Jump>({ tab: 'advice', n: 0 })
+  const [jump, setJump] = useState<Jump>({ tab: HOME, n: 0 })
   const tab = jump.tab
   const [targets, setTargets] = useState<Target[]>([])
   const [choice, setChoice] = useState<Choice>('start')
   const [wantTheme, setTheme] = useState<Theme | null>(null)
   const [data, setData] = useState<DataState | null>(null)
-  /** Son item metni: veri yenilenince aynı item yeni veriyle tekrar okunur. */
+  /** The last item text: when the data is updated, the same item is read again with it. */
   const last = useRef<string | null>(null)
 
   useEffect(() => {
@@ -92,11 +96,11 @@ function App() {
         last.current = text
         const other = current.current?.baseDef?.p !== r.item.baseDef?.p
         setItem(r.item); setAsked(null); setPanel(null); setMessage(null)
-        if (other) { setTargets([]); setChoice('start'); setTheme(null); setJump((j) => ({ tab: j.tab === 'market' ? 'market' : 'advice', n: j.n + 1 })) }
+        if (other) { setTargets([]); setChoice('start'); setTheme(null); setJump((j) => ({ tab: j.tab === 'market' ? 'market' : HOME, n: j.n + 1 })) }
         if (then) doAction(then)
-      } else if (r.why === 'not-item') { if (asked) setMessage('Panoda item metni yok. Oyunda itemin üstündeyken Ctrl+Alt+C bas.'); return }
-      else if (r.why === 'language') setMessage('Item metni İngilizce değil. Şimdilik yalnızca oyun dili İngilizceyken çalışıyor.')
-      else { setPanel(null); setAsked({ names: r.names ?? [], stack: r.stack ?? 1, level: r.level ?? null, auto: then === 'search' ? ++nth.current : 0 }); setMessage(null); return } // gem, para birimi vb.: yalnızca fiyatı gösterilir, pencere kendiliğinden açılmaz
+      } else if (r.why === 'not-item') { if (asked) setMessage(T("There's no item on the clipboard. Hover an item in the game and press Ctrl+Alt+C.", 'Panoda item metni yok. Oyunda itemin üstündeyken Ctrl+Alt+C bas.')); return }
+      else if (r.why === 'language') setMessage(T("The item text isn't in English. For now this only works while the game is set to English.", 'Item metni İngilizce değil. Şimdilik yalnızca oyun dili İngilizceyken çalışıyor.'))
+      else { setPanel(null); setAsked({ names: r.names ?? [], stack: r.stack ?? 1, level: r.level ?? null, gem: r.gem, auto: then === 'search' ? ++nth.current : 0 }); setMessage(null); return } // gem, currency and so on: only the price is shown, the window doesn't open on its own
       window.helper.itemShown()
     }
     showText = show
@@ -130,7 +134,7 @@ function App() {
   const [book, setBook] = useState<PriceBook | null>(null), [priceTick, setPriceTick] = useState(0)
   useEffect(() => window.helper.onPrices(() => setPriceTick((n) => n + 1)), [])
   useEffect(() => {
-    let live = true // geç gelen eski yanıt yenisini ezmesin
+    let live = true // a late old answer must not replace a newer one
     void window.helper.prices(league).then((b) => { if (!live) return; const l = b ? leagueFor(league, b) : league; if (l === league) setBook(b); else setLeague(l, league) })
     void window.helper.marketPrices(league).then((b) => { if (live) setScout(b) })
     return () => { live = false }
@@ -142,32 +146,32 @@ function App() {
   const rating = useMemo(() => (ds && item ? rateItem(ds, item, wantTheme ?? undefined) : null), [ds, item, wantTheme])
   const toggleTarget = (m: ModDef) => setTargets((t) => (t.includes(m) ? t.filter((x) => x !== m) : [...t.filter((x) => !(x.t === m.t && x.g.join() === m.g.join() && x.s.map((s) => s[0]).join() === m.s.map((s) => s[0]).join())), m]))
 
-  /** Hedefe elle eklenen mod, Öneri sekmesinde kendi hedefini öne alır. */
+  /** A mod added to the target by hand puts your own target first in the Advice tab. */
   const pickTarget = (m: ModDef) => { toggleTarget(m); setChoice('own') }
 
   const scroll = useRef<HTMLDivElement>(null), tabs = useRef<HTMLElement>(null)
-  /** Sekme değişince liste baştan görünsün; kart ekrandaysa yerinde kalsın. */
+  /** A new tab starts at the top of its list; if the card is on screen, it stays in place. */
   const go = (t: Tab, at: Partial<Jump> = {}) => {
     setJump((j) => ({ ...at, tab: t, n: j.n + 1 }))
     const s = scroll.current, card = tabs.current?.previousElementSibling as HTMLElement | null | undefined
     if (s && (t === 'market' || !card)) s.scrollTop = 0; else if (s && card && s.scrollTop > card.offsetHeight) s.scrollTop = card.offsetHeight
   }
 
-  /** Seçilen tuşa basıldı (item okunduysa zaten ekranda). */
+  /** A shortcut was pressed (if an item was read, it is on screen already). */
   doAction = (a) => {
     if (a === 'open' || a === 'toggle' || a === 'runes') return
     if (a === 'settings' || a === 'prices') { setPanel(a); return }
     setPanel(null)
-    if (a === 'search' && thing.current) { setAsked({ ...thing.current, auto: ++nth.current }); return } // ekrandaki orb veya eşyanın satıcıları
+    if (a === 'search' && thing.current) { setAsked({ ...thing.current, auto: ++nth.current }); return } // sellers of the orb or other item on screen
     setAsked(null)
-    if (!current.current) { setMessage('Önce oyunda fareyi itemin üstüne getirip Ctrl+C bas.'); return }
+    if (!current.current) { setMessage(T('First hover an item in the game and press Ctrl+C.', 'Önce oyunda fareyi itemin üstüne getirip Ctrl+C bas.')); return }
     if (a === 'search') go('market', { search: true }); else go(a)
   }
 
-  /** Well of Souls seçenekleri: itemin diğer modları değişmedikçe aynı üçlü, Echoes ile bir kez yenilenir. */
+  /** Well of Souls options: the same three as long as the item's other mods don't change, rerolled once with Echoes. */
   const wells = useRef(new Map<ItemMod, { key: string; options: ModDef[]; used: boolean }>())
   const [, redraw] = useState(0)
-  const push = (t: Trial | string) => { if (typeof t === 'string') setMessage(`Denenemedi: ${t}.`); else { setMessage(null); setTrials((l) => [...l, t]) } }
+  const push = (t: Trial | string) => { if (typeof t === 'string') setMessage(T(`Couldn't try it: ${t}.`, `Denenemedi: ${t}.`)); else { setMessage(null); setTrials((l) => [...l, t]) } }
   const well = (m: ItemMod, again = false) => {
     const key = affixes(item!).map((x) => x.def?.id ?? '').join(), old = wells.current.get(m)
     if (old?.key === key && !again) return old
@@ -187,10 +191,9 @@ function App() {
   return (
     <PriceContext.Provider value={prices}><div class={`shell k-${item?.rarity ?? 'None'} ${item?.corrupted ? 'g-corrupted' : item?.mods.some((m) => m.desecrated) ? 'g-desecrated' : item?.mods.some((m) => m.fractured) ? 'g-fractured' : ''}`}>
       <header class="plate">
-        {(item || (asked && !panel)) && <Mark />}
-        <div class="title" lang="en">{asked && !panel ? <><b class={asked.names[0] && asked.names[0].length > 24 ? 'long' : ''}>{shown(asked.names[0] ?? 'Eşya')}</b>{asked.stack > 1 && <span lang="tr">Adet: {asked.stack.toLocaleString('tr-TR')}</span>}</> : item ? <><b class={item.name.length > 24 ? 'long' : ''}>{item.name}</b>{item.name !== item.base && <span>{item.base}</span>}</> : <Badge />}</div>
+        <div class="title" lang="en"><Badge /></div>
         <button class="icon" title={T('Read the copied item', 'Panodaki itemi oku')} aria-label={T('Read the copied item', 'Panodaki itemi oku')} onClick={() => manualRead()}><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3" /></svg></button>
-        <button class={`icon wide ${item && !panel && !asked && tab !== 'market' ? 'on' : ''}`} data-to="craft" title={T('Craft this item', 'Bu itemi craftla')} onClick={() => { setPanel(null); setAsked(null); if (tab === 'market') go('advice') }}><svg viewBox="0 0 16 16"><path d="M9.2 6.8 3.6 12.4a1.1 1.1 0 0 1-1.6-1.6l5.6-5.6M6.6 3.6 9 1.8l5.2 5.2-1.6 1.6z" /></svg><span>Craft</span></button>
+        <button class={`icon wide ${item && !panel && !asked && tab !== 'market' ? 'on' : ''}`} data-to="craft" title={T('Craft this item', 'Bu itemi craftla')} onClick={() => { setPanel(null); setAsked(null); if (tab === 'market') go(HOME) }}><svg viewBox="0 0 16 16"><path d="M9.2 6.8 3.6 12.4a1.1 1.1 0 0 1-1.6-1.6l5.6-5.6M6.6 3.6 9 1.8l5.2 5.2-1.6 1.6z" /></svg><span>Craft</span></button>
         <button class={`icon wide ${!panel && (asked || (item && tab === 'market')) ? 'on' : ''}`} data-to="market" title={T('Check its price on the market', 'Pazardaki fiyatına bak')} onClick={() => { if (asked) setPanel(null); else doAction('market') }}><svg viewBox="0 0 16 16"><path d="M2 2.5h5.6L14 8.9 8.9 14 2.5 7.6z" /><circle cx="5.3" cy="5.4" r=".9" /></svg><span>{T('Market', 'Pazar')}</span></button>
         <button class={`icon ${panel === 'prices' ? 'on' : ''}`} data-to="prices" title={T('All prices', 'Bütün fiyatlar')} aria-label={T('All prices', 'Bütün fiyatlar')} aria-pressed={panel === 'prices'} onClick={() => setPanel(panel === 'prices' ? null : 'prices')}><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4.5" rx="5" ry="2" /><path d="M3 4.5v7c0 1.1 2.2 2 5 2s5-.9 5-2v-7M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" /></svg></button>
         <button class={`icon gear ${panel === 'settings' ? 'on' : ''}`} title={T('Settings', 'Ayarlar')} aria-label={T('Settings', 'Ayarlar')} aria-pressed={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.1" /><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" /><circle cx="8" cy="8" r="4.6" /></svg>{hasNews() && <i class="dot" />}</button>
@@ -198,7 +201,7 @@ function App() {
       </header>
       {ds && data?.news && <News ds={ds} news={data.news} actions={actions} />}
       {message && <p class="banner">{message}</p>}
-      {!ds ? <p class="empty">Veri yükleniyor…</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel('prices')} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed toRunes={() => { setScan(null); setPanel('runes') }} ds={ds} scout={scout} league={where} back={() => setPanel(null)} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
+      {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel(null)} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
         : asked ? <div class="scroll"><main>{item && <Back to={item.name} on={() => setAsked(null)} />}<ThingView key={asked.names.join()} ds={ds} scout={scout} thing={asked} league={where} /></main></div>
         : !item ? <Empty keys={keyState.keys} /> : <div class="scroll" ref={scroll}>
         {tab !== 'market' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
@@ -207,13 +210,13 @@ function App() {
         </nav>
         <main>
           {tab === 'advice' && <AdviceTab ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} setTheme={setTheme} choice={choice} setChoice={setChoice} targets={targets} toggle={toggleTarget} setTargets={setTargets} lab={lab} toMods={() => go('mods')} toHow={() => go('how')} toItems={() => go('ways', { view: 'items' })} toBuilds={() => window.helper.openBuilds(league)} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} />}
-          {tab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={(mods) => { setTargets(mods); setChoice('own'); go('advice') }} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
-          {tab === 'mods' && <ReachTab key={jump.n} ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} targets={targets} toggle={pickTarget} start={jump} lab={lab} toAdvice={() => { setChoice('own'); go('advice') }} />}
+          {tab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={ADVICE ? (mods) => { setTargets(mods); setChoice('own'); go('advice') } : null} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
+          {tab === 'mods' && <ReachTab key={jump.n} ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} targets={targets} toggle={pickTarget} start={jump} lab={lab} toAdvice={ADVICE ? () => { setChoice('own'); go('advice') } : null} toMarket={() => go('market', { preset: 'goal' })} />}
           {tab === 'ways' && <MethodsTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} view={jump.view ?? 'ways'} setView={(view, group) => setJump((j) => ({ tab: 'ways', n: j.n, view, ...(group ? { group } : {}) }))} group={jump.group} toMarket={(sockets) => go('market', { preset: 'base', sockets })} />}
           {tab === 'market' && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.n : 0} league={where} before={<Known ds={ds} scout={scout} item={item} />}><Weekly scout={scout} item={item} league={where.name} /></MarketTab>}
         </main>
       </div>}
-      {trials.length > 0 && <div class="trial"><span class="text"><b>Deneme, {trials.length}. adım <Price names={trials.flatMap((t) => t.used)} /></b><small>{trials.at(-1)!.text}</small></span><button class="chip" onClick={() => { setMessage(null); setTrials((l) => l.slice(0, -1)) }}>Geri al</button><button class="chip" onClick={() => { setMessage(null); setTrials([]) }}>Sıfırla</button></div>}
+      {trials.length > 0 && <div class="trial"><span class="text"><b>{T(`Trial, step ${trials.length}`, `Deneme, ${trials.length}. adım`)} <Price names={trials.flatMap((t) => t.used)} /></b><small>{trials.at(-1)!.text}</small></span><button class="chip" onClick={() => { setMessage(null); setTrials((l) => l.slice(0, -1)) }}>{T('Undo', 'Geri al')}</button><button class="chip" onClick={() => { setMessage(null); setTrials([]) }}>{T('Reset', 'Sıfırla')}</button></div>}
       <footer>
         {ds && <DataLine ds={ds} state={data} />}
         <button class="repo" title={`${NAME} ${LATEST}. ${T('Source code, downloads and bug reports', 'Kaynak kodu, indirme ve hata bildirimi')}`} onClick={() => window.helper.openRepo()}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.7 4 .3.2.6.7.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2z" /></svg>GitHub <small>v{LATEST}</small></button>
@@ -227,24 +230,24 @@ let showText: (text: string, asked: boolean, then?: KeyAction | null) => void = 
 let doAction: (a: KeyAction | 'settings') => void = () => {}
 let shootNow: (source: string) => void = () => {}
 const MISSED = {
-  self: 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.',
-  away: 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.',
-  same: 'Bu, son kopyaladığın item. Başka bir item için farenin altındayken Ctrl+Alt+C bas: tek basışta kopyalar ve burada açar.',
-  empty: 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.',
+  self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
+  away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
+  same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C: one press copies it and opens it here.', 'Bu, son kopyaladığın item. Başka bir item için farenin altındayken Ctrl+Alt+C bas: tek basışta kopyalar ve burada açar.'),
+  empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
 }
-const Listed = (p: { toRunes: () => void; ds: Dataset; scout: ScoutBook | null; league: League; back: () => void; open: (r: Row) => void }) => <PricesPanel {...p} rows={usePriceList(p.ds, p.scout)} />
+const Listed = (p: { ds: Dataset; scout: ScoutBook | null; league: League; back: () => void; open: (r: Row) => void }) => <PricesPanel {...p} rows={usePriceList(p.ds, p.scout)} />
 const uniqueRow = (rows: Row[], item: Item) => (item.rarity === 'Unique' ? rows.find((r) => r.k === 'Unique' && r.n === item.name) : undefined)
-/** Aramadan önceki değer kutusu: unique'in bilinen en ucuz ilanı; craftlanan itemin fiyatı ancak aramayla bilinir. */
+/** The value box before a search: the cheapest known listing of a unique; the price of a crafted item is only known after a search. */
 function Known({ ds, scout, item }: { ds: Dataset; scout: ScoutBook | null; item: Item }) {
   const row = uniqueRow(usePriceList(ds, scout), item)
-  return row ? <><p class="big"><Money ex={row.p} /></p><p class="hint">En ucuz ilan{row.q ? `, ${row.q.toLocaleString('tr-TR')} ilan arasından` : ''}{row.t ? `, ${since(row.t)} önce ölçüldü` : ''} (poe2scout). Zarı iyi veya corrupted olanı farklı fiyata satılır.</p></> : <p class="hint">Yukarıdan modları seç, fiyatına bak: benzer ilanlar gelince burada tahmini değer yazar.</p>
+  return row ? <><p class="big"><Money ex={row.p} /></p><p class="hint">{T(`Cheapest ${row.q ? `of ${row.q.toLocaleString(locale())} listings` : 'listing'}${row.t ? `, checked ${since(row.t)} ago` : ''} (poe2scout). One that has good rolls or is corrupted sells for a different price.`, `En ucuz ilan${row.q ? `, ${row.q.toLocaleString(locale())} ilan arasından` : ''}${row.t ? `, ${since(row.t)} önce ölçüldü` : ''} (poe2scout). Zarı iyi veya corrupted olanı farklı fiyata satılır.`)}</p></> : <p class="hint">{T('Pick the mods above and check the price. Once similar listings come in, an estimated value shows up here.', 'Yukarıdan modları seç, fiyatına bak: benzer ilanlar gelince burada tahmini değer yazar.')}</p>
 }
-/** Unique'in son yedi günü. */
+/** The last seven days of a unique. */
 function Weekly({ scout, item, league }: { scout: ScoutBook | null; item: Item; league: string }) {
   const days = useDays(league, item.rarity === 'Unique' ? scout?.refs[item.name]?.[0] : undefined)
-  return days && <Week days={days} what="ilan" />
+  return days && <Week days={days} what={T('listed', 'ilan')} />
 }
-/** Unique'in fiyat satırı; fiyatı bilinmiyorsa hiç görünmez. */
+/** The price line of a unique; not shown at all if the price is unknown. */
 function Worth({ ds, scout, name, onSite }: { ds: Dataset; scout: ScoutBook | null; name: string; onSite: () => void }) {
   const row: Row | undefined = usePriceList(ds, scout).find((r) => r.k === 'Unique' && r.n === name)
   return row ? <UniquePrice row={row} live={onSite} /> : null
@@ -261,28 +264,28 @@ function DataLine({ ds, state }: { ds: Dataset; state: DataState | null }) {
   </span>
 }
 
-/** Veri kendiliğinden yenilenince neyin değiştiğini söyler; "Tamam" denene kadar durur. */
+/** Says what changed after the data updated itself; stays until you press "OK". */
 function News({ ds, news, actions }: { ds: Dataset; news: NonNullable<DataState['news']>; actions: Action[] }) {
   const [seen, setSeen] = useState(() => localStorage.getItem('news')), [open, setOpen] = useState(false)
   const unknown = useMemo(() => unknownItems(ds, actions), [ds, actions])
   if (seen === news.at) return null
   return <div class="news">
-    <div class="news-top"><p><b>Yeni veri geldi</b> <small>{clock(news.at)}</small><br />{summaryOf(news)}</p>
-      {news.lines.length > 0 && <button class="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Kapat' : 'Neler değişti?'}</button>}
-      <button class="chip" onClick={() => { localStorage.setItem('news', news.at); setSeen(news.at) }}>Tamam</button></div>
-    {unknown.length > 0 && <p class="warn">Uygulamanın henüz tanımadığı yeni eşya: <span lang="en">{unknown.slice(0, 5).join(', ')}</span>{unknown.length > 5 ? ` ve ${unknown.length - 5} tane daha` : ''}. Önerilere katılmaz; kullanılması için uygulamanın güncellenmesi gerekir.</p>}
-    {open && <div class="news-list">{news.lines.map((l) => <><h4>{changeName(l.what)} ({l.total})</h4>{l.names.map((n) => <p lang="en">{n}</p>)}{l.total > l.names.length && <p class="hint">ve {l.total - l.names.length} tane daha</p>}</>)}</div>}
+    <div class="news-top"><p><b>{T('New data is in', 'Yeni veri geldi')}</b> <small>{clock(news.at)}</small><br />{summaryOf(news)}</p>
+      {news.lines.length > 0 && <button class="link" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? T('Close', 'Kapat') : T('What changed?', 'Neler değişti?')}</button>}
+      <button class="chip" onClick={() => { localStorage.setItem('news', news.at); setSeen(news.at) }}>{T('OK', 'Tamam')}</button></div>
+    {unknown.length > 0 && <p class="warn">{T(<>New items the app doesn't know yet: <span lang="en">{unknown.slice(0, 5).join(', ')}</span>{unknown.length > 5 ? ` and ${unknown.length - 5} more` : ''}. They can't be recommended until the app itself is updated.</>, <>Uygulamanın henüz tanımadığı yeni eşya: <span lang="en">{unknown.slice(0, 5).join(', ')}</span>{unknown.length > 5 ? ` ve ${unknown.length - 5} tane daha` : ''}. Önerilere katılmaz; kullanılması için uygulamanın güncellenmesi gerekir.</>)}</p>}
+    {open && <div class="news-list">{news.lines.map((l) => <><h4>{changeName(l.what)} ({l.total})</h4>{l.names.map((n) => <p lang="en">{n}</p>)}{l.total > l.names.length && <p class="hint">{T(`and ${l.total - l.names.length} more`, `ve ${l.total - l.names.length} tane daha`)}</p>}</>)}</div>}
   </div>
 }
 
 const Empty = ({ keys }: { keys: Keys }) => (
   <div class="empty start">
     <p class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>C</kbd></p>
-    <p class="lead">Oyunda fareyi bir itemin üstüne getir ve bas.</p>
+    <p class="lead">{T('Hover an item in the game and press these keys.', 'Oyunda fareyi bir itemin üstüne getir ve bas.')}</p>
     <Rule />
-    <p class="dim">Itemi zaten Ctrl+C ile kopyaladıysan {keys.open ? <Caps keys={keys.open} /> : <b>pencereyi aç, yenile düğmesine bas</b>}{keys.open && ' açar, tekrar basınca gizler.'}</p>
-    <p class="dim">Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.</p>
-    <button class="primary" onClick={() => manualRead()}>Panodaki itemi oku</button>
+    <p class="dim">{T('If you already copied the item with Ctrl+C,', 'Itemi zaten Ctrl+C ile kopyaladıysan')} {keys.open ? <Caps keys={keys.open} /> : <b>{T('open the window and press the refresh button', 'pencereyi aç, yenile düğmesine bas')}</b>}{keys.open && T(' opens it. Press again to hide it.', ' açar, tekrar basınca gizler.')}</p>
+    <p class="dim">{T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
+    <button class="primary" onClick={() => manualRead()}>{T('Read the copied item', 'Panodaki itemi oku')}</button>
   </div>
 )
 
@@ -291,63 +294,56 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
   const s = slots(item), mods = affixes(item), later = item.rarity === 'Magic' && canBeRare(item) ? maxSlots(item, 'Rare') : null
   const famOf = useMemo(() => new Map(families(ds, item, ds.mods.filter((m) => mods.some((x) => x.def?.t === m.t && x.def?.g.join() === m.g.join()) && poolOf(ds, item).normal.some(([i]) => ds.mods[i] === m))).flatMap((f) => f.tiers.map((t) => [t.mod, f] as const))), [item, ds])
   const sk = useMemo(() => resolveSockets(ds, item), [item, ds])
-  const flags = [item.corrupted && 'Corrupted', item.sanctified && 'Sanctified', item.mirrored && 'Mirrored', item.unidentified && 'Unidentified'].filter(Boolean)
+  const flags = flagsOf(item)
   const implicits = item.mods.filter((m) => m.kind === 'implicit').flatMap((m) => m.lines)
   const unique = item.mods.filter((m) => !m.affix && m.kind !== 'implicit').flatMap((m) => m.lines)
-  const props = item.props.filter((l) => !l.startsWith('Requires')), on: On = { base: item.base, corrupted: item.corrupted, runes: (sk.options[0] ?? []).map((a) => a.n) }
-  const row = (kind: string, l: string, label: string, title: string, roll: number[] = []) => <div class={`stone ${aura(kind)}`}><span class="left"><Level label={label} of="other" title={title} roll={roll} /></span><span class="text" lang="en">{clean(l)}</span><Came ds={ds} on={on} line={{ kind, text: clean(l) }} /></div>
-  return (
-    <section class="card"><div class="price-card">
-      <div class={`top h${Math.min(item.baseDef!.z[1], 3)}`}><Figure ds={ds} item={item} onEmpty={() => go('ways', { view: 'items', group: 'Runes and sockets' })} /><div class="facts" lang="en">
-        <p class="plain">Item Rarity: <b class={`r-${item.rarity}`}>{item.rarity}</b></p>
-        {item.name !== item.base && <p class="plain">{item.base}</p>}
-        <p class="plain">Item Level: <b>{item.ilvl}</b></p>
-        {sk.total > 0 && <p class="plain">Sockets: <Holes n={sk.total} title={`${sk.total} Augment soketi`} /></p>}
-        {item.quality && <p class="plain">Quality{item.quality.type ? ` (${item.quality.type})` : ''}: <b>+{item.quality.value}%</b></p>}
-        {props.map((l) => { const at = l.indexOf(':'); return <p class="plain">{at < 0 ? l : <>{l.slice(0, at)}: <b>{l.slice(at + 1).trim()}</b></>}</p> })}
-        {trial && props.length > 0 && <small lang="tr">Hasar ve savunma denemede yeniden hesaplanmaz</small>}
-      </div></div>
-      {implicits.length + item.extras.length + item.runes.length > 0 && <div class="added" lang="en"><hr />
-        {implicits.map((l) => row('implicit', l, '', 'Implicit: tabanın kendi modu', rollOf([l])))}
-        {item.extras.filter(isSkill).map((l) => <Skill ds={ds} line={clean(l)} sockets={atLeast(l)} />)}
-        {item.extras.filter((l) => !isSkill(l)).map((l) => row('enchant', l, item.corrupted ? 'C' : 'E', item.corrupted ? 'Corrupted itemde' : 'Enchant'))}
-        {item.runes.map((l) => row('rune', l, 'R', 'Takılı rün'))}
-        {item.runes.length > 0 && (sk.options.length !== 1 || sk.options[0]!.length > 1) && <small lang="tr">{sk.options.length ? sk.options.slice(0, 3).map(countNames).join('  ya da  ') : 'Hangi rün olduğu metinden çıkarılamadı'}</small>}</div>}
-      <div class="tip">{(s.p.max + s.s.max > 0 || unique.length > 0) && <hr />}{s.p.max + s.s.max > 0 && <div class="slots"><Pips s={s.p} label="Prefix" later={later ? later.p - s.p.max : 0} onClick={() => go('mods', { only: 'p' })} /><Rule /><Pips s={s.s} label="Suffix" later={later ? later.s - s.s.max : 0} onClick={() => go('mods', { only: 's' })} /></div>}
-      {unique.map((l) => row('unique', l, '', 'Unique modu', rollOf([l])))}
-      {mods.map((m) => <CardMod ds={ds} on={on} mod={m} judged={rating?.mods.find((j) => j.mod === m)} fam={m.def ? famOf.get(m.def) : undefined} open={openMod === m} onOpen={() => setOpenMod(openMod === m ? null : m)} wanted={!!m.def && targets.includes(m.def)} toggle={toggle} go={go} />)}
-      <Legend kinds={mods.map(auraOf)} />
-      {!mods.length && !unique.length && <p class="hint mid">Üzerinde henüz mod yok.</p>}
-      {flags.length > 0 && <p class="flags" lang="en">{flags.map((f) => <b class={String(f)}>{f}</b>)}</p>}</div></div>
-      {item.rarity === 'Unique' && !item.unidentified && <Worth ds={ds} scout={scout} name={item.name} onSite={onSite} />}
-      {!item.detailed && mods.length > 0 && <p class="warn mid">Kısa kopya algılandı, modlar metinden tahmin edildi. Daha kesin sonuç için Ctrl+Alt+C bas.</p>}
-      {mods.some((m) => !m.def && !m.pending) && <p class="warn mid">“?” işaretli modlar veride bulunamadı; yüzdeler biraz sapabilir.</p>}
-    </section>
-  )
+  const worn = (sk.options[0] ?? []).map((a) => a.n), on: On = { base: item.base, corrupted: item.corrupted, runes: worn }
+  /** The copied text names no runes, only their effects; some effects fit more than one rune. */
+  const unclear = sk.options.length > 1 ? T(`The text also fits ${sk.options.slice(1, 3).map(countNames).join(' or ')}`, `Metin şuna da uyuyor: ${sk.options.slice(1, 3).map(countNames).join(' ya da ')}`) : sk.options.length ? undefined : T("The text doesn't show which rune it is", 'Hangi rün olduğu metinden çıkarılamadı')
+  const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label} tip={tip} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
+  return <section class="card">
+    <Card title={item.name} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags}
+      figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={sk.total} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} onEmpty={() => go('ways', { view: 'items', group: 'Runes and sockets' })} />}
+      facts={<><Facts a={aboutOf(item, sk.total)} />{trial && <small class="hint">{T("Damage and defenses aren't recalculated in a trial", 'Hasar ve savunma denemede yeniden hesaplanmaz')}</small>}</>}>
+      {implicits.length + item.extras.length + item.runes.length > 0 && <Block>
+        {implicits.map((l) => plain('implicit', l))}
+        {item.extras.filter(isSkill).map((l) => <SkillLine ds={ds} line={l} sockets={atLeast(l)} />)}
+        {item.extras.filter((l) => !isSkill(l)).map((l) => plain('enchant', l))}
+        {item.runes.map((l) => plain('rune', l))}</Block>}
+      <Block head={mods.length ? TIER_HEAD(mods.some((m) => rating?.mods.some((j) => j.mod === m && j.verdict !== 'unknown'))) : undefined}>
+        {s.p.max + s.s.max > 0 && <div class="slots"><Pips s={s.p} label="Prefix" later={later ? later.p - s.p.max : 0} onClick={() => go('mods', { only: 'p' })} /><Rule /><Pips s={s.s} label="Suffix" later={later ? later.s - s.s.max : 0} onClick={() => go('mods', { only: 's' })} /></div>}
+        {unique.map((l) => plain('unique', l))}
+        {mods.map((m) => <CardMod ds={ds} on={on} mod={m} judged={rating?.mods.find((j) => j.mod === m)} fam={m.def ? famOf.get(m.def) : undefined} open={openMod === m} onOpen={() => setOpenMod(openMod === m ? null : m)} wanted={!!m.def && targets.includes(m.def)} toggle={toggle} go={go} />)}
+        {!mods.length && !unique.length && <p class="hint">{T('No mods on it yet.', 'Üzerinde henüz mod yok.')}</p>}
+      </Block>
+    </Card>
+    {item.rarity === 'Unique' && !item.unidentified && <Worth ds={ds} scout={scout} name={item.name} onSite={onSite} />}
+    {!item.detailed && mods.length > 0 && <p class="warn mid">{T('This is a short copy, so the mods were guessed from the text. Press Ctrl+Alt+C for a more exact result.', 'Kısa kopya algılandı, modlar metinden tahmin edildi. Daha kesin sonuç için Ctrl+Alt+C bas.')}</p>}
+    {mods.some((m) => !m.def && !m.pending) && <p class="warn mid">{T("Mods marked “★” with no value bar weren't found in the data, so the percentages can be a little off.", 'Veride bulunamayan modlar var; yüzdeler biraz sapabilir.')}</p>}
+  </section>
 }
-const VERDICT = { good: 'İşe yarar: ', low: 'Zayıf: ', filler: 'Değer katmaz: ', unknown: '' }
-/** Karttaki mod satırı: solda kademesi ve talebi, ortada yazısı, sağda onu ekleyen eşya. Tıklayınca kademeleri ve kısayolları açar. */
+const VERDICT = { good: T('Useful: ', 'İşe yarar: '), low: T('Weak: ', 'Zayıf: '), filler: T('Adds no value: ', 'Değer katmaz: '), unknown: '' }
+/** A mod line on the card: tier and demand on the left, its text in the middle, what added it on the right. A click opens its tiers and quick links. */
 function CardMod({ ds, on, mod, judged, fam, open, onOpen, wanted, toggle, go }: { ds: Dataset; on: On; mod: ItemMod; judged: Judged | undefined; fam: Family | undefined; open: boolean; onOpen: () => void; wanted: boolean; toggle: (m: ModDef) => void; go: (t: Tab, at?: Partial<Jump>) => void }) {
   const tier = fam?.tiers.find((t) => t.mod === mod.def)
-  return <div class={`cardmod ${open ? 'open' : ''}`}>
-    <button class={`stone ${mod.affix ?? ''} ${aura(auraOf(mod))} ${mod.fractured ? 'is-fractured' : ''} ${mod.pending ? 'pending' : ''}`} aria-expanded={open} onClick={() => (mod.pending ? go('ways', { view: 'abyss' }) : onOpen())}>
-      <span class="left"><Level label={mod.pending ? '?' : isLeague(mod) ? 'CoW' : `${mod.affix === 'p' ? 'P' : 'S'}${tier ? tier.tier : '★'}`} of={mod.affix ?? ''} roll={rollOf(mod.lines)} title={`${side(mod.affix)}${isLeague(mod) ? ', CoW (lig craft\'ı)' : tier ? `, ${fam!.tiers.length} kademeden ${tier.tier}. (1 en iyisi)` : mod.def ? ', tek kademe' : ', veride yok'}`} />
-        {judged && judged.verdict !== 'unknown' && <Stars n={judged.worth.stars} why={judged.why || judged.worth.why} />}</span>
-      <span class="text" lang="en">{mod.lines.map((l) => <span class="ln">{clean(l)}</span>)}</span>
-      {mod.pending ? <span class="came act">aç</span> : <Came ds={ds} on={on} line={{ kind: mod.fractured ? 'fractured' : mod.desecrated ? 'desecrated' : mod.crafted ? 'crafted' : 'explicit', text: mod.lines.map(clean).join('\n'), league: isLeague(mod), def: mod.def }} />}
-    </button>
+  return <>
+    <Line kind={mod.pending ? 'unrevealed' : auraOf(mod) || 'explicit'} lines={hiddenMod(mod)} affix={mod.affix} label={levelOf(mod, tier?.tier)} tip={tipOf(mod, tier && { tier: tier.tier, of: fam!.tiers.length })} roll={rollOf(mod.lines)}
+      stars={judged && judged.verdict !== 'unknown' ? { n: judged.worth.stars, why: judged.why || judged.worth.why } : null}
+      came={mod.pending ? <span class="came act">{T('open', 'aç')}</span> : <Came ds={ds} on={on} line={{ kind: mod.fractured ? 'fractured' : mod.desecrated ? 'desecrated' : mod.crafted ? 'crafted' : 'explicit', text: mod.lines.map(clean).join('\n'), league: isLeague(mod), def: mod.def }} />}
+      x={{ open, press: () => (mod.pending ? go('ways', { view: 'abyss' }) : onOpen()) }} />
     {open && <div class="detail">
-      {fam && fam.tiers.length > 1 && <div class="ladder">{[...fam.tiers].reverse().map((t) => <i class={`${t === tier ? 'here' : ''} ${t.locked ? 'locked' : ''}`} title={`T${t.tier}: ${flat(t.mod)}${t.locked ? ` (item level ${t.mod.l} ister)` : ''}`} />)}</div>}
+      {fam && fam.tiers.length > 1 && <div class="ladder">{[...fam.tiers].reverse().map((t) => <i class={`${t === tier ? 'here' : ''} ${t.locked ? 'locked' : ''}`} title={`T${t.tier}: ${flat(t.mod)}${t.locked ? T(` (needs item level ${t.mod.l})`, ` (item level ${t.mod.l} ister)`) : ''}`} />)}</div>}
       {judged?.why && <p class={`why2 mid v-${judged.verdict}`}>{VERDICT[judged.verdict]}{judged.why}.</p>}
-      {mod.def && <p class="hint mid">{tier ? `Bu kademenin aralığı: ${flat(mod.def)}` : flat(mod.def)}{mod.fractured ? '. Fractured: silinemez.' : ''}</p>}
+      {mod.def && <p class="hint mid">{tier ? T(`Range of this tier: ${flat(mod.def)}`, `Bu kademenin aralığı: ${flat(mod.def)}`) : flat(mod.def)}{mod.fractured ? T(". Fractured: can't be removed.", '. Fractured: silinemez.') : ''}</p>}
       <div class="chips mid">
-        {mod.def && <button class={`chip ${wanted ? 'on' : ''}`} onClick={() => toggle(mod.def!)}>{wanted ? 'Hedefte' : 'Hedefte koru'}</button>}
-        {fam && fam.tiers.length > 1 && <button class="chip" onClick={() => go('mods', { q: fam.label.replace(/[#+%()]|\s\/\s/g, ' ').trim().replace(/\s+/g, ' ') })}>Tüm kademeler</button>}
-        <button class="chip" onClick={() => go('market', { mod })}>Fiyatına bak</button>
+        {ADVICE && mod.def && <button class={`chip ${wanted ? 'on' : ''}`} onClick={() => toggle(mod.def!)}>{wanted ? T('In target', 'Hedefte') : T('Keep in target', 'Hedefte koru')}</button>}
+        {fam && fam.tiers.length > 1 && <button class="chip" onClick={() => go('mods', { q: fam.label.replace(/[#+%()]|\s\/\s/g, ' ').trim().replace(/\s+/g, ' ') })}>{T('All tiers', 'Tüm kademeler')}</button>}
+        <button class="chip" onClick={() => go('market', { mod })}>{T('Check price', 'Fiyatına bak')}</button>
       </div></div>}
-  </div>
+  </>
 }
 /** [Iron, Iron, Vision] -> "2× Iron Rune + Vision Rune" */
 const countNames = (list: { n: string }[]) => [...new Set(list.map((a) => a.n))].map((n) => { const c = list.filter((a) => a.n === n).length; return c > 1 ? `${c}× ${n}` : n }).join(' + ')
 
+document.documentElement.lang = language()
 render(<App />, document.getElementById('app')!)

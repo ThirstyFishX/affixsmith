@@ -1,13 +1,14 @@
+import { T } from '../core/lang.ts'
 import { Menu } from './parts.tsx'
 
-/** Takas verisi henüz inmediyse gösterilenler. */
+/** Shown until the trade data has been downloaded. */
 const KNOWN = ['Conquerors of Wraeclast', 'HC Conquerors of Wraeclast', 'Standard']
-/** Bütün fiyatların ligi. Liste GGG'nin saatlik takas verisinden gelir; yeni lig açılınca kendiliğinden eklenir. */
-export interface League { name: string; set: (l: string) => void; /** Fiyat verisindeki ligler, en kalabalıktan aza. */ all: string[]; /** Verideki yerini kaybettiği için bırakılan lig. */ gone: string | null }
-export function LeagueBar({ league, title = 'Fiyat kontrolü' }: { league: League; title?: string }) {
+/** The league of all prices. The list comes from GGG's hourly trade data; a new league is added on its own. */
+export interface League { name: string; set: (l: string) => void; /** Leagues in the price data, most populated first. */ all: string[]; /** The league that was dropped because it left the data. */ gone: string | null }
+export function LeagueBar({ league, title = T('Price check', 'Fiyat kontrolü') }: { league: League; title?: string }) {
   const names = league.all.length ? league.all : [...new Set([...KNOWN, league.name])]
   return <div class="leaguebar">{title && <b>{title}</b>}
-    <Menu name="Lig: bütün fiyatlar bu ligden gelir" value={league.name} list={names.map((l) => [l, l] as const)} on={league.set} />
-    {league.gone && <p class="hint">“{league.gone}” takas verisinde yok, {league.name} seçildi.</p>}
+    <Menu name={T('League: all prices are for this league', 'Lig: bütün fiyatlar bu ligden gelir')} value={league.name} list={names.map((l) => [l, l] as const)} on={league.set} />
+    {league.gone && T(<p class="hint">“{league.gone}” isn't in the trade data, switched to {league.name}.</p>, <p class="hint">“{league.gone}” takas verisinde yok, {league.name} seçildi.</p>)}
   </div>
 }

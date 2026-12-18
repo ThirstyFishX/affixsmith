@@ -2,32 +2,35 @@ import type { Action } from './actions.ts'
 import type { Dataset } from './types.ts'
 
 /**
- * Yöntem listesinde bilerek olmayan eşyalar ve nedenleri (iç kimliğe göre).
+ * Items that are left out of the methods on purpose, and why (by internal id).
  *
- * Kaynak veri PoE1'den kalan eşyaları da "çıkmış" diye veriyor; hangisinin PoE2'de gerçekten var olduğunu söylemiyor.
- * Ayrım GGG'nin takas geçmişinden: 17 Aralık 2026'ya kadarki 22 saatte 693 eşya türü el değiştirdi, PoE1 grubundakilerin
- * hiçbiri yoktu. Takas edilip de yöntemlerde olmayanlar yalnızca gem, harita, savaş ve sandık eşyalarıydı.
+ * The source data also marks PoE1 leftovers as released and doesn't say which items really exist in PoE2.
+ * GGG's trade history tells them apart: in the 22 hours up to 17 December 2026, 693 kinds of items were traded and none
+ * of the PoE1 group was among them. The only traded items missing from the item methods were for gems, Soul Cores, maps, fights and strongboxes; the ones that
+ * craft something are in gems.ts.
  */
 export const OUT_OF_SCOPE: readonly { why: string; ids: RegExp }[] = [
-  { why: 'PoE1\'den kalma, PoE2\'de takası yok', ids: new RegExp(`^(${[
+  { why: 'left over from PoE1, not traded in PoE2', ids: new RegExp(`^(${[
     'Currency(Delve|Incubation|Hellscape|Eldritch|Harbinger|BreachUpgradeUnique|Seal|Heist|Strongbox|Itemise|Imprint)\\w*', 'CurrencyAddAtlasMod\\w*', 'CurrencyAddGemExperience', 'CurrencyReroll(Magic|SocketColours|SocketLinks|Implicit|Defences|SkillQualityType|SupportQualityType|MapType|Unique)',
     'CurrencyConvert(ToNormal|StrongboxToNormal)', 'CurrencyUpgrade(ToRareAndSetSockets|MapTier|InfluenceMod)', 'Currency(MapQuality|RespecShapersOrb|RitualStone|ConflictOrb|EnkindlingOrb|InstillingOrb|ExtractOil)', 'AddModToRare\\w+', 'ApplyInfluence', 'BestiaryNet\\d+', 'AtlasScoutingReport\\w+', 'HeistCoin', 'MicrotransactionTencent\\w+',
   ].join('|')})$`) },
-  { why: 'Gem içindir', ids: /^Currency(GemQuality|AddSkillGemSocket\d|IncursionDoubleCorruptGem|SetKalguuranSkillGemLevel\d+)$/ },
-  { why: 'Soul Core içindir, iteme uygulanmaz', ids: /^CurrencyIncursionModifySoulCore$/ },
-  { why: 'Itemi ya da karakteri değiştirmez', ids: /^(Currency(Identification|Portal|PassiveRefund|AtlasPassiveRefund|RerollRemnant)|GoldCoin|Sanctum(Bronze|Silver|Gold)Key|StrongboxKey|ConquerorsBloodmoon|Expedition2Logbook\w+)$/ },
-  { why: 'Savaş, vendor ya da sandık omeni', ids: /^Omen(OnLowLife\w+|OnDeath\w+|Shrine\w+|Strongbox\w+|TormentedMonster\w+|RogueExile\w+|Gamble\w+|SellVendor\w+)$/ },
+  { why: 'for gems (see gems.ts)', ids: /^(Currency(GemQuality|AddSkillGemSocket\d|IncursionDoubleCorruptGem|SetKalguuranSkillGemLevel\d+)|(Skill|Support|Reservation)GemUncut\w*)$/ },
+  { why: 'for Soul Cores (see gems.ts)', ids: /^CurrencyIncursionModifySoulCore$/ },
+  { why: 'forges a Unique of its own (see gems.ts)', ids: /^CurrencyVerisiumOreUnique\w+$/ },
+  { why: 'Verisium the game data has no Anvil recipe for', ids: /^CurrencyVerisiumMetal(Breach|Vaal|Kalguur)\d+$/ },
+  { why: "doesn't change an item or the character", ids: /^(Currency(Identification|Portal|PassiveRefund|AtlasPassiveRefund|RerollRemnant)|GoldCoin|Sanctum(Bronze|Silver|Gold)Key|StrongboxKey|ConquerorsBloodmoon|ExpeditionPinnacleKeyShard|Expedition2Logbook\w+)$/ },
+  { why: 'omen for fights, vendors or strongboxes', ids: /^Omen(OnLowLife\w+|OnDeath\w+|Shrine\w+|Strongbox\w+|TormentedMonster\w+|RogueExile\w+|Gamble\w+|SellVendor\w+)$/ },
 ]
 
-/** Veride olup ne yöntemlerde ne de kapsam dışı listesinde geçen eşyalar: yeni gelmiş demektir, uygulama onları henüz önermez. */
+/** Items in the data that are neither in the methods nor on the list above: they are new, and the app doesn't suggest them yet. */
 export function unknownItems(ds: Dataset, actions: Action[]): string[] {
-  const used = new Set(actions.flatMap((a) => [a.name, ...a.omens]))
+  const used = new Set([...actions.flatMap((a) => [a.name, ...a.omens]), ...ds.forge.flatMap((f) => f.c.map(([n]) => n))])
   return Object.entries(ds.currencies).filter(([n, c]) => !used.has(n) && !OUT_OF_SCOPE.some((x) => x.ids.test(c.id))).map(([n]) => n)
 }
 
 /**
- * Oyun bir eşyanın adını değiştirirse (1.0.0.5.2'de Crimson Copper -> Sanguar Resin) yöntem kodu onu tanımaz olur.
- * İç kimlik aynı kaldığı için eşya, uygulamayla gelen verideki adına geri bağlanır; ekranda yine yeni adı görünür.
+ * If the game renames an item (Crimson Copper -> Sanguar Resin in 1.0.0.5.2), the methods no longer recognize it.
+ * The internal id stays the same, so the item is linked back to its name in the data that ships with the app; the window still shows the new name.
  */
 export function adoptNames(shipped: Dataset, text: string): string {
   const next: Dataset = JSON.parse(text), was = new Map(Object.entries(shipped.currencies).map(([n, c]) => [c.id, n])), renamed: Record<string, string> = {}

@@ -1,18 +1,19 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { HOUR, priceBook, readDigest, type Digest, type PriceBook } from '../core/price.ts'
+import { locale } from '../core/lang.ts'
 
 /**
- * GGG'nin belgelediği, giriş istemeyen "Currency Exchange" özetlerini indirir (pathofexile.com/developer/docs/reference).
- * Her saatin özeti bir kez istenir ve saklanır. Çerez veya hesap bilgisi gönderilmez, başka hiçbir GGG adresine gidilmez.
+ * Downloads the "Currency Exchange" summaries that GGG documents and that need no login (pathofexile.com/developer/docs/reference).
+ * Each hour's summary is asked for once and kept. No cookies or account data are sent, and no other GGG address is used.
  */
 export const PRICE_URL = 'https://web.poecdn.com/api/currency-exchange/poe2/'
-/** İlk açılışta geriye doğru alınan ve diskte tutulan saat sayısı. */
+/** Hours taken backwards at the first launch, and hours kept on disk. */
 const FIRST = 12, KEEP = 24
-/** Saat kapandıktan sonra özetin yayınlanması için tanınan süre. */
+/** Time given for the summary to be published after the hour closes. */
 const GRACE_MS = 5 * 60_000
 const PAUSE_MS = 1000, RETRY_MS = 30 * 60_000
-/** Yarıda kalan saat: ilk bekleme, en uzun bekleme ve tek seferde göze alınan yarım kalma sayısı. */
+/** An hour that broke off: first wait, longest wait, and how many of them are accepted in one go. */
 const SKIP_MS = 10 * 60_000, SKIP_MAX_MS = 120 * 60_000, MISSES = 2
 const MAX_BYTES = 20_000_000
 
@@ -41,10 +42,10 @@ export function createPrices(d: PriceDeps) {
         else if (!digests.some((x) => x.id === id)) try { digests.push(JSON.parse(fs.readFileSync(file(id), 'utf8'))) } catch { fs.rmSync(file(id), { force: true }) }
       }
       digests = digests.filter((x) => x.id >= lastClosed() - KEEP * HOUR)
-    } catch (e) { d.log(`fiyat: önbellek okunamadı (${String(e)})`) }
+    } catch (e) { d.log(`prices: couldn't read the cache (${String(e)})`) }
   }
 
-  /** Yanıt gelmezse veya yarıda kalırsa null; o saat giderek seyrekleşen aralıklarla yeniden denenir. */
+  /** null if no answer comes or it breaks off; that hour is tried again, each time after a longer wait. */
   async function download(id: number): Promise<{ ok: boolean; status: number; after: string | null; text: string } | null> {
     try {
       const r = await d.fetch(PRICE_URL + id)
@@ -54,12 +55,12 @@ export function createPrices(d: PriceDeps) {
     } catch (e) {
       const tries = (skip.get(id)?.tries ?? 0) + 1
       skip.set(id, { tries, until: d.now() + Math.min(SKIP_MAX_MS, SKIP_MS * 2 ** (tries - 1)) })
-      d.log(`fiyat: ${new Date(id * 1000).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} özeti inmedi (${e instanceof Error ? e.message : String(e)}), atlandı`)
+      d.log(`prices: summary of ${new Date(id * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })} didn't arrive (${e instanceof Error ? e.message : String(e)}), skipped`)
       return null
     }
   }
 
-  /** Eksik saatleri yeniden eskiye, aralıklı ister. Site reddederse üstelemez; yarıda kalan tek bir saat diğerlerini engellemez. */
+  /** Asks for the missing hours, newest first, with pauses. If the site refuses it doesn't insist; one hour that breaks off doesn't hold up the others. */
   async function refresh(): Promise<void> {
     if (busy || !enabled || d.now() < quietUntil) return
     busy = true
@@ -73,7 +74,8 @@ export function createPrices(d: PriceDeps) {
         if (got || misses) await d.wait(PAUSE_MS)
         const r = await download(id)
         if (!r) { misses++; continue }
-        // Özeti olmayan saat 404 döner (belgede boş liste yazıyor; ikisi de tanınır). Son saat yakında yayınlanır, eskisi büyük ihtimalle hiç.
+        // An hour without a summary answers 404 (the document says an empty list; both are handled). The last hour will be published
+        // soon, an older one probably never
         const none = () => { skip.set(id, { tries: 1, until: d.now() + (i ? SKIP_MAX_MS : SKIP_MS) }); if (i) misses++ }
         if (r.status === 404) { none(); continue }
         if (!r.ok) {
@@ -81,26 +83,26 @@ export function createPrices(d: PriceDeps) {
           quietUntil = d.now() + Math.max(RETRY_MS, after > 0 ? after * 1000 : 0)
           throw new Error(`HTTP ${r.status}`)
         }
-        if (r.text.length > MAX_BYTES) throw new Error('yanıt fazla büyük')
+        if (r.text.length > MAX_BYTES) throw new Error('answer too large')
         const x = readDigest(id, JSON.parse(r.text))
         if (!x) { none(); continue }
         digests.push(x); got++
         fs.writeFileSync(file(id), JSON.stringify(x))
-        if (got === 1) d.onChange() // ilk saat gelir gelmez göster
+        if (got === 1) d.onChange() // show something as soon as the first hour is here
       }
     } catch (e) {
       quietUntil = Math.max(quietUntil, d.now() + RETRY_MS)
-      d.log(`fiyat: alınamadı (${e instanceof Error ? e.message : String(e)})`)
+      d.log(`prices: not received (${e instanceof Error ? e.message : String(e)})`)
     } finally {
       busy = false
-      if (got) { d.log(`fiyat: ${got} saatlik özet alındı`); d.onChange() }
+      if (got) { d.log(`prices: hourly summaries received: ${got}`); d.onChange() }
     }
   }
   return {
     refresh,
     book: (league: string): PriceBook | null => (enabled ? priceBook(digests, league) : null),
     enable(on: boolean): void { enabled = on; if (on) { load(); void refresh() } d.onChange() },
-    /** Özet saat başında yayınlanır; sık bakmak yeni saati birkaç dakikada gösterir. Aynı saat iki kez istenmez; eksik saat yoksa istek hiç atılmaz. */
+    /** The summary is published on the hour; checking often shows a new hour within a few minutes. The same hour is never asked for twice, and if none is missing nothing is sent. */
     start(on: boolean): void { enabled = on; if (on) load(); setTimeout(() => void refresh(), 4000); setInterval(() => void refresh(), 2 * 60_000) },
   }
 }

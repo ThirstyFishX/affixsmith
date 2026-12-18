@@ -5,39 +5,39 @@ import { LORDS } from './sources.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from './types.ts'
 
 /**
- * Çok adımlı craft planı: istenen modlara ortalama en az masrafla ulaşan sıra.
+ * Craft plan with several steps: the order that gets the wanted mods at the lowest average cost.
  *
- * Item, hedefe göre birkaç sayıya indirgenir (rarity, hangi hedefler var, kaç işe yaramayan prefix/suffix var,
- * Desecrated/Crafted/Fractured durumu). Her durumda her eşyanın olası sonuçları mod havuzundan hesaplanır, sonra
- * "buradan bitirmenin ortalama masrafı" en küçük olacak eşya seçilir (stokastik en kısa yol).
- * Sonuç ortalamadır: tek bir denemede çok daha ucuza da pahalıya da bitebilir.
+ * For the target, the item is reduced to a few numbers (rarity, which targets are there, how many useless prefixes/suffixes, and what is
+ * desecrated, crafted or fractured). In every state the possible results of every item come from the mod pool, then the item with the
+ * lowest "average cost to finish from here" is picked (stochastic shortest path).
+ * The result is an average: a single try can end up much cheaper or much more expensive.
  */
 export interface Use { action: Action; omens: string[] }
 export interface Gain { target: ModDef; p: number }
 export interface Stage {
-  /** null: itemi bırak, yeni beyaz taban al. */
+  /** null: drop the item, get a new white base. */
   use: Use | null
-  /** Bir kullanımın masrafı. */
+  /** Cost of one use. */
   cost: number
-  /** Tek kullanımda bir sonraki basamağa geçme şansı; 1: kesin. */
+  /** Chance to get to the next step with one use; 1: certain. */
   hit: number
-  /** Bu kullanımda gelebilecek hedefler. */
+  /** Targets that can come from this use. */
   gains: Gain[]
-  /** Hedef olmayan ama ilerlemeye yeten sonuç: bu tarafa gelen herhangi bir mod. */
+  /** A result that is not a target but still moves things on: any mod on this side. */
   also: Affix | 'any' | null
-  /** Beklenen kullanım sayısı (aynı durumda kaldıkça tekrar). */
+  /** Expected number of uses (repeated while the state stays the same). */
   tries: number
-  /** Olmazsa ne yapılacağı. */
+  /** What to do if it doesn't work. */
   miss: Miss[]
-  /** Bu kullanımdan sonra itemde olması beklenen hedefler. */
+  /** Targets expected to be on the item after this use. */
   have: ModDef[]
 }
-/** lost: itemdeki bir hedef silindi (yerine başkası gelmiş olabilir), junk: işe yaramaz mod geldi, other: başka bir hedef geldi. */
+/** lost: a target on the item was removed (something else may have come instead), junk: a useless mod came, other: another target came. */
 export interface Miss { p: number; why: 'nothing' | 'junk' | 'lost' | 'dead' | 'other'; then: Use | null | 'same' | 'done' }
-export interface Route { /** Bitirmenin ortalama masrafı, Exalted. */ cost: number; /** Ortalama kullanım ve taban sayısı. */ uses: number; bases: number; stages: Stage[]; states: number }
+export interface Route { /** Average cost to finish, in Exalted. */ cost: number; /** Average number of uses and bases. */ uses: number; bases: number; stages: Stage[]; states: number }
 export type PriceOf = (name: string) => number | null
 
-interface State { r: 0 | 1 | 2; had: number; blk: number; j: [number, number]; /** 0 yok, 1 hedef, 2 işe yaramaz prefix, 3 işe yaramaz suffix. */ des: number; crafted: boolean; /** Kilitli hedef + 1. */ f: number }
+interface State { r: 0 | 1 | 2; had: number; blk: number; j: [number, number]; /** 0 none, 1 a target, 2 a useless prefix, 3 a useless suffix. */ des: number; crafted: boolean; /** The locked target + 1. */ f: number }
 type Dist = [p: number, s: State][]
 interface Info { w: [number, number]; t: number[]; g: number[] }
 const SIDES: Affix[] = ['p', 's'], ix = (a: Affix) => (a === 'p' ? 0 : 1)
@@ -45,10 +45,10 @@ const bits = (n: number) => { let c = 0; for (; n; n &= n - 1) c++; return c }
 export const fits = (def: ModDef | null, t: ModDef) => !!def && family(def) === family(t) && def.l >= t.l
 const ghost = (def: ModDef): ItemMod => ({ kind: def.t === 'p' ? 'prefix' : 'suffix', affix: def.t, name: null, tier: null, lines: [], fractured: false, desecrated: false, crafted: false, pending: false, def })
 const DEAD = -1
-/** Her tıklamanın ve her yeni tabanın Exalted cinsinden emeği: birkaç Exalted için bin kez denemeyi önermesin. Gösterilen masrafa katılmaz. */
+/** What each click and each new base is worth as effort, in Exalted: so it doesn't suggest a thousand tries to save a few Exalted. Not part of the cost that is shown. */
 const EFFORT = 0.5, FETCH = 1.5
 
-/** Bir item türü ve hedef seti için bütün durumların geçişleri. */
+/** All state changes for one kind of item and one set of targets. */
 class Model {
   k: number; cap: [number, number]; side: number[]; fixed: ItemMod[]
   desOnly: boolean[]; maxCrafted: number
@@ -72,7 +72,7 @@ class Model {
   hadOn(s: State, a: number): number { let c = 0; for (let i = 0; i < this.k; i++) if (s.had >> i & 1 && this.side[i] === a) c++; return c }
   open(s: State, a: number): boolean { return this.hadOn(s, a) + s.j[a]! < this.capOf(s, a) }
 
-  /** Havuzun ağırlıkları: taraf toplamları, hedefler (t) ve onları engelleyen düşük kademeler (g). */
+  /** Weights of the pool: totals per side, the targets (t) and the lower tiers that block them (g). */
   info(min: number, had: number): Info {
     const key = `${min}|${had}`, old = this.infos.get(key)
     if (old) return old
@@ -116,7 +116,7 @@ class Model {
     const left = this.targets.some((_, n) => had >> n & 1 && this.desOnly[n])
     if (this.desOnly[i]) return [[p, { ...next, des: s.des === 1 ? 0 : s.des }]]
     const n = bits(s.had)
-    // Hangi hedefin Desecrated ya da Crafted geldiği tutulmuyor; silinenin o olma ihtimali eşit sayılır.
+    // Which target came as desecrated or crafted isn't tracked; every removed one counts as equally likely to be it.
     const free = (s.des === 1 && !left) || s.crafted
     return !free ? [[p, next]] : n === 1 ? [[p, { ...next, des: s.des === 1 ? 0 : s.des, crafted: false }]] : [[p / n, { ...next, des: s.des === 1 && !left ? 0 : s.des, crafted: false }], [p * (n - 1) / n, next]]
   }
@@ -132,7 +132,7 @@ class Model {
     return out
   }
 
-  /** Bir modu silmenin sonuçları. Gerçek itemde hangi modların silinebileceği eşyanın kendi kuralından gelir. */
+  /** Results of removing a mod. On the real item, which mods can be removed comes from the rule of the currency itself. */
   drop(s: State, real: ItemMod[] | null, only?: Affix): Dist {
     if (real) return real.flatMap((m): Dist => this.without(s, m, 1 / real.length))
     const out: Dist = []
@@ -153,7 +153,7 @@ class Model {
     this.targets.forEach((t, n) => { if (m.def?.g.some((g) => t.g.includes(g))) blk &= ~(1 << n) })
     return [[p, { ...next, blk, des: m.desecrated ? 0 : s.des, crafted: m.crafted ? false : s.crafted }]]
   }
-  /** Omen of Whittling: gereken seviyesi en düşük mod silinir. */
+  /** Omen of Whittling: the mod with the lowest required level is removed. */
   whittle(s: State, real: ItemMod[] | null): Dist {
     if (real) return this.drop(s, real)
     const t = this.targets.map((m, i) => [i, m.l] as const).filter(([i]) => s.had >> i & 1 && s.f !== i + 1), n = s.j[0] + s.j[1]
@@ -164,13 +164,13 @@ class Model {
     return [...(p > 0 ? [...this.dropJunk(s, 0, p * s.j[0] / n), ...this.dropJunk(s, 1, p * s.j[1] / n)] : []), ...(p < 1 ? this.lose(s, low[0], 1 - p) : [])]
   }
   private levels: [number, number][] | null = null
-  /** Rastgele gelmiş bir modun bu seviyenin altında olma payı (en az 50 seviyelik orb'larla gelmiş sayılır). */
+  /** Share of random mods that are below this level (counted as if they came from orbs with a minimum level of 50). */
   below(level: number): number {
     this.levels ??= rollable(this.ds, this.item, { keep: this.fixed, rarity: 'Rare', ignoreSlots: true, minLevel: 50 }).map((r) => [r.mod.l, r.p])
     return this.levels.reduce((sum, [l, p]) => sum + (l < level ? p : 0), 0)
   }
 
-  /** Well of Souls'ta üç seçenekten birinde hedefin çıkma ihtimali; tür başına eşit sayılır (oyun söylemiyor). */
+  /** Chance that a target is one of the three options in the Well of Souls; every kind counts the same (the game doesn't say). */
   private wells = new Map<string, number[]>()
   well(bone: { min: number; altered: boolean; lord: string | null; echoes: boolean }, had: number, a: number): number[] {
     const key = `${bone.min}|${bone.altered}|${bone.lord}|${had}|${a}`
@@ -237,11 +237,11 @@ class Model {
       if (n < 4) return null
       return [...t.map((i): [number, State] => [1 / (t.length + junk), { ...s, f: i + 1 }]), ...(junk ? [[junk / (t.length + junk), null as unknown as State] as [number, State]] : [])]
     })
-    // Hedeflerden birini kesin getiren eşyalar
+    // Items that are certain to bring one of the targets
     for (const name of new Set(pool.guaranteed.filter(([, i]) => this.targets.some((t) => fits(ds.mods[i]!, t))).map(([n]) => n))) {
       const sure = pool.guaranteed.filter(([n]) => n === name).map(([, i]) => ds.mods[i]!), text = ds.currencies[name]?.d ?? ''
       const hits = sure.map((m) => this.targets.findIndex((t) => fits(m, t)))
-      if (sure.some((m, n) => hits[n]! >= 0 && m.l > item.ilvl)) continue // seviyesi itemi aşan garanti mod doğrulanmadı; plan ona güvenmez
+      if (sure.some((m, n) => hits[n]! >= 0 && m.l > item.ilvl)) continue // a guaranteed mod above the item's level is not verified; the plan doesn't rely on it
       const crafted = /\bCrafted\b/.test(text), locks = /\bFractured\b/.test(text)
       const give = (s: State, p: number): Dist => sure.map((m, n): [number, State] => {
         const i = hits[n]!
@@ -283,7 +283,7 @@ class Model {
   removables(s: State, a: number): number { return this.hadOn(s, a) + s.j[a]! - (s.f && this.side[s.f - 1] === a ? 1 : 0) }
 
   key(s: State): number { return ((((((s.r * 64 + s.had) * 64 + s.blk) * 5 + s.j[0]) * 5 + s.j[1]) * 4 + s.des) * 2 + Number(s.crafted)) * 8 + s.f }
-  /** Gerçek itemin durumu. */
+  /** State of the real item. */
   start(item = this.item): State {
     const s: State = { r: item.rarity === 'Rare' ? 2 : item.rarity === 'Magic' ? 1 : 0, had: 0, blk: 0, j: [0, 0], des: 0, crafted: false, f: 0 }
     for (const m of affixes(item)) {
@@ -299,15 +299,15 @@ class Model {
 }
 const merge = (d: Dist): Dist => { const by = new Map<string, [number, State]>(); for (const [p, s] of d) { const k = `${s.r}|${s.had}|${s.blk}|${s.j}|${s.des}|${s.crafted}|${s.f}`, o = by.get(k); o ? (o[0] += p) : by.set(k, [p, s]) } return [...by.values()] }
 
-/** Sıkıştırılmış geçiş tablosu ve çözüm. */
-interface Edge { u: number; /** Emek dahil. */ cost: number; stay: number; to: Int32Array; p: Float64Array }
+/** Packed table of state changes, and its solution. */
+interface Edge { u: number; /** With the effort. */ cost: number; stay: number; to: Int32Array; p: Float64Array }
 interface Graph { model: Model; states: State[]; edges: Edge[][]; goal: Uint8Array }
 
 function explore(model: Model, first: State, real: boolean): Graph {
   const states: State[] = [], index = new Map<number, number>(), edges: Edge[][] = []
   const full = (1 << model.k) - 1
   const at = (s: State): number => { const k = model.key(s); let i = index.get(k); if (i === undefined) { i = states.length; index.set(k, i); states.push(s) } return i }
-  // Gerçek item kendi satırını alır: ilk adımın silme kuralı (Whittling gibi) itemin gerçek modlarına bakar.
+  // The real item gets its own row: for the first step, the removal rule (Whittling for example) looks at the real mods of the item.
   if (real) states.push(first)
   else at(first)
   const mods = real ? affixes(model.item) : null
@@ -330,10 +330,10 @@ function explore(model: Model, first: State, real: boolean): Graph {
   return { model, states, edges, goal: Uint8Array.from(states, (s) => Number(s.had === full)) }
 }
 
-interface Solution { v: Float64Array; b: Float64Array; best: Int32Array; lambda: number; /** Emek hariç masraf ve kullanım sayısı. */ money: number; uses: number; bases: number }
+interface Solution { v: Float64Array; b: Float64Array; best: Int32Array; lambda: number; /** Cost without the effort, and the number of uses. */ money: number; uses: number; bases: number }
 const RESTART = -2, NONE = -1
 
-/** Seçilmiş hamlelerle beklenen değer: (I - P) x = c. GMRES; ön koşullandırıcı, ilerleme sırasına göre tek Gauss-Seidel geçişi. */
+/** Expected value with the chosen moves: (I - P) x = c. GMRES; the preconditioner is one Gauss-Seidel pass in the order of progress. */
 function evaluate(g: Graph, best: Int32Array, c: Float64Array, x: Float64Array): void {
   const n = c.length, M = 40, start = new Int32Array(n + 1), to: number[] = [], pr: number[] = []
   for (let s = 0; s < n; s++) { if (best[s]! >= 0) { const e = g.edges[s]![best[s]!]!; e.to.forEach((t, i) => { if (t >= 0) { to.push(t); pr.push(e.p[i]!) } }) } start[s + 1] = to.length }
@@ -368,8 +368,8 @@ function evaluate(g: Graph, best: Int32Array, c: Float64Array, x: Float64Array):
 }
 
 /**
- * Politika yineleme. Bırakmanın masrafı (lambda) base verilirse çözümün kendisinden çıkar: yeni beyaz taban + baştan
- * ortalama masraf. Verilmezse sabit bir cezadır.
+ * Policy iteration. If base is given, the cost of dropping the item (lambda) comes out of the solution itself: a new white base + the
+ * average cost from the start. If it isn't, it is a fixed penalty.
  */
 function solve(g: Graph, lambda: number, base: number | null): Solution {
   const n = g.states.length, best = new Int32Array(n).fill(RESTART), v = new Float64Array(n), b = new Float64Array(n), a = new Float64Array(n), c = new Float64Array(n), d = new Float64Array(n)
@@ -390,28 +390,28 @@ function solve(g: Graph, lambda: number, base: number | null): Solution {
     }
     if (!moved) break
   }
-  // Aynı hamlelerle yalnızca para ve yalnızca sayı
+  // With the same moves, only the money and only the count
   const only = (f: (e: Edge) => number) => { const x = new Float64Array(n); for (let s = 0; s < n; s++) c[s] = best[s]! >= 0 ? f(g.edges[s]![best[s]!]!) : 0; evaluate(g, best, c, x); return x[0]! }
   const bases = base === null ? 0 : 1 / Math.max(1e-12, 1 - b[0]!), runs = base === null ? 1 : bases
   const uses = only((e) => 1 / (1 - e.stay)) * runs
   return { v, b, best, lambda, uses, bases, money: only((e) => e.cost - EFFORT / (1 - e.stay)) * runs + bases * ((base ?? FETCH) - FETCH) }
 }
 
-/** Itemin aynı tabandaki beyaz hali. */
+/** The white version of the item, on the same base. */
 export const white = (item: Item): Item => ({ ...item, rarity: 'Normal', mods: item.mods.filter((m) => !m.affix), corrupted: false, sanctified: false, mirrored: false })
-/** Beyaz tabandan ortalama masraf (taban fiyatı dahil); bulunamazsa null. */
+/** Average cost from a white base (with the price of the base); null if it can't be found. */
 function fromWhite(g: Graph, base: number): Solution | null {
   for (let cap = 1e5; cap < 1e9; cap *= 100) { const sol = solve(g, cap, base + FETCH); if (sol.b[0]! < 1 - 1e-9) return sol }
   return null
 }
-/** Eldeki itemi hiç bırakmadan. Bırakmaya büyük bir ceza konur; hâlâ bırakılıyorsa hedefe ulaşılamıyordur. */
+/** Without ever dropping the item at hand. Dropping gets a big penalty; if it is still dropped, the target can't be reached. */
 function onlyThis(g: Graph): Solution | null {
   for (let cap = 1e6; cap < 1e10; cap *= 100) { const sol = solve(g, cap, null); if (sol.b[0]! < 1e-7) return sol }
   return null
 }
 
-export interface RouteOptions { /** Aynı tabanın beyazı kaç Exalted. */ base: number }
-export interface Plan { targets: ModDef[]; /** Eldeki itemle, itemi hiç bırakmadan. */ keep: Route | null; /** Beyaz bir tabandan. */ fresh: Route | null; /** İki yoldan ucuz olanı. */ better: 'keep' | 'fresh' | null }
+export interface RouteOptions { /** Price of a white item on the same base, in Exalted. */ base: number }
+export interface Plan { targets: ModDef[]; /** With the item at hand, without ever dropping it. */ keep: Route | null; /** From a white base. */ fresh: Route | null; /** The cheaper of the two. */ better: 'keep' | 'fresh' | null }
 
 export function planRoute(ds: Dataset, item: Item, targets: ModDef[], actions: Action[], price: PriceOf, o: RouteOptions): Plan {
   const closed = item.corrupted || item.sanctified || item.mirrored || item.unidentified || item.rarity === 'Unique'
@@ -427,7 +427,7 @@ export function planRoute(ds: Dataset, item: Item, targets: ModDef[], actions: A
   return out
 }
 
-/** En olası ilerleme boyunca politikayı okunur adımlara çevirir. */
+/** Turns the policy into readable steps along the most likely progress. */
 function read(g: Graph, sol: Solution): Route {
   const { model, states, edges } = g, stages: Stage[] = [], seen = new Set<number>()
   const useAt = (s: number): Use | null | 'done' => g.goal[s] ? 'done' : sol.best[s]! >= 0 ? model.uses[edges[s]![sol.best[s]!]!.u]!.use : null
@@ -455,13 +455,13 @@ function read(g: Graph, sol: Solution): Route {
   return { cost: sol.money, uses: sol.uses, bases: sol.bases, stages, states: states.length }
 }
 
-/** Planın her durumda ne dediğini soran işlev; plan doğru mu diye gerçek simülasyonda oynatmak için. */
+/** Asks the plan what to do in any state; used to play it in a real simulation and see if it is right. */
 export function followRoute(ds: Dataset, item: Item, targets: ModDef[], actions: Action[], price: PriceOf, o: RouteOptions, fresh: boolean): { cost: number; uses: number; next: (now: Item) => Use | null | 'done' | undefined } | null {
   const from = fresh ? white(item) : item, m = new Model(ds, from, targets, actions, price), g = explore(m, m.start(), !fresh), sol = fresh ? fromWhite(g, o.base) : onlyThis(g)
   if (!sol) return null
   const at = new Map(g.states.map((s, i) => [m.key(s), i]))
   return { cost: sol.money, uses: sol.uses, next: (now) => {
-    const real = m.start(now), s = now === from ? 0 : at.get(m.key(real)) ?? at.get(m.key({ ...real, blk: 0 })) // düşük kademe engeli planda ortalama olarak var
+    const real = m.start(now), s = now === from ? 0 : at.get(m.key(real)) ?? at.get(m.key({ ...real, blk: 0 })) // the plan only has the block by a lower tier as an average
     return s === undefined ? undefined : g.goal[s] ? 'done' : sol.best[s]! >= 0 ? m.uses[g.edges[s]![sol.best[s]!]!.u]!.use : null
   } }
 }

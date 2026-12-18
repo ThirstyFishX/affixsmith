@@ -2,7 +2,7 @@ import { buildActions, type Action } from '../core/actions.ts'
 import type { Dataset, ModDef } from '../core/types.ts'
 import { relink, work, type Done, type ToWorker } from './wire.ts'
 
-/* Craft planı birkaç saniye sürebilir; pencere donmasın diye ayrı iş parçacığında hesaplanır. */
+/* A craft plan can take a few seconds, so it's worked out in its own thread and the window doesn't freeze. */
 let ds: Dataset | null = null, actions: Action[] = [], mods = new Map<string, ModDef>()
 const scope = self as unknown as { onmessage: (e: { data: ToWorker }) => void; postMessage: (m: Done) => void }
 scope.onmessage = ({ data }) => {
