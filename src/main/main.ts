@@ -329,7 +329,7 @@ else {
       if (!shooting) return { error: T('nothing was asked for', 'istenmedi') }
       const t = performance.now(), r = picture === null ? { error: T('no picture of the game window', 'resim alınamadı') } : await readPicture(path.join(root, 'dist', 'ocr-worker.cjs'), path.join(root, 'dist', 'ocr'), picture)
       shooting = 0
-      log(`runeshape: ${'rows' in r ? `${r.rows.length} rows read in ${Math.round(performance.now() - t)} ms` : r.error}`)
+      log(`runeshape: ${'rows' in r ? `${r.rows.length} rows read (${r.rows.filter((x) => x.text.some((l) => /^\W*\d+\s*x/i.test(l))).length} with an amount) in ${Math.round(performance.now() - t)} ms` : r.error}`)
       return r
     })
     ipcMain.on('picture-read', (_e, how: unknown) => { if (!shooting) return; shooting = 0; log(`stash: ${String(how).slice(0, 160)}`) }) // the stash is read in the window's own worker

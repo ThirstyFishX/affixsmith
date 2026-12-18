@@ -55,6 +55,9 @@ function sheet(rows: number, gain = 1) {
 test('ödül satırları: şeritler sayılır, yazının yeri bulunur; boş veya başka ekranda satır uydurulmaz', () => {
   for (const n of [1, 3, 6, 11]) { const p = findPlates(sheet(n)); assert.equal(p.length, n); assert.ok(p.every((r, i) => !i || r.y0 > p[i - 1]!.y1)); const t = textOf(sheet(n), p[0]!); assert.ok(t.height >= 30 && t.width > 150 && t.gray.length === t.width * t.height) }
   assert.equal(findPlates(sheet(4, 0.75)).length, 4, 'koyu ekran'); assert.equal(findPlates(sheet(0)).length, 0)
+  // Bright ground next to the list, wider than its strips
+  const lit = (n: number) => { const s = sheet(n), data = s.data.slice(), strips = findPlates(s), far = Math.max(...strips.map((p) => p.x1)) + 12; for (let y = 0; y < s.height; y++) for (let x = far; x < s.width; x++) data.set([214, 200, 170, 255], (y * s.width + x) * 4); return { ...s, data } }
+  for (const n of [2, 6]) assert.equal(findPlates(lit(n)).length, n, 'açık renkli zemin')
   const noise = { width: 600, height: 600, data: Uint8Array.from({ length: 600 * 600 * 4 }, (_, i) => (i * 7919) % 256) }; assert.ok(findPlates(noise).length <= 1)
 })
 test('ödül adı: okuma hataları düzelir, emin olunmayan satır boş kalır, okunamayan adet 1 sayılmaz', () => {

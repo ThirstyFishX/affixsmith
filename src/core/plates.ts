@@ -27,15 +27,17 @@ function classify(img: Picture, xb: number, gain: number): Uint8Array {
 interface Seen { img: Picture; kind: Uint8Array }
 const is = (s: Seen, x: number, y: number, k: number) => s.kind[y * s.img.width + x] === k
 
-/** The longest piece of strip in a row of pixels; small gaps from the edges of letters and icons don't count. */
-function longestRun(s: Seen, y: number, xa: number, xb: number, gap: number): [number, number] {
-  let best: [number, number] = [0, 0], start = -1, last = -1
+/** The pieces of strip in a row of pixels, from left to right; small gaps from the edges of letters and icons don't count. */
+function runsIn(s: Seen, y: number, xa: number, xb: number, gap: number, min: number): [number, number][] {
+  const all: [number, number][] = []
+  let start = -1, last = -1
+  const close = () => { if (start >= 0 && last + 1 - start >= min) all.push([start, last + 1]) }
   for (let x = xa; x < xb; x++) if (is(s, x, y, PLATE)) {
-    if (start < 0 || x - last > gap) start = x
+    if (start < 0 || x - last > gap) { close(); start = x }
     last = x
-    if (last + 1 - start > best[1] - best[0]) best = [start, last + 1]
   }
-  return best
+  close()
+  return all
 }
 const median = (xs: number[]): number => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0
 interface Band { y0: number; y1: number; runs: [number, number][] }
@@ -73,15 +75,17 @@ function textLine(s: Seen, textX: number, x1: number, y0: number, y1: number): [
 function platesAt(img: Picture, gain: number): Plate[] {
   const H = img.height, xb = Math.min(img.width, H), s: Seen = { img, kind: classify(img, xb, gain) }, minRun = Math.round(H * 0.25), gap = Math.max(2, Math.round(H * 0.006))
   const weak = Math.round(H * 0.05), maxMiss = Math.max(2, Math.round(H * 0.0035)), bands: Band[] = []
-  // Rows with text in them break the strip up but don't end it; the dark page between strips does
-  const crosses = (y: number, b: Band) => { const [xa, xz] = b.runs[b.runs.length - 1]!, r = longestRun(s, y, xa, xz, gap); return r[1] - r[0] >= weak }
-  let cur: Band | null = null, miss = 0
+  // Next to the list there can be anything, also bright sand or a light: every piece in a row of pixels is followed on its own, not just the longest.
+  // Rows with icons or text in them break the strip up but don't end it, unless there are too many; the dark page between strips does
+  let open: (Band & { miss: number })[] = []
   for (let y = 0; y < H; y++) {
-    const r = longestRun(s, y, 0, xb, gap)
-    if (r[1] - r[0] >= minRun) {
-      if (cur && miss <= maxMiss) { cur.y1 = y + 1; cur.runs.push(r) } else bands.push((cur = { y0: y, y1: y + 1, runs: [r] }))
-      miss = 0
-    } else if (!cur || !crosses(y, cur)) miss++
+    const all = runsIn(s, y, 0, xb, gap, weak), free = all.filter(([a, z]) => z - a >= minRun && z - a < H * 0.65) // the widest strip is a bit over half the height
+    open = open.filter((b) => {
+      const [xa, xz] = b.runs[b.runs.length - 1]!, over = (r: [number, number]) => Math.min(r[1], xz) - Math.max(r[0], xa), at = free.findIndex((r) => over(r) >= (xz - xa) / 2)
+      if (at >= 0) { b.y1 = y + 1; b.runs.push(free.splice(at, 1)[0]!); b.miss = 0 } else if (!all.some((r) => over(r) >= weak)) b.miss++
+      return b.miss <= maxMiss && y - b.y1 < H * 0.05
+    })
+    for (const r of free) if (!open.some((b) => { const [xa, xz] = b.runs[b.runs.length - 1]!; return Math.min(r[1], xz) > Math.max(r[0], xa) })) { const b = { y0: y, y1: y + 1, runs: [r], miss: 0 }; open.push(b); bands.push(b) }
   }
   const minH = H * 0.025, maxH = H * 0.1, joined: Band[] = []
   for (const b of bands) { // ornaments can split a tall strip in two: a piece without text on the right joins the one below
