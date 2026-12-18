@@ -1,7 +1,7 @@
 import koffi from 'koffi'
 
 /**
- * Only two things are asked from the window manager: the title of the window in front and the change counter of the clipboard.
+ * Only a few things are asked from the window manager: the title and place of the window in front and the change counter of the clipboard.
  * The game's process isn't touched (no OpenProcess, no memory reading). The one key the app can press is in copy-key.ts.
  */
 const user32 = koffi.load('user32.dll')
@@ -18,6 +18,15 @@ export function foregroundTitle(): string {
 }
 /** Number of the front window if it is the game. Nothing is sent to that window; the number is only used to ask Windows for a picture of it. */
 export const gameWindow = (): string | null => (foregroundTitle() === GAME_TITLE ? String(GetForegroundWindow()) : null)
+const DwmGetWindowAttribute = koffi.load('dwmapi.dll').func('int __stdcall DwmGetWindowAttribute(uintptr_t hWnd, uint32_t attribute, _Out_ int32_t* value, uint32_t size)')
+const EXTENDED_FRAME_BOUNDS = 9
+/** Where that window is on the screen, in pixels, so that prices can be written next to its rows. Asked from the window manager, not from the game. */
+export function boundsOf(id: string): { x: number; y: number; width: number; height: number } | null {
+  const r = Buffer.alloc(16)
+  if (DwmGetWindowAttribute(BigInt(id), EXTENDED_FRAME_BOUNDS, r, 16) !== 0) return null
+  const [x, y, right, bottom] = [0, 4, 8, 12].map((i) => r.readInt32LE(i)) as [number, number, number, number]
+  return right - x > 200 && bottom - y > 200 ? { x, y, width: right - x, height: bottom - y } : null
+}
 const GetWindowLongPtrW = user32.func('intptr_t __stdcall GetWindowLongPtrW(uintptr_t hWnd, int index)')
 const SetWindowLongPtrW = user32.func('intptr_t __stdcall SetWindowLongPtrW(uintptr_t hWnd, int index, intptr_t value)')
 const GWL_EXSTYLE = -20, WS_EX_NOACTIVATE = 0x08000000

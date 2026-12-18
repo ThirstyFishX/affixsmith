@@ -9,11 +9,11 @@ import { createShortcuts } from '../src/main/shortcuts.ts'
 
 /** Sahte oyun: Ctrl ile basılınca panoya yazar (sayaç artar). Gerçek tuş veya pano kullanılmaz. */
 function rig(over: Partial<Deps> = {}) {
-  const s = { time: 0, reads: 0, shots: 0, items: [] as boolean[], then: [] as (KeyAction | null)[], acts: [] as KeyAction[], missed: [] as string[], back: 0, visible: false, counter: 1, log: [] as string[] }
+  const s = { time: 0, reads: 0, shots: 0, items: [] as boolean[], then: [] as (KeyAction | null)[], acts: [] as KeyAction[], missed: [] as string[], back: 0, visible: false, labels: false, counter: 1, log: [] as string[] }
   const l = createCopyListener({
     keyC: 46, isGameFront: () => true, isSelfFront: () => false, isVisible: () => s.visible, openOnCopy: () => false,
     counter: () => s.counter, readText: async () => { s.reads++; return 'gizli pano metni' }, wait: async () => { s.counter++ }, now: () => s.time,
-    altCOpens: () => true, copyThen: () => null, onShoot: () => { s.shots++ }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
+    altCOpens: () => true, copyThen: () => null, onShoot: () => { s.shots++ }, labelled: () => s.labels, unlabel: () => { s.labels = false }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
     copies: () => false, pressCopy: () => { throw new Error('ayar kapalıyken oyuna tuş gönderildi') }, mouseOnSelf: () => false, codeOf: () => null,
     onItemText: (_t, asked, then) => { s.items.push(asked); s.then.push(then) }, open: () => { s.visible = true }, hide: () => { s.visible = false },
     log: (w) => { s.log.push(w) }, ...over,
@@ -150,6 +150,7 @@ test('Runeshape tuşu: yalnızca oyun öndeyken, basış başına bir resim; pan
   let game = true; const { l, s } = rig({ isGameFront: () => game, isSelfFront: () => !game })
   for (let i = 0; i < 30; i++) { s.time += 40; await l.press('runes') } // basılı tutma
   assert.deepEqual([s.shots, s.reads], [1, 0]); s.time += 1200; await l.press('runes'); assert.equal(s.shots, 2)
+  s.labels = true; s.time += 1200; await l.press('runes'); assert.deepEqual([s.shots, s.labels], [2, false], 'fiyatlar ekrandayken aynı tuş onları kaldırır, yeni resim almaz')
   game = false; s.time += 1200; await l.press('runes'); assert.equal(s.shots, 2, 'oyun önde değilken resim alınmaz')
 })
 test('Ctrl+Alt+C yeni item getirince seçilen işi yapar; yeni item gelmezse yapmaz', async () => {

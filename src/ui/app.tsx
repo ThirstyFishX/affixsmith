@@ -36,7 +36,7 @@ import { DEFAULT_KEYS, type CopyThen, type KeyAction, type Keys } from '../core/
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Day, ScoutBook } from '../core/scout.ts'
 import { Caps, type KeyState } from './keys.tsx'
-import { RunesPanel, scanRunes, type Scan } from './runes.tsx'
+import { RuneLabels, RunesPanel, scanRunes, type Scan } from './runes.tsx'
 import { Badge } from './logo.tsx'
 import { LATEST, SettingsPanel, hasNews, type Options, type Page } from './settings.tsx'
 import { Week, useDays } from './chart.tsx'
@@ -45,7 +45,7 @@ import { PricesPanel, UniquePrice, usePriceList, type Row } from './prices.tsx'
 import { ThingView, type Thing } from './thing.tsx'
 
 declare global {
-  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Writes the message to the seller or the price note to the clipboard. */ copy(text: string): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string) => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null): Promise<Reading>; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the reason if it can't. */ setKey(a: KeyAction, keys: string | null): Promise<string | null>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
+  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Writes the message to the seller or the price note to the clipboard. */ copy(text: string): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number) => void): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }): void; onLabelsGone(f: () => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null): Promise<Reading>; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the reason if it can't. */ setKey(a: KeyAction, keys: string | null): Promise<string | null>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -66,7 +66,7 @@ function App() {
   const current = useRef<Item | null>(null)
   const setItem = (i: Item) => { current.current = i; setTrials([]); setReal(i) }
   /** The screen shown instead of the item. */
-  const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | null>(null), [scan, setScan] = useState<Scan | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
+  const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | null>(null), [scan, setScan] = useState<Scan | null>(null), [/** Prices stand on top of the game, this high. */ above, setAbove] = useState<number | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
   /** Something you don't craft but want the price of. */
   const [asked, setThing] = useState<Thing | null>(null), thing = useRef<Thing | null>(null), nth = useRef(0)
   const setAsked = (t: Thing | null) => { thing.current = t; setThing(t) }
@@ -107,13 +107,14 @@ function App() {
     const again = last.current && parseItem(ds, last.current)
     if (again && again.ok) setItem(again.item)
   }, [ds])
-  shootNow = (source) => {
+  shootNow = (source, h) => {
     if (!ds) { void window.helper.readPicture(null); return }
-    setPanel('runes'); setScan({ busy: true }); setMessage(null)
+    setScan({ busy: true }); setAbove(h)
     void scanRunes(ds, scout, source).then(setScan)
   }
   useEffect(() => {
-    window.helper.onShoot((source) => shootNow(source))
+    window.helper.onShoot((source, h) => shootNow(source, h))
+    window.helper.onLabelsGone(() => setAbove(null))
     window.helper.onItemText((t, asked, then) => showText(t, asked, then))
     window.helper.onAction((a) => doAction(a))
     const keys = () => { void window.helper.keys().then(setKeyState); void window.helper.options().then(setOptions) }
@@ -201,7 +202,7 @@ function App() {
       </header>
       {ds && data?.news && <News ds={ds} news={data.news} actions={actions} />}
       {message && <p class="banner">{message}</p>}
-      {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel(null)} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
+      {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel('prices')} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} toRunes={() => setPanel('runes')} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
         : asked ? <div class="scroll"><main>{item && <Back to={item.name} on={() => setAsked(null)} />}<ThingView key={asked.names.join()} ds={ds} scout={scout} thing={asked} league={where} /></main></div>
         : !item ? <Empty keys={keyState.keys} copies={options?.pressCopy !== false} /> : <div class="scroll" ref={scroll}>
         {tab !== 'market' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
@@ -222,13 +223,14 @@ function App() {
         <button class="repo" title={`${NAME} ${LATEST}. ${T('Source code, downloads and bug reports', 'Kaynak kodu, indirme ve hata bildirimi')}`} onClick={() => window.helper.openRepo()}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.7 4 .3.2.6.7.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2z" /></svg>GitHub <small>v{LATEST}</small></button>
         <span class="legal" lang="en">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</span>
       </footer>
+      {above !== null && scan && ds && <RuneLabels ds={ds} scout={scout} scan={scan} h={above} />}
     </div></PriceContext.Provider>
   )
 }
 let manualRead: () => void = () => {}
 let showText: (text: string, asked: boolean, then?: KeyAction | null) => void = () => {}
 let doAction: (a: KeyAction | 'settings') => void = () => {}
-let shootNow: (source: string) => void = () => {}
+let shootNow: (source: string, h: number) => void = () => {}
 const MISSED = {
   self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
@@ -236,7 +238,7 @@ const MISSED = {
   none: T('No item under the mouse. Hover an item and press again.', 'Farenin altında item yok. Bir itemin üstüne gelip yeniden bas.'),
   empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
 }
-const Listed = (p: { ds: Dataset; scout: ScoutBook | null; league: League; back: () => void; open: (r: Row) => void }) => <PricesPanel {...p} rows={usePriceList(p.ds, p.scout)} />
+const Listed = (p: { ds: Dataset; scout: ScoutBook | null; league: League; back: () => void; toRunes: () => void; open: (r: Row) => void }) => <PricesPanel {...p} rows={usePriceList(p.ds, p.scout)} />
 const uniqueRow = (rows: Row[], item: Item) => (item.rarity === 'Unique' ? rows.find((r) => r.k === 'Unique' && r.n === item.name) : undefined)
 /** The value box before a search: the cheapest known listing of a unique; the price of a crafted item is only known after a search. */
 function Known({ ds, scout, item }: { ds: Dataset; scout: ScoutBook | null; item: Item }) {

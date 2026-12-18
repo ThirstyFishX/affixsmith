@@ -12,25 +12,20 @@ export function createSide(win: BrowserWindow, d: { /** Stay on top, don't take 
   const put = (width: number, height: number) => side?.setBounds(beside(win.getBounds(), screen.getDisplayMatching(win.getBounds()).workArea, width, height, d.saved()))
   const follow = () => { if (side) { const b = side.getBounds(); put(b.width, b.height) } }
   const options = (): BrowserWindowConstructorOptions => ({ frame: false, show: false, skipTaskbar: true, minWidth: 260, minHeight: 160, backgroundColor: '#100d0a', title: T('Comparison', 'Karşılaştırma') })
-  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
-    if (url !== 'about:blank' || frameName !== 'side') return { action: 'deny' }
-    side?.destroy()
-    return { action: 'allow', overrideBrowserWindowOptions: options() }
-  })
-  win.webContents.on('did-create-window', (w) => {
+  const adopt = (w: BrowserWindow) => {
     side = w
     d.quiet(w)
-    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    w.webContents.on('will-navigate', (e) => e.preventDefault())
     const dropped = () => { const a = w.getBounds(), b = win.getBounds(); d.save({ dx: a.x - b.x, dy: a.y - b.y }); d.release() } // dragging takes the keyboard; when dropped it goes back to the game
     w.on('moved', dropped)
     w.on('resized', dropped)
     w.on('closed', () => { if (side === w) side = null })
-  })
+  }
   win.on('move', follow)
   win.on('hide', () => side?.hide())
   win.on('show', () => { follow(); side?.showInactive() })
   return {
+    options: (): BrowserWindowConstructorOptions => { side?.destroy(); return options() },
+    adopt,
     /** The content is drawn: the height is set to fit it, and the first time the window is shown. */
     fit(height: unknown): void {
       if (!side || typeof height !== 'number' || !(height > 0)) return

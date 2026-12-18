@@ -28,8 +28,11 @@ export interface Deps {
   mouseOnSelf: () => boolean
   /** Code of the key that belongs to the shortcut (without Ctrl, Alt, Shift); null if it isn't known. */
   codeOf: (a: KeyAction) => number | null
-  /** Asks for a single picture of the game window; the window opens once it is taken. */
+  /** Asks for a single picture of the game window. */
   onShoot: () => void
+  /** Prices stand on top of the game. */
+  labelled: () => boolean
+  unlabel: () => void
   /** The keyboard was left in our window: give it back. */
   release: () => void
   /** Ctrl+Alt+C brought no new item; the old one stays on screen, so the reason is shown. */
@@ -126,8 +129,9 @@ export function createCopyListener(d: Deps) {
     return 'clipboard read once'
   }
 
-  /** Runeshape key: the clipboard isn't read; with the game in front, one press is one picture. */
+  /** Runeshape key: the clipboard isn't read; with the game in front, one press is one picture. While the prices are shown it takes them away. */
   function shoot(): void {
+    if (d.labelled()) { d.unlabel(); d.log('key runes: prices hidden'); return }
     if (!d.isGameFront()) { d.log('key runes: ignored (the game is not in front)'); return }
     d.log('key runes: asked for one picture of the game window')
     d.onShoot()

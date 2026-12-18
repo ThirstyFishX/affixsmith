@@ -1,8 +1,10 @@
 import { Worker } from 'node:worker_threads'
 import { T } from '../core/lang.ts'
 
-/** lines: the text of the reward rows from top to bottom; empty if the list isn't on screen. */
-export type Reading = { lines: string[] } | { error: string }
+/** A reward row. The place is in picture heights; text: what was read, the surest first. */
+export interface ReadRow { x0: number; y0: number; x1: number; y1: number; text: string[] }
+/** rows: from top to bottom; empty if the list isn't on screen. */
+export type Reading = { rows: ReadRow[] } | { error: string }
 const MAX_SIDE = 1440, WAIT = 15_000
 
 /** Reads the single picture taken in the window, in a separate thread. The picture isn't written anywhere. */

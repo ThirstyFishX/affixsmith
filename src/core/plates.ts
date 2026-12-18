@@ -125,14 +125,14 @@ export function findPlates(img: Picture): Plate[] {
   return found.filter((f) => f !== best && Math.max(f.gain / best.gain, best.gain / f.gain) <= NEAR).reduce((rows, f) => fillIn(rows, f.rows, img.height), best.rows)
 }
 
-/** The text of a row: black on white, about 64 pixels high, grayscale. */
-export function textOf(img: Picture, p: Plate): { width: number; height: number; gray: Uint8Array } {
+/** The text of a row: black on white, about 64 pixels high, grayscale. again: a second look, larger and with softer edges, for a row that was hard to read. */
+export function textOf(img: Picture, p: Plate, again = false): { width: number; height: number; gray: Uint8Array } {
   const pad = Math.round(img.height * 0.008), x0 = Math.max(p.x0, p.textX - pad), x1 = p.x1 - Math.round(img.height * 0.004), y0 = Math.max(p.y0, p.textY0 - pad), y1 = Math.min(p.y1, p.textY1 + pad), w = x1 - x0, h = y1 - y0
   const dark = new Uint8Array(w * h), hist = new Uint32Array(256)
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = ((y0 + y) * img.width + x0 + x) * 4, v = 255 - Math.max(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!); dark[y * w + x] = v; hist[v]!++ }
   const pct = (q: number) => { let n = 0; for (let v = 0; v < 256; v++) if ((n += hist[v]!) >= q * w * h) return v; return 255 }
-  const lo = Math.max(90, pct(0.6) + 8), hi = Math.max(lo + 20, Math.min(200, pct(0.985))), page = dark.map((v) => 255 - 255 * Math.min(1, Math.max(0, (v - lo) / (hi - lo))))
-  const k = Math.min(3, Math.max(1, 64 / h))
+  const lo = again ? pct(0.5) : Math.max(90, pct(0.6) + 8), hi = again ? Math.max(lo + 40, pct(0.998)) : Math.max(lo + 20, Math.min(200, pct(0.985))), page = dark.map((v) => 255 - 255 * Math.min(1, Math.max(0, (v - lo) / (hi - lo))))
+  const k = again ? Math.min(4, Math.max(1, 88 / h)) : Math.min(3, Math.max(1, 64 / h))
   if (k <= 1.05) return { width: w, height: h, gray: page }
   const W = Math.round(w * k), Hh = Math.round(h * k), out = new Uint8Array(W * Hh)
   for (let y = 0; y < Hh; y++) {

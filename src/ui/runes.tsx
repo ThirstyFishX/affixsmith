@@ -1,23 +1,24 @@
 import { useMemo, useState } from 'preact/hooks'
 import { caps, type Keys } from '../core/keys.ts'
 import { T } from '../core/lang.ts'
-import { createMatcher, type Reward, type Runeshape } from '../core/rewards.ts'
+import { createMatcher, wordy, type Reward, type Runeshape } from '../core/rewards.ts'
 import type { ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
+import { Labels, notice, type Tag } from './labels.tsx'
 import { LeagueGone, type League } from './league.tsx'
 import { Art, Back, Money, iconByName, shown } from './parts.tsx'
 import { artOf, usePriceList, type Row } from './prices.tsx'
 import { shoot } from './shoot.ts'
 
-/** The list that was read. A null row: the strip was seen but its text was not recognized. */
-export type Scan = { busy: true } | { error: string } | { at: number; rows: (Reward | null)[] }
+/** The list that was read. A row without a reward: the strip was seen but its text was not recognized. x, y: the middle of its right edge, in game heights. */
+export type Scan = { busy: true } | { error: string } | { at: number; rows: { is: Reward | null; x: number; y: number }[] }
 
 /** The key was pressed: one frame is taken and read, then the picture is dropped. */
 export async function scanRunes(ds: Dataset, scout: ScoutBook | null, source: string): Promise<Scan> {
   const r = await window.helper.readPicture(await shoot(source).catch(() => null))
   if ('error' in r) return { error: r.error }
-  const known = ds.runeshapes, match = createMatcher([...known.map((k) => k.n), ...Object.keys(scout?.refs ?? {})], known)
-  return { at: Date.now(), rows: r.lines.filter((l) => !/undiscovered/i.test(l)).map(match) }
+  const known = ds.runeshapes, match = createMatcher([...known.map((k) => k.n), ...known.flatMap((k) => k.r), ...Object.keys(ds.currencies), ...Object.keys(scout?.refs ?? {})], known)
+  return { at: Date.now(), rows: r.rows.filter((l) => wordy(l.text) && !l.text.some((t) => /undiscovered/i.test(t))).map((l) => ({ is: match(l.text), x: l.x1, y: (l.y0 + l.y1) / 2 })) }
 }
 
 const RANDOM = /^(Unique |Rare Unique|Random |\d+x Random|Uncut \w+ Gem$)/
@@ -27,9 +28,22 @@ function usePriced(ds: Dataset, rows: Row[]) {
     const by = new Map(rows.map((r) => [r.n, r])), quest = new Set(ds.runeshapes.filter((r) => r.quest).map((r) => r.n))
     return (r: Reward): Priced => {
       const row = by.get(r.name) ?? by.get(shown(r.name))
-      return { ...r, row, total: row && r.stack ? row.p * r.stack : null, unread: !!row && !r.stack && !quest.has(r.name), note: quest.has(r.name) ? T("quest item, can't be sold", 'görev eşyası, satılamaz') : row ? (r.stack ? null : T("couldn't read the amount", 'adedi okunamadı')) : RANDOM.test(r.name) ? T('random reward', 'rastgele ödül') : T('price unknown', 'fiyatı bilinmiyor') }
+      return { ...r, row, total: row && r.stack ? row.p * r.stack : null, unread: !!row && !r.stack && !quest.has(r.name), note: quest.has(r.name) ? T("quest item, can't be sold", 'görev eşyası, satılamaz') : row ? (r.stack ? null : T("couldn't read the amount", 'adedi okunamadı')) : RANDOM.test(r.name) ? T('random reward', 'rastgele ödül') : T('no price', 'fiyatı yok') }
     }
   }, [ds, rows])
+}
+const NO_LIST = () => T("There's no Runeshape Combinations list on the screen. Open the list, then press the key again.", 'Ekranda Runeshape Combinations listesi görünmüyor. Listeyi aç, sonra tuşa yeniden bas.')
+/** The prices next to the rows of the list, on top of the game. */
+export function RuneLabels({ ds, scout, scan, h }: { ds: Dataset; scout: ScoutBook | null; scan: Scan; h: number }) {
+  const price = usePriced(ds, usePriceList(ds, scout))
+  const tags = useMemo((): Tag[] => {
+    if ('busy' in scan) return notice(T('Reading the list…', 'Liste okunuyor…'))
+    if ('error' in scan) return notice(T(`Couldn't read it: ${scan.error}. Press the key again.`, `Okunamadı: ${scan.error}. Tuşa yeniden bas.`), 'bad')
+    if (!scan.rows.length) return notice(NO_LIST(), 'bad')
+    const all = scan.rows.map((r) => ({ ...r, p: r.is && price(r.is) })), top = Math.max(0, ...all.map((r) => r.p?.total ?? 0)), edge = Math.max(...all.map((r) => r.x)) + 0.008
+    return all.map(({ p, y }) => ({ x: edge, y, beside: true, cls: p?.total && p.total === top ? 'best' : p?.total ? '' : 'none', body: p?.total ? <Money ex={p.total} /> : p?.row ? <>? × <Money ex={p.row.p} /></> : p ? p.note : T("couldn't read it", 'okunamadı') }))
+  }, [scan, price])
+  return <Labels h={h} tags={tags} />
 }
 const Line = ({ ds, p, best, sub, open }: { ds: Dataset; p: Priced; best?: string; sub?: string; open: (name: string, stack: number) => void }) => <button class={`pricerow ${best ? 'best' : ''}`} disabled={!p.row} title={p.row ? T('Click for the chart and the sellers', 'Tıkla: grafiği ve satıcıları') : undefined} onClick={() => open(p.row!.n, p.stack ?? 1)}>
   <Art class="ico" a={p.row ? artOf(ds, p.row) : iconByName(ds, p.name)} /><span class="text"><span lang="en">{p.stack ? `${p.stack}x ` : ''}{shown(p.name)}</span>{(best || p.note || sub || (p.stack ?? 1) > 1) && <small>{[best, p.note, (p.stack ?? 1) > 1 && p.row && T(<><Money ex={p.row.p} /> each</>, <>tanesi <Money ex={p.row.p} /></>), sub].filter(Boolean).map((x, i) => <>{i > 0 && ' · '}{x}</>)}</small>}</span>
@@ -37,7 +51,7 @@ const Line = ({ ds, p, best, sub, open }: { ds: Dataset; p: Priced; best?: strin
 
 export function RunesPanel({ ds, scout, league, keys, scan, back, open, toKeys }: { ds: Dataset; scout: ScoutBook | null; league: League; keys: Keys; scan: Scan | null; back: () => void; open: (name: string, stack: number) => void; toKeys: () => void }) {
   const rows = usePriceList(ds, scout), price = usePriced(ds, rows), [q, setQ] = useState(''), [many, setMany] = useState(40)
-  const read = scan && 'rows' in scan ? scan.rows.map((r) => r && price(r)) : null, top = Math.max(0, ...(read ?? []).map((r) => r?.total ?? 0)), sure = !!read && read.every((r) => r && !r.unread)
+  const read = scan && 'rows' in scan ? scan.rows.map((r) => r.is && price(r.is)) : null, top = Math.max(0, ...(read ?? []).map((r) => r?.total ?? 0)), sure = !!read && read.every((r) => r && !r.unread)
   const all = useMemo(() => ds.runeshapes.map((s) => ({ s, p: price({ name: s.n, stack: s.q }) })).sort((a, b) => (b.p.total ?? -1) - (a.p.total ?? -1)), [ds, price])
   const words = q.toLowerCase().split(/\s+/).filter(Boolean), list = all.filter(({ s }) => { const t = `${shown(s.n)} ${s.r.join(' ')}`.toLowerCase(); return words.every((w) => t.includes(w)) })
   const level = (s: Runeshape) => T(`area level ${s.l[0]}${s.l[1] ? `-${s.l[1]}` : '+'}`, `bölge ${s.l[0]}${s.l[1] ? `–${s.l[1]}` : '+'}`)
@@ -47,10 +61,10 @@ export function RunesPanel({ ds, scout, league, keys, scan, back, open, toKeys }
     <LeagueGone league={league} />
     {scan && 'busy' in scan ? <p class="hint mid">{T('Reading the list…', 'Liste okunuyor…')}</p>
       : scan && 'error' in scan ? <p class="warn">{T(`Couldn't read it: ${scan.error}. Press the key again with the list open in the game.`, `Okunamadı: ${scan.error}. Oyunda liste açıkken tuşa yeniden bas.`)}</p>
-      : read && !read.length ? <p class="warn">{T("There's no Runeshape Combinations list on the screen. Open the list, then press the key again.", 'Ekranda Runeshape Combinations listesi görünmüyor. Listeyi aç, sonra tuşa yeniden bas.')}</p>
+      : read && !read.length ? <p class="warn">{NO_LIST()}</p>
       : read ? <section class="runes">{read.map((r) => r ? <Line ds={ds} p={r} best={top > 0 && r.total === top ? (sure ? T('most valuable', 'en değerlisi') : T('most valuable of those read', 'okunanların en değerlisi')) : undefined} open={open} /> : <p class="pricerow off"><span class="text">{T("Couldn't read this row", 'Bu satır okunamadı')}</span></p>)}
         <p class="hint">{sure ? '' : T("Some of it couldn't be read, so the most valuable one isn't certain. ", 'Okunamayan satır olduğu için en değerlisi kesin değildir. ')}{T('Same order as the list in the game. If the list goes on further down, scroll and press again.', 'Sıra oyundaki listeyle aynıdır. Liste aşağı kayıyorsa kaydırıp yeniden bas.')}</p></section>
-      : <section class="scan"><p><b>{T('To price them in the game', 'Oyunda fiyatlamak için')}</b></p><p>{keys.runes ? <>{T('With the Runeshape Combinations list open in an Expedition, press', "Expedition'da Runeshape Combinations listesi açıkken")} {caps(keys.runes).map((k, i) => <>{i > 0 && ' + '}<kbd>{k}</kbd></>)}{T('.', ' bas.')}</> : T('Pick a key for this first. Then press it while the list is open in an Expedition.', "Önce bu iş için bir tuş seç. Sonra Expedition'da liste açıkken o tuşa bas.")}</p>{!keys.runes && <button class="chip" onClick={toKeys}>{T('Pick a key', 'Tuş seç')}</button>}</section>}
+      : <section class="scan"><p><b>{T('To price them in the game', 'Oyunda fiyatlamak için')}</b></p><p>{keys.runes ? <>{T('With the Runeshape Combinations list open in an Expedition, press', "Expedition'da Runeshape Combinations listesi açıkken")} {caps(keys.runes).map((k, i) => <>{i > 0 && ' + '}<kbd>{k}</kbd></>)}{T('. The prices appear next to the rows.', ' bas. Fiyatlar satırların yanında çıkar.')}</> : T('Pick a key for this first. Then press it while the list is open in an Expedition.', "Önce bu iş için bir tuş seç. Sonra Expedition'da liste açıkken o tuşa bas.")}</p>{!keys.runes && <button class="chip" onClick={toKeys}>{T('Pick a key', 'Tuş seç')}</button>}</section>}
     <p class="hint">{T('Each press takes a single picture of the game window. Its text is read on this computer, then the picture is deleted. Nothing is sent to the game.', 'Her basışta oyun penceresinin tek bir resmi alınır, yazısı bu bilgisayarda okunur ve resim silinir. Oyuna hiçbir şey gönderilmez.')}</p>
     <details class="more" open={!scan}><summary>{T('All combinations', 'Bütün kombinasyonlar')} ({ds.runeshapes.length})</summary>
       <input class="find" type="search" placeholder={T('Search rewards or runes', 'Ödül veya rün ara')} aria-label={T('Search rewards or runes', 'Ödül veya rün ara')} value={q} onInput={(e) => { setQ(e.currentTarget.value); setMany(40) }} />

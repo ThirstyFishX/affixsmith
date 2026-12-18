@@ -12,8 +12,9 @@ import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
 import { DEFAULT_KEYS, DEFAULT_TOGGLE, caps, isAction, isCopyThen, keyProblem, readKeys, split, type CopyThen, type Keys } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
-import { GAME_TITLE, clipboardCounter, foregroundTitle, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
+import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
 import { hookCode } from './hook-code.ts'
+import { createLabels } from './labels.ts'
 import { createPrices } from './prices.ts'
 import { readPicture } from './reader.ts'
 import { createScout } from './scout.ts'
@@ -33,6 +34,7 @@ const NO_UPDATE = process.argv.includes('--no-update')
 const root = app.getAppPath(), ICON = path.join(root, 'dist', 'icon.ico')
 let win: BrowserWindow | null = null
 let side: ReturnType<typeof createSide> | null = null
+const labels = createLabels({ quiet, onGone: () => { if (!quitting) win?.webContents.send('labels-gone') } })
 let tray: Tray | null = null
 let quitting = false
 
@@ -86,6 +88,17 @@ function createWindow(): void {
   })
   quiet(win)
   side = createSide(win, { quiet, saved: () => config.own, save: (o) => { config.own = o; saveConfig() }, release: () => { if (selfFront()) giveBack() } })
+  // The page may open two kinds of windows of its own, both empty and filled by the page itself; nothing else
+  const kinds: Record<string, { options: () => Electron.BrowserWindowConstructorOptions; adopt: (w: BrowserWindow) => void } | undefined> = { side, labels }
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    const kind = Object.hasOwn(kinds, frameName) ? kinds[frameName] : undefined
+    return url === 'about:blank' && kind ? { action: 'allow', overrideBrowserWindowOptions: kind.options() } : { action: 'deny' }
+  })
+  win.webContents.on('did-create-window', (w, { frameName }) => {
+    w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    w.webContents.on('will-navigate', (e) => e.preventDefault())
+    kinds[frameName]?.adopt(w)
+  })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   const remember = () => { if (!win) return; config.bounds = win.getBounds(); saveConfig(); if (!usingKeyboard) typing(false) } // dragging takes the keyboard
   win.on('moved', remember)
@@ -189,7 +202,8 @@ else {
     // Permission for a picture of the screen: only when the Runeshape key is pressed, once for that press. Camera, microphone,
     // location and all other permissions are off
     const shot = createTicket(steady, 3000)
-    let shooting = false
+    /** The press whose picture is being read; 0: none. */
+    let shooting = 0, presses = 0
     session.defaultSession.setPermissionRequestHandler((wc, what, done) => done(what === 'display-capture' && wc === win?.webContents && shot.take()))
     session.defaultSession.setPermissionCheckHandler(() => false)
     /** A real click or key press in the window; repeats from holding a key down don't count. */
@@ -281,11 +295,14 @@ else {
       onItemText: (text, asked, then) => { if (then === 'search') ticket.give(); drawing = asked; win?.webContents.send('item-text', text, asked, then) },
       onAction: (a) => { if (a === 'search') ticket.give(); win?.webContents.send('action', a) },
       onShoot: () => {
-        const id = shooting ? null : gameWindow()
-        if (!id || !win) return
-        shooting = true; shot.give(); win.webContents.send('shoot', `window:${id}:0`)
-        setTimeout(() => { shooting = false }, 20_000)
+        const id = shooting ? null : gameWindow(), at = id && boundsOf(id)
+        if (!at || !win) { log(`no picture taken (${shooting ? 'still reading the last one' : "the game's window wasn't found"})`); return }
+        const n = shooting = ++presses
+        shot.give(); win.webContents.send('shoot', `window:${id}:0`, labels.begin(at))
+        setTimeout(() => { if (shooting === n) shooting = 0 }, 20_000)
       },
+      labelled: labels.shown,
+      unlabel: labels.hide,
       onMissed: (why) => win?.webContents.send('missed', why),
       copies: () => config.pressCopy,
       pressCopy: (a) => pressCopy(split(config.keys[a] ?? '')?.key === 'C'),
@@ -307,17 +324,17 @@ else {
       log,
       onTaken: () => { if (!quitting) win?.webContents.send('keys-changed') },
     }, config.keys)
-    const watch = setInterval(() => { seeFront(); shortcuts.tick() }, 500)
+    const watch = setInterval(() => { seeFront(); shortcuts.tick(); if (labels.shown() && foregroundTitle() !== GAME_TITLE) labels.hide() }, 500)
     app.on('before-quit', () => clearInterval(watch)) // don't ask a window that is closing
     const useKeys = (keys: Keys) => { config.keys = keys; saveConfig(); shortcuts.set(keys); redrawTray(); win?.webContents.send('keys-changed') }
     ipcMain.handle('read-picture', async (_e, picture: unknown) => {
       if (!shooting) return { error: T('nothing was asked for', 'istenmedi') }
-      reveal() // the picture is taken, so the window may cover the game now
-      const r = picture === null ? { error: T('no picture of the game window', 'resim alınamadı') } : await readPicture(path.join(root, 'dist', 'ocr-worker.cjs'), path.join(root, 'dist', 'ocr'), picture)
-      shooting = false
-      log(`runeshape: ${'lines' in r ? `${r.lines.length} lines read` : r.error}`)
+      const t = performance.now(), r = picture === null ? { error: T('no picture of the game window', 'resim alınamadı') } : await readPicture(path.join(root, 'dist', 'ocr-worker.cjs'), path.join(root, 'dist', 'ocr'), picture)
+      shooting = 0
+      log(`runeshape: ${'rows' in r ? `${r.rows.length} rows read in ${Math.round(performance.now() - t)} ms` : r.error}`)
       return r
     })
+    ipcMain.on('labels-at', (_e, box: unknown) => labels.put(box))
     ipcMain.on('typing', (_e, on: unknown) => typing(on === true))
     ipcMain.handle('keys', shortcuts.state)
     ipcMain.handle('set-key', (_e, action: unknown, keys: unknown): string | null => {
@@ -330,7 +347,11 @@ else {
     ipcMain.on('pause-keys', (_e, on: unknown) => { shortcuts.pause(on === true); typing(on === true) })
     win!.on('blur', () => shortcuts.pause(false))
     win!.on('show', () => void scout.refresh()) // look for new prices when the window opens
-    uIOhook.on('keydown', (e) => { if (!shortcuts.paused()) void listener.keydown(e) })
+    // The prices on top of the game go with the next thing the player does. Ctrl, Alt, Shift and the shortcut itself don't count: they may still be held
+    const modifiers = new Set<number>([UiohookKey.Ctrl, UiohookKey.CtrlRight, UiohookKey.Alt, UiohookKey.AltRight, UiohookKey.Shift, UiohookKey.ShiftRight])
+    uIOhook.on('keydown', (e) => { if (labels.shown() && !modifiers.has(e.keycode) && e.keycode !== hookCode(split(config.keys.runes ?? '')?.key ?? '')) labels.hide(); if (!shortcuts.paused()) void listener.keydown(e) })
+    uIOhook.on('mousedown', () => { if (labels.shown()) labels.hide() })
+    uIOhook.on('wheel', () => { if (labels.shown()) labels.hide() })
     uIOhook.on('keyup', (e) => listener.keyup(e))
     try {
       uIOhook.start()
