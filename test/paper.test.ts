@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { gaps, paperOf, recognize } from '../src/core/compare.ts'
 import { readListing } from '../src/core/listings.ts'
-import { originOf, place, rollOf } from '../src/core/origin.ts'
+import { originOf, place, rangeOf, rollOf } from '../src/core/origin.ts'
 import { candidatesOf, parseItem } from '../src/core/parse.ts'
 import { beside } from '../src/core/place.ts'
 import { findPlates, textOf } from '../src/core/plates.ts'
@@ -82,4 +82,16 @@ test('ilandaki item kendi itemin gibi tanınır: mod, dolu yerler, hibrit tek mo
   assert.deepEqual([p.slots!.p.used, p.slots!.s.used, p.slots!.p.max], [3, 1, 3]); assert.equal(p.mods.find((m) => m.kind === 'fractured')!.def, fire); assert.ok(p.mods.some((m) => m.def === life) && p.mods.some((m) => m.def === hybrid))
   assert.equal(p.mods.find((m) => m.from?.length === 2)!.def, undefined); assert.ok(p.tiers!.get(life)!.of > 3); assert.deepEqual([p.sockets, p.runes, p.flags], [2, ['Greater Iron Rune'], ['Corrupted']])
   for (const odd of [raw({ baseType: 'Yeni Taban', explicitMods: [] }), raw({ rarity: 'Unique' }), raw({ explicitMods: [line('bilinmeyen mod', 1, 'explicit', { name: 'Yok', tier: 'P1' })] })]) assert.ok(recognize(ds, odd).mods.every((m) => !m.def), 'tanınmayan şey kartı bozmaz')
+})
+test('unique: tier yerine aralık yazılır; gereksinim ve DPS iki kartta da aynıdır', () => {
+  assert.deepEqual([rangeOf(['97(80-100)% more Spell Damage']), rangeOf(['Adds 5(3-6) to 10(8-12) Fire Damage', '+3 to Level of all Spell Skills']), rangeOf(['-15(-20--10)% to Fire Resistance']), rangeOf(['+3(3-3) to Strength'])], [['80–100'], ['3–6', '8–12'], ['-20…-10'], []])
+  const mod = (description: string, ...range: [string, string][]) => ({ description, hash: 'stat.explicit.stat_1', mods: [{ name: '', tier: '', magnitudes: range.map(([min, max]) => ({ min, max })) }] })
+  const l = readListing({ id: 'x', listing: { account: { name: 'a#1' } }, item: { name: 'Deneme', typeLine: 'Heavy Bow', baseType: 'Heavy Bow', rarity: 'Unique', ilvl: 80,
+    properties: [{ name: '[Physical] Damage', values: [['10-30', 1]] }, { name: '[Fire] Damage', values: [['20-20', 1]] }, { name: 'Attacks per Second', values: [['1.50', 1]] }],
+    requirements: [{ name: 'Level', values: [['65', 0]] }, { name: '[Dexterity|Dex]', values: [['121', 0]] }], explicitMods: [mod('97% more Spell Damage', ['80', '100']), mod('+30 to Intelligence', ['30', '30'])] } })!
+  assert.equal(l.needs, 'Level 65, 121 Dex'); assert.deepEqual(l.props.slice(-3), ['DPS: 60', 'Physical DPS: 30', 'Elemental DPS: 30'])
+  assert.deepEqual(l.mods.map((m) => [m.range, m.roll?.map((x) => Math.round(x * 100))]), [[['80–100'], [85]], [undefined, undefined]])
+  const own = parseItem(ds, ['Item Class: Bows', 'Rarity: Unique', 'Deneme', 'Heavy Bow', '--------', 'Physical Damage: 10-30', 'Attacks per Second: 1.50', '--------', 'Requires: Level 65, 121 (unmet) Dex', '--------', 'Item Level: 80', '--------', '{ Unique Modifier }', '+50(40-60) to maximum Life'].join('\n')); assert.ok(own.ok)
+  const p = paperOf(own.item, [], () => null, []); assert.equal(p.needs, 'Level 65, 121 Dex'); assert.deepEqual(p.mods.map((m) => m.range), [['40–60']]); assert.ok(p.props.includes('DPS: 30') && !p.props.some((x) => x.startsWith('Physical DPS')))
+  assert.equal(gaps(p, l).props.get('DPS: 30')?.by, -30)
 })

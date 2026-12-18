@@ -1,11 +1,12 @@
 import type { Offer } from './bulk.ts'
 import type { Lock, Rights } from './guard.ts'
-import { place } from './origin.ts'
+import { dpsLines } from './market.ts'
+import { place, span } from './origin.ts'
 import { atLeast, skillOf, type Sockets } from './skill.ts'
 import type { ModDef, Rarity } from './types.ts'
 
 /** The part of the market site's answer that the window shows. The answer comes from outside: no field is trusted to be there. */
-export interface ListingMod { text: string; kind: 'skill' | 'enchant' | 'rune' | 'implicit' | 'explicit' | 'fractured' | 'desecrated' | 'crafted' | 'unrevealed'; /** Like "P2". */ tier: string | null; /** To compare with the search filter: "explicit.stat_123". */ stat: string | null; /** Where each number sits in its own range, 0-1. */ roll?: number[]; /** Name and tier of every mod that adds to this line. */ from?: { name: string; tier: string }[]; /** The mod in our data: always there on the user's own item, on a listing once it is recognized. */ def?: ModDef | null; /** Only on a skill line. */ sockets?: Sockets | null }
+export interface ListingMod { text: string; kind: 'skill' | 'enchant' | 'rune' | 'implicit' | 'explicit' | 'fractured' | 'desecrated' | 'crafted' | 'unrevealed'; /** Like "P2". */ tier: string | null; /** To compare with the search filter: "explicit.stat_123". */ stat: string | null; /** Where each number sits in its own range, 0-1. */ roll?: number[]; /** Those ranges, written out: "33–38". */ range?: string[]; /** Name and tier of every mod that adds to this line. */ from?: { name: string; tier: string }[]; /** The mod in our data: always there on the user's own item, on a listing once it is recognized. */ def?: ModDef | null; /** Only on a skill line. */ sockets?: Sockets | null }
 export interface Listing {
   id: string
   amount: number | null
@@ -27,6 +28,8 @@ export interface Listing {
   sockets: number
   runes: string[]
   props: string[]
+  /** "Level 65, 121 Int": what a character needs to use it. */
+  needs?: string | undefined
   mods: ListingMod[]
   flags: string[]
 }
@@ -54,8 +57,9 @@ export function readListing(r: Any | null): Listing | null {
   const mods = MODS.flatMap(([field, kind]) => arr(item[field]).map((m): ListingMod => {
     const text = unmark(str(typeof m === 'string' ? m : m?.description)), hash = str(m?.hash).replace(/^stat\./, '')
     const seen = [...text.matchAll(/\d+(?:\.\d+)?/g)].map((x) => Number(x[0])), roll = arr(m?.mods?.[0]?.magnitudes).map((g: Any, i) => (seen[i] === undefined ? null : place(seen[i]!, Math.abs(Number(g?.min)), Math.abs(Number(g?.max))))).filter((x): x is number => x !== null)
+    const range = arr(m?.mods?.[0]?.magnitudes).flatMap((g: Any) => span(String(g?.min ?? ''), String(g?.max ?? '')))
     const from = arr(m?.mods).map((x: Any) => ({ name: str(x?.name), tier: str(x?.tier) })).filter((x) => /^[PS]\d*/.test(x.tier))
-    return { text, kind, tier: str(m?.mods?.[0]?.tier) || null, stat: /^\w+\.stat_\d+/.test(hash) ? hash : null, ...(roll.length && arr(m?.mods).length === 1 ? { roll } : {}), ...(from.length ? { from } : {}) }
+    return { text, kind, tier: str(m?.mods?.[0]?.tier) || null, stat: /^\w+\.stat_\d+/.test(hash) ? hash : null, ...(roll.length && arr(m?.mods).length === 1 ? { roll, ...(range.length ? { range } : {}) } : {}), ...(from.length ? { from } : {}) }
   })).filter((m) => m.text && !(m.kind === 'rune' && m.text.startsWith('Bonded:')))
   // The skill itself is in socketedItems too: it isn't a rune, and its sockets are in gemSockets
   const worn = arr(item.socketedItems), isGem = (s: Any) => Array.isArray(s?.gemSockets) || s?.frameTypeId === 'Gem', gems = worn.filter(isGem)
@@ -68,12 +72,15 @@ export function readListing(r: Any | null): Listing | null {
     const name = unmark(str(p?.name)), value = arr(p?.values).map((v) => unmark(String(v?.[0] ?? ''))).join(', ')
     return name.includes('{0}') ? name.replace('{0}', value) : value ? `${name}: ${value}` : ''
   }).filter(Boolean)
+  props.push(...dpsLines(props))
+  /** "Level" comes before its number, the attributes after. */
+  const needs = arr(item.requirements).map((p: Any) => { const name = unmark(str(p?.name)), value = str(p?.values?.[0]?.[0]); return value && (name === 'Level' ? `Level ${value}` : `${value} ${name}`) }).filter(Boolean).join(', ')
   const name = str(item.name), base = str(item.baseType) || str(item.typeLine)
   return {
     id: r.id, amount: Number.isFinite(l.price?.amount) ? l.price.amount : null, currency: str(l.price?.currency) || null, at: str(l.indexed) || null,
     seller: str(l.account?.name) || str(l.account?.lastCharacterName), state: state(l.account), instant: l.fee !== undefined && l.fee !== null, whisper: str(l.whisper) || null, gone: r.gone === true,
     name: name || str(item.typeLine) || base, base, rarity: RARITY.includes(item.rarity) ? (item.rarity as Rarity) : 'Normal', ilvl: Number.isFinite(item.ilvl) && item.ilvl > 0 ? item.ilvl : null, quality: Number(props.map((p) => /^Quality\b.*?(\d+)%/.exec(p)?.[1]).find(Boolean)) || 0,
-    sockets: arr(item.sockets).length, runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, mods,
+    sockets: arr(item.sockets).length, runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, ...(needs ? { needs } : {}), mods,
     flags: [item.identified === false && 'Unidentified', item.corrupted && 'Corrupted', item.duplicated && 'Mirrored', item.sanctified && 'Sanctified'].filter((x): x is string => !!x),
   }
 }

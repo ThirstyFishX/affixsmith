@@ -9,7 +9,7 @@ import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Pr
 import type { On } from '../core/origin.ts'
 import type { Dataset } from '../core/types.ts'
 import { VALUED, worthOf } from '../core/value.ts'
-import { Block, Card, Facts, Figure, Line, SkillLine, TIER_HEAD, tagOf, tierTip } from './card.tsx'
+import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, SkillLine, TIER_HEAD, rangeLabel, tagOf, tierTip } from './card.tsx'
 import { Art, Came, Money, Pips, PriceContext, Rule, since } from './parts.tsx'
 import { Side } from './side.tsx'
 
@@ -74,16 +74,17 @@ function Sheet({ ds, p, wanted, who, diff, under }: { ds: Dataset; p: Paper; wan
   const on: On = { base: p.base, runes: p.runes, corrupted: p.flags.includes('Corrupted') }, def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = p.mods.filter((m) => !LOW.includes(m.kind))
   const row = (m: ListingMod) => {
     if (m.kind === 'skill') return <SkillLine ds={ds} line={m.text} sockets={m.sockets} />
-    const [label, tip] = tagOf(m.kind, on.corrupted), w = m.def && def && VALUED.has(def.k) ? worthOf(def.k, m.def) : null
+    const plain = p.rarity === 'Unique' && m.kind === 'explicit', [tag, tip] = tagOf(plain ? 'unique' : m.kind, on.corrupted), label = tag || (plain || m.kind === 'implicit' ? rangeLabel(m.range, [m.text], plain && high.some((x) => x.range?.length)) : ''), w = m.def && def && VALUED.has(def.k) ? worthOf(def.k, m.def) : null
     const affix = m.tier?.[0] === 'P' ? 'p' : m.tier ? 's' : null, many = (m.from?.length ?? 0) > 1 ? m.from!.map((f) => ({ label: star(f.tier), affix: f.tier[0] === 'P' ? 'p' as const : 's' as const })) : undefined
     return <Line kind={ground(m)} lines={[m.text]} affix={affix} label={m.tier ? star(m.tier) : label} labels={many} tip={affix ? tierTip(affix, m.def, m.def && p.tiers?.get(m.def), ground(m) === 'cow') : tip} roll={m.roll} hit={!!m.stat && wanted.has(m.stat.replace(/^\w+\./, ''))} stars={w && { n: w.stars, why: w.why }}
       came={<span class="end">{diff && <Diff g={diff.mods.get(m)} />}<Came ds={ds} on={on} line={{ kind: m.kind, text: m.text, league: ground(m) === 'cow', ...(m.def ? { def: m.def } : {}) }} /></span>} />
   }
-  return <Card cls={`k-${p.rarity}`} who={who} title={p.name} tall={def?.z[1] ?? 2} kinds={high.map(ground)} flags={p.flags} under={under}
+  return <Card cls={`k-${p.rarity}`} who={who} title={p.name} sub={p.base} tall={def?.z[1] ?? 2} kinds={high.map(ground)} flags={p.flags} under={under}
     figure={<Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} />}
     facts={<Facts a={{ ...p, k: def?.k, quality: null }} more={(id) => { const x = diff && p.props.find((l) => l.startsWith(`${id}: `)), g = x ? diff.props.get(x) : undefined; return g?.by ? { after: <Diff g={g} /> } : undefined }} />}>
     {low.length > 0 && <Block>{low.map(row)}</Block>}
-    {high.length > 0 && <Block head={high.some((m) => m.tier) ? TIER_HEAD(!!def && VALUED.has(def.k)) : undefined}>
+    {high.length > 0 && <Block head={high.some((m) => m.tier) ? TIER_HEAD(!!def && VALUED.has(def.k)) : high.some((m) => m.range?.length) ? RANGE_HEAD : undefined}>
+      {p.rarity === 'Unique' && <Rolls of={high.flatMap((m) => m.roll ?? [])} />}
       {p.slots && p.slots.p.max + p.slots.s.max > 0 && <div class="slots"><Pips s={p.slots.p} label="Prefix" /><Rule /><Pips s={p.slots.s} label="Suffix" /></div>}
       {high.map(row)}</Block>}
   </Card>

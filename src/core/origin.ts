@@ -38,8 +38,12 @@ export function originOf(ds: Dataset, on: On, line: Line): Origin | null {
   return line.kind === 'crafted' ? from('craft', [...new Set(pool.guaranteed.filter(([, i]) => is(i)).map(([n]) => n))].slice(0, 3)) : null
 }
 
+const RANGED = /(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g
+/** The same ranges, written out: "33–38". */
+export const rangeOf = (lines: string[]): string[] => lines.flatMap((l) => [...l.matchAll(RANGED)].flatMap((m) => span(m[2]!, m[3]!)))
+export const span = (a: string, b: string): string[] => (a === b || !a || !b ? [] : [a.startsWith('-') || b.startsWith('-') ? `${a}…${b}` : `${a}–${b}`])
 /** For every number written like "37(33-38)%": where the roll sits in its range, 0 is the lowest and 1 the highest. A number without a range is skipped. */
 export function rollOf(lines: string[]): number[] {
-  return lines.flatMap((l) => [...l.matchAll(/(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g)].map((m) => place(Number(m[1]), Number(m[2]), Number(m[3])))).filter((x): x is number => x !== null)
+  return lines.flatMap((l) => [...l.matchAll(RANGED)].map((m) => place(Number(m[1]), Number(m[2]), Number(m[3])))).filter((x): x is number => x !== null)
 }
 export const place = (v: number, a: number, b: number): number | null => (![v, a, b].every(Number.isFinite) || a === b ? null : Math.min(1, Math.max(0, (v - a) / (b - a))))

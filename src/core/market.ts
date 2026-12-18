@@ -85,13 +85,19 @@ function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | u
 const RESIST = /^\+?(\d+)% to (all Elemental|Fire|Cold|Lightning|Fire and Cold|Fire and Lightning|Cold and Lightning) Resistances?$/
 const num = (s: string | undefined) => (s === undefined ? 0 : Number(s))
 /** Damage per second from the "Physical Damage: 35-58" lines. */
-export function weaponStats(item: Item): { aps: number; pdps: number; edps: number; dps: number; crit: number } | null {
+export function weaponStats(item: Pick<Item, 'props'>): { aps: number; pdps: number; edps: number; dps: number; crit: number } | null {
   const line = (name: string) => item.props.filter((p) => p.startsWith(`${name}: `)).join(', ')
   const avg = (t: string) => [...t.matchAll(/(\d+)-(\d+)/g)].reduce((s, m) => s + (num(m[1]) + num(m[2])) / 2, 0)
   const aps = num(/([\d.]+)/.exec(line('Attacks per Second'))?.[1])
   if (!aps) return null
   const pdps = avg(line('Physical Damage')) * aps, edps = ['Elemental', 'Fire', 'Cold', 'Lightning'].reduce((s, e) => s + avg(line(`${e} Damage`)), 0) * aps, chaos = avg(line('Chaos Damage')) * aps
   return { aps, pdps: Math.round(pdps), edps: Math.round(edps), dps: Math.round(pdps + edps + chaos), crit: num(/([\d.]+)/.exec(line('Critical Hit Chance'))?.[1]) }
+}
+
+/** What the card adds under a weapon's own lines. One kind of damage is enough if that's all there is. */
+export function dpsLines(props: string[]): string[] {
+  const w = weaponStats({ props })
+  return w && w.dps ? [`DPS: ${w.dps}`, ...(w.pdps && w.pdps < w.dps ? [`Physical DPS: ${w.pdps}`] : []), ...(w.edps && w.edps < w.dps ? [`Elemental DPS: ${w.edps}`] : [])] : []
 }
 
 /** Properties of a Waystone and their filters on the site. */

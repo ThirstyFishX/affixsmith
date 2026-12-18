@@ -1,14 +1,16 @@
 import { affixes, slots, tiersOf, type Slots } from './engine.ts'
 import type { Listing, ListingMod } from './listings.ts'
-import type { Row } from './market.ts'
-import { rollOf } from './origin.ts'
+import { dpsLines, type Row } from './market.ts'
+import { rangeOf, rollOf } from './origin.ts'
 import { blank, candidatesOf, resolve } from './parse.ts'
 import { atLeast, isSkill } from './skill.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from './types.ts'
 
 /** An item card to read side by side: the listed item and your own are drawn the same way. */
-export type Paper = Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'sockets' | 'runes' | 'props' | 'mods' | 'flags'> & { slots?: Record<Affix, Slots>; tiers?: Map<ModDef, { tier: number; of: number }> }
+export type Paper = Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'sockets' | 'runes' | 'props' | 'needs' | 'mods' | 'flags'> & { slots?: Record<Affix, Slots>; tiers?: Map<ModDef, { tier: number; of: number }> }
 
+/** What a character needs to use the item: "Level 65, 121 Int". */
+export const needsOf = (item: Item): string | undefined => item.props.map((l) => /^Requires: (.+)/.exec(l)?.[1]).find(Boolean)
 const tidy = (l: string) => l.replace(/\(-?[\d.]+--?[\d.]+\)/g, '')
 const kindOf = (m: ItemMod): ListingMod['kind'] => (m.pending ? 'unrevealed' : m.kind === 'implicit' ? 'implicit' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : 'explicit')
 
@@ -19,13 +21,14 @@ export function paperOf(item: Item, rows: Row[], tierOf: (m: ItemMod) => string 
   const mods = item.mods.flatMap((m): ListingMod[] => {
     const kind = kindOf(m), tier = m.affix ? tierOf(m) : null, mine = own.filter((r) => r.mod === m)
     if (m.pending) return [{ text: m.affix === 's' ? 'Unrevealed Suffix' : 'Unrevealed Prefix', kind, tier: null, stat: null }]
-    const more = (text: string) => ({ def: m.def, roll: rollOf(m.lines.filter((l) => tidy(l) === text)) })
+    const more = (text: string) => { const l = m.lines.filter((x) => tidy(x) === text); return { def: m.def, roll: rollOf(l), range: rangeOf(l) } }
     return mine.length ? mine.map((r) => ({ text: r.label, kind, tier, stat: r.ids[0] ?? null, ...more(r.label) })) : m.lines.map((l) => ({ text: tidy(l), kind, tier, stat: m.kind === 'implicit' ? null : stat(tidy(l), m), ...more(tidy(l)) }))
   })
   const props = item.props.filter((l) => !l.startsWith('Requires')).map((l) => l.replace(/ \((?:augmented|unmet)\)/g, ''))
   if (item.quality && !props.some((p) => p.startsWith('Quality'))) props.unshift(`Quality: +${item.quality.value}%`)
+  props.push(...dpsLines(props))
   return {
-    name: item.name || item.base, base: item.base, rarity: item.rarity, ilvl: item.ilvl || null, sockets: item.sockets, runes, props,
+    name: item.name || item.base, base: item.base, rarity: item.rarity, ilvl: item.ilvl || null, sockets: item.sockets, runes, props, needs: needsOf(item),
     mods: [...item.extras.filter(isSkill).map((l): ListingMod => ({ text: l, kind: 'skill', tier: null, stat: null, sockets: atLeast(l) })), ...plain('enchant', item.extras.filter((l) => !isSkill(l))), ...plain('rune', item.runes.filter((l) => !/^Bonded/i.test(l))), ...mods],
     slots: slots(item), flags: [item.unidentified && 'Unidentified', item.corrupted && 'Corrupted', item.mirrored && 'Mirrored', item.sanctified && 'Sanctified'].filter((x): x is string => !!x),
   }

@@ -27,7 +27,7 @@ import { AdviceTab, type Choice } from './advice.tsx'
 import { HowTo } from './howto.tsx'
 import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
-import { Block, Card, Facts, Figure, Line, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, tagOf, tipOf } from './card.tsx'
+import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, SkillLine, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, tagOf, tipOf } from './card.tsx'
 import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, makePrices, since, clean, flat, setNames } from './parts.tsx'
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
@@ -315,9 +315,9 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
   const worn = (sk.options[0] ?? []).map((a) => a.n), on: On = { base: item.base, corrupted: item.corrupted, runes: worn }
   /** The copied text names no runes, only their effects; some effects fit more than one rune. */
   const unclear = sk.options.length > 1 ? T(`The text also fits ${sk.options.slice(1, 3).map(countNames).join(' or ')}`, `Metin şuna da uyuyor: ${sk.options.slice(1, 3).map(countNames).join(' ya da ')}`) : sk.options.length ? undefined : T("The text doesn't show which rune it is", 'Hangi rün olduğu metinden çıkarılamadı')
-  const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label} tip={tip} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
+  const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label || (kind === 'unique' || kind === 'implicit' ? spanLabel([l], kind === 'unique' && item.detailed) : '')} tip={tip} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
   return <section class="card">
-    <Card title={item.name} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags} fold={{ closed, set: (c) => { writeSaved({ itemFolded: c }); setClosed(c) }, brief: `${item.rarity} · ${item.base}` }}
+    <Card title={item.name} sub={item.base} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags} fold={{ closed, set: (c) => { writeSaved({ itemFolded: c }); setClosed(c) }, brief: `${item.rarity} · ${item.base}` }}
       figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={sk.total} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} onEmpty={() => go('ways', { view: 'items', group: 'Runes and sockets' })} />}
       facts={<><Facts a={aboutOf(item, sk.total)} />{trial && <small class="hint">{T("Damage and defenses aren't recalculated in a trial", 'Hasar ve savunma denemede yeniden hesaplanmaz')}</small>}</>}>
       {implicits.length + item.extras.length + item.runes.length > 0 && <Block>
@@ -325,7 +325,8 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
         {item.extras.filter(isSkill).map((l) => <SkillLine ds={ds} line={l} sockets={atLeast(l)} />)}
         {item.extras.filter((l) => !isSkill(l)).map((l) => plain('enchant', l))}
         {item.runes.map((l) => plain('rune', l))}</Block>}
-      <Block head={mods.length ? TIER_HEAD(mods.some((m) => rating?.mods.some((j) => j.mod === m && j.verdict !== 'unknown'))) : undefined}>
+      <Block head={mods.length ? TIER_HEAD(mods.some((m) => rating?.mods.some((j) => j.mod === m && j.verdict !== 'unknown'))) : unique.length && item.detailed ? RANGE_HEAD : undefined}>
+        {item.rarity === 'Unique' && <Rolls of={rollOf(unique)} />}
         {s.p.max + s.s.max > 0 && <div class="slots"><Pips s={s.p} label="Prefix" later={later ? later.p - s.p.max : 0} onClick={() => go('mods', { only: 'p' })} /><Rule /><Pips s={s.s} label="Suffix" later={later ? later.s - s.s.max : 0} onClick={() => go('mods', { only: 's' })} /></div>}
         {unique.map((l) => plain('unique', l))}
         {mods.map((m) => <CardMod ds={ds} on={on} mod={m} judged={rating?.mods.find((j) => j.mod === m)} fam={m.def ? famOf.get(m.def) : undefined} open={openMod === m} onOpen={() => setOpenMod(openMod === m ? null : m)} wanted={!!m.def && targets.includes(m.def)} toggle={toggle} go={go} />)}
