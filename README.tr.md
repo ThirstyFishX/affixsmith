@@ -62,7 +62,7 @@
 Bunlar da var:
 
 - **Kendi tuşların:** bunların hepsine ve tek tek sekmelere tuş verebilirsin. Farenin altındaki itemde çalışırlar, önce kopyalamak gerekmez.
-- **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir.
+- **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir. Oyunda unique modların kademesi yoktur; onlarda gelebilecekleri aralık yazar.
 - İtemin bir kopyası üstünde **deneme**, geri almalı. Gerçek iteme bir şey olmaz.
 - Orb, omen, rün ve unique'ler için yedi günlük grafikli **fiyat listesi**.
 

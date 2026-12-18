@@ -3,6 +3,14 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.14.1', date: T('18 December 2026', '18 Aralık 2026'), items: [
+    T("Unique mods now show the range they can roll in, or “fixed” if the value never changes. The game gives Unique mods no tiers, so the range takes their place.", 'Unique modların yanında artık gelebilecekleri aralık yazar, değeri hiç değişmeyenlerde “sabit” yazar. Oyun unique modlara kademe vermediği için onun yerini aralık tutar.'),
+    T('Above the mods of a Unique, a bar shows how well the whole item rolled.', 'Unique itemin modlarının üstündeki çubuk, itemin genel olarak ne kadar iyi geldiğini gösterir.'),
+    T('The upper part of the item card says more: what kind of item it is, the level and attributes it needs, and the DPS of a weapon. The picture is bigger too.', 'Item kartının üst kısmı daha dolu: itemin türü, istediği level ve statlar, silahlarda DPS. Resim de büyüdü.'),
+    T('The DPS filters are on the card itself now. Click the DPS line to search by it.', 'DPS filtreleri artık kartın üstünde. DPS ile aramak için o satıra tıkla.'),
+    T('Listings show all of this as well, so the DPS difference to your own item is right there.', 'İlanlar da aynı bilgileri gösterir; kendi iteminle arasındaki DPS farkı hemen görünür.'),
+    T("Fixed: opening a listing cut off the item's name.", 'Düzeltildi: bir ilanı açınca itemin adı yarım görünüyordu.'),
+  ] },
   { version: '0.14.0', date: T('18 December 2026', '18 Aralık 2026'), items: [
     T('New: price a whole stash tab with one key. What each stack is worth appears on the item itself, with the total of the tab above. The key is empty at first: pick one in Settings > Shortcuts.', 'Yeni: bir stash sekmesinin tamamını tek tuşla fiyatla. Her yığının değeri itemin kendi kutusunda, sekmenin toplamı üstte çıkar. Tuş başta boştur: Ayarlar > Tuşlar bölümünden seç.'),
     T('It works for everything with a list price: orbs, runes, essences, omens, keys and so on. If the app is not certain about an amount, the price turns orange and gets a ~. Gear and uniques still need a price check of their own.', 'Liste fiyatı olan her şeyde çalışır: orb, rün, essence, omen, anahtar gibi. Adedinden emin olamadığı fiyatı turuncu yazar ve başına ~ koyar. Ekipman ve uniquelere yine tek tek bakılır.'),
