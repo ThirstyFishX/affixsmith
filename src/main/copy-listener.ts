@@ -45,8 +45,8 @@ export interface Deps {
   log: (what: string) => void
 }
 
-/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; none: the app pressed the copy key, but there was no item under the mouse; ctrl: Ctrl was let go before the app could copy; moved: not a key press, the keys changed with an update. */
-export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl' | 'moved'
+/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; none: the app pressed the copy key, but there was no item under the mouse; ctrl: Ctrl was let go before the app could copy. */
+export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl'
 
 const STEP_MS = 15
 const MAX_WAIT_MS = 400

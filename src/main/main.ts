@@ -149,7 +149,7 @@ async function openTrade(league: unknown, query: unknown): Promise<string | null
 }
 
 /** Options shared by the settings page and the tray menu. */
-const options = () => ({ prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, copyThen: config.copyThen, lang: language(), autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
+const options = () => ({ prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, moved: keysMoved, copyThen: config.copyThen, lang: language(), autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
 let setOption: (name: unknown, on: unknown) => void = () => {}
 
 function createTray(checkData: () => void): () => void {
@@ -348,7 +348,6 @@ else {
     ipcMain.on('reset-keys', () => useKeys({ ...DEFAULT_KEYS }))
     ipcMain.on('pause-keys', (_e, on: unknown) => { shortcuts.pause(on === true); typing(on === true) })
     win!.on('blur', () => shortcuts.pause(false))
-    win!.on('show', () => { if (keysMoved) { keysMoved = false; win?.webContents.send('missed', 'moved') } })
     win!.on('show', () => void scout.refresh()) // look for new prices when the window opens
     // The prices on top of the game go with the next thing the player does. Ctrl, Alt, Shift and the shortcut itself don't count: they may still be held
     const modifiers = new Set<number>([UiohookKey.Ctrl, UiohookKey.CtrlRight, UiohookKey.Alt, UiohookKey.AltRight, UiohookKey.Shift, UiohookKey.ShiftRight])

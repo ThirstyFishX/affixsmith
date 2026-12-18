@@ -73,7 +73,7 @@ function App() {
   const [asked, setThing] = useState<Thing | null>(null), thing = useRef<Thing | null>(null), nth = useRef(0)
   const setAsked = (t: Thing | null) => { thing.current = t; setThing(t) }
   const [keyState, setKeyState] = useState<KeyState>({ keys: DEFAULT_KEYS, taken: [] })
-  const [message, setMessage] = useState<string | null>(null)
+  const [message, setMessage] = useState<string | null>(null), [/** The note about the new price key was read. */ seenMove, setSeenMove] = useState(false)
   const [jump, setJump] = useState<Jump>({ tab: HOME, n: 0 })
   const tab = jump.tab
   /** The crafting page left last: the Craft button at the top goes back there from the price. */
@@ -211,6 +211,7 @@ function App() {
         <button class="icon close" title={T('Hide', 'Gizle')} aria-label={T('Hide', 'Gizle')} onClick={() => window.helper.hide()}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
       </header>
       {ds && data?.news && <News ds={ds} news={data.news} actions={actions} />}
+      {options?.moved && !seenMove && <p class="banner">{T('The price key is now Ctrl+G instead of Alt+E, unless you had picked your own. The app no longer presses Ctrl for you, so only shortcuts with Ctrl in them copy the item under the mouse. For crafting help, press Ctrl+Alt+C on the item.', 'Fiyat tuşu artık Alt+E değil, Ctrl+G (kendin tuş seçtiysen o kaldı). Uygulama senin yerine Ctrl\'ye basmıyor, bu yüzden itemi yalnızca içinde Ctrl olan kısayollar kopyalar. Craft yardımı için itemin üstünde Ctrl+Alt+C bas.')} <button class="chip" onClick={() => setSeenMove(true)}>{T('Got it', 'Anladım')}</button></p>}
       {message && <p class="banner">{message}</p>}
       {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel('prices')} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} toRunes={() => setPanel('runes')} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
         : asked ? <div class="scroll"><main>{item && <Back to={item.name} on={() => setAsked(null)} />}<ThingView key={asked.names.join()} ds={ds} scout={scout} thing={asked} league={where} /></main></div>
@@ -246,7 +247,6 @@ const MISSED = {
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
   same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C. A shortcut with Ctrl in it can copy the item itself: Settings > Shortcuts.', 'Bu, son kopyaladığın item. Başka bir item için üstündeyken Ctrl+Alt+C bas. İçinde Ctrl olan bir kısayol itemi kendisi kopyalayabilir: Ayarlar > Tuşlar.'),
   ctrl: T('Nothing was copied, because Ctrl was let go too early. Hover the item, hold Ctrl and press again.', 'Ctrl erken bırakıldığı için item kopyalanmadı. Itemin üstündeyken Ctrl basılı kalsın, öyle yeniden bas.'),
-  moved: T('The price key is now Ctrl+G instead of Alt+E, unless you had picked your own. The app no longer presses Ctrl for you, so only shortcuts with Ctrl in them copy the item under the mouse. For crafting help, press Ctrl+Alt+C on the item.', 'Fiyat tuşu artık Alt+E değil, Ctrl+G (kendin tuş seçtiysen o kaldı). Uygulama senin yerine Ctrl\'ye basmıyor, bu yüzden itemi yalnızca içinde Ctrl olan kısayollar kopyalar. Craft yardımı için itemin üstünde Ctrl+Alt+C bas.'),
   none: T('No item under the mouse. Hover an item and press again.', 'Farenin altında item yok. Bir itemin üstüne gelip yeniden bas.'),
   empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
 }

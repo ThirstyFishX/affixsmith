@@ -5,7 +5,7 @@ import { LeagueMenu, type League } from './league.tsx'
 import { Back, Menu } from './parts.tsx'
 import { LANGS, T, type Lang } from '../core/lang.ts'
 
-export interface Options { /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** Shortcuts copy the item under the mouse themselves. */ pressCopy: boolean; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
+export interface Options { /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** Shortcuts copy the item under the mouse themselves. */ pressCopy: boolean; /** The price key changed with this update; said once. */ moved: boolean; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
 export type Page = 'general' | 'keys' | 'account' | 'news'
 const PAGES: [Page, string][] = [['general', T('General', 'Genel')], ['keys', T('Shortcuts', 'Tuşlar')], ['account', T('Account', 'Hesap')], ['news', T("What's new", 'Yenilikler')]]
 export const LATEST = CHANGELOG[0]!.version
