@@ -65,7 +65,7 @@ export interface Look {
   /** Places the item can have at most. */
   max: Record<Affix, number>
 }
-export const wantedOf = (e: Edit): ModDef[] => [...new Set([...e.keep, ...e.add.map((a) => a.mod)])]
+const wantedOf = (e: Edit): ModDef[] => [...new Set([...e.keep, ...e.add.map((a) => a.mod)])]
 export function lookAt(item: Item, e: Edit): Look {
   const mods = affixes(item), want = wantedOf(e), added = e.add.map((a) => a.mod)
   const rows = mods.map((mod): Look['rows'][number] => ({ mod, state: mod.pending ? 'loose' : e.gone.includes(keyOf(mod)) ? 'gone' : added.some((t) => fits(mod.def, t)) ? 'new' : e.unknown.includes(keyOf(mod)) || want.some((t) => fits(mod.def, t)) ? 'keep' : 'loose' }))

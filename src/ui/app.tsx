@@ -336,6 +336,7 @@ const Empty = ({ keys, copies }: { keys: Keys; /** Shortcuts copy the item thems
     <Rule />
     <p class="dim">{copies ? T("While you hold Ctrl for a shortcut, the app adds Alt+C once, so that the game copies the item. It never presses Ctrl, never clicks and does nothing on its own.", "Kısayol için Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da itemi kopyalar. Ctrl'ye hiç basmaz, tıklamaz, kendiliğinden bir şey yapmaz.") : T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
     <button class="primary" onClick={() => manualRead()}>{T('Read the copied item', 'Panodaki itemi oku')}</button>
+    <aside class="beta"><b>{T('About the crafting help', 'Craft yardımı hakkında')}</b><p>{T("It's for beginners, not a professional crafting tool. Something may be missing or wrong, and chances and costs are estimates. You use it at your own risk: check each step in the game before you spend anything valuable. For expensive or complicated crafts, ask players who know the game very well.", 'Başlangıç seviyesi için hazırlandı, profesyonel bir craft aracı değildir. Eksiği veya yanlışı olabilir; şanslar ve masraflar tahminidir. Sorumluluk sana ait: değerli bir şey harcamadan önce adımı oyunda kontrol et. Pahalı veya karmaşık craftlar için oyunu çok iyi bilen oyunculardan yardım al.')}</p></aside>
   </div>
 )
 
