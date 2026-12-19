@@ -25,10 +25,26 @@ export function distance(a: string, b: string, limit = Infinity): number {
 const LEVEL = /\(?\s*(?:l[ec]ve[l1i|]|sev[iı1l|]y?e)\s*\W?(mn|[mn]|[0-9ilIoObGSsZz|]{1,2})\W*$/i
 /** 11 runs together into an m or an n. */
 const levelIn = (t: string): number => (/^[mn]/i.test(t) ? 11 : digits(t))
+/** What the game writes in front of a skill, also in a Turkish game. */
+const GEM = ['skill', 'support', 'level', 'beceri', 'yetenek', 'destek', 'seviye', 'seviyesi']
+/**
+ * The game writes "Skill Level 20: Grim Pillars", "Skill: Grim Pillars" and "Support: Scouring Flame", while the list of rewards has
+ * "Grim Pillars (Level 20)", "Grim Pillars" and "Scouring Flame". Returns the second form; null if it isn't a skill, '' if its level couldn't be read.
+ */
+export function gemIn(text: string): string | null {
+  for (const m of text.matchAll(/[:;.,]\s*(?=.{4,}$)/g)) {
+    const before = text.slice(0, m.index).trim().split(/\s+/).slice(-3), near = (w: string, to: string) => distance(plain(w), to, 2) <= (to.length > 5 ? 2 : 1)
+    if (!before.some((w) => GEM.some((g) => near(w, g)))) continue
+    const name = text.slice(m.index + m[0].length), last = before[before.length - 1]!, level = /^[0-9ilIoObGSsZz|]{1,2}$/.test(last) ? digits(last) : null
+    if (level === null && before.some((w) => ['level', 'seviye', 'seviyesi'].some((g) => near(w, g)))) return ''
+    return level === null ? name : `${name.replace(/\W+$/, '')} (Level ${level})`
+  }
+  return null
+}
 /** Is there a word in it at all? Otherwise it was only a pattern in the picture. */
 export const wordy = (readings: readonly string[]): boolean => readings.some((r) => /[a-z]{4}/.test(plain(r)))
 /** Is a second look at this row worth it? sure: how certain the reader was, 0 to 100. */
-export const unsure = (text: string, sure: number): boolean => sure < 85 || (/l[ec]ve[l1i|]|sev[iı]ye/i.test(text) && !/(?:ve[l1i|]|ye)\s*\d\d\)?\W*$/i.test(text))
+export const unsure = (text: string, sure: number): boolean => sure < 85 || (/l[ec]ve[l1i|]|sev[iı]ye/i.test(text) && !/(?:ve[l1i|]|ye)\s*\d\d(?:\)?\W*$|:)/i.test(text))
 /**
  * Finds the known name closest to the text; if two names are about equally close it doesn't guess. names: all possible names.
  * called: what the game calls a thing in its own language, if that isn't English; the result is always the English name.
@@ -68,7 +84,7 @@ export function createMatcher(names: Iterable<string>, known: Runeshape[] = [], 
   }
   /** readings: what was read for one row, the surest first. */
   return (readings: string | readonly string[]): Reward | null => {
-    const all = typeof readings === 'string' ? [readings] : readings, usual = (x: Reward | null) => !!x?.stack && !!stacks.get(x.name)?.includes(x.stack)
+    const all = (typeof readings === 'string' ? [readings] : readings).map((r) => gemIn(r) ?? r), usual = (x: Reward | null) => !!x?.stack && !!stacks.get(x.name)?.includes(x.stack)
     let some: Reward | null = null, counted: Reward | null = null
     for (const whole of [true, false]) {
       for (const r of all) { const x = find(r, whole); if (usual(x)) return x; if (x?.stack) counted ??= x; some ??= x } // an amount the game gives counts more than one read at first sight

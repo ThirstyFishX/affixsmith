@@ -63,7 +63,8 @@ function afterIcons(s: Seen, textX: number, y0: number, x1: number, y1: number):
   const H = s.img.height, h = y1 - y0, edge = Math.round(h * 0.15), space = Math.max(2, Math.round(H * 0.005))
   if (h > H * 0.05) return textX
   const pieces: { x0: number; x1: number; top: number; bottom: number }[] = [] // words and icons, from left to right
-  for (let x = textX; x < x1 - Math.round(H * 0.006); x++) for (let y = y0 + edge; y < y1 - edge; y++) if (is(s, x, y, INK)) {
+  // The strip itself can seem to start in the middle of an icon, so one icon to the left of it is looked at too
+  for (let x = Math.max(0, textX - Math.round(H * 0.05)); x < x1 - Math.round(H * 0.006); x++) for (let y = y0 + edge; y < y1 - edge; y++) if (is(s, x, y, INK)) {
     const p = pieces[pieces.length - 1]
     if (p && x - p.x1 <= space) { p.x1 = x; p.top = Math.min(p.top, y); p.bottom = Math.max(p.bottom, y) } else pieces.push({ x0: x, x1: x, top: y, bottom: y })
   }
@@ -76,7 +77,19 @@ function afterIcons(s: Seen, textX: number, y0: number, x1: number, y1: number):
     // If there is a much wider gap just before it, this one was only the space after the count
     if (Math.max(...of.map((p) => p.bottom)) - Math.min(...of.map((p) => p.top)) + 1 >= h * 0.53 && (!best || gap > best.gap * 1.5)) best = { x: pieces[i]!.x0, gap }
   }
-  return best?.x ?? textX
+  if (!best) return textX
+  const at = pieces.findIndex((p) => p.x0 === best.x)
+  return besideFrame(s, pieces[at - 1]!.x0, (pieces[at + 1] ?? pieces[at]!).x1, y0 + edge, y1 - edge) ?? best.x
+}
+/** The longest names start right behind the frame of the last icon, closer than two words are, and look like one piece with it. Only the frame reaches down to the last row: the text starts after it. */
+function besideFrame(s: Seen, x0: number, x1: number, ya: number, yb: number): number | null {
+  const ink = (x: number) => { for (let y = ya; y < yb; y++) if (is(s, x, y, INK)) return true; return false }
+  let x = x1
+  while (x >= x0 && !is(s, x, yb - 1, INK)) x--
+  if (x < x0) return null
+  while (x < x1 && ink(x)) x++
+  while (x < x1 && !ink(x)) x++
+  return x1 - x >= s.img.height * 0.004 ? x : null
 }
 /** Top and bottom of the line of text; on tall strips the icons are above the text, so the lowest block is taken. */
 function textLine(s: Seen, textX: number, x1: number, y0: number, y1: number): [number, number] {

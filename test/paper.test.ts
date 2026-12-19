@@ -8,7 +8,7 @@ import { originOf, place, rangeOf, rollOf } from '../src/core/origin.ts'
 import { candidatesOf, parseItem } from '../src/core/parse.ts'
 import { beside } from '../src/core/place.ts'
 import { findPlates, textOf } from '../src/core/plates.ts'
-import { createMatcher, distance } from '../src/core/rewards.ts'
+import { createMatcher, distance, gemIn, unsure } from '../src/core/rewards.ts'
 import { atLeast, skillOf } from '../src/core/skill.ts'
 import type { Dataset, ModDef } from '../src/core/types.ts'
 import { readRuneshapes } from '../src/data/build.ts'
@@ -64,6 +64,8 @@ test('uzun ödül adı son simgeye yaklaşınca simgeler yazı sanılmaz (3x Gre
   for (const [H, near] of [[2160, 17], [1440, 200], [1440, 23], [1440, 17], [1200, 17], [1080, 33], [1080, 17], [900, 17]] as const) for (const split of [false, true]) {
     const { img, text } = tight(H, near, split), p = findPlates(img); assert.equal(p.length, 4); for (const r of p) assert.ok(Math.abs(r.textX - text) <= 1, `${H} ${near} ${split}: ${r.textX}, yazı ${text}`)
   }
+  // "Skill Level 20: Remnants of Kalguur": çerçeveyle yazı arası 6 piksel, iki kelimenin arasından dar; ilk kelime simgeye sayılıp kaybolmaz
+  for (const [H, near] of [[2160, 7], [1440, 7], [1200, 8], [1080, 8]] as const) { const { img, text } = tight(H, near), p = findPlates(img); assert.equal(p.length, 4); for (const r of p) assert.ok(Math.abs(r.textX - text) <= 1, `${H} ${near}: ${r.textX}, yazı ${text}`) }
 })
 
 /** Koyu sayfada açık şeritler; her şeridin solunda simge, sağında yazı yerine koyu çubuklar. */
@@ -128,4 +130,15 @@ test('ödül adı: önünde simge kırıntısı olan satır da okunur, kısa bir
   assert.deepEqual(m(['5x Greater Orb of Augmentation', '3x Greater Orb of Augmentation']), { stack: 3, name: 'Greater Orb of Augmentation' }, 'oyunun verdiği adet seçilir')
   // Oyunun vermediği bir adet uydurulmaz
   assert.equal(m('IES ky AF [5] 77x Greater Orb of Transmutation'), null); assert.equal(m('IES ky AF [5] 3x bambaşka bir şey'), null)
+})
+test('ödül adı: oyunun "Skill Level 20:", "Skill:" ve "Support:" ekleri (19 Aralık 2026 listesi)', () => {
+  const m = createMatcher([...ds.runeshapes.flatMap((r) => [r.n, ...r.r]), ...Object.keys(ds.currencies)], ds.runeshapes), name = (t: string) => m(t)?.name ?? null
+  for (const n of ['Remnants of Kalguur', 'Grim Pillars', 'Bitter Dead', 'Powered by Verisium', 'Verisium Manifestations']) assert.deepEqual([name(`Skill Level 20: ${n}`), name(`| Level 2O: ${n}`), name(`EE. [5 Skill Level 20: ${n} |`), name(`Skill: ${n}`)], [`${n} (Level 20)`, `${n} (Level 20)`, `${n} (Level 20)`, n])
+  for (const n of ['Scouring Flame', 'Runeforged Blades']) assert.equal(name(`Support: ${n}`), n)
+  assert.equal(name('Verisium Pile'), 'Verisium Pile'); assert.equal(name('Skill Level ??: Grim Pillars'), null, 'seviyesi okunamayan, seviyesiz olan sayılmaz'); assert.equal(name('Skill: bambaşka bir şey'), null)
+  // Listedeki seviyeli her yetenek iki yazılışıyla da aynı ödüldür
+  for (const { n } of ds.runeshapes) { const l = /^(.+) \(Level (\d+)\)$/.exec(n); if (l) assert.equal(name(`Skill Level ${l[2]}: ${l[1]}`), n) }
+  // Adında iki nokta olan bir şey yetenek sayılmaz
+  assert.equal(gemIn("Zarokh's Reliquary Key: Temporalis"), null); assert.equal(gemIn('3x Greater Orb of Transmutation'), null)
+  assert.deepEqual([unsure('Skill Level 20: Grim Pillars', 95), unsure('Uncut Skill Gem (Level 1', 95), unsure('Skill Level 20: Grim Pillars', 60)], [false, true, true])
 })

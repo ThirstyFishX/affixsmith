@@ -3,6 +3,9 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.21.1', date: T('19 December 2026', '19 Aralık 2026'), items: [
+    T("Runeshape rewards that are skills or supports are read now, like “Skill Level 20: Grim Pillars” or “Support: Scouring Flame”. No price list has them, so the row says so instead of “couldn't read it”.", "Skill ve support veren Runeshape ödülleri artık okunuyor, “Skill Level 20: Grim Pillars” ya da “Support: Scouring Flame” gibi. Hiçbir fiyat listesinde yoklar; satırda “okunamadı” yerine “fiyatı yok” yazar."),
+  ] },
   { version: '0.21.0', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T("New shortcut: go to your hideout. The app sends /hideout in the game's chat, once per press. It's empty until you pick a key in Settings > Shortcuts.", "Yeni kısayol: hideout'una git. Uygulama oyunun sohbetine /hideout yazıp gönderir, her basışta bir kez. Ayarlar > Tuşlar bölümünden tuş seçene kadar boştur."),
     T("The app presses Enter for that, so first send what you are typing in the chat and close any question on the screen. It never presses Ctrl and leaves your clipboard alone.", "Bunun için Enter'a basar; önce sohbette yarım kalan yazını gönder ve ekrandaki onay penceresini kapat. Ctrl'ye basmaz, panona dokunmaz."),
