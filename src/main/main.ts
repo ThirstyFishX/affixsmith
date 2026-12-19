@@ -291,6 +291,7 @@ else {
       gesture: ticket.take,
       log,
       onState: (s) => { if (!quitting) win?.webContents.send('trade-state', s) },
+      onTotal: (n) => { if (!quitting) win?.webContents.send('trade-total', n) },
       allowed: () => config.listings,
     })
     ipcMain.handle('trade-state', trade.state)

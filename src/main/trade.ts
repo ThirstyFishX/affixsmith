@@ -36,6 +36,8 @@ export interface TradeDeps {
   /** The counter is kept here, so restarting the app isn't a way around the limit. */
   file: string
   onState: (s: TradeState) => void
+  /** The search is answered, its first listings are still on the way: how many there are. */
+  onTotal?: (total: number) => void
   /** The user agreed to listings inside the app. Asked once before the first search, can be taken back in the settings. */
   allowed: () => boolean
 }
@@ -74,10 +76,11 @@ export function createTrade(d: TradeDeps) {
     const at = ready(kind, d.now())
     if (at) return wait(at)
     book = { ...book, [kind]: spend(book[kind], d.now()) }; guard.spend(kindOf(kind), d.now()); keep()
+    const asked = d.now()
     let r: Awaited<ReturnType<TradeDeps['fetch']>>, text: string
     try { r = await d.fetch(url, body === undefined ? { method: 'GET' } : { method: 'POST', body }); text = await r.text() } catch (e) {
       guard.noAnswer(d.now()); keep()
-      d.log(`market: no answer (${e instanceof Error ? e.name : 'error'})`)
+      d.log(`market: no answer in ${Math.round(d.now() - asked)} ms (${e instanceof Error ? e.name : 'error'})`)
       return { why: 'error', text: T("The site didn't answer. Check your internet connection.", 'Siteden yanıt gelmedi. İnternetini denetle.') }
     }
     const get = (n: string) => r.headers.get(n), now = d.now()
@@ -94,7 +97,7 @@ export function createTrade(d: TradeDeps) {
     last = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')
       : closed ? T("The trade site isn't taking searches from apps at this address right now. It's not about you: there was no account in the request, and the site didn't mention a limit.", 'Pazar sitesi şu anda bu adresten uygulama araması kabul etmiyor. Seninle ilgili değil: istekte hesap bilgisi yoktu, site bir sınırdan da söz etmedi.') : ''
     keep()
-    d.log(`market: ${kind} ${r.status}, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? (json ? /"message"\s*:\s*"([^"]{0,90})/.exec(text)?.[1] : '') ?? '').trim()}”`}`)
+    d.log(`market: ${kind} ${r.status} in ${Math.round(now - asked)} ms, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? (json ? /"message"\s*:\s*"([^"]{0,90})/.exec(text)?.[1] : '') ?? '').trim()}”`}`)
     if (check || closed) return { why: 'check', text: last }
     if (r.status === 429) return wait(ready(kind, d.now()))
     let data: any
@@ -149,6 +152,7 @@ export function createTrade(d: TradeDeps) {
       if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id)) return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
       const run: Run = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Number(a.data?.total) || ids.length, ids, list: [] }
       runs = [run, ...runs.filter((r) => r.key !== key)].slice(0, RUNS)
+      if (ids.length) d.onTotal?.(run.total)
       return found(run, await page(run))
     }),
     /** Sellers of a stackable item; code is its code on the site. One request, nothing after it. */

@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('helper', {
   pickLog: () => ipcRenderer.invoke('pick-log') as Promise<string | null>,
   openTrade: (league: string, query: string | null) => ipcRenderer.invoke('open-trade', league, query) as Promise<string | null>,
   tradeState: () => ipcRenderer.invoke('trade-state') as Promise<TradeState>,
+  onTradeTotal: (f: (total: number) => void) => { const on = (_e: unknown, n: number) => f(n); ipcRenderer.on('trade-total', on); return () => { ipcRenderer.off('trade-total', on) } },
   onTradeState: (f: (s: TradeState) => void) => { const on = (_e: unknown, s: TradeState) => f(s); ipcRenderer.on('trade-state', on); return () => { ipcRenderer.off('trade-state', on) } },
   tradeSearch: (league: string, query: string) => ipcRenderer.invoke('trade-search', league, query) as Promise<Answer>,
   tradeMore: (no: number) => ipcRenderer.invoke('trade-more', no) as Promise<Answer>,
