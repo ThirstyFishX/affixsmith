@@ -5,7 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { adoptNames } from '../src/core/coverage.ts'
-import { addEvent, cardOf, follow, readLine, type Event } from '../src/core/guide.ts'
+import { addEvent, cardOf, readLine, type Event } from '../src/core/guide.ts'
+import { EMPTY, record, trailOf } from '../src/core/heroes.ts'
 import type { Dataset, Guide } from '../src/core/types.ts'
 import { changesOf, rejectReason, summaryOf } from '../src/data/compare.ts'
 import { buildGuide, readBonuses, readMarks, readSights } from '../src/data/guide.ts'
@@ -16,6 +17,8 @@ import { createGameLog, findGameLog, isGameLog } from '../src/main/game-log.ts'
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset, g = ds.guide!, none = new Set<string>()
 /** "G1_2" -> bölge, "+2" -> puan; her olay bir dakika sonra. */
 const events = (...what: string[]): Event[] => what.reduce<Event[]>((l, w, i) => addEvent(l, [`2026/12/12 ${String(10 + Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00`, w]), [])
+/** Son oynanan karakterin durumu; hepsi rehber açıkken olmuş gibi. */
+const follow = (guide: Guide, l: Event[]) => trailOf(guide, record(guide, EMPTY, l, '').heroes.at(-1))
 const card = (...what: string[]) => cardOf(g, follow(g, events(...what)), none, none)
 const HEAD = '2026/12/12 10:00:00 1234567 0a1b2c3d [DEBUG Client 4321] '
 
@@ -30,11 +33,12 @@ test('rehber metni: her adımın gittiği yer, ödülü ve iki dili var; bölge 
   for (const p of Object.keys(POINTS)) assert.ok(g.areas.some((a) => a.s.some((s) => s.p === p)), p); for (const b of Object.keys(BONUSES)) assert.ok(g.areas.some((a) => a.s.some((s) => s.b === b)), b)
   for (const id of [...Object.values(SAME), ...Object.values(POINTS).flatMap((p) => p.at)]) assert.ok(ids.has(id), id); assert.ok(Object.keys(SIGHTS).length > 80)
 })
-test('günlük: yalnızca bölge ve passive puanı satırı okunur; sohbete yazılan aynısı sayılmaz', () => {
+test('günlük: yalnızca bölge, passive puanı ve giriş satırı okunur; sohbete yazılan aynısı sayılmaz, ad okunmaz', () => {
   assert.deepEqual(readLine(`${HEAD}Generating level 2 area "G1_2" with seed 123\r`), ['2026/12/12 10:00:00', 'G1_2'])
   assert.deepEqual(readLine(`${HEAD}Generating level 65 area "HideoutDreadnought" with seed 1`), ['2026/12/12 10:00:00', ''])
   assert.deepEqual(readLine(`${HEAD.replace('DEBUG', 'INFO')}: You have received 2 Passive Skill Points.`), ['2026/12/12 10:00:00', '+2'])
-  for (const x of [`${HEAD}: You have received 2 Weapon Set Passive Skill Points.`, `${HEAD}#Biri: Generating level 2 area "G1_2" with seed 1`, `${HEAD}@From Biri: : You have received 2 Passive Skill Points.`, `${HEAD}Biri: You have received 2 Passive Skill Points.`, 'Generating level 2 area "G1_2"', '']) assert.equal(readLine(x), null, x)
+  assert.deepEqual(readLine(`${HEAD}Async connecting to fra01.login.pathofexile2.com:20481`), ['2026/12/12 10:00:00', '!'])
+  for (const x of [`${HEAD}Async: connecting to a.login.b`, `${HEAD}#Async connecting to a.login.b`, `${HEAD}: Biri (Witch) is now level 12`, `${HEAD}: You have received 2 Weapon Set Passive Skill Points.`, `${HEAD}#Biri: Generating level 2 area "G1_2" with seed 1`, `${HEAD}@From Biri: : You have received 2 Passive Skill Points.`, `${HEAD}Biri: You have received 2 Passive Skill Points.`, 'Generating level 2 area "G1_2"', '']) assert.equal(readLine(x), null, x)
 })
 test('verilen 12 ödülün hepsi doğru göreve yazılır (gerçek bir karakterin sırası)', () => {
   const way = ['G1_1', 'G1_town', 'G1_2', 'G1_4', 'G1_5', 'G1_6', 'G1_7', 'G1_11', 'G1_13_1', 'G1_12', 'G1_town', '+2', 'G1_13_1', 'G1_town', '+2', 'G1_15', 'G2_1', 'G2_town', 'G2_4_1', '+2', 'G2_8', 'G2_town', '+2', 'G3_1', 'G3_3', '+2', 'G3_14', 'G3_16', '+2', 'G4_town', 'G4_2_1', 'G4_2_2', 'G4_2_1', 'G4_town', '+2', 'G4_4_2', 'G4_4_3', '+2', 'G5_1', 'G5_6', 'G5_town', '+2', 'G5_4', '+2', 'G6_5', '+2', 'G6_6_2', 'G_Endgame_Town', '+2']
@@ -50,10 +54,15 @@ test('birkaç bölgede süren bonus: veren adım işaretlenince öbürleri de bi
   const step = (id: string) => { const a = g.areas.find((x) => x.id === id)!, s = a.s.find((x) => x.b === 'venom')!; return `${id}|${s.t![0]}` }, seen = follow(g, events('G1_1', 'G3_4', 'G3_town', 'G3_4')), town = follow(g, events('G1_1', 'G3_4', 'G3_town'))
   assert.equal(cardOf(g, seen, none, none)!.verdict, 'must'); assert.equal(cardOf(g, seen, new Set([step('G3_town')]), none)!.verdict, 'done'); assert.equal(cardOf(g, town, new Set([step('G3_4')]), none)!.verdict, 'must')
 })
-test('yeni karakter baştan başlar, "baştan başla" öncesini saymaz, eksik günlük sayı uydurmaz', () => {
-  const l = events('G1_1', 'G1_2', 'G1_11', '+2', 'G1_1', 'G1_town'); assert.equal(l.length, 2); assert.equal(follow(g, l).count, null); assert.deepEqual(follow(g, events('G1_1', 'G1_2', 'G1_11', '+2')).count, [2, 24])
-  const cut = events('G4_town', 'G4_1_1'), t = follow(g, cut); assert.equal(t.count, null); assert.equal(t.run, ''); const from = follow(g, events('G1_1', 'G1_2', 'G1_4'), '2026/12/12 10:02:00'); assert.deepEqual([[...from.seen], from.run, from.count], [['G1_4'], '2026/12/12 10:02:00', null])
-  let many: Event[] = [['a', 'G1_1']]; for (let i = 0; i < 2500; i++) many = addEvent(many, [`b${i}`, i % 2 ? 'G1_2' : 'G1_4']); assert.equal(many[0]![1], 'G1_1'); assert.ok(many.length <= 2000)
+test('eksik günlük puan sayısı uydurmaz; uzun listeden en eskiler düşer', () => {
+  assert.equal(follow(g, events('G1_1', 'G1_town')).count, null); assert.deepEqual(follow(g, events('G1_1', 'G1_2', 'G1_11', '+2')).count, [2, 24]); assert.equal(follow(g, events('G4_town', 'G4_1_1', '+2')).count, null)
+  let many: Event[] = [['a', 'G1_1']]; for (let i = 0; i < 4500; i++) many = addEvent(many, [`b${i}`, i % 2 ? 'G1_2' : 'G1_4']); assert.equal(many.length, 4000); assert.equal(many.at(-1)![0], 'b4499')
+  assert.deepEqual(events('', '', '!', '!', 'G1_1').map((e) => e[1]), ['', '!', 'G1_1'])
+})
+test('hikâye adımı: ilerisine geçilince kendiliğinden işaretlenir, oradayken işaretlenmez; bonus ve ganimet asla kendiliğinden işaretlenmez', () => {
+  const open = (...what: string[]) => card(...what)!.steps.filter((s) => !s.done).map((s) => s.kind), first = card('G1_1')!; assert.equal(first.steps[0]!.done, false)
+  assert.ok(open('G1_1', 'G2_10_2').includes('need')); assert.ok(!open('G1_1', 'G2_10_2', 'G2_town', 'G2_2', 'G2_10_2').includes('need')); assert.ok(card('G1_1', 'G2_10_2', 'G2_town', 'G2_2', 'G2_10_2')!.steps.filter((s) => s.kind === 'need').every((s) => s.sure))
+  for (const a of g.areas) { if (a.id === 'G1_1') continue; const c = card('G1_1', ...g.areas.map((x) => x.id), a.id); for (const s of c?.steps ?? []) { const of = a.s.find((x) => `${a.id}|${x.t?.[0] ?? x.to}` === s.key)!; if (of.b || of.o || of.f || of.a && !of.to) { if (!of.till && !of.to) assert.equal(s.done, false, s.key) } } }
 })
 test('her bölgenin kartı var; kopya bölgeler asıl bölgeyi gösterir', () => {
   for (const a of g.areas) if (a.id !== 'G_Endgame_Town') assert.equal(card('G1_1', a.id)?.area.id, a.id); for (const [copy, id] of Object.entries(SAME)) assert.equal(card('G1_1', copy)?.area.id, id)

@@ -7,7 +7,8 @@ import { buildActions } from '../src/core/actions.ts'
 import { propose, rateItem } from '../src/core/advice.ts'
 import { OUT_OF_SCOPE } from '../src/core/coverage.ts'
 import { checkTargets, nextSteps } from '../src/core/goal.ts'
-import { cardOf, follow, type Event } from '../src/core/guide.ts'
+import { cardOf, type Event } from '../src/core/guide.ts'
+import { EMPTY, record, trailOf } from '../src/core/heroes.ts'
 import { clues } from '../src/core/howto.ts'
 import { capital, either, language, locale, percent, s, setLanguage, T } from '../src/core/lang.ts'
 import { parseItem } from '../src/core/parse.ts'
@@ -73,7 +74,7 @@ test('the crafting core speaks English about every kind of item', () => {
 
 test('the campaign guide speaks English in every area', () => {
   const g = ds.guide!, none = new Set<string>(), all = g.areas.map((a): Event => ['1', a.id])
-  for (const a of g.areas) for (const before of [[], all]) { const c = cardOf(g, follow(g, [...before, ['2', a.id]]), none, new Set()); if (c) english(a.n, [c.why, c.steps.map((x) => [x.text, x.perm, x.loot ?? ''])]) }
+  for (const a of g.areas) for (const before of [[], all]) { const c = cardOf(g, trailOf(g, record(g, EMPTY, [...before, ['2', a.id]], '').heroes.at(-1)), none, new Set()); if (c) english(a.n, [c.why, c.steps.map((x) => [x.text, x.perm, x.loot ?? ''])]) }
 })
 test('every text in the source has both languages', () => {
   const files = fs.readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !/lang\.ts$/.test(f))
