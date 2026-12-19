@@ -103,7 +103,9 @@ function insideEnglish(text: string, seen?: Map<string, string>, onlyNames = fal
     seen?.clear()
     for (let i = 0; i < text.length; ) {
       const word = /^[\p{L}\d]+/u.exec(text.slice(i))?.[0]
-      const hit = word && first.get(word)?.find(([key, w]) => (!proper || w.proper) && text.startsWith(key, i) && (proper ? /^(?:s|['’]s)?(?![\p{L}\d'’])/u : /^(?![\p{L}\d'’])/u).test(text.slice(i + key.length)))
+      // A name of one word is too easily something else: "Ring of Statues" is a place
+      const name = ([key, w]: [string, Word]) => w.proper && /[ '-]/.test(key)
+      const hit = word && first.get(word)?.find((x) => (!proper || name(x)) && text.startsWith(x[0], i) && (name(x) ? /^(?:s|['’]s)?(?![\p{L}\d'’])/u : /^(?![\p{L}\d'’])/u).test(text.slice(i + x[0].length)))
       if (!hit) { const t = word ?? text[i]!; out += t; left += t; i += t.length; continue }
       const [key, w] = hit, s = /^['’]?s(?![\p{L}\d])/u.exec(text.slice(i + key.length))?.[0] ?? ''
       if (w.proper && w.t !== key) seen?.set(key, w.t)

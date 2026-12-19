@@ -78,7 +78,7 @@ test('İngilizce arayüz, Türkçe oyun terimleri: cümle İngilizce kalır, iç
     ['Use a Chaos Orb on it', 'Use a Kaos Küresi on it'], ['two Chaos Orbs', 'two Kaos Küresi'], ['A Divine Orb rerolls it', 'An İlahi Küre rerolls it'], ["The Chaos Orb's result", "The Kaos Küresi's result"],
     ['Not corrupted', 'Not corrupted'], ['Add a prefix', 'Add a prefix'], ['Rare · 3 mods', 'Rare · 3 mods'], ['The mod level is too high, and the quality too low', 'The mod level is too high, and the quality too low'],
     ['Corrupted', 'Bozulmuş'], ['Prefix', 'Ön Ek'], ['Item Level: 82', 'Eşya Seviyesi: 82'], ['Chaos Orb', 'Kaos Küresi'], ['Guaranteed mod: +20 to maximum Life', 'Guaranteed mod: +20 Maksimum Can'],
-    ['Prices', 'Prices'], ['Settings', 'Settings'],
+    ['Exalted Orbs, Regal Orbs', 'Yüce Küre, Asil Küre'], ['Ring of Statues', 'Ring of Statues'], ['Prices', 'Prices'], ['Settings', 'Settings'],
   ] as const) assert.equal(localise(en), tr)
   assert.equal(namesIn('Use a Chaos Orb on it'), 'Kaos Küresi = Chaos Orb'); assert.equal(namesIn('Not corrupted'), '')
   for (const l of all.slice(0, 400)) assert.equal(localise(l), lineInTurkish(l), l)
