@@ -61,7 +61,7 @@ test('sel: tıklama kilidi de bozulsa, aynı anda binlerce istek istense de tava
     await Promise.all([t.search('Standard', query()), t.search('Standard', query()), t.bulk('Standard', `orb-${i % 500}`), t.more(i % 40)]); if (i % 3 === 0) await t.bulk('Standard', `rune-${i % 500}`); clock.now += 900
   }
   check(g.ours, 'bozuk program'); assert.equal(g.ours.filter((x) => x.status !== 200).length, 0)
-  assert.ok(g.ours.some((x) => x.kind === 'exchange')); const perDay = g.ours.filter((x) => x.kind !== 'fetch' && x.t < 1e12 + 86_400_000).length; assert.ok(perDay <= 300 && perDay > 200, String(perDay))
+  assert.ok(g.ours.some((x) => x.kind === 'exchange')); const six = g.ours.filter((x) => x.kind !== 'fetch' && x.t < 1e12 + 21_600_000).length; assert.ok(six <= 450 && six > 250, String(six))
 })
 test('sel: aynı IP\'de tarayıcı ve başka bir program da ararken, site bozukken ve başlık yazmazken de kurallar tutar', async () => {
   for (let seed = 1; seed <= 12; seed++) {
@@ -87,7 +87,7 @@ test('kapı: yalnızca bilinen adresler; tavan dolunca istek ağa hiç çıkmaz,
   for (const u of ['http://www.pathofexile.com/', 'https://evil.example/', 'https://www.pathofexile.com.evil.example/', 'https://www.pathofexile.com:8443/', 'https://poe.ninja/']) await assert.rejects(wire(u))
   assert.equal(out.length, 0); let ok = 0
   for (let i = 0; i < 100_000; i++) { await wire('https://www.pathofexile.com/api', { credentials: 'include', redirect: 'follow' } as RequestInit).then(() => ok++, () => {}); now += 864 }
-  assert.equal(ok, out.length); assert.ok(ok <= 900, String(ok)); assert.ok(out.every((x) => x.init.credentials === 'omit' && x.init.redirect === 'error')); assert.ok(log.length > 0 && log.length < 1000)
+  assert.equal(ok, out.length); assert.ok(ok <= 4 * 1300, String(ok)); assert.ok(out.every((x) => x.init.credentials === 'omit' && x.init.redirect === 'error')); assert.ok(log.length > 0 && log.length < 1000)
   const t = out.map((_, i) => i); assert.ok(t.length)
 })
 test('emniyet: okunamayan kayıt "az önce reddedildi" sayılır, ilk çalıştırma beklemez', () => {

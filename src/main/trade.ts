@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import { RIGHTS, createGuard, type Kind } from '../core/guard.ts'
+import { REFUSED, createGuard, type Kind, type Lock } from '../core/guard.ts'
 import { bulkBody, goodCode, readOffer, type Offer } from '../core/bulk.ts'
-import { BULK_SEED, FETCH_SEED, SEARCH_SEED, askedWait, learn, readyAt, spend, type Limits } from '../core/limits.ts'
+import { BULK_SEED, FETCH_SEED, SEARCH_SEED, askedWait, learn, othersToo, readyAt, spend, type Limits } from '../core/limits.ts'
 import { readListing, type Answer, type BulkAnswer, type Found, type Listing, type Problem, type TradeState } from '../core/listings.ts'
 import { goodLeague } from '../core/market.ts'
 import { BULK_PAGE, TRADE_PAGE } from './site.ts'
@@ -15,7 +15,7 @@ import { T } from '../core/lang.ts'
  *  - Listings of stackable items like orbs come in one request (exchange). Its body is made by core/bulk.ts, not by the window, and this
  *    request counts as a search too: it uses up the same ceiling and doesn't get its own allowance.
  *  - No timer, no refreshing on its own, no retries, no live watching.
- *  - It stops at three quarters of the limit the site reports (core/limits.ts); it also has a ceiling of its own that
+ *  - It stops at three quarters of the limit the site reports, earlier if others on the same connection are searching (core/limits.ts); it also has a ceiling of its own that
  *    doesn't depend on that limit (core/guard.ts).
  *  - Each time the site refuses, the silence gets longer; a search that was refused is not sent again.
  *  - The same search isn't asked again within a minute, the listings at hand are shown.
@@ -55,7 +55,7 @@ export function createTrade(d: TradeDeps) {
   const refused = new Map<string, Pick<Problem, 'text' | 'complex'>>()
   let saved: any
   try { saved = JSON.parse(fs.readFileSync(d.file, 'utf8')) } catch (e) { saved = (e as { code?: string }).code === 'ENOENT' ? undefined : null }
-  const fine = (l: Limits) => Array.isArray(l?.tiers) && l.tiers.length > 0 && l.tiers.every((t) => t.max > 0 && t.window > 0 && Array.isArray(t.hits)) && Number.isFinite(l.until)
+  const fine = (l: Limits) => Array.isArray(l?.tiers) && l.tiers.length > 0 && l.tiers.every((t) => t.max > 0 && t.window > 0 && Array.isArray(t.hits) && (t.theirs === undefined || Array.isArray(t.theirs))) && Number.isFinite(l.until)
   const capped = (l: Limits): Limits => ({ ...l, until: Math.min(l.until, d.now() + 86_400_000) })
   if (fine(saved?.search) && fine(saved?.fetch)) book = { search: capped(saved.search), fetch: capped(saved.fetch), exchange: fine(saved?.exchange) ? capped(saved.exchange) : BULK_SEED() } // 0.10.0 didn't know bulk listings
   const guard = createGuard(saved === undefined ? undefined : saved?.guard ?? null, d.now())
@@ -63,9 +63,12 @@ export function createTrade(d: TradeDeps) {
   const ready = (kind: Place, now: number) => Math.max(readyAt(book[kind], now), guard.readyAt(kindOf(kind), now))
   /** What the site said when it refused, for the screen that counts down. */
   let last = ''
-  const state = (): TradeState => { const now = d.now(), lock = guard.lock(now); return { until: Math.max(ready('search', now), ready('fetch', now)), bulk: ready('exchange', now), resting: guard.resting(now), allowed: d.allowed(), lock: lock && { ...lock, ...(lock.why === 'site' && last ? { text: last } : {}) }, rights: guard.rights(now) } }
+  /** A longer wait that isn't of the player's own making, so the screen can say why. */
+  const crowd = (now: number): Lock | null => { const until = readyAt(book.search, now); return until - now > 60_000 && othersToo(book.search, now) ? { until, why: 'others' } : null }
+  const state = (): TradeState => { const now = d.now(), lock = guard.lock(now) ?? crowd(now); return { until: Math.max(ready('search', now), ready('fetch', now)), bulk: ready('exchange', now), resting: guard.resting(now), allowed: d.allowed(), lock: lock && { ...lock, ...(lock.why === 'site' && last ? { text: last } : {}) }, rights: guard.rights(now) } }
   const keep = () => { try { fs.writeFileSync(d.file, JSON.stringify({ ...book, guard: guard.state(d.now()) })) } catch { /* still counted in memory */ } d.onState(state()) }
-  const wait = (until: number): Problem => ({ why: 'wait', until, text: T('Search limit reached.', 'Arama sınırı doldu.') })
+  /** The screen may have counted down to an earlier time, so it is told again. */
+  const wait = (until: number): Problem => { d.onState(state()); return { why: 'wait', until, text: T('Search limit reached.', 'Arama sınırı doldu.') } }
 
   async function ask(kind: Place, url: string, body?: string): Promise<{ data: any } | (Problem & { status?: number })> {
     const at = ready(kind, d.now())
@@ -85,7 +88,7 @@ export function createTrade(d: TradeDeps) {
     /** The address itself is gone or closed. Seen on 18 December 2026, a week after PoE2 got its own trade site: 405 and no limit headers. */
     const closed = !json && !ours && !get('cf-mitigated') && [404, 405, 410].includes(r.status)
     const check = !closed && (!!get('cf-mitigated') || (r.status === 429 ? !ours && !after : !json && r.status < 500))
-    if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status) ? Math.max(RIGHTS.lock, r.status === 429 ? askedWait(after, now) : 0) : 0)
+    if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status) ? Math.max(REFUSED, r.status === 429 ? askedWait(after, now) : 0) : 0)
     else if (r.status !== 200) guard.noAnswer(now)
     else guard.fine()
     last = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')

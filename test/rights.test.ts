@@ -4,8 +4,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { RIGHTS, rightsLeft } from '../src/core/guard.ts'
+import { RIGHTS, createGuard, rightsLeft } from '../src/core/guard.ts'
 import { createTrade } from '../src/main/trade.ts'
+import { createWire } from '../src/main/wire.ts'
 
 const IDS = Array.from({ length: 23 }, (_, i) => String(i).padStart(64, 'a'))
 function desk(status = () => 200) {
@@ -34,14 +35,28 @@ test('hak: hızlı kullanımda beş dakikada 22 aramada durur; ekranda sayılan 
   assert.equal(searches(), 21); const r = d.trade.state().rights, t0 = d.clock.now; assert.equal(r.left, 1); assert.equal(r.back.length, 11)
   for (let s = 0; s < 400; s++) { d.clock.now = t0 + s * 1000; assert.equal(d.trade.state().rights.left, 1 + r.back.filter((t) => t <= d.clock.now).length, `${s}. saniye`) }
 })
-test('hak: bitince son aramanın ilanları gelir, sonra fiyat ekranı tam 10 dakika kilitlenir ve haklar dolu açılır', async () => {
+test('hak: bitince kilit yok, yalnızca sıradaki hak beklenir; kapatıp açmak hak kazandırmaz', async () => {
   const d = desk(); let last
-  for (let i = 0; i < 40 && !d.trade.state().lock; i++) { last = await d.look(); if (!d.trade.state().lock) d.clock.now += 3400 }
-  assert.ok(last?.ok); assert.equal(d.sent.at(-1), 'fetch'); assert.deepEqual(d.trade.state().lock, { why: 'spent', until: d.clock.now + 600_000 }); assert.equal(d.trade.state().rights.left, 0)
-  const before = d.sent.length
-  for (let s = 0; s < 599; s++) { d.clock.now += 1000; if (s % 50 === 0) d.reopen(); assert.equal((await d.look()).ok, false); assert.equal((await d.trade.bulk('Standard', `orb-${s}`)).ok, false) }
-  assert.equal(d.sent.length, before, 'kilitliyken istek gitmez, kapatıp açmak kilidi kaldırmaz'); assert.ok(d.trade.state().lock)
-  d.clock.now += 1001; assert.equal(d.trade.state().lock, null); assert.equal(d.trade.state().rights.left, 12); assert.ok((await d.look()).ok)
+  for (let i = 0; i < 40 && d.trade.state().rights.left; i++) { last = await d.look(); if (d.trade.state().rights.left) d.clock.now += 3400 }
+  assert.ok(last?.ok); assert.equal(d.sent.at(-1), 'fetch', 'son aramanın ilanları gelir'); const s = d.trade.state(); assert.equal(s.lock, null); assert.equal(s.rights.left, 0)
+  assert.ok(s.until > d.clock.now && s.until - d.clock.now <= RIGHTS.every, `${s.until - d.clock.now} ms`); const before = d.sent.length
+  while (d.clock.now < s.until - 1000) { d.clock.now += 1000; d.reopen(); assert.equal((await d.look()).ok, false); assert.equal((await d.trade.bulk('Standard', 'orb')).ok, false) }
+  assert.equal(d.sent.length, before); d.clock.now = s.until; assert.ok((await d.look()).ok); assert.equal(d.trade.state().lock, null)
+})
+test('hak: eski sürümün diskte bıraktığı 10 dakikalık kilit artık aramayı kapatmaz', () => {
+  const g = createGuard({ sent: { search: [], fetch: [] }, faults: [], silent: 0, until: 0, lock: 1e12 + 500_000 }, 1e12); assert.equal(g.readyAt('search', 1e12), 0); assert.equal(g.lock(1e12), null)
+})
+test('hak: 24 saat oynayan biri günlük sınıra takılmaz, uygulamanın internet kapısına da; hiç ret almaz', async () => {
+  const site: Record<string, [number, number][]> = { search: [[5, 10], [15, 60], [30, 300], [600, 21_600]], fetch: [[12, 4], [16, 12], [50, 300], [1000, 21_600]] }, hits: Record<string, number[]> = { search: [], fetch: [] }
+  const clock = { now: 1e12 }, start = clock.now; let refused = 0, waited = 0, longest = 0, n = 0
+  const within = (a: number[], s: number) => { let i = a.length; while (i && a[i - 1]! > clock.now - s * 1000) i--; return a.length - i }
+  const wire = createWire({ now: () => clock.now, log: () => {}, fetch: async (url) => {
+    const kind = url.includes('/search/') ? 'search' : 'fetch', list = hits[kind]!; list.push(clock.now); const bad = site[kind]!.some(([max, s]) => within(list, s) > max); if (bad) refused++
+    return new Response(JSON.stringify(kind === 'search' ? { id: 'Abc', total: 10, result: IDS.slice(0, 10) } : { result: [] }), { status: bad ? 429 : 200, headers: { 'content-type': 'application/json', 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': site[kind]!.map(([m, s]) => `${m}:${s}:60`).join(), 'x-rate-limit-ip-state': site[kind]!.map(([, s]) => `${within(list, s)}:${s}:0`).join() } })
+  } })
+  const trade = createTrade({ file: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rights-')), 'limit.json'), now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: (u, i) => wire(u, i) })
+  while (clock.now < start + 86_400_000) { const a = await trade.search('Standard', JSON.stringify({ query: { n: n++ } })); if (a.ok) { longest = Math.max(longest, waited); waited = 0; assert.ok(!a.problem, 'ilanları da gelir') } else waited += 50; clock.now += 50_000 } // 50 saniyede bir item
+  assert.equal(refused, 0); assert.ok(hits.search!.length > 1650, `${hits.search!.length} arama`); assert.ok(Math.max(longest, waited) <= 3600, `en uzun bekleme ${longest} sn`)
 })
 test('hak: site reddederse kilit en az 10 dakikadır, bağlantı kopması kilit sayılmaz', async () => {
   let code = 200; const d = desk(() => code); await d.look(); d.clock.now += 4000; code = 429

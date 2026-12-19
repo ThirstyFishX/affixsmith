@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { SEARCH_SEED, learn, readyAt, spend } from '../src/core/limits.ts'
+import { SEARCH_SEED, learn, othersToo, readyAt, spend } from '../src/core/limits.ts'
 import { readListing, unmark } from '../src/core/listings.ts'
 import { bulkBody, goodCode } from '../src/core/bulk.ts'
 import { createTrade } from '../src/main/trade.ts'
@@ -99,6 +99,24 @@ test('pazar: başka programın aramaları da sayılır, sitenin sayacı esas al�
   assert.equal(readyAt(l, now), now + 300_000); assert.equal(readyAt(l, now + 300_001), 0)
   l = learn(l, head('1:10:0,2:300:0'), now + 1000); assert.equal(readyAt(l, now + 1000), 0) // site daha az sayıyorsa açılır
   assert.equal(readyAt(learn(l, head('6:10:60,7:300:0'), now), now), now + 60_000) // süren ceza
+})
+test('pazar: aynı internetten başkası da ararken yer bırakılır; kendi isteklerimiz başkası sanılmaz', () => {
+  const t0 = 5_000_000_000, rules = [[5, 10], [15, 60], [30, 300], [600, 21_600]] as const
+  /** Verilen anlarda biz, öbür anlarda başkası arar; site ikisini birlikte sayar. */
+  const run = (mine: number[], theirs: number[], late = 0) => {
+    let l = SEARCH_SEED()
+    for (const m of mine) { const now = t0 + m * 1000; l = spend(l, now); const all = [...mine, ...theirs].filter((x) => x <= m)
+      l = learn(l, (n) => ({ 'x-rate-limit-rules': 'Ip', 'x-rate-limit-Ip': rules.map((r) => `${r[0]}:${r[1]}:60`).join(), 'x-rate-limit-Ip-state': rules.map((r) => `${all.filter((x) => x > m - r[1] - late).length}:${r[1]}:0`).join() })[n] ?? null, now) }
+    return l
+  }
+  const every = (gap: number, from: number, to: number) => Array.from({ length: Math.floor((to - from) / gap) + 1 }, (_, i) => from + i * gap)
+  // Yalnızız: sitenin saati birkaç saniye şaşsa da kimse var sanılmaz ve beş dakikada 22'ye kadar aranır
+  const alone = run(every(15, 0, 600), [], 5); assert.equal(othersToo(alone, t0 + 600_000), false); assert.equal(readyAt(alone, t0 + 600_000), 0)
+  // Öbürü bir dakikadır 12 saniyede bir arıyor: bu hızla beş dakikada sınırın hepsini kendi doldurur
+  const both = run([10, 30, 50, 61, 62], every(12, 2, 62)), now = t0 + 62_000; assert.ok(othersToo(both, now)); assert.ok(readyAt(both, now) > now && readyAt(both, now) <= now + 60_000)
+  assert.equal(readyAt(both, now + 400_000), 0, 'o susunca yer açılır')
+  // Saatlerdir birlikte aranıyor: altı saatlik sınırda bize düşenin hepsi alınmaz, ama 240 arama hep bizimdir
+  const long = run(every(60, 0, 13_000), every(60, 30, 13_000)), end = t0 + 13_030_000; assert.ok(readyAt(long, end) === 0); const more = run(every(50, 0, 15_000), every(50, 25, 15_000)); assert.ok(readyAt(more, t0 + 15_000_000) > t0 + 15_000_000)
 })
 test('pazar: 429 gelince yeniden denemez, yazılan süreyi bekler; yeniden açmak sayacı sıfırlamaz', async () => {
   const { trade, calls, clock, file } = site(() => ({ status: 429, headers: { 'retry-after': '1800', 'content-type': 'text/html' }, text: 'x' }))

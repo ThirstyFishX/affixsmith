@@ -208,21 +208,22 @@ export function useConsent(of: object) {
     card: asked && <section ref={intoView} class="consent" role="dialog" aria-label={T('Listings inside the app', 'Uygulamanın içinde ilanlar')}>
       <b>{T('Show the listings here?', 'İlanlar burada gösterilsin mi?')}</b>
       <p>{T("For that the app sends your search to the service behind GGG's trade site. GGG hasn't documented it for apps. Other price checkers use it too, but that doesn't make it official: the risk is low, not zero.", "Bunun için uygulama aramanı GGG'nin pazar sitesinin arkasındaki servise gönderir. GGG bu servisi uygulamalar için belgelemedi. Öbür fiyat araçları da kullanıyor, ama bu onu resmi yapmaz: riski düşüktür, sıfır değildir.")}</p>
-      <p>{T(`A search only starts when you press. There are ${RIGHTS.max}, then a break. No login, so your account isn't part of it.`, `Arama yalnızca sen basınca başlar. ${RIGHTS.max} hak vardır, sonra ara verilir. Giriş yoktur, yani hesabın işin içinde değildir.`)}</p>
+      <p>{T(`A search only starts when you press. There are ${RIGHTS.max}, and one comes back every 15 seconds. No login, so your account isn't part of it.`, `Arama yalnızca sen basınca başlar. ${RIGHTS.max} hakkın olur, 15 saniyede bir yenisi gelir. Giriş yoktur, yani hesabın işin içinde değildir.`)}</p>
       <div class="chips"><button class="primary" onClick={() => { window.helper.setOption('listings', true); close(asked.run) }}>{T('Show them here', 'Burada göster')}</button>{asked.site && <button class="chip" onClick={() => close(asked.site)}>{T('Open on the site instead', 'Sitede aç')}</button>}<button class="chip" onClick={() => close(null)}>{T('Cancel', 'Vazgeç')}</button></div>
       <p class="hint">{T('You can change this later in Settings > General.', 'Bunu sonra Ayarlar > Genel bölümünden değiştirebilirsin.')}</p></section>,
   }
 }
 
 const LOCKED = {
-  spent: T("All searches are used up. The app takes a break so the site doesn't block you.", 'Arama hakların bitti. Sitenin seni engellememesi için ara veriliyor.'), hour: T('Hourly search limit reached.', 'Bir saatlik arama sınırına ulaştın.'), day: T('Daily search limit reached.', 'Bir günlük arama sınırına ulaştın.'),
+  hour: T('That was 150 searches in an hour. More would get close to the limit of the site.', 'Bir saatte 150 arama yaptın. Daha fazlası sitenin sınırına yaklaşır.'), long: T('That was 450 searches in six hours. More would get close to the limit of the site.', 'Altı saatte 450 arama yaptın. Daha fazlası sitenin sınırına yaklaşır.'),
+  others: T('Somebody else is searching on your internet connection: your browser, another program or another PC at home. The site counts you together, so the app waits before you both get blocked.', 'Aynı internetten başka aramalar da gidiyor: tarayıcın, başka bir program ya da evdeki başka bir bilgisayar. Site hepinizi birlikte sayar. İkiniz de engellenmeyin diye uygulama bekliyor.'),
   site: T("The site didn't accept the last request. Nothing is sent to the site during this time, so the block doesn't get worse.", 'Site son isteği kabul etmedi. Engel büyümesin diye bu sürede siteye hiç istek gitmez.'),
 }
 /** The countdown in front of the price check while searching is off; goes away on its own when the time is up. */
 export function LockCard({ state, onSite }: { state: TradeState | null; onSite: (() => void) | null }) {
   const l = state?.lock, left = useLeft(l?.until ?? 0), from = useRef(0)
   if (!l || left <= 0) { from.current = 0; return null }
-  from.current = Math.max(from.current, left, l.why === 'spent' ? 600 : 0)
+  from.current = Math.max(from.current, left)
   return <div class="lock" role="status"><b class="clock">{clockLeft(left)}</b><div class="bar"><i style={{ width: `${100 - (left / from.current) * 100}%` }} /></div>
     <p>{l.text ?? LOCKED[l.why]}</p><p class="hint">{T('The price check opens again on its own when the time is up. Everything else keeps working.', 'Süre dolunca fiyat ekranı kendiliğinden açılır. Programın geri kalanı çalışmaya devam eder.')}</p>
     {onSite && (l.why !== 'site' || l.text) && <button class="chip" onClick={onSite}>{T('Search on the official site', 'Resmi sitede ara')}</button>}</div>
@@ -234,16 +235,15 @@ export function Rights({ r }: { r: TradeState['rights'] }) {
   useEffect(() => { if (!ms) return; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t) }, [r, ms > 0])
   const was = useRef(n), [gained, setGained] = useState(0)
   useEffect(() => { if (n > was.current) setGained((g) => g + 1); was.current = n }, [n])
-  return <div class={`rights ${n <= 3 ? 'few' : ''}`} title={T("Each search uses one. One comes back every 15 seconds, up to 22 searches in five minutes. No login, your account isn't used. The site counts searches by IP address, so searches from other price programs and your browser count toward the same limit there. The same search isn't sent again within a minute and doesn't use one up.", 'Her arama bir hak harcar. 15 saniyede bir hak geri gelir, beş dakikada en çok 22 arama yapılır. Giriş yok, hesabın kullanılmaz. Site aramaları IP adresine göre sayar; başka fiyat programlarının ve tarayıcının aramaları da aynı yere yazılır. Aynı arama bir dakika içinde yeniden sorulmaz ve hak harcamaz.')}>
+  return <div class={`rights ${n <= 3 ? 'few' : ''}`} title={T("Each search uses one. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There is no limit per day. No login, your account isn't used. The site counts searches by IP address, so searches from other price programs and your browser count toward the same limit there. The same search isn't sent again within a minute and doesn't use one up.", 'Her arama bir hak harcar. 15 saniyede bir hak geri gelir, beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yok. Giriş yok, hesabın kullanılmaz. Site aramaları IP adresine göre sayar; başka fiyat programlarının ve tarayıcının aramaları da aynı yere yazılır. Aynı arama bir dakika içinde yeniden sorulmaz ve hak harcamaz.')}>
     <p><span>{T('Searches left', 'Arama hakkı')} <b>{n}/{r.max}</b>{gained > 0 && <em key={gained}>+1</em>}</span><span>{ms > 0 ? <>{T('Next one in', 'Sıradaki hak')} <b>{clockLeft(Math.ceil(ms / 1000))}</b></> : T('All ready', 'Hepsi hazır')}</span></p>
-    <div class="pegs" aria-hidden="true">{Array.from({ length: r.max }, (_, i) => <i class={i < n ? 'full' : ''}>{i === n && ms > 0 && <u style={{ width: `${Math.max(0, Math.min(100, 100 - (ms / r.every) * 100))}%` }} />}</i>)}</div>
-    {n <= 3 && <small class="low">{n === 1 ? T('This is your last one. If you use it now, the price check closes for 10 minutes.', 'Son hakkın. Şimdi kullanırsan fiyat ekranı 10 dakika kapanır.') : T('If you run out, the price check closes for 10 minutes. Waiting gives them back.', 'Biterse fiyat ekranı 10 dakika kapanır. Beklersen geri gelir.')}</small>}</div>
+    <div class="pegs" aria-hidden="true">{Array.from({ length: r.max }, (_, i) => <i class={i < n ? 'full' : ''}>{i === n && ms > 0 && <u style={{ width: `${Math.max(0, Math.min(100, 100 - (ms / r.every) * 100))}%` }} />}</i>)}</div></div>
 }
 
 export function TradeNote({ state, problem, left }: { state: TradeState | null; problem: Problem | null; left: number }) {
   if (isLocked(state)) return null
   return <>
     {problem && problem.why !== 'wait' && <p class="warn">{problem.text}</p>}
-    {left > 0 && <p class="warn mid">{state?.resting ? T(`Taking a short break. You can try again in ${clockLeft(left)}.`, `Kısa bir ara veriliyor, ${clockLeft(left)} sonra yeniden deneyebilirsin.`) : T(`Too many searches too fast. You can search again in ${clockLeft(left)}.`, `Çok hızlı arandı, ${clockLeft(left)} sonra devam edebilirsin.`)}</p>}
+    {left > 0 && <p class="warn mid">{state?.resting ? T(`Taking a short break. You can try again in ${clockLeft(left)}.`, `Kısa bir ara veriliyor, ${clockLeft(left)} sonra yeniden deneyebilirsin.`) : T(`You can search again in ${clockLeft(left)}.`, `${clockLeft(left)} sonra yeniden arayabilirsin.`)}</p>}
   </>
 }
