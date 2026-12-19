@@ -10,7 +10,7 @@ import { checkTargets, nextSteps } from '../src/core/goal.ts'
 import { cardOf, type Event } from '../src/core/guide.ts'
 import { EMPTY, record, trailOf } from '../src/core/heroes.ts'
 import { clues } from '../src/core/howto.ts'
-import { capital, either, language, locale, percent, s, setLanguage, T } from '../src/core/lang.ts'
+import { capital, either, language, locale, percent, s, setLanguage, T, termsFrom } from '../src/core/lang.ts'
 import { parseItem } from '../src/core/parse.ts'
 import { SNAPSHOT } from '../src/core/price-snapshot.ts'
 import { reachAll } from '../src/core/reach.ts'
@@ -40,6 +40,12 @@ test('English is the default, and both languages follow their own rules', () => 
   setLanguage('tr')
   assert.equal(T('yes', 'evet'), 'evet'); assert.equal(percent(12), '%12'); assert.equal(capital('iki'), 'İki'); assert.equal(either(['a', 'b']), 'a veya b'); assert.equal((1234.5).toLocaleString(locale()), '1.234,5')
   setLanguage('en'); assert.equal(capital('item'), 'Item')
+})
+
+test('the terms of the game follow the app until the player picks a language for them', () => {
+  assert.equal(termsFrom({}), null); assert.equal(termsFrom({ turkish: true }), null) // what 0.19.0 saved for everybody, English players too
+  assert.equal(termsFrom({ turkish: false }), 'en') // the switch that left them English in a Turkish app
+  assert.equal(termsFrom({ terms: 'tr', turkish: false }), 'tr'); assert.equal(termsFrom({ terms: 'en' }), 'en'); assert.equal(termsFrom({ terms: 'de' }), null)
 })
 
 test('the crafting core speaks English about every kind of item', () => {

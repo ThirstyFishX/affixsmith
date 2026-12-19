@@ -99,11 +99,11 @@ export function tryAction(ds: Dataset, item: Item, a: Action, omens: ReadonlySet
     const hit = pick(affixes(item).filter((m) => !m.desecrated && !m.pending), rand)
     return done({ ...item, mods: item.mods.map((m) => (m === hit ? { ...m, fractured: true } : m)) }, T(`locked ${first(hit)}`, `kilitlendi: ${first(hit)}`))
   }
-  if (a.name === "Artificer's Orb") return done({ ...item, sockets: item.sockets + 1 }, T(`now ${item.sockets + 1} socket${plural(item.sockets + 1)}`, `soket ${item.sockets + 1} oldu`))
+  if (a.name === "Artificer's Orb") return done({ ...item, sockets: item.sockets + 1 }, T(`now ${item.sockets + 1} socket${plural(item.sockets + 1)}`, `socket ${item.sockets + 1} oldu`))
   if (a.name === 'Divine Orb') return done({ ...item, mods: item.mods.map((m) => (m.def && !m.fractured && !m.pending ? { ...m, lines: rollText(m.def.x, rand).split('\n') } : m)) }, T('values rerolled', 'değerler yeniden atıldı'))
   if (a.id.startsWith('rune:')) {
     const sk = resolveSockets(ds, item), used = sk.options[0]?.length ?? (item.runes.length ? item.sockets : 0)
-    if (used >= item.sockets) return T("no empty socket, and a trial doesn't replace a rune that is already in", 'boş soket yok; deneme, takılı rünün üstüne yazmaz')
+    if (used >= item.sockets) return T("no empty socket, and a trial doesn't replace a rune that is already in", 'boş socket yok; deneme, takılı rune\'un üstüne yazmaz')
     return done({ ...item, runes: [...item.runes, ...o.gives] }, T(`socketed, ${o.gives.join(' / ')}`, `takıldı: ${o.gives.join(' / ')}`))
   }
   return tryVaal(ds, item, pick(vaalOutcomes(ds, item), rand), rand)
@@ -165,9 +165,9 @@ export function tryVaal(ds: Dataset, item: Item, outcome: VaalOutcome, rand: Ran
   const next: Item = { ...item, corrupted: true }, used = ['Vaal Orb']
   if (outcome === 'quality') {
     const was = item.quality?.value ?? 0, value = Math.max(0, Math.min(23, was + Math.round(rand() * 20) - 10))
-    return { item: { ...next, quality: { value, type: item.quality?.type ?? null } }, text: T(`Vaal Orb: quality ${was}% → ${value}%`, `Vaal Orb: kalite %${was} → %${value}`), used }
+    return { item: { ...next, quality: { value, type: item.quality?.type ?? null } }, text: T(`Vaal Orb: quality ${was}% → ${value}%`, `Vaal Orb: quality %${was} → %${value}`), used }
   }
-  if (outcome === 'socket') return { item: { ...next, sockets: item.sockets + 1 }, text: T(`Vaal Orb: +1 socket (${item.sockets + 1})`, `Vaal Orb: +1 soket (${item.sockets + 1})`), used }
+  if (outcome === 'socket') return { item: { ...next, sockets: item.sockets + 1 }, text: T(`Vaal Orb: +1 socket (${item.sockets + 1})`, `Vaal Orb: +1 socket (${item.sockets + 1})`), used }
   if (outcome === 'enchant') {
     const pool = poolOf(ds, item).corrupted.map((i) => ds.mods[i]!), got: ModDef[] = []
     for (let i = 0; i < (twoEnchants(item) ? 2 : 1); i++) { const left = pool.filter((m) => !got.some((g) => g.g.some((x) => m.g.includes(x)))); if (left.length) got.push(pick(left, rand)) }

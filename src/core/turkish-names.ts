@@ -6,12 +6,15 @@ import { lineInTurkish } from './turkish.ts'
  *
  * A text is either one whole line of the game, or a sentence of the app with names in it: "Chaos Orb'u kullan" -> "Kaos Küresi'ni kullan".
  * If English words are left over, the text isn't one the app wrote in Turkish, and it stays as it is: half and half helps nobody.
+ *
+ * The app itself can be in English while the game's words are Turkish. Its sentences then stay English and only take the proper names:
+ * "Use a Chaos Orb on it" -> "Use a Kaos Küresi on it". A text made of nothing but the game's words still turns into Turkish as a whole.
  */
 export interface Names { /** Proper names: English -> Turkish. */ names: Record<string, string>; /** Terms; a key with a capital letter counts only as it is written. See src/turkish/terms.txt for the marks. */ terms: Record<string, string>; /** The way the game writes a name, if ours differs. */ official: Record<string, string>; /** Whole texts of the app that read better written out. */ whole: Record<string, string>; /** The words a Magic item's name is made of: "of the Bear" -> "Ayı". */ affixes: Record<string, string> }
 
 interface Word { t: string; /** The stem before a vowel, if it changes. */ soft: string; /** Takes "n" before an ending: "Küresi" -> "Küresini". */ phrase: boolean; /** A proper name: the ending follows an apostrophe. */ proper: boolean; /** Only if it is the whole text: "Duality", "Spark". */ alone: boolean }
 let first = new Map<string, [key: string, word: Word][]>(), exact = new Map<string, Word>(), whole: Record<string, string> = {}, affixes: Record<string, string> = {}, official: Record<string, string> = {}
-let on = false
+let on = false, english = false
 const cache = new Map<string, string>()
 
 const VOWEL = /[aeıioöuüâî]/gi
@@ -48,8 +51,9 @@ const bare = (t: string): string => (/[aeıioöuü]s[ıiuü]$/.test(t) ? t.slice
 const title = (s: string) => s.replace(/(^|[ (/])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase('tr')).replace(/ Ve /g, ' ve ')
 const capital = (s: string) => s.slice(0, 1).toLocaleUpperCase('tr') + s.slice(1)
 
-export function useNames(n: Names | null): void {
-  first = new Map(); exact = new Map(); cache.clear(); on = !!n; whole = n?.whole ?? {}; affixes = n?.affixes ?? {}; official = n?.official ?? {}
+/** appInEnglish: the sentences around the names are English ones. */
+export function useNames(n: Names | null, appInEnglish = false): void {
+  english = appInEnglish; first = new Map(); exact = new Map(); cache.clear(); on = !!n; whole = n?.whole ?? {}; affixes = n?.affixes ?? {}; official = n?.official ?? {}
   if (!n) return
   const add = (key: string, w: Word) => { exact.set(key, w); if (!w.alone) { const k = /^[\p{L}\d]+/u.exec(key)?.[0] ?? key; (first.get(k) ?? first.set(k, []).get(k)!).push([key, w]) } }
   for (const [en, v] of Object.entries(n.terms)) {
@@ -92,6 +96,26 @@ function inside(text: string, seen?: Map<string, string>): string {
   return text
 }
 
+/** The same inside an English text of the app. Terms count only if nothing else is left of it: "Item Level: 82", but not "Not corrupted". */
+function insideEnglish(text: string, seen?: Map<string, string>, onlyNames = false): string {
+  const put = (proper: boolean): [out: string, left: string] => {
+    let out = '', left = ''
+    seen?.clear()
+    for (let i = 0; i < text.length; ) {
+      const word = /^[\p{L}\d]+/u.exec(text.slice(i))?.[0]
+      const hit = word && first.get(word)?.find(([key, w]) => (!proper || w.proper) && text.startsWith(key, i) && (proper ? /^(?:s|['’]s)?(?![\p{L}\d'’])/u : /^(?![\p{L}\d'’])/u).test(text.slice(i + key.length)))
+      if (!hit) { const t = word ?? text[i]!; out += t; left += t; i += t.length; continue }
+      const [key, w] = hit, s = /^['’]?s(?![\p{L}\d])/u.exec(text.slice(i + key.length))?.[0] ?? ''
+      if (w.proper && w.t !== key) seen?.set(key, w.t)
+      if (proper) out = out.replace(/(^|\s)([Aa])n? $/, (_, before: string, a: string) => `${before}${a}${/^[aeıioöuüâîIİ]/i.test(w.t) ? 'n' : ''} `) // "A Divine Orb" -> "An İlahi Küre"
+      out += w.t + (s.length > 1 ? s : ''); left += ' '; i += key.length + s.length // "two Chaos Orbs" -> "two Kaos Küresi": no plural after a number
+    }
+    return [out, left]
+  }
+  const [all, left] = put(false)
+  return onlyNames || /\p{L}{2}/u.test(left) ? put(true)[0] : all
+}
+
 /** A text of the app the way a Turkish player reads it. Everything that isn't known stays as it is. */
 export function localise(text: string): string {
   if (!on || text.length < 2 || !/[A-Za-z]{2}/.test(text)) return text
@@ -109,6 +133,7 @@ function one(text: string): string {
   if (Object.hasOwn(whole, text)) return whole[text]!
   for (const sep of [' / ', '\n']) if (text.includes(sep)) { const parts = text.split(sep).map(lineInTurkish); if (parts.every((x) => x !== null)) return parts.join(sep) }
   if (text.includes('\n')) return byLines(text.split('\n'))
+  if (english) return lineInTurkish(text) ?? magic(text) ?? aroundEnglish(text)
   const t = lineInTurkish(text) ?? magic(text) ?? inside(text)
   return t === text && ENGLISH.test(text) ? around(text) ?? text : t
 }
@@ -142,9 +167,26 @@ function byLines(lines: string[]): string {
   }
   return out.join('\n')
 }
+/** Where a line of the game can start or end inside a longer text. In an English one a comma may well go on with the same sentence. */
+const JOINT = /((?:: |, | \()[−+] |: |, | · | → | \/ |\. (?=\p{Lu})| \((?=[^\d(][^()]*\)$)|\)$)/u
+const JOINT_EN = /((?:: |, | \()[−+] |: | · | → | \/ |\. (?=\p{Lu})| \((?=[^\d(][^()]*\)$)|\)$)/u
+/** Lines of the game with English words of the app around them: "20% increased Cast Speed (needs item level 82)". */
+function aroundEnglish(text: string): string {
+  const parts = text.split(JOINT_EN)
+  let out = '', found = false
+  for (let i = 0; i < parts.length; ) {
+    let n = parts.length - i, t: string | null = null
+    if (n % 2 === 0) n--
+    for (; n > 0 && t === null; n -= 2) t = lineInTurkish(parts.slice(i, i + n).join(''))
+    n = t === null ? 1 : n + 2
+    if (t !== null) found = true
+    out += (t ?? insideEnglish(parts[i]!, undefined, true)) + (parts[i + n] ?? ''); i += n + 1
+  }
+  return found ? out : insideEnglish(text)
+}
 /** Lines of the game with words of the app around them: "T8: +(10-19) to maximum Life", "20% increased Cast Speed (item level 82 ister)". */
 function around(text: string): string | null {
-  const parts = text.split(/((?:: |, | \()[−+] |: |, | · | → | \/ |\. (?=\p{Lu})| \((?=[^\d(][^()]*\)$)|\)$)/u)
+  const parts = text.split(JOINT)
   let out = '', found = false
   for (let i = 0; i < parts.length; ) {
     let n = parts.length - i, t: string | null = null
@@ -163,7 +205,7 @@ export const isGameText = (text: string): boolean => on && (exact.has(text.trim(
 /** The proper names inside a sentence with their English, for the tooltip: "Kaos Küresi = Chaos Orb". */
 export function namesIn(text: string): string {
   const seen = new Map<string, string>()
-  if (on) inside(text, seen)
+  if (on) (english ? insideEnglish : inside)(text, seen)
   return [...seen].map(([en, tr]) => `${tr} = ${en}`).join(', ')
 }
 

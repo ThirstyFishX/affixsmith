@@ -14,6 +14,12 @@ let lang: Lang = [from.helper?.lang, from.APP_LANG, from.name].find(isLang) ?? '
 export const language = (): Lang => lang
 export const setLanguage = (l: Lang): void => { lang = l }
 
+/**
+ * The names, lines and terms of the game have a language of their own: an English app can show Turkish mods and the other way round.
+ * null: the player hasn't picked one, so they follow the app. Up to 0.19.0 there was only a switch (turkish) that left them English in a Turkish app.
+ */
+export const termsFrom = (saved: { terms?: unknown; turkish?: unknown }): Lang | null => (isLang(saved.terms) ? saved.terms : saved.turkish === false ? 'en' : null)
+
 export const T = <V>(en: V, tr: V): V => (lang === 'tr' ? tr : en)
 /** For numbers, dates and upper/lower case. English uses the 24-hour clock. */
 export const locale = (): string => T('en-GB', 'tr-TR')

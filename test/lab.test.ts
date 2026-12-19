@@ -118,7 +118,7 @@ test('vaal: +1 soket silah ve zırhta var, takı ve caster silahta yok; item her
   assert.ok(vaalOutcomes(ds, bow).includes('socket')); assert.ok(!vaalOutcomes(ds, read(S.RING_RARE)).includes('socket'))
   assert.equal(tryVaal(ds, bow, 'socket', seeded(1)).item.sockets, bow.sockets + 1)
   for (const o of vaalOutcomes(ds, bow)) { const x = tryVaal(ds, bow, o, seeded(2)).item; assert.equal(x.corrupted, true); legal(x, o); assert.ok(act('Exalted Orb').run(x).blocked) }
-  assert.ok(vaalChecklist(bow).some((c) => /Soket/.test(c.text)))
+  assert.ok(vaalChecklist(bow).some((c) => /Socket/.test(c.text)))
 })
 
 const FORM: Form = { league: 'Conquerors of Wraeclast', scope: 'class', rarity: 'any', corrupted: false, anyKind: false }

@@ -1,10 +1,12 @@
 import { Fragment, options, type VNode } from 'preact'
+import { language } from '../core/lang.ts'
 import { useWords, type Words } from '../core/turkish.ts'
 import { isGameText, localise, namesIn, useNames, type Names } from '../core/turkish-names.ts'
 
 /**
  * Draws the names and lines of the game in Turkish. The app works with the English ones everywhere (data, parser, trade site), so this
  * happens once, for every text on its way to the screen, and the English goes into the tooltip. An element with translate={false} is left alone.
+ * The app around them can be in either language; which one the game's words get is a setting of its own.
  * The words come in a file of their own (dist/turkish.js), which index.html loads only if it is needed.
  */
 const words = (globalThis as { TURKISH?: { lines: Words; names: Names } }).TURKISH
@@ -35,7 +37,7 @@ function draw(v: VNode): void {
   }
   if (!dom) return
   if (was.length) {
-    p.lang = 'tr'
+    if (language() === 'tr' || was.every(isGameText)) p.lang = 'tr'
     const tip = was.map((t) => (isGameText(t) ? t.trim() : namesIn(t))).filter(Boolean).join(' / ')
     if (tip && p.title === undefined) p.title = tip
     else if (typeof p.title === 'string') p.title = localise(p.title)
@@ -44,7 +46,7 @@ function draw(v: VNode): void {
 }
 
 if (words) {
-  useWords(words.lines); useNames(words.names)
+  useWords(words.lines); useNames(words.names, language() === 'en')
   const before = options.vnode
   options.vnode = (v) => { draw(v as VNode); before?.(v) }
 }

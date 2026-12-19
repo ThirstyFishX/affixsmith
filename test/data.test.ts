@@ -29,7 +29,7 @@ test('güncelleme bildirimi: yeni eşya, rün ve taban adıyla yazılır', () =>
   delete b.currencies['Chaos Orb']
   const c = changesOf(a, b), of = (w: string) => c.lines.find((l) => l.what === w)?.names
   assert.deepEqual(of('item'), ['Orb of Tests']); assert.deepEqual(of('rune'), ['Test Rune']); assert.deepEqual(of('lostItem'), ['Chaos Orb'])
-  assert.equal(summaryOf(c), '1 yeni eşya, 1 yeni rün, 1 kalkan eşya')
+  assert.equal(summaryOf(c), '1 yeni eşya, 1 yeni rune, 1 kalkan eşya')
   // Uygulamanın tanımadığı eşya sessizce kaybolmaz: pencere "henüz önerilmez" diye yazar
   assert.deepEqual(unknownItems(b, buildActions(b)), ['Orb of Tests'])
   assert.equal(summaryOf(changesOf(a, { ...a, pools: a.pools.map((p) => ({ ...p, wq: [1, 1, 1] as [number, number, number] })) })), 'mod şansları veya açıklamalar güncellendi')

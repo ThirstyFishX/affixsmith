@@ -81,7 +81,7 @@ export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside,
         { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: (l) => <button class="row-at" aria-expanded={open === l.id} aria-label={T(`Open ${l.name}`, `${l.name} ilanını aç`)}><Mini ds={ds} l={l} />{cost(l)}</button> },
         { id: 'at', name: T(`${found.total.toLocaleString(locale())} listing${plural(found.total)}`, `${found.total.toLocaleString(locale())} ilan`), title: T(`From the official site, ${clock(found.at)}. Click to sort by how long they have been listed.`, `Resmi siteden, saat ${clock(found.at)}. İlan süresine göre sıralamak için tıkla.`), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => <><Who {...l} /><small>{l.at && T(`${since(l.at)} ago`, `${since(l.at)} önce`)}</small></> },
         ...cols.map((r, i): Col<Listing> => ({ id: `v${i}`, name: headOf(r), title: r.label, of: (l) => { const v = valueIn(l, r); return v === null ? -1e9 : signed(r, v) }, cell: (l) => { const v = valueIn(l, r); return v === null ? '–' : <b class={tone(v, r)}>{num(signed(r, v))}{unit(r)}</b> } })),
-        ...(plain && qs ? [{ id: 'q', name: 'Q%', title: T('Quality', 'Kalite'), of: (l: Listing) => l.quality, cell: (l: Listing) => `${l.quality}%` }] : []),
+        ...(plain && qs ? [{ id: 'q', name: 'Q%', title: T('Quality', 'Quality'), of: (l: Listing) => l.quality, cell: (l: Listing) => `${l.quality}%` }] : []),
       ]} />
     {next > 0 && found.list.length > 0 && <button class="chip wide" disabled={busy} onClick={onMore}>{T(`Show ${next} more`, `${next} ilan daha göster`)}</button>}
     {!inline && seen && <Side width={360} head={<b>{T('Your item', 'Senin itemin')}</b>} onClose={() => setOpen(null)} onFail={() => setInline(true)}>{own(seen)}</Side>}
@@ -107,7 +107,7 @@ function Peek({ ds, p, pic, inRow, fold, wanted, head, foot, diff }: { ds: Datas
     {head && <header lang={T('en', 'tr')}>{head}</header>}
     <div class={`peek-name ${pic ? 'pic' : ''}`}>{pic && <Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} needs={p.needs} />}
       <h4 title={pic ? undefined : p.needs}>{named(p.name, p.base === p.name ? '' : p.rarity)}{p.base !== p.name && <small>{p.base}</small>}</h4>
-      <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && !inRow && <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'soket')}</span>}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
+      <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && !inRow && <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'socket')}</span>}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
       {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l), i = l.indexOf(': ') + 2; return <span>{i > 1 ? <>{l.slice(0, i)}<b>{l.slice(i)}</b></> : l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
     {low.length > 0 && <div class="peek-mods">{low.map(row)}</div>}
     {high.length > 0 && <div class="peek-mods">{high.filter((m) => !dull.includes(m)).map(row)}

@@ -14,10 +14,10 @@ import { PlanTab, type Lab, type Topic } from './plan.tsx'
 
 export type View = 'ways' | Topic | 'items' | 'stuff'
 interface Props { ds: Dataset; item: Item; actions: Action[]; lab: Lab; view: View; setView: (v: View, group?: Group) => void; group: Group | undefined; toMarket: (sockets: number) => void }
-const TITLE: Record<Exclude<View, 'ways'>, string> = { abyss: T('Abyss planner', 'Abyss planlayıcısı'), vaal: T('Vaal planner', 'Vaal planlayıcısı'), socket: T('Sockets and runes', 'Soket ve rün'), items: T('All crafting items', 'Bütün craft eşyaları'), stuff: T('Gems, Soul Cores and ores', 'Gem, Soul Core ve ore') }
+const TITLE: Record<Exclude<View, 'ways'>, string> = { abyss: T('Abyss planner', 'Abyss planlayıcısı'), vaal: T('Vaal planner', 'Vaal planlayıcısı'), socket: T('Sockets and runes', 'Socket ve rune'), items: T('All crafting items', 'Bütün craft eşyaları'), stuff: T('Gems, Soul Cores and ores', 'Gem, Soul Core ve ore') }
 /** The section's step-by-step planner: the text and picture of its button. */
 const PLANNER: Partial<Record<Section, [view: Topic, label: string, icon: string]>> = {
-  Abyss: ['abyss', T('Pick the bone and omens, see the result', 'Kemiği ve omenleri seç, sonucu gör'), 'Preserved Jawbone'], 'Sockets, runes, quality': ['socket', T('Your sockets and how to add more', 'Soketlerin durumu ve açma yolları'), "Artificer's Orb"], 'Last step, risky': ['vaal', T('What happens if I use a Vaal Orb?', 'Vaal Orb atarsam ne olur?'), 'Vaal Orb'],
+  Abyss: ['abyss', T('Pick the bone and omens, see the result', 'Kemiği ve omenleri seç, sonucu gör'), 'Preserved Jawbone'], 'Sockets, runes, quality': ['socket', T('Your sockets and how to add more', 'Socket\'lerin durumu ve açma yolları'), "Artificer's Orb"], 'Last step, risky': ['vaal', T('What happens if I use a Vaal Orb?', 'Vaal Orb atarsam ne olur?'), 'Vaal Orb'],
 }
 
 /** All crafting methods in one place; the Abyss, Vaal and socket planners open from their own sections. */

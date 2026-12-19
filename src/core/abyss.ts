@@ -63,8 +63,8 @@ export function vaalChecklist(item: Item): { text: string; done: boolean }[] {
   return [
     ...(item.rarity === 'Unique' ? [] : [{ text: s.p.open + s.s.open ? T(`Free slots left (${s.p.open} prefix, ${s.s.open} suffix)`, `Boş slot var (${s.p.open} prefix, ${s.s.open} suffix)`) : T('All mod slots are full', 'Tüm mod slotları dolu'), done: s.p.open + s.s.open === 0 && item.rarity === 'Rare' }]),
     ...(item.mods.some((m) => m.pending) ? [{ text: T('Unrevealed mod on the item: reveal it first', 'Açılmamış mod var; önce aç'), done: false }] : []),
-    ...(q ? [{ text: T(`Quality ${item.quality?.value ?? 0}% / ${maxQuality(item)}%`, `Kalite %${item.quality?.value ?? 0} / %${maxQuality(item)}`), done: (item.quality?.value ?? 0) >= maxQuality(item) }] : []),
-    ...(orb ? [{ text: T(`Sockets ${item.sockets} / ${maxSockets(k)} (Artificer's Orb)`, `Soket ${item.sockets} / ${maxSockets(k)} (Artificer's Orb)`), done: item.sockets >= maxSockets(k) }] : []),
+    ...(q ? [{ text: T(`Quality ${item.quality?.value ?? 0}% / ${maxQuality(item)}%`, `Quality %${item.quality?.value ?? 0} / %${maxQuality(item)}`), done: (item.quality?.value ?? 0) >= maxQuality(item) }] : []),
+    ...(orb ? [{ text: T(`Sockets ${item.sockets} / ${maxSockets(k)} (Artificer's Orb)`, `Socket ${item.sockets} / ${maxSockets(k)} (Artificer's Orb)`), done: item.sockets >= maxSockets(k) }] : []),
   ]
 }
 

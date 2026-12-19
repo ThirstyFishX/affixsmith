@@ -72,7 +72,7 @@ function bring(el: HTMLElement | null): void {
 
 const WORD: Record<Ask, string> = { remove: T('Remove', 'Kaldır'), swap: T('Replace', 'Değiştir'), value: T('Reroll value', 'Değerini yenile') }
 const ASKS: Ask[] = ['remove', 'swap', 'value']
-const EXTRA: Record<Extra, string> = { socket: T('Sockets and runes', 'Soket ve rün'), quality: T('Quality', 'Kalite'), value: T('Values', 'Değerler'), anoint: 'Anoint', corrupt: 'Vaal' }
+const EXTRA: Record<Extra, string> = { socket: T('Sockets and runes', 'Socket ve rune'), quality: T('Quality', 'Quality'), value: T('Values', 'Değerler'), anoint: 'Anoint', corrupt: 'Vaal' }
 type Press = [label: string, press: () => void, tone?: string]
 
 /** The card of the item, every line of it a button. */
@@ -189,7 +189,7 @@ function Say({ ds, item, lab, a, close }: { ds: Dataset; item: Item; lab: Lab; a
 }
 
 const ABOUT: Record<Extra, string> = {
-  socket: T('Sockets and runes make the item stronger without taking a mod place.', 'Soket ve rün, mod yeri harcamadan itemi güçlendirir.'), quality: T('Quality raises what the item already gives.', 'Kalite, itemin zaten verdiğini artırır.'),
+  socket: T('Sockets and runes make the item stronger without taking a mod place.', 'Socket ve rune, mod yeri harcamadan itemi güçlendirir.'), quality: T('Quality raises what the item already gives.', 'Quality, itemin zaten verdiğini artırır.'),
   value: T("Rerolls the numbers. The mods themselves don't change.", 'Sayıları yeniden atar. Modların kendisi değişmez.'), anoint: T('Adds a Notable from the passive tree.', 'Pasif ağaçtan bir Notable ekler.'),
   corrupt: T('The very last step: after this the item is closed for normal crafting.', "En son adım: bundan sonra item normal craft'a kapanır."),
 }
@@ -199,7 +199,7 @@ function More({ ds, item, actions, lab, id, close, toSockets, toItems }: Props &
   return <section><Head tone={x.open ? 'yes' : 'no'} title={x.open ? EXTRA[id] : T(`${EXTRA[id]}: not possible right now`, `${EXTRA[id]}: şu an yapılamaz`)} close={close}><p>{ABOUT[id]}</p></Head>
     {(all ? x.tools : x.tools.slice(0, 4)).map((t) => <ToolRow ds={ds} item={item} lab={lab} t={t} />)}
     <p class="acts">{x.tools.length > 4 && <button class="link" onClick={() => setAll(!all)}>{all ? T('Show less', 'Daha az göster') : T(`Show all (${x.tools.length})`, `Hepsini göster (${x.tools.length})`)}</button>}
-      {id === 'socket' && <><button class="link" onClick={toSockets}>{T('How many sockets it can have', 'Kaç soketi olabilir')}</button><button class="link" onClick={() => toItems('Runes and sockets')}>{T('Runes that fit', 'Takılabilen rünler')}</button></>}</p></section>
+      {id === 'socket' && <><button class="link" onClick={toSockets}>{T('How many sockets it can have', 'Kaç socket\'i olabilir')}</button><button class="link" onClick={() => toItems('Runes and sockets')}>{T('Runes that fit', 'Takılabilen rune\'lar')}</button></>}</p></section>
 }
 
 /** How to get from the item to what is drawn on the card. */

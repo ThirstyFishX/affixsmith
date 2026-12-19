@@ -1,2 +1,3 @@
 // Whole texts of the app that read better written out than put together from their words: the text in the code = the text on screen.
 Mod ara: life, fire res, attack… = Mod ara: can, ateş direnci…
+"Can roll … modifiers" yazan rune'lar, itemde normalde çıkmayan modları havuza ekler. = "Can roll … modifiers" yazan rünler, itemde normalde çıkmayan modları havuza ekler.

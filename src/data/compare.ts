@@ -64,7 +64,7 @@ export function changesOf(prev: Dataset, next: Dataset): Changes {
 
 /** Headings of the list. */
 export const changeName = (c: Change): string => ({
-  item: T('New items', 'Yeni eşya'), renamed: T('Renamed items', 'Adı değişen eşya'), rune: T('New runes', 'Yeni rün'), base: T('New item bases', 'Yeni item tabanı'), runeshape: T('New Runeshapes', 'Yeni Runeshape'),
+  item: T('New items', 'Yeni eşya'), renamed: T('Renamed items', 'Adı değişen eşya'), rune: T('New runes', 'Yeni rune'), base: T('New item bases', 'Yeni item tabanı'), runeshape: T('New Runeshapes', 'Yeni Runeshape'),
   mod: T('New mods', 'Yeni mod'), changed: T('Changed mods', 'Değişen mod'), lostMod: T('Removed mods', 'Kalkan mod'), lostRuneshape: T('Removed Runeshapes', 'Kalkan Runeshape'), lostItem: T('Removed items', 'Kalkan eşya'),
   guide: T('Updated in the campaign guide', 'Yenilenen rehber bölgesi'), guideOld: T('Changed by the patch, steps not rewritten yet', 'Yamayla değişen, adımları henüz yazılmamış rehber bölgesi'),
 })[c]

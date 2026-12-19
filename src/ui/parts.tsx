@@ -56,7 +56,7 @@ export function Art({ a, or, class: cls, title }: { a: string | null | undefined
 }
 export const Stat = ({ label, value }: { label: string; value: string }) => <span class="stat">{label}: <b>{value}</b></span>
 /** Background by kind of mod: desecrated is green like in the game, the others follow the same pattern in their own color. */
-const AURA = { cow: T('CoW (league mod)', 'CoW (lig modu)'), desecrated: 'Desecrated', fractured: 'Fractured', crafted: 'Crafted', breach: 'Breach', enchant: 'Enchant', rune: T('Rune', 'Rün') } as const
+const AURA = { cow: T('CoW (league mod)', 'CoW (lig modu)'), desecrated: 'Desecrated', fractured: 'Fractured', crafted: 'Crafted', breach: 'Breach', enchant: 'Enchant', rune: T('Rune', 'Rune') } as const
 /** A mod from a Forgemark or the Bloodmark pool. */
 export const isLeague = (m: ItemMod): boolean => !!m.league || !!m.def?.id.startsWith('Conquerors')
 export const auraOf = (m: ItemMod): string => (isLeague(m) ? 'cow' : m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : m.def?.id.startsWith('Genesis') ? 'breach' : '')
@@ -65,7 +65,7 @@ export const aura = (kind: string | undefined) => `aura a-${kind && kind in AURA
 /** What the backgrounds mean; only the ones on screen are listed. */
 export const Legend = ({ kinds }: { kinds: (string | undefined)[] }) => { const on = Object.entries(AURA).filter(([k]) => kinds.includes(k)); return on.length ? <p class="legend" lang="en">{on.map(([k, name]) => <span class={`a-${k}`}><i />{name}</span>)}</p> : null }
 const CAME: Record<Origin['by'], (many: boolean) => string> = {
-  rune: () => T('In a socket', 'Sokete takılı'), anoint: () => T('Anointed with these', 'Bunlarla anoint edilmiş'), corrupt: () => T('Came from corrupting the item', 'Item corrupt edilirken geldi'), fracture: () => T('Locked: this mod can\'t be removed', 'Kilitli: bu mod silinemez'), craft: (many) => many ? T('Added with one of these', 'Bunlardan biriyle eklendi') : T('Added by crafting', 'Craft ile eklendi'),
+  rune: () => T('In a socket', 'Socket\'e takılı'), anoint: () => T('Anointed with these', 'Bunlarla anoint edilmiş'), corrupt: () => T('Came from corrupting the item', 'Item corrupt edilirken geldi'), fracture: () => T('Locked: this mod can\'t be removed', 'Kilitli: bu mod silinemez'), craft: (many) => many ? T('Added with one of these', 'Bunlardan biriyle eklendi') : T('Added by crafting', 'Craft ile eklendi'),
   bone: () => T("Added with an Abyss bone. The item text doesn't say which one.", 'Abyss kemiğiyle eklendi. Hangi kemik olduğu item metninde yazmaz.'), forgemark: () => T("Came from a Forgemark. The item text doesn't say which one.", 'Forgemark ile geldi. Hangisi olduğu item metninde yazmaz.'), bloodmark: () => T('Came from a Bloodmark', 'Bloodmark ile geldi'),
 }
 /** On the right of the line, a picture of what added it to the item: rune, bone, essence, Vaal Orb. Empty for mods the item dropped with. */
@@ -87,7 +87,7 @@ export const Holes = ({ n, title }: { n: number; title: string }) => <span class
 /** Support gem sockets of the skill. */
 export function Links({ s }: { s: Sockets | null | undefined }) {
   if (!s) return null
-  const tip = s.sure ? T(`This skill has ${s.n} support gem sockets`, `Bu yetenekte ${s.n} destek taşı soketi var`) : T(`This skill has at least ${s.n} support gem sockets. The game doesn't include the number when it copies an item, so this is worked out from the skill's level. A Jeweller's Orb may have added more. For the exact number, press Alt over the skill's name in the game.`, `Bu yetenekte en az ${s.n} destek taşı soketi var. Oyun kopyalanan metne sayıyı yazmaz; bu, yeteneğin level'ından hesaplandı. Jeweller's Orb ile artırılmış olabilir. Kesin sayı için oyunda yeteneğin adının üstünde Alt'a bas.`)
+  const tip = s.sure ? T(`This skill has ${s.n} support gem sockets`, `Bu skill'de ${s.n} support gem socket'i var`) : T(`This skill has at least ${s.n} support gem sockets. The game doesn't include the number when it copies an item, so this is worked out from the skill's level. A Jeweller's Orb may have added more. For the exact number, press Alt over the skill's name in the game.`, `Bu skill'de en az ${s.n} support gem socket'i var. Oyun kopyalanan metne sayıyı yazmaz; bu, skill'in level'ından hesaplandı. Jeweller's Orb ile artırılmış olabilir. Kesin sayı için oyunda skill'in adının üstünde Alt'a bas.`)
   return <Holes n={s.n} title={tip} />
 }
 /** The "Grants Skill" line: the skill's picture, name and support gem sockets. */

@@ -58,7 +58,7 @@ function reach(ds: Dataset, item: Item, target: Target): TargetStatus {
   const pool = poolOf(ds, item), any = (l: number[]) => l.some((i) => satisfies(ds.mods[i]!, target))
   if ([pool.normal.map(([i]) => i), pool.guaranteed.map(([, i]) => i), pool.desecrated, pool.breach, pool.bloodmark].some(any)) return { target, state: 'missing', why: null }
   const theme = Object.keys(pool.unlock).find((t) => any(pool.unlock[t]!))
-  if (theme) return { target, state: 'missing', rune: true, why: item.runes.some((l) => l.toLowerCase() === `can roll ${theme} modifiers`) ? T('can roll from normal orbs thanks to the socketed rune', 'takılı rün sayesinde normal orb\'larla gelebilir') : `${T('needs a rune first', 'önce rün gerekli')}: ${either(runesFor(ds, theme))}` }
+  if (theme) return { target, state: 'missing', rune: true, why: item.runes.some((l) => l.toLowerCase() === `can roll ${theme} modifiers`) ? T('can roll from normal orbs thanks to the socketed rune', 'takılı rune sayesinde normal orb\'larla gelebilir') : `${T('needs a rune first', 'önce rune gerekli')}: ${either(runesFor(ds, theme))}` }
   return { target, state: 'impossible', why: any(pool.genesis) ? T('only comes on items grown on the Genesis Tree', 'yalnızca Genesis Tree\'de yetişen itemde çıkar') : T("doesn't roll on this item type", 'bu item türüne gelmez') }
 }
 const satisfiesFamily = (m: ItemMod, t: Target) => !!m.def && family(m.def) === family(t)

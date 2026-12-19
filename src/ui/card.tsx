@@ -22,13 +22,13 @@ const state = (x: Extra) => `${x.press ? 'act' : ''} ${x.press && x.on !== undef
 
 /** The item's picture with its sockets and runes on top, like in the game. onEmpty: an empty socket was clicked. */
 export function Figure({ ds, def, base, name, rarity, sockets, worn, unsure, needs, onEmpty }: { ds: Dataset; def: BaseDef | null | undefined; base: string; name: string; rarity: string; sockets: number; /** Names of the socketed runes. */ worn: string[]; /** There are runes, but it isn't known which. */ unsure?: boolean; needs?: string | undefined; onEmpty?: () => void }) {
-  const [w, h] = def?.z ?? [1, 2], tip = T('Empty socket: see which runes fit', 'Boş soket: takılabilen rünleri gör'), gem = (n: string) => ds.augments.find((a) => a.n === n)
+  const [w, h] = def?.z ?? [1, 2], tip = T('Empty socket: see which runes fit', 'Boş socket: takılabilen rune\'ları gör'), gem = (n: string) => ds.augments.find((a) => a.n === n)
   return <div class={`frame h${Math.min(h, 3)} ${w === 1 && h > 2 ? 'thin' : ''}`}>
     <Art class="art" a={(rarity === 'Unique' ? ds.uniqueArt[name] : null) ?? def?.a} title={`${base} (${w}×${h})${needs ? `\n${needs}` : ''}`} />
     {sockets > 0 && <div class="sockets">{Array.from({ length: sockets }, (_, i) => worn[i]
-      ? <span class="spot tipped"><Art class="socket" a={gem(worn[i]!)?.a} /><Tip right items={[[worn[i]!, gem(worn[i]!)?.a]]} how={T('In a socket', 'Sokete takılı')} /></span>
-      : unsure ? <span class="spot tipped"><span class="socket unknown" /><Tip right how={T("Filled, but the text doesn't say with which rune", 'Takılı, ama hangi rün olduğu metinden anlaşılmıyor')} /></span>
-      : onEmpty ? <button class="socket" title={tip} aria-label={tip} onClick={onEmpty} /> : <span class="socket" title={T('Empty socket', 'Boş soket')} />)}</div>}
+      ? <span class="spot tipped"><Art class="socket" a={gem(worn[i]!)?.a} /><Tip right items={[[worn[i]!, gem(worn[i]!)?.a]]} how={T('In a socket', 'Socket\'e takılı')} /></span>
+      : unsure ? <span class="spot tipped"><span class="socket unknown" /><Tip right how={T("Filled, but the text doesn't say with which rune", 'Takılı, ama hangi rune olduğu metinden anlaşılmıyor')} /></span>
+      : onEmpty ? <button class="socket" title={tip} aria-label={tip} onClick={onEmpty} /> : <span class="socket" title={T('Empty socket', 'Boş socket')} />)}</div>}
   </div>
 }
 
@@ -51,7 +51,7 @@ export function Facts({ a }: { a: About }) {
     <Fact><b class={`r-${a.rarity}`}>{a.rarity}</b>{a.k ? ` ${CLASS[a.k] ?? a.k}` : ''}</Fact>
     {a.needs && <Fact><span class="needs">Requires {a.needs.split(', ').map((n, i) => <>{i > 0 && ', '}<b class={ATTRIBUTE.exec(n)?.[1]}>{n}</b></>)}</span></Fact>}
     {!!a.ilvl && <Fact>Item Level: <b>{a.ilvl}</b></Fact>}
-    {a.sockets > 0 && <Fact>Sockets: <Holes n={a.sockets} title={T(`${a.sockets} augment socket${a.sockets === 1 ? '' : 's'}`, `${a.sockets} Augment soketi`)} /></Fact>}
+    {a.sockets > 0 && <Fact>Sockets: <Holes n={a.sockets} title={T(`${a.sockets} augment socket${a.sockets === 1 ? '' : 's'}`, `${a.sockets} Augment socket'i`)} /></Fact>}
     {a.sockets === 0 && !!a.k && takesSockets(a.k) && <Fact>Sockets: <span class="dim" lang={T('en', 'tr')}>{T('none', 'yok')}</span></Fact>}
     {a.quality && <Fact>Quality{a.quality.type ? ` (${a.quality.type})` : ''}: <b>+{a.quality.value}%</b></Fact>}
     {props.map((l) => { const at = l.indexOf(':'); return <Fact>{at < 0 ? l : <>{l.slice(0, at)}: <b>{l.slice(at + 1).trim()}</b></>}</Fact> })}
@@ -76,7 +76,7 @@ export interface LineProps {
   x?: Extra | undefined
 }
 /** How a line is tagged when it isn't a prefix or suffix. */
-export const tagOf = (kind: string, corrupted: boolean): [label: string, tip: string] => kind === 'rune' ? ['R', T('Rune in a socket', 'Takılı rün')] : kind === 'enchant' ? (corrupted ? ['C', T('From a corruption', 'Corrupted itemde')] : ['E', 'Enchant']) : ['', kind === 'implicit' ? T('Implicit: the base always has this mod', 'Implicit: tabanın kendi modu') : kind === 'unique' ? T('Unique mod. The game gives these no tier; the range it can roll is shown instead.', 'Unique modu. Oyun bunlara tier vermez; onun yerine gelebileceği aralık yazar.') : '']
+export const tagOf = (kind: string, corrupted: boolean): [label: string, tip: string] => kind === 'rune' ? ['R', T('Rune in a socket', 'Takılı rune')] : kind === 'enchant' ? (corrupted ? ['C', T('From a corruption', 'Corrupted itemde')] : ['E', 'Enchant']) : ['', kind === 'implicit' ? T('Implicit: the base always has this mod', 'Implicit: tabanın kendi modu') : kind === 'unique' ? T('Unique mod. The game gives these no tier; the range it can roll is shown instead.', 'Unique modu. Oyun bunlara tier vermez; onun yerine gelebileceği aralık yazar.') : '']
 /** "P3": third best tier of a prefix. CoW mods and mods with a single tier have no number. */
 export const levelOf = (m: ItemMod, tier: number | null | undefined): string => (m.pending ? '?' : isLeague(m) ? 'CoW' : `${m.affix === 'p' ? 'P' : 'S'}${tier ?? '★'}`)
 export const tierTip = (affix: 'p' | 's' | null, def: ModDef | null | undefined, t: { tier: number; of: number } | null | undefined, league: boolean): string => `${side(affix)}, ${league ? T('CoW (league craft)', "CoW (lig craft'ı)") : t ? T(`tier ${t.tier} of ${t.of} (1 is the best)`, `${t.of} kademeden ${t.tier}. (1 en iyisi)`) : def ? T('only one tier', 'tek kademe') : T('not in the data', 'veride yok')}${def ? `\n${flat(def)}` : ''}`

@@ -10,12 +10,16 @@ import { LeagueMenu, type League } from './league.tsx'
 import { Back, Menu } from './parts.tsx'
 import { LANGS, T, type Lang } from '../core/lang.ts'
 
-export interface Options { /** With Turkish: the names and lines of the game in Turkish as well. */ turkish: boolean; /** The campaign guide, which follows the game's log. */ guide: boolean; guideState: GuideState; /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** Shortcuts copy the item under the mouse themselves. */ pressCopy: boolean; /** The price key changed with this update; said once. */ moved: boolean; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** New versions install themselves; null for a copy that can't. */ selfUpdate: boolean | null; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
+export interface Options { /** Language of the names, lines and terms of the game. */ terms: Lang; /** The campaign guide, which follows the game's log. */ guide: boolean; guideState: GuideState; /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** Shortcuts copy the item under the mouse themselves. */ pressCopy: boolean; /** The price key changed with this update; said once. */ moved: boolean; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** New versions install themselves; null for a copy that can't. */ selfUpdate: boolean | null; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
 export type Page = 'general' | 'keys' | 'account' | 'news'
 const PAGES: [Page, string][] = [['general', T('General', 'Genel')], ['keys', T('Shortcuts', 'Tuşlar')], ['account', T('Account', 'Hesap')], ['news', T("What's new", 'Yenilikler')]]
 export const LATEST = CHANGELOG[0]!.version
 /** The notes of this version have not been looked at yet. */
 export const hasNews = (): boolean => localStorage.getItem('seen-version') !== LATEST
+
+/** Another language starts the window over; it comes back to this page, because there are two of them to pick. */
+const speak = (what: 'lang' | 'terms') => (l: Lang): void => { sessionStorage.setItem('open', 'settings'); window.helper.setOption(what, l) }
+export const cameBack = (): boolean => { const back = sessionStorage.getItem('open') === 'settings'; sessionStorage.removeItem('open'); return back }
 
 const Toggle = ({ on, name, hint, set }: { on: boolean; name: string; hint: string; set: (on: boolean) => void }) => <button class="keyrow option" role="switch" aria-checked={on} onClick={() => set(!on)}>
   <span class="text"><b>{name}</b><small>{hint}</small></span><i class={`switch ${on ? 'on' : ''}`} /></button>
@@ -38,8 +42,9 @@ export function SettingsPanel({ ds, page, setPage, keys, options, league, back }
     <h2>{T('Settings', 'Ayarlar')}</h2>
     <div class="pages" role="tablist">{PAGES.map(([p, name]) => <button role="tab" aria-selected={page === p} class={page === p ? 'on' : ''} onClick={() => open(p)}>{name}{p === 'news' && unread && <i class="dot" title={T('Notes for the new version', 'Yeni sürümün notları')} />}</button>)}</div>
     {page === 'general' && <>
-      {options && <div class="keyrow tall"><span class="text"><b>{T('Language', 'Dil')}</b><small>{T('Turkish also shows the mods, currency and items of the game in Turkish.', 'Modlar, küreler ve item adları da Türkçe gösterilir.')}</small></span><Menu name={T('Language', 'Dil')} value={options.lang} list={LANGS} on={(v) => window.helper.setOption('lang', v)} /></div>}
-      {options?.lang === 'tr' && <Toggle on={options.turkish} name="Oyun terimleri de Türkçe" hint="Modlar, küreler, item adları ve terimler Türkçe görünür; üstüne gelince İngilizcesi çıkar. Pazar araması her zaman İngilizcesiyle yapılır. Kapatırsan hepsi İngilizce kalır." set={(on) => window.helper.setOption('turkish', on)} />}
+      {options && <>
+        <div class="keyrow tall"><span class="text"><b>{T('App language', 'Uygulamanın dili')}</b><small>{T('Buttons, explanations and settings.', 'Düğmeler, açıklamalar ve ayarlar.')}</small></span><Menu name={T('App language', 'Uygulamanın dili')} value={options.lang} list={LANGS} on={speak('lang')} /></div>
+        <div class="keyrow tall"><span class="text"><b>{T('Language of the game terms', 'Oyun terimlerinin dili')}</b><small>{T('Mods, item names, currency and words like Prefix and Suffix. Point at a Turkish one to see the English. The trade site is always searched in English.', 'Modlar, item adları, currencyler, Prefix ve Suffix gibi terimler. Türkçe seçersen üstüne gelince İngilizcesi çıkar. Pazar araması her zaman İngilizce yapılır.')}</small></span><Menu name={T('Language of the game terms', 'Oyun terimlerinin dili')} value={options.terms} list={LANGS} on={speak('terms')} /></div></>}
       <div class="keyrow tall"><span class="text"><b>{T('Your league', 'Oynadığın lig')}</b><small>{T('All prices and searches in the app are for this league. It stays until you change it here. New leagues are added to the list on their own.', 'Uygulamadaki bütün fiyatlar ve aramalar bu ligden gelir. Sen buradan değiştirene kadar aynı kalır. Yeni lig açılınca listeye kendiliğinden eklenir.')}</small></span><LeagueMenu league={league} /></div>
       {options && <>
         <Toggle on={options.prices} name={T('Show prices', 'Fiyatları göster')} hint={T("When this is off, no price data is downloaded and the league list isn't updated.", 'Kapalıyken fiyat verisi indirilmez, lig listesi yenilenmez.')} set={set('prices')} />

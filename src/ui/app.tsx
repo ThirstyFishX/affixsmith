@@ -47,7 +47,7 @@ import { Caps, type KeyState } from './keys.tsx'
 import { RuneLabels, RunesPanel, scanRunes, type Scan } from './runes.tsx'
 import { StashLabels, readyIcons, scanStash, stashLog, type StashScan } from './stash.tsx'
 import { Badge } from './logo.tsx'
-import { LATEST, SettingsPanel, hasNews, type Options, type Page } from './settings.tsx'
+import { LATEST, SettingsPanel, cameBack, hasNews, type Options, type Page } from './settings.tsx'
 import { Trend, useDays } from './chart.tsx'
 import type { League } from './league.tsx'
 import { PricesPanel, UniquePrice, usePriceList, type Row } from './prices.tsx'
@@ -76,7 +76,7 @@ function App() {
   const current = useRef<Item | null>(null)
   const setItem = (i: Item) => { current.current = i; setTrials([]); setReal(i) }
   /** The screen shown instead of the item. */
-  const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | null>(null), [scan, setScan] = useState<Scan | null>(null), [stash, setStash] = useState<StashScan | null>(null), nthStash = useRef(0), [/** Prices stand on top of the game, this high. */ above, setAbove] = useState<{ h: number; what: PictureKey } | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
+  const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | null>(() => (cameBack() ? 'settings' : null)), [scan, setScan] = useState<Scan | null>(null), [stash, setStash] = useState<StashScan | null>(null), nthStash = useRef(0), [/** Prices stand on top of the game, this high. */ above, setAbove] = useState<{ h: number; what: PictureKey } | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
   /** Something you don't craft but want the price of. */
   const [asked, setThing] = useState<Thing | null>(null), thing = useRef<Thing | null>(null), nth = useRef(0)
   const setAsked = (t: Thing | null) => { thing.current = t; setThing(t) }
@@ -350,7 +350,7 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
   const unique = item.mods.filter((m) => !m.affix && m.kind !== 'implicit').flatMap((m) => m.lines)
   const worn = (sk.options[0] ?? []).map((a) => a.n), on: On = { base: item.base, corrupted: item.corrupted, runes: worn }
   /** The copied text names no runes, only their effects; some effects fit more than one rune. */
-  const unclear = sk.options.length > 1 ? T(`The text also fits ${sk.options.slice(1, 3).map(countNames).join(' or ')}`, `Metin şuna da uyuyor: ${sk.options.slice(1, 3).map(countNames).join(' ya da ')}`) : sk.options.length ? undefined : T("The text doesn't show which rune it is", 'Hangi rün olduğu metinden çıkarılamadı')
+  const unclear = sk.options.length > 1 ? T(`The text also fits ${sk.options.slice(1, 3).map(countNames).join(' or ')}`, `Metin şuna da uyuyor: ${sk.options.slice(1, 3).map(countNames).join(' ya da ')}`) : sk.options.length ? undefined : T("The text doesn't show which rune it is", 'Hangi rune olduğu metinden çıkarılamadı')
   const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label || (kind === 'unique' || kind === 'implicit' ? spanLabel([l], kind === 'unique' && sureOf(item)) : '')} tip={tip} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
   return <section class="card">
     <Card title={item.name} rarity={item.name === item.base ? '' : item.rarity} sub={item.base} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags} fold={{ closed, set: (c) => { writeSaved({ itemFolded: c }); setClosed(c) }, brief: `${item.rarity} · ${item.base}` }}

@@ -90,7 +90,7 @@ export function reachAll(ds: Dataset, item: Item, actions: Action[]): Reach[] {
       : !best ? T(`needs item level ${fam.tiers.at(-1)!.mod.l} (this one is ${item.ilvl})`, `item level ${fam.tiers.at(-1)!.mod.l} ister (bu item ${item.ilvl})`)
       : mods.some((m) => m.fractured && m.def?.g.some((g) => lead.g.includes(g))) ? T("there's a Fractured mod of the same type and it can't be removed", 'aynı türden Fractured mod var, silinemez')
       : genesis.has(lead) && !normal.has(lead) ? T('only comes on items grown on the Genesis Tree', 'yalnızca Genesis Tree\'de yetişen itemde çıkar')
-      : unlock.has(lead) && !normal.has(lead) ? `${T('needs a rune first', 'önce rün gerekli')}: ${either(Object.entries(pool.unlock).filter(([, l]) => from(l)).flatMap(([t]) => runesFor(ds, t)))}`
+      : unlock.has(lead) && !normal.has(lead) ? `${T('needs a rune first', 'önce rune gerekli')}: ${either(Object.entries(pool.unlock).filter(([, l]) => from(l)).flatMap(([t]) => runesFor(ds, t)))}`
       : !canBeRare(item) && item.rarity === 'Magic' ? T("both slots are full and this item type can't be Rare", 'iki slot da dolu, bu tür Rare olamaz')
       : (from(pool.desecrated) || from(pool.breach)) && item.mods.some((m) => m.desecrated) ? T('the item already has a Desecrated mod, remove that first (Omen of Light + Annulment)', 'itemde zaten Desecrated mod var; önce o silinmeli (Omen of Light + Annulment)')
       : giver && item.rarity === 'Rare' && ds.currencies[giver]?.d.startsWith('Upgrades a Magic') ? T('only comes when a Magic item is made Rare, and this one is Rare already', 'yalnızca Magic itemi Rare yaparken gelir; bu item zaten Rare')

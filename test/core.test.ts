@@ -275,7 +275,7 @@ test('hedef: iteme hiçbir yolla gelmeyen mod "mümkün" sayılmaz, rünle açı
   const wand = read(S.WAND_REAL), taken = new Set(affixes(wand).flatMap((m) => m.def?.g ?? []))
   const ru = sourcesOf(ds, wand).find((s) => s.id === 'rune')!.mods.find((m) => m.l <= wand.ilvl && !m.g.some((x) => taken.has(x)))!
   const r = checkTargets(wand, [ru], ds).statuses[0]!
-  assert.equal(r.state, 'missing'); assert.match(r.why!, /önce rün gerekli: \w/)
+  assert.equal(r.state, 'missing'); assert.match(r.why!, /önce rune gerekli: \w/)
   assert.equal(checkTargets(ring, [ru], ds).statuses[0]!.state, 'impossible')
 })
 test('Time-Lost jewel: yarıçap modları tanınır, pazar numarası normal jewel modununkinden farklıdır', () => {

@@ -29,7 +29,7 @@ import { createUpgrade } from './upgrade.ts'
 import { createWire, type Send } from './wire.ts'
 import { createTicket } from '../core/guard.ts'
 import { APP_ID, ID, NAME, REPO_URL, userAgent } from '../core/brand.ts'
-import { T, isLang, language, locale, setLanguage, type Lang } from '../core/lang.ts'
+import { T, isLang, language, locale, setLanguage, termsFrom, type Lang } from '../core/lang.ts'
 
 const DEMO = process.argv.includes('--demo')
 /** Development: `--item=file.txt` shows that item text without the game. */
@@ -56,9 +56,9 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut with Ctrl in it copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** 2: the keys are already the ones that go with the player's own Ctrl. */ keyset: number; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** With Turkish: the names and lines of the game in Turkish as well. */ turkish: boolean; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut with Ctrl in it copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** 2: the keys are already the ones that go with the player's own Ctrl. */ keyset: number; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
-let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keyset: 2, copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', turkish: true, game: 'en' }
+let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keyset: 2, copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
 const installed = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), `Uninstall ${NAME}.exe`)) && canWrite(path.dirname(process.execPath))
 function canWrite(dir: string): boolean {
@@ -68,7 +68,7 @@ function canWrite(dir: string): boolean {
 /** The settings come from a version whose shortcuts pressed Ctrl: the window says once that the price key moved. */
 let keysMoved = false
 function loadConfig(): void {
-  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); keysMoved = c.keyset !== 2; config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: keysMoved ? upgradeKeys(readKeys(c.keys)) : readKeys(c.keys), keyset: 2, pressCopy: c.pressCopy !== false, guide: c.guide === true, turkish: c.turkish !== false, game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' } } catch { /* first run */ }
+  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); keysMoved = c.keyset !== 2; config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: keysMoved ? upgradeKeys(readKeys(c.keys)) : readKeys(c.keys), keyset: 2, pressCopy: c.pressCopy !== false, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish } catch { /* first run */ }
   // In the older builds the open key also hid the window; now that takes a key of its own
   if (movedIn && !config.keys.toggle && !Object.values(config.keys).includes(DEFAULT_TOGGLE)) config.keys.toggle = DEFAULT_TOGGLE
   setLanguage(config.lang)
@@ -179,7 +179,7 @@ async function openTrade(league: unknown, query: unknown): Promise<string | null
 }
 
 /** Options shared by the settings page and the tray menu. */
-const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, moved: keysMoved, copyThen: config.copyThen, lang: language(), turkish: config.turkish, selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
+const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, moved: keysMoved, copyThen: config.copyThen, lang: language(), terms: config.terms ?? language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
 let setOption: (name: unknown, on: unknown) => void = () => {}
 
 function createTray(checkData: () => void): () => void {
@@ -311,7 +311,7 @@ else {
     ipcMain.on('planner', (_e, how: unknown) => log(`craft plan: ${String(how).slice(0, 80)}`))
     ipcMain.on('open-repo', (_e, page: unknown) => void shell.openExternal(page === 'releases' ? `${REPO_URL}/releases/latest` : REPO_URL).catch(() => {}))
     ipcMain.on('lang', (e) => { e.returnValue = language() })
-    ipcMain.on('turkish', (e) => { e.returnValue = language() === 'tr' && config.turkish })
+    ipcMain.on('turkish', (e) => { e.returnValue = (config.terms ?? language()) === 'tr' })
     ipcMain.on('open-builds', (_e, league: unknown) => void shell.openExternal(buildsUrl(String(league).slice(0, 60))).catch(() => {}))
     ipcMain.on('hide', conceal)
     ipcMain.handle('guide', guide.events)
@@ -330,13 +330,13 @@ else {
     const redrawTray = createTray(() => { updater.check(); upgrade.check() })
     setOption = (name, on) => {
       if (name === 'lang' && isLang(on)) { config.lang = on; setLanguage(on); saveConfig(); redrawTray(); win?.webContents.reload(); return } // the window starts over in the new language
+      if (name === 'terms' && isLang(on)) { config.terms = on; saveConfig(); win?.webContents.reload(); return }
       if (name === 'copyThen' && isCopyThen(on)) config.copyThen = on
       else if (typeof on !== 'boolean') return
       else if (name === 'autoStart' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] })
       else if (name === 'prices') { config.prices = on; prices.enable(on); scout.enable(on) }
       else if (name === 'guide') { config.guide = on; void guide.turn(on, config.guideLog) }
       else if (name === 'selfUpdate') { config.selfUpdate = on; upgrade.changed() }
-      else if (name === 'turkish') { config.turkish = on; saveConfig(); win?.webContents.reload(); return }
       else if (name === 'openOnCopy') config.openOnCopy = on
       else if (name === 'pressCopy') config.pressCopy = on
       else if (name === 'listings') { config.listings = on; win?.webContents.send('trade-state', trade.state()) }

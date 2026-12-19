@@ -32,7 +32,7 @@ const isGoal = (r: Row) => r.id.startsWith('t'), OFF: Edit = { on: false, min: '
 /** Filters for the whole item that stand among the mods. The rest (attacks per second, free slots and so on) wait under “More”. */
 const MAIN = new Set(['res', 'dps', 'pdps', 'edps', 'ar', 'ev', 'es', 'spirit', 'block', ...WAYSTONE_FILTERS])
 /** Plain names for the filters that look at the whole item instead of one mod. */
-const WHOLE: Record<string, string> = { res: T('Total Elemental Resistance', 'Toplam elemental direnç'), empty_p: T('Free prefix slots', 'Boş prefix yeri'), empty_s: T('Free suffix slots', 'Boş suffix yeri'), rune_sockets: T('Sockets', 'Soket sayısı'), dps: T('Total DPS', 'Toplam DPS'), pdps: T('Physical DPS', 'Fiziksel DPS'), edps: T('Elemental DPS', 'Elemental DPS') }
+const WHOLE: Record<string, string> = { res: T('Total Elemental Resistance', 'Toplam elemental resistance'), empty_p: T('Free prefix slots', 'Boş prefix yeri'), empty_s: T('Free suffix slots', 'Boş suffix yeri'), rune_sockets: T('Sockets', 'Socket sayısı'), dps: T('Total DPS', 'Toplam DPS'), pdps: T('Physical DPS', 'Fiziksel DPS'), edps: T('Elemental DPS', 'Elemental DPS') }
 /** The ways to search, with what each one does. */
 const PRESETS: Record<Preset, [name: string, what: (tolerance: number, unique: boolean) => string]> = {
   base: [T('Crafting base', 'Üretim tabanı'), () => T('Ignores the mods: a white item on the same base, with the same item level', 'Modlar sayılmaz: aynı taban, aynı item level, beyaz item')],
@@ -148,7 +148,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     return <MineRow key={r.id} kind={kindOf(r) || 'explicit'} affix={mods[0]?.affix} side={mods.length ? mods.map(tierOf).join('+') : tag || spanLabel(bare, false)} tip={about || mods.map(tip).join('\n')}
       lines={[r.id === 'uses' ? `${r.value} ${r.value === 1 ? 'use' : 'uses'} remaining` : r.label, ...unmatched(r)]}
       came={r.kind === 'mod' && !isGoal(r) ? <Came ds={ds} on={on} line={{ kind: r.mark ?? (r.mod?.affix ? 'explicit' : 'implicit'), text: r.label, league: !!r.mod && isLeague(r.mod), ...(r.mod?.def ? { def: r.mod.def } : {}) }} /> : undefined}
-      x={{ ...pick(r), title: r.mod && merged.has(r.mod) ? T('Already counted in the total resistance below', 'Aşağıdaki toplam dirence zaten sayılıyor') : undefined }} />
+      x={{ ...pick(r), title: r.mod && merged.has(r.mod) ? T('Already counted in the total resistance below', 'Aşağıdaki toplam resistance\'a zaten sayılıyor') : undefined }} />
   }
   /** A line that can't be searched for. */
   const plain = (kind: string, l: string[], m?: ItemMod) => { const [label, t] = tagOf(kind, item.corrupted); return <MineRow kind={kind} lines={l} affix={m?.affix} side={m?.affix ? tierOf(m) : label || spanLabel(l, false)} tip={m?.affix ? tip(m) : t} came={m?.pending ? undefined : <Came ds={ds} on={on} line={{ kind, text: l.map(clean).join('\n') }} />} /> }
@@ -173,7 +173,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const pills = <div class="pills">
     {base && <Pill on={local.scope === 'type'} title={T(`Only ${item.base}. When this is off, any ${item.cls} counts.`, `Yalnızca ${item.base}. Kapalıyken bütün ${item.cls} aranır.`)} press={() => setLocal({ ...local, scope: local.scope === 'type' ? 'class' : 'type' })}><span lang="en">{item.base}</span></Pill>}
     {fact('ilvl', `Item Level ${item.ilvl}`, 'Item Level')}
-    {fact('rune_sockets', T(`${holes} socket${plural(holes)}`, `${holes} soket`), T('Sockets', 'Soket'))}
+    {fact('rune_sockets', T(`${holes} socket${plural(holes)}`, `${holes} socket`), T('Sockets', 'Socket'))}
     {fact('quality', `Quality ${percent(about.quality?.value ?? 0)}`, 'Quality')}
     <Pill on title={local.corrupted ? T('Click to search for items that are not corrupted', 'Corrupted olmayanları aramak için tıkla') : T('Click to search for corrupted items', 'Corrupted olanları aramak için tıkla')} press={() => setLocal({ ...local, corrupted: !local.corrupted })}>{local.corrupted ? <span class="Corrupted">Corrupted</span> : T('Not corrupted', 'Corrupted değil')}</Pill>
     <Pill on open={panel === 'how'} title={PRESETS[preset][1](saved.tolerance, unique)} press={() => toggle('how')}>{preset === 'wide' ? T(`Up to ${saved.tolerance}% lower`, `%${saved.tolerance} düşük olabilir`) : PRESETS[preset][0]}</Pill>
@@ -183,7 +183,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     <Choice name={T('How', 'Arama şekli')} value={preset} list={ways.map((p) => [p, PRESETS[p][0], PRESETS[p][1](saved.tolerance, unique)] as const)} on={choose} />
     {preset === 'wide' && <label class="slider" title={PRESETS.wide[1](saved.tolerance, unique)}><span>{T('How much lower', 'Ne kadar düşük olabilir')}</span><input type="range" min="0" max="50" step="5" value={saved.tolerance} onInput={(e) => widen(Number(e.currentTarget.value))} /><b>{percent(saved.tolerance)}</b></label>}
   </> : <>
-    {!unique && <Choice name={T('Rarity', 'Nadirlik')} value={local.rarity} list={rarities.map((v) => [v, v === 'any' ? T('Any', 'Fark etmez') : v[0]!.toUpperCase() + v.slice(1)] as const)} on={(rarity) => setLocal({ ...local, rarity })} />}
+    {!unique && <Choice name={T('Rarity', 'Rarity')} value={local.rarity} list={rarities.map((v) => [v, v === 'any' ? T('Any', 'Fark etmez') : v[0]!.toUpperCase() + v.slice(1)] as const)} on={(rarity) => setLocal({ ...local, rarity })} />}
     {kinds && <Choice name={T('Mods may be', 'Mod türü')} value={saved.anyKind ? 'any' : 'same'} list={[['same', T('The same kind', 'Itemdeki gibi')], ['any', T('Fractured or desecrated too', 'Fractured, desecrated da olur')]]} on={(v) => { setRefused(null); save({ anyKind: v === 'any' }) }} />}
     {others.map(other)}
   </>}</div>

@@ -71,3 +71,24 @@ test('arama: Türkçe, harfsiz Türkçe, oyunun kendi yazımı ve İngilizce ayn
   for (const [en, , game] of Object.entries(w.names.official).slice(0, 200).map(([e, g]) => [e, '', g] as const)) assert.ok(finder(game)(en), `${game} -> ${en}`)
   useNames(null); assert.ok(finder('fire res')('+(5-8)% to Fire Resistance')); assert.ok(!finder('ateş')('+(5-8)% to Fire Resistance')); useNames(w.names)
 })
+
+test('İngilizce arayüz, Türkçe oyun terimleri: cümle İngilizce kalır, içindeki adlar ve oyunun satırları Türkçe olur', () => {
+  useNames(w.names, true)
+  for (const [en, tr] of [
+    ['Use a Chaos Orb on it', 'Use a Kaos Küresi on it'], ['two Chaos Orbs', 'two Kaos Küresi'], ['A Divine Orb rerolls it', 'An İlahi Küre rerolls it'], ["The Chaos Orb's result", "The Kaos Küresi's result"],
+    ['Not corrupted', 'Not corrupted'], ['Add a prefix', 'Add a prefix'], ['Rare · 3 mods', 'Rare · 3 mods'], ['The mod level is too high, and the quality too low', 'The mod level is too high, and the quality too low'],
+    ['Corrupted', 'Bozulmuş'], ['Prefix', 'Ön Ek'], ['Item Level: 82', 'Eşya Seviyesi: 82'], ['Chaos Orb', 'Kaos Küresi'], ['Guaranteed mod: +20 to maximum Life', 'Guaranteed mod: +20 Maksimum Can'],
+    ['Prices', 'Prices'], ['Settings', 'Settings'],
+  ] as const) assert.equal(localise(en), tr)
+  assert.equal(namesIn('Use a Chaos Orb on it'), 'Kaos Küresi = Chaos Orb'); assert.equal(namesIn('Not corrupted'), '')
+  for (const l of all.slice(0, 400)) assert.equal(localise(l), lineInTurkish(l), l)
+  useNames(w.names); assert.equal(localise("Chaos Orb'u kullan"), "Kaos Küresi'ni kullan")
+})
+
+test('Türkçe arayüz, İngilizce terimler: uygulamanın cümlelerine Türkçe oyun terimi yazılmaz', () => {
+  // The hook turns the English ones into Turkish for those who want them; written in Turkish, they'd stay that way for everybody
+  const term = /(?<!\p{L})(?:[Ss]oket|[Rr]ün(?!\p{L}*(?:ür|üyor|müyor|mez))|[Kk]alite|[Yy]etene[kğ]|[Nn]adirli[kğ]|[Öö]n [Ee]k|[Ss]on [Ee]k(?!sik)|[Kk]üre|[Mm]ücevher|[Tt]ılsım|[Aa]lamet|[Ee]fsun)/u, bad: string[] = []
+  for (const f of fs.readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((x) => /\.tsx?$/.test(x) && !/changelog|guide-text|core.(?:from-turkish|turkish|turkish-names|game-names|rewards|stash)/.test(x)))
+    fs.readFileSync(`src/${f}`, 'utf8').split('\n').forEach((l, i) => { const code = l.replace(/\/\*.*?\*\/|(?<![:'"`])\/\/ .*/g, ''); if (term.test(code)) bad.push(`${f}:${i + 1} ${term.exec(code)![0]} ${code.trim().slice(0, 120)}`) })
+  assert.deepEqual(bad, [])
+})

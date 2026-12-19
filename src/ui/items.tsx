@@ -34,7 +34,7 @@ export function ActionsTab({ ds, item, actions, start, lab }: { ds: Dataset; ite
   if (now === 'Runes and sockets' || !find.empty) list.sort((x, y) => Number(x.a.id.startsWith('rune:')) - Number(y.a.id.startsWith('rune:')) || (x.a.id.startsWith('rune:') ? runeKey(x.a.name).localeCompare(runeKey(y.a.name)) : 0))
   const usable = list.filter((x) => !x.o.blocked), blocked = list.filter((x) => x.o.blocked)
   return <>
-    <div class="tools"><input type="search" placeholder={T('Search orbs, runes, effects: chaos, cast speed…', 'Orb, rün veya etki ara: chaos, cast speed…')} value={q} onInput={(e) => setQ(e.currentTarget.value)} /></div>
+    <div class="tools"><input type="search" placeholder={T('Search orbs, runes, effects: chaos, cast speed…', 'Orb, rune veya etki ara: chaos, cast speed…')} value={q} onInput={(e) => setQ(e.currentTarget.value)} /></div>
     {find.empty && <div class="tiles">{tabs.map((g) => <Tile icon={iconByName(ds, GROUP_ICON[g])} label={groupName(g)[0]} title={groupName(g)[1]} count={count(g)} on={g === now} off={!count(g)} onClick={() => { setGroup(g); setOpen(null) }} />)}</div>}
     {usable.map(({ a, o }) => <ActionRow key={a.id} ds={ds} item={item} a={a} base={o} open={openId === a.id} onOpen={() => setOpen(openId === a.id ? null : a.id)} lab={lab} />)}
     {!list.length && <p class="empty">{T('No crafting items match your search.', 'Aramana uyan craft eşyası yok.')}</p>}
