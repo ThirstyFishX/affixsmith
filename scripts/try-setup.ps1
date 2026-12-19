@@ -1,7 +1,9 @@
 # Installs the setup without questions, lets it replace itself the way the app does when it updates, and removes it again.
+# Starts the installed app once, too: a version that can't start can't update itself either.
 # The Release workflow runs this before it publishes anything. -Name is only different for a test build.
-param([Parameter(Mandatory)][string]$Setup, [string]$Name = 'Affixsmith', [string]$Data = 'affixsmith')
+param([Parameter(Mandatory)][string]$Setup, [string]$Name = 'Affixsmith', [string]$Data = 'affixsmith', [switch]$NoStart)
 $ErrorActionPreference = 'Stop'
+$Setup = (Resolve-Path $Setup).Path
 $dir = Join-Path ([IO.Path]::GetTempPath()) "try setup $PID"; $exe = Join-Path $dir "$Name.exe"; $gone = Join-Path $dir "Uninstall $Name.exe"
 $desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) "$Name.lnk"
 $settings = Join-Path $env:APPDATA "$Data\try-setup.json"
@@ -20,6 +22,13 @@ Invoke-Setup $Setup "/S --updated /D=$dir"
 Assert-That (Test-Path (Join-Path $dir 'resources\app.asar')) 'the update replaced the files'
 Assert-That (-not (Test-Path $desktop)) 'a shortcut the user deleted stays deleted'
 Assert-That ((Get-Content $settings) -eq 'kept') 'the settings are still there'
+if (-not $NoStart) {
+  $log = Join-Path $env:APPDATA "$Data\log.txt"; Remove-Item $log -ErrorAction SilentlyContinue
+  $app = Start-Process $exe '--hidden --no-update' -PassThru; Start-Sleep 12
+  $alive = -not $app.HasExited; $said = if (Test-Path $log) { Get-Content $log -Raw } else { '' }; $said
+  if ($alive) { Stop-Process -Id $app.Id -Force; Start-Sleep 2 }
+  Assert-That ($alive -and $said -match 'started' -and $said -match 'key listener') 'the installed app starts and keeps running'
+}
 Remove-Item $settings
 Invoke-Setup $gone '/S'
 for ($i = 0; (Test-Path $exe) -and $i -lt 30; $i++) { Start-Sleep 1 }

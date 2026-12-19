@@ -119,7 +119,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 | The clipboard may be read once per key press | One read per press, and only while the game is in front |
 | The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash or the Runeshape key. It's read on your PC, then thrown away. Prices drawn over the game go away with your next click or key |
 | The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads three kinds of lines: the area you entered, the passive points you got, and that the game logged in, which is how it notices another character. Chat, names and everything else are ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
-| No changes to the game and its files | None. It only looks at the title of the window in front, to know whether that's the game |
+| No changes to the game and its files | None. It only asks Windows for window titles: whether the one in front is the game, and before an update whether the game is open at all |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
 | Only documented APIs are supported | **The list of listings doesn't meet this one.** See below |
 
