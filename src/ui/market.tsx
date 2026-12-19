@@ -145,7 +145,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const pick = (r: Row): Extra => ({ on: !!edits[r.id]?.on, press: () => set(r.id, { on: !edits[r.id]?.on }), range: r.value !== null && <span class="range" onClick={(e) => e.stopPropagation()}>{field(r, 'min')}{field(r, 'max')}</span> })
   const line = (r: Row) => {
     const mods = isGoal(r) ? [] : r.mod?.affix ? [r.mod] : r.parts?.filter((m) => m.affix) ?? [], /** The part of a mod without tiers that this row is about. */ bare = (r.mod && !r.mod.affix ? r.mod.lines : r.mark === 'implicit' ? implicits : []).filter((l) => clean(l) === r.label), [tag, about] = r.mark === 'enchant' || r.mark === 'rune' || r.mark === 'implicit' ? tagOf(r.mark, item.corrupted) : bare.length ? tagOf(r.mod!.kind, item.corrupted) : ['', '']
-    return <MineRow key={r.id} kind={kindOf(r) || 'explicit'} affix={mods[0]?.affix} side={mods.length ? mods.map(tierOf).join('+') : tag || spanLabel(bare, false)} tip={about || mods.map(tip).join('\n')}
+    return <MineRow key={r.id} kind={kindOf(r) || 'explicit'} affix={mods[0]?.affix} side={r.copies ? (r.copies.length > 1 ? `${r.copies.length}×` : undefined) : mods.length ? mods.map(tierOf).join('+') : tag || spanLabel(bare, false)} tip={r.copies ? T('How many of this Legacy the item has. The number on the right is how many you search for.', 'Itemde bu Legacy\'den kaç tane olduğu. Sağdaki sayı, kaç tane aradığın.') : about || mods.map(tip).join('\n')}
       lines={[r.id === 'uses' ? `${r.value} ${r.value === 1 ? 'use' : 'uses'} remaining` : r.label, ...unmatched(r)]}
       came={r.kind === 'mod' && !isGoal(r) ? <Came ds={ds} on={on} line={{ kind: r.mark ?? (r.mod?.affix ? 'explicit' : 'implicit'), text: r.label, league: !!r.mod && isLeague(r.mod), ...(r.mod?.def ? { def: r.mod.def } : {}) }} /> : undefined}
       x={{ ...pick(r), title: r.mod && merged.has(r.mod) ? T('Already counted in the total resistance below', 'Aşağıdaki toplam resistance\'a zaten sayılıyor') : undefined }} />
@@ -206,7 +206,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
         {item.runes.map((l) => { const r = rowOf('rune', l); return r ? line(r) : plain('rune', [l]) })}
         {implicits.map((l) => { const r = /^\d+ uses? remaining/.test(l) && rows.find((x) => x.id === 'uses'); const x = r || rowOf('implicit', l); return x ? line(x) : plain('implicit', [l]) })}
         {goals.length > 0 && <p class="hint" lang={T('en', 'tr')}>{T('Mods you picked', 'Seçtiğin modlar')}</p>}{goals.map(line)}{goals.length > 0 && rest.length > 0 && <p class="hint" lang={T('en', 'tr')}>{T('Mods on the item', 'Itemdeki modlar')}</p>}
-        {rest.flatMap((m) => { const list = own.filter((r) => r.mod === m && r.mark !== 'enchant'); return list.length ? list.map(line) : hiddenMod(m).map((l) => plain(m.affix ? 'explicit' : 'unique', [l], m)) })}
+        {rest.filter((m) => !own.some((r) => r.copies?.includes(m) && r.mod !== m)).flatMap((m) => { const list = own.filter((r) => r.mod === m && r.mark !== 'enchant'); return list.length ? list.map(line) : hiddenMod(m).map((l) => plain(m.affix ? 'explicit' : 'unique', [l], m)) })}
         {!rest.length && <p class="hint" lang={T('en', 'tr')}>{T('No mods on it yet.', 'Üzerinde henüz mod yok.')}</p>}
       </div></div></div>
     {unknown > 0 && <p class="hint">{T(`${unknown} mod${plural(unknown)} couldn't be matched to the market, so ${unknown === 1 ? 'it' : 'they'} can't be added to the search.`, `${unknown} modun pazar karşılığı bulunamadı; aramaya eklenemiyor.`)}</p>}

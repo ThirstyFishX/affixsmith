@@ -7,6 +7,8 @@ const USES = /^\d+ uses? remaining$/, ADDS = /^(?:Adds .+ to a Map|Empowers the 
 const SEP = /^-{4,}$/
 const RARITIES: Rarity[] = ['Normal', 'Magic', 'Rare', 'Unique']
 const RUNE = /\s*\((?:added )?rune\)\s*$/i
+/** What the game writes behind a word that was chosen from a list: "Legacy of Sulphur(...)", "Legacy of Sulphur(Amethyst-Topaz)". */
+const CHOICE = /(?<=[a-z'’])\((?:\.{3}|…|[A-Z][^()\d]*-[A-Z][^()\d]*)\)/g
 const LINE_TAG = /\s*\((fractured|desecrated|crafted|implicit|rune|added rune|enchant|unscalable value)\)\s*$/i
 
 export type ParseResult =
@@ -89,7 +91,7 @@ const gemOf = (lines: string[], level: string | undefined): Gem => ({ level: lev
 
 export function parseItem(ds: Dataset, text: string): ParseResult {
   // A range across zero is written "(-40-+40)": without the plus it reads like every other range
-  const lines = text.replace(/\r/g, '').replace(/\(([+-]?[\d.]+)-\+?(-?[\d.]+)\)/g, (_, a: string, b: string) => `(${a.replace('+', '')}-${b})`).split('\n').map((l) => l.trim().replace(/\s+[—–-]\s+Unscalable Value$/i, '')) // the game's note that nothing raises this value
+  const lines = text.replace(/\r/g, '').replace(/\(([+-]?[\d.]+)-\+?(-?[\d.]+)\)/g, (_, a: string, b: string) => `(${a.replace('+', '')}-${b})`).split('\n').map((l) => l.trim().replace(/\s+[—–-]\s+Unscalable Value$/i, '').replace(CHOICE, '')) // the game's note that nothing raises this value
   while (lines.length && !lines[0]) lines.shift()
   if (!lines.some((l) => SEP.test(l))) return { ok: false, why: 'not-item' }
   if (lines[0] === 'Rarity: Gem') lines.unshift('Item Class: Skill Gems') // some copies of a gem come without this line

@@ -1,7 +1,9 @@
+import { withChoice } from '../data/trade-choices.ts'
 import type { Offer } from './bulk.ts'
 import type { Lock, Rights } from './guard.ts'
 import { dpsLines } from './market.ts'
 import { place, span } from './origin.ts'
+import { template } from './parse.ts'
 import { atLeast, skillOf, type Sockets } from './skill.ts'
 import type { ModDef, Rarity } from './types.ts'
 
@@ -57,7 +59,7 @@ export function readListing(r: Any | null): Listing | null {
     const seen = [...text.matchAll(/\d+(?:\.\d+)?/g)].map((x) => Number(x[0])), roll = arr(m?.mods?.[0]?.magnitudes).map((g: Any, i) => (seen[i] === undefined ? null : place(seen[i]!, Math.abs(Number(g?.min)), Math.abs(Number(g?.max))))).filter((x): x is number => x !== null)
     const range = arr(m?.mods?.[0]?.magnitudes).flatMap((g: Any) => span(String(g?.min ?? ''), String(g?.max ?? '')))
     const from = arr(m?.mods).map((x: Any) => ({ name: str(x?.name), tier: str(x?.tier) })).filter((x) => /^[PS]\d*/.test(x.tier))
-    return { text, kind, tier: str(m?.mods?.[0]?.tier) || null, stat: /^\w+\.stat_\d+/.test(hash) ? hash : null, ...(roll.length && arr(m?.mods).length === 1 ? { roll, range } : {}), ...(from.length ? { from } : {}) }
+    return { text, kind, tier: str(m?.mods?.[0]?.tier) || null, stat: /^\w+\.stat_\d+/.test(hash) ? withChoice(hash, template(text.replace(/\n/g, ' '))) : null, ...(roll.length && arr(m?.mods).length === 1 ? { roll, range } : {}), ...(from.length ? { from } : {}) }
   })).filter((m) => m.text && !(m.kind === 'rune' && m.text.startsWith('Bonded:')))
   // The skill itself is in socketedItems too: it isn't a rune, and its sockets are in gemSockets
   const worn = arr(item.socketedItems), isGem = (s: Any) => Array.isArray(s?.gemSockets) || s?.frameTypeId === 'Gem', gems = worn.filter(isGem)

@@ -5,8 +5,9 @@ import { test } from 'node:test'
 import { gaps, paperOf } from '../src/core/compare.ts'
 import { readListing, type Listing } from '../src/core/listings.ts'
 import { buildQuery, headOf, listingQuery, loosened, marketRows, numberIn, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
-import { parseItem } from '../src/core/parse.ts'
+import { parseItem, template } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
+import { choiceStats, siteIds, withChoice } from '../src/data/trade-choices.ts'
 import { lineStats, skillStat } from '../src/data/trade-lines.ts'
 import { MAX_URL, tradeUrl } from '../src/main/site.ts'
 import * as S from './samples.ts'
@@ -130,4 +131,31 @@ test('sitenin cevabındaki rün ve yetenek satırı, aranan satırla eşleşir',
     runeMods: [{ description: '30% increased Critical Hit Chance for [Spell|Spells]', domain: 'rune', hash: 'stat.rune.stat_737908626' }] } })!
   const rows = marketRows(ds, read(S.SCREAM)), of = (x: RegExp) => valueIn(l, rows.find((r) => x.test(r.label))!)
   assert.deepEqual([of(/Unleash/), of(/for Spells/), of(/Eternal Screams$/), of(/more Spell Damage/)], [18, 30, null, null])
+})
+
+const uniq = (name: string, base: string, cls: string, lines: string[]) => { const r = parseItem(ds, `Item Class: ${cls}\nRarity: Unique\n${name}\n${base}\n--------\nItem Level: 80\n--------\n${lines.map((l) => `{ Unique Modifier }\n${l}`).join('\n')}\n`); assert.ok(r.ok); return r.item }
+const EFFECT = "All Mage's Legacies have 36(25-50)% increased effect per duplicate Mage's Legacy you have"
+test('Mageblood: aynı Legacy kaç taneyse siteye o sayı gider (19 Aralık 2026 ekran görüntüsü)', () => {
+  // Oyun seçilen kelimenin arkasına "(...)" yazar; eski kopyalarda "(Amethyst-Topaz)"
+  for (const tail of ['(...) — Unscalable Value', '(Amethyst-Topaz) — Unscalable Value', '']) {
+    const item = uniq('Mageblood', 'Utility Belt', 'Belts', [...['Topaz', 'Sulphur', 'Sulphur', 'Sulphur'].map((n) => `Legacy of ${n}${tail}`), EFFECT]), rows = marketRows(ds, item), edits = presetEdits(rows, 'wide', 20, () => 1)
+    const legacies = rows.filter((r) => r.copies); assert.deepEqual(legacies.map((r) => [r.label, r.value, r.copies!.length, edits[r.id]!.on, edits[r.id]!.min]), [['Legacy of Topaz', 1, 1, false, '1'], ['Legacy of Sulphur', 3, 3, true, '3']], tail)
+    const sent = (e: typeof edits) => JSON.stringify((buildQuery(item, rows, e, FORM).query as { stats: { type: string; filters: { id: string }[] }[] }).stats.map((s) => [s.type, s.filters.filter((f) => f.id.includes('264262054'))]))
+    assert.equal(sent(edits), '[["and",[{"id":"explicit.stat_264262054|13","value":{"min":3}}]]]')
+    edits[legacies[0]!.id]!.on = true; edits[legacies[1]!.id]!.min = '2'; assert.equal(sent(edits), '[["and",[{"id":"explicit.stat_264262054|14","value":{"min":1}},{"id":"explicit.stat_264262054|13","value":{"min":2}}]]]')
+    const mine = paperOf(item, rows, () => null, []).mods.filter((m) => m.text === 'Legacy of Sulphur'); assert.deepEqual(mine.map((m) => m.stat), Array(3).fill('explicit.stat_264262054|13'))
+    const l = { ilvl: 80, sockets: 0, props: [], mods: ['Sulphur', 'Sulphur', 'Topaz', 'Gold'].map((n) => ({ text: `Legacy of ${n}`, kind: 'explicit' as const, tier: null, stat: siteIds('explicit', 264262054, `legacy of ${n.toLowerCase()}`)[0]! })) }
+    assert.deepEqual(legacies.map((r) => valueIn(l, r)), [1, 2])
+  }
+  const four = marketRows(ds, uniq('Mageblood', 'Utility Belt', 'Belts', ['Topaz', 'Gold', 'Jade', 'Ruby'].map((n) => `Legacy of ${n}(...)`))); const e = presetEdits(four, 'quick', 0, () => 1)
+  assert.deepEqual(four.filter((r) => r.copies).map((r) => e[r.id]!.on), [false, false, false, false], 'hepsi farklıysa seçmek kullanıcıya kalır')
+})
+test('seçenekli süzgeçler: siteye her zaman seçeneğiyle gider, sitede yoksa hiç gitmez', () => {
+  const one = (name: string, lines: string[]) => marketRows(ds, uniq(name, 'Diamond', 'Jewels', lines)).filter((r) => r.kind === 'mod').map((r) => r.ids)
+  assert.deepEqual(one('Megalomaniac', ['Allocates Repulsion — Unscalable Value', 'Allocates Javelin']), [['explicit.stat_2954116742|10029'], ['explicit.stat_2954116742|10265']])
+  assert.deepEqual(one('From Nothing', ['Passives in Radius of Unwavering Stance can be Allocated\nwithout being connected to your tree']), [['explicit.stat_2422708892|14540']])
+  assert.deepEqual([siteIds('explicit', 264262054, 'legacy of nothing'), siteIds('implicit', 264262054, 'legacy of gold'), siteIds('implicit', 462041840, 'x'), choiceStats('legacy of gold', 'implicit')], [[], [], ['implicit.stat_462041840'], []])
+  assert.deepEqual([withChoice('explicit.stat_264262054', 'legacy of sulphur'), withChoice('explicit.stat_264262054|13', 'legacy of sulphur'), withChoice('explicit.stat_264262054', 'yok'), withChoice('explicit.stat_3299347043', 'x')], ['explicit.stat_264262054|13', 'explicit.stat_264262054|13', 'explicit.stat_264262054', 'explicit.stat_3299347043'])
+  // Listedeki hiçbir seçenekli süzgeç, seçeneksiz haliyle aramaya giremez
+  const choice = [264262054, 448592698, 2422708892, 2954116742, 3642528642, 3831171903, 3891355829]; for (const m of ds.mods) m.x.split('\n').forEach((l, i) => { const h = Math.abs(m.h?.[i] ?? 0); if (choice.includes(h)) for (const id of siteIds('explicit', h, template(l))) assert.match(id, /\|\d+$/) })
 })

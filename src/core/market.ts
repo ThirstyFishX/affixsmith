@@ -3,6 +3,7 @@ import { template } from './parse.ts'
 import type { Gem } from './gems.ts'
 import { isSkill, skillOf } from './skill.ts'
 import { kindsOnSite } from '../data/trade-kinds.ts'
+import { isCounted, siteIds } from '../data/trade-choices.ts'
 import { askedNumbers, lineStats, onlyWords, skillStat } from '../data/trade-lines.ts'
 import type { Listing, ListingMod } from './listings.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
@@ -48,6 +49,8 @@ export interface Row {
   /** On a Unique: every copy has this line as it is. Only known if the game wrote the ranges into the text. */
   fixed?: true
   mod?: ItemMod
+  /** Lines the site counts (a Legacy on Mageblood): all the mods with this line. The value is how many there are. */
+  copies?: ItemMod[]
   /** On a total row: the mods that add up to it. */
   parts?: ItemMod[]
 }
@@ -135,6 +138,9 @@ function joined(ds: Dataset, lines: string[]): { line: string; stats: number[] }
   return out
 }
 
+/** The filters of the first kind in the list. */
+const sameKind = (any: string[]): string[] => any.filter((id) => id.startsWith(`${any[0]!.split('.')[0]}.`))
+
 function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | undefined, key: string): Row[] {
   let h = defText.h
   const dx = defText.x.split('\n')
@@ -144,8 +150,9 @@ function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | u
   return (one ? [lines.join(' ')] : lines).flatMap((l, i): Row[] => {
     const hash = h[i]
     if (!hash) return [] // 0: a line the site has no filter for
-    const any = kindsOf(hash, own).map((k) => `${k}.stat_${Math.abs(hash)}`)
-    return [{ id: `${key}:${i}`, kind: 'mod', label: tidy(l), side: defText.t, ids: [any[0]!], any, ...plainReading(l, one ? null : dx[i] ?? null, hash < 0), ...(own === 'explicit' || own === 'sanctum' ? {} : { mark: own as NonNullable<Row['mark']> }), ...(mod ? { mod } : {}) }]
+    const any = kindsOf(hash, own).flatMap((k) => siteIds(k, hash, template(l)))
+    if (!any.length) return []
+    return [{ id: `${key}:${i}`, kind: 'mod', label: tidy(l), side: defText.t, ids: sameKind(any), any, ...plainReading(l, one ? null : dx[i] ?? null, hash < 0), ...(own === 'explicit' || own === 'sanctum' ? {} : { mark: own as NonNullable<Row['mark']> }), ...(mod ? { mod } : {}) }]
   })
 }
 
@@ -177,16 +184,20 @@ export const WAYSTONE_FILTERS: readonly string[] = ['map_tier', 'map_revives', .
 /** All search rows an item gives. */
 export function marketRows(ds: Dataset, item: Item): Row[] {
   const rows: Row[] = []
-  const single = (id: string, kind: string, h: number[], l: string, more: Partial<Row>) => { const ids = h.map((x) => `${kind}.stat_${Math.abs(x)}`); rows.push({ id, kind: 'mod', label: tidy(l), side: null, ids, any: ids, ...plainReading(l, null, h.every((x) => x < 0)), ...(onlyWords(template(l)) ? { value: null } : {}), ...more }) }
+  const single = (id: string, kind: string, h: number[], l: string, more: Partial<Row>) => { const ids = h.flatMap((x) => siteIds(kind, x, template(l))); if (ids.length || more.ids?.length) rows.push({ id, kind: 'mod', label: tidy(l), side: null, ids, any: ids, ...plainReading(l, null, h.every((x) => x < 0)), ...(onlyWords(template(l)) ? { value: null } : {}), ...more }) }
   affixes(item).forEach((m, i) => {
     if (m.pending) return
     const own = m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : item.baseDef!.k === 'Relic' ? 'sanctum' : 'explicit', known = m.def ? modRows(m.def, m.lines, own, m, `m${i}`) : []
     if (known.length || own === 'sanctum' || own === 'crafted') { rows.push(...known); return }
     // A mod the game data doesn't have yet, or has no number for: its words are enough if the site has them
-    joined(ds, m.lines).forEach(({ line, stats }, n) => { if (stats.length) { const any = [...new Set(fitting(stats, item, line).flatMap((h) => kindsOf(h, own).map((k) => `${k}.stat_${Math.abs(h)}`)))]; single(`m${i}:${n}`, own, stats, line, { mod: m, side: m.affix, ids: any.filter((id) => id.startsWith(any[0]!.split('.')[0]!)), any, ...(own === 'explicit' ? {} : { mark: own }) }) } })
+    joined(ds, m.lines).forEach(({ line, stats }, n) => { if (stats.length) { const any = [...new Set(fitting(stats, item, line).flatMap((h) => kindsOf(h, own).flatMap((k) => siteIds(k, h, template(line)))))]; if (any.length) single(`m${i}:${n}`, own, stats, line, { mod: m, side: m.affix, ids: sameKind(any), any, ...(own === 'explicit' ? {} : { mark: own }) }) } })
   })
   if (item.rarity === 'Unique') item.mods.filter((m) => m.kind === 'unique').forEach((m, i) => joined(ds, m.lines).forEach(({ line: l, stats: h }, n) => {
-    if (h.length) single(`u${i}:${n}`, 'explicit', fitting(h, item, l), l, { mod: m, ...(spanOf(l) ? { span: reading(l, null, false).span! } : item.detailed ? { fixed: true } : {}) })
+    if (!h.length) return
+    const same = rows.find((r) => r.copies && r.label === tidy(l))
+    if (same) { same.copies!.push(m); same.value = same.copies!.length; return }
+    if (h.some((x) => siteIds('explicit', x, template(l)).some(isCounted))) { single(`u${i}:${n}`, 'explicit', h, l, { mod: m, copies: [m], value: 1, fixed: true }); return }
+    single(`u${i}:${n}`, 'explicit', fitting(h, item, l), l, { mod: m, ...(spanOf(l) ? { span: reading(l, null, false).span! } : item.detailed ? { fixed: true } : {}) })
   }))
   // What isn't a mod of its own: runes, implicits and granted skills. Never switched on by themselves, but they can be picked.
   item.runes.forEach((l, i) => { const h = lineStats(template(l), 'rune'); if (h.length) single(`r${i}`, 'rune', fitting(h, item, l), l, { mark: 'rune' }) })
@@ -224,6 +235,7 @@ const PROPS: Record<string, RegExp> = { dps: /^DPS: /, pdps: /^Physical DPS: /, 
 /** What a listing has for a search row; null if it can't be told. */
 export function valueIn(l: Pick<Listing, 'ilvl' | 'sockets' | 'props' | 'mods'>, r: Row): number | null {
   if (r.id === 'ilvl') return l.ilvl
+  if (r.copies) return l.mods.filter((m) => wants(new Set(r.any), m)).length || null
   if (r.id === 'rune_sockets') return l.sockets
   if (r.id === 'res') return l.mods.filter((m) => m.kind !== 'rune' && m.kind !== 'enchant').reduce((s, m) => s + resistIn(m.text), 0) || null
   if (r.path) { const p = l.props.find((x) => PROPS[r.id]?.test(x)); return p ? num(/([\d.]+)(?!.*\d)/.exec(p.replace(/ \(.*\)/, ''))?.[1]) : null }
@@ -290,6 +302,8 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   const picked = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], keep = new Set(picked.length ? picked : mods.slice(0, 3))
   // A Unique: its name says enough. If only a few of its values can roll, those too; with more, you pick the ones that matter.
   if (rolls.length <= 3 || !rolls.some((r) => r.span)) for (const r of rolls.slice(0, 3)) keep.add(r)
+  // Several of the same Legacy are what a Mageblood is bought for
+  for (const r of rows) if (r.copies && r.copies.length > 1) keep.add(r)
   // Buyers look at the total resistance, not at each one: a listing with Fire is as good a comparison as one with Cold
   const sum = rows.find((r) => r.id === 'res'), resist = [...keep].filter((r) => RESIST.test(r.label) && !r.mark)
   if (sum && resist.length) { for (const r of resist) keep.delete(r); keep.add(sum) }
@@ -387,7 +401,7 @@ const LESS = /\b(?:reduced|less|fewer|slower)\b/i
  * null: it has no number, or nothing says which sign it has, so only the line itself can be asked for.
  */
 function siteValue(ds: Dataset, m: Pick<ListingMod, 'kind' | 'stat' | 'text'>): number | null {
-  const hash = Number(/\d+$/.exec(m.stat ?? '')?.[0]), t = template(m.text), n = numberIn(m.text)
+  const hash = Number(/\.stat_(\d+)/.exec(m.stat ?? '')?.[1]), t = template(m.text), n = numberIn(m.text)
   if (n === null || !hash) return null
   const sign = [...ownStats(ds, t), ...(['explicit', 'implicit', 'enchant'] as const).flatMap((k) => lineStats(t, k))].find((h) => Math.abs(h) === hash)
     ?? (LESS.test(m.text) ? ds.mods.flatMap((d) => d.x.split('\n').map((x, i) => [x, d.h?.[i] ?? 0] as const)).find(([x, h]) => Math.abs(h) === hash && LESS.test(x) && template(x) === t)?.[1] : hash)
@@ -404,8 +418,8 @@ export function listingQuery(ds: Dataset, l: Pick<Listing, 'name' | 'base' | 'ra
   for (const m of l.mods) {
     const skill = m.kind === 'skill' ? skillOf(m.text) : null, id = skill ? skillStat(skill[1]) : m.stat
     if (!id || stats.has(id)) continue
-    const n = skill ? skill[0] : loose || m.kind === 'rune' ? null : siteValue(ds, m)
-    if (n === null && unique && m.kind !== 'rune') continue // every copy of this Unique has that line
+    const n = skill ? skill[0] : isCounted(id) ? l.mods.filter((x) => x.stat === id).length : loose || m.kind === 'rune' ? null : siteValue(ds, m)
+    if (n === null && unique && m.kind !== 'rune' && !id.includes('|')) continue // every copy of this Unique has that line
     stats.set(id, n === null ? { id } : { id, value: Number.isInteger(n * 2) ? same(n) : { min: round(n - 0.05), max: round(n + 0.05) } })
   }
   const type = { ...(l.ilvl ? { ilvl: same(l.ilvl) } : {}), ...(l.quality ? { quality: same(l.quality) } : {}) }

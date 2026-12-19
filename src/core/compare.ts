@@ -16,7 +16,7 @@ const kindOf = (m: ItemMod): ListingMod['kind'] => (m.pending ? 'unrevealed' : m
 
 /** The copied item, laid out like a listing. rows: output of marketRows (the stat ids come from there), runes: names of the socketed runes. */
 export function paperOf(item: Item, rows: Row[], tierOf: (m: ItemMod) => string | null, runes: string[]): Paper {
-  const own = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t')), stat = (text: string, of: ItemMod | ListingMod['kind']) => own.find((r) => r.label === text && (r.mod ?? r.mark) === of)?.ids[0] ?? null
+  const own = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t')), stat = (text: string, of: ItemMod | ListingMod['kind']) => own.find((r) => r.label === text && ((r.mod ?? r.mark) === of || r.copies?.some((m) => m === of)))?.ids[0] ?? null
   const plain = (kind: ListingMod['kind'], lines: string[]) => lines.map((l): ListingMod => ({ text: tidy(l), kind, tier: null, stat: stat(tidy(l), kind) }))
   const mods = item.mods.flatMap((m): ListingMod[] => {
     const kind = kindOf(m), tier = m.affix ? tierOf(m) : null, mine = own.filter((r) => r.mod === m)
