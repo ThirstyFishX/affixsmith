@@ -356,7 +356,6 @@ else {
       readText,
       wait: (ms) => new Promise((r) => setTimeout(r, ms)),
       now: () => performance.now(),
-      altCOpens: () => config.keys.open === 'Alt+C',
       onItemText: (text, asked, then) => { if (then === 'search') ticket.give(); drawing = asked; win?.webContents.send('item-text', text, asked, then) },
       onAction: (a) => { if (a === 'search') ticket.give(); win?.webContents.send('action', a) },
       onShoot: (what) => {

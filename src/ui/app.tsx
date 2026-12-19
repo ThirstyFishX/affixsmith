@@ -184,7 +184,7 @@ function App() {
 
   /** A shortcut was pressed (if an item was read, it is on screen already). */
   doAction = (a) => {
-    if (a === 'open' || a === 'toggle' || (a !== 'settings' && takesPicture(a))) return
+    if (a === 'toggle' || (a !== 'settings' && takesPicture(a))) return
     if (a === 'settings' || a === 'prices') { setPanel(a); return }
     if (a === 'guide') { setPage('general'); setPanel('settings'); return } // the key of the guide while it is off: this is where it is turned on
     setPanel(null)
@@ -330,7 +330,7 @@ const Empty = ({ keys, copies }: { keys: Keys; /** Shortcuts copy the item thems
     <p class="lead">{T('Hover an item in the game and press:', 'Oyunda fareyi bir itemin üstüne getir ve bas:')}</p>
     <dl class="press">
       {copies && canCopy('search', keys) && <><dt><Caps keys={keys.search!} /></dt><dd>{T('Price check', 'Fiyatına bak')}</dd></>}
-      <dt><Caps keys={copies && canCopy('open', keys) ? keys.open! : 'Ctrl+Alt+C'} /></dt><dd>{T('Crafting help', 'Craft yardımı')}</dd>
+      <dt><Caps keys="Ctrl+Alt+C" /></dt><dd>{T('Crafting help', 'Craft yardımı')}</dd>
       {keys.toggle && <><dt><Caps keys={keys.toggle} /></dt><dd>{T('Hide the window', 'Pencereyi gizle')}</dd></>}
     </dl>
     <Rule />

@@ -8,7 +8,6 @@ import { T } from './lang.ts'
  * Ctrl+Alt+C isn't here: that is the game's own copy key and it doesn't change.
  */
 const ALL = () => [
-  ['open', T('Show the item under the mouse', 'Farenin altındaki itemi göster'), T('Opens the window on the tab you were on.', 'Pencereyi kaldığın sekmede açar.')],
   ['toggle', T('Show / hide the window', 'Pencereyi göster / gizle'), T('The only key that hides the window. Opens it the way you left it.', 'Pencereyi yalnızca bu tuş gizler. Açınca bıraktığın hali gelir.')],
   ['search', T('Price check the item under the mouse', 'Farenin altındaki itemin fiyatına bak'), T('Searches right away and lists similar items. Uses one search each time.', 'Hemen arar, benzer itemlerin ilanlarını listeler. Her basış bir arama hakkı harcar.')],
   ['prices', T('Open the price list', 'Fiyat listesini aç'), T('Prices of orbs, omens, runes and uniques.', 'Orb, omen, rune ve unique fiyatları.')],

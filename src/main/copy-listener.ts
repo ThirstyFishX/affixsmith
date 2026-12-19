@@ -12,8 +12,6 @@ export interface Deps {
   readText: () => Promise<string>
   wait: (ms: number) => Promise<void>
   now: () => number
-  /** Should this listener treat Alt+C as "show the item" too; no if the user picked another key. */
-  altCOpens: () => boolean
   /** What to do when Ctrl+Alt+C brings in a new item; null: just show it. */
   copyThen: () => KeyAction | null
   /** asked: the player wanted the window; if there is no item, the reason has to be shown too. then: what to do after the item is read. */
@@ -52,8 +50,6 @@ export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl'
 
 const STEP_MS = 15
 const MAX_WAIT_MS = 400
-/** The same press of Alt+C can arrive in two ways (passive listener + Windows shortcut); a second one within this time doesn't count. */
-const SAME_PRESS_MS = 300
 /** While a key is held down, the Windows shortcut repeats; the first time after one second at the latest. Until the key was let go, that isn't a new press. */
 const HOLD_MS = 1100
 /** After the key was let go, the next press counts almost at once: the player goes from item to item. */
@@ -65,7 +61,6 @@ const OWN_MS = 500
 
 /**
  * Listens to the keys the player presses:
- *  - Alt+C: opens the window with the item on the clipboard; says so if there is no new copy. It never hides the window,
  *  - Ctrl+Alt+C: the game copies the item, the window opens with the same press,
  *  - Ctrl+C: updates the item if the window is already open (or the setting is on),
  *  - the other keys the user picked (core/keys.ts): open the window on that tab; only "toggle" hides it.
@@ -83,8 +78,6 @@ export function createCopyListener(d: Deps) {
   let busy = false
   /** Counter at the last read: if it hasn't changed, there is nothing new on the clipboard. */
   let seen = -1
-  let openAt = -Infinity
-  const samePress = (within: number): boolean => { const t = d.now(), same = t - openAt < within; openAt = t; return same }
   /** Last press of each shortcut and whether its key was let go since. */
   const last = new Map<KeyAction, { at: number; free: boolean }>()
   function repeated(a: KeyAction): boolean {
@@ -114,7 +107,7 @@ export function createCopyListener(d: Deps) {
     const before = d.counter(), sent = d.pressCopy(a)
     if (!sent) return false
     if (sent === 'ctrl') {
-      if (a !== 'open') d.onAction(a === 'search' ? 'market' : a)
+      d.onAction(a === 'search' ? 'market' : a)
       d.onMissed('ctrl')
       d.log(`key ${a}: nothing sent, Ctrl wasn't down anymore`)
       return true
@@ -123,11 +116,10 @@ export function createCopyListener(d: Deps) {
     try { await d.wait(STEP_MS) } finally { d.letGo() }
     if (await written(before)) {
       seen = d.counter()
-      d.onItemText(await d.readText(), true, a === 'open' ? null : a)
+      d.onItemText(await d.readText(), true, a)
       d.log(`key ${a}: Alt+C sent once, clipboard read once`)
-    } else if (a === 'open' && before !== seen) d.log(`key ${a}: nothing under the mouse, ${await readOnce(true)}`) // copied by hand just before
-    else {
-      if (a !== 'open') d.onAction(a === 'search' ? 'market' : a)
+    } else {
+      d.onAction(a === 'search' ? 'market' : a)
       d.onMissed('none')
       d.log(`key ${a}: Alt+C sent once, the game copied nothing`)
     }
@@ -162,10 +154,10 @@ export function createCopyListener(d: Deps) {
     } finally { busy = false }
   }
 
-  async function pressed(e: Pick<KeyEvent, 'ctrlKey' | 'altKey'>): Promise<void> {
-    const keys = `${e.ctrlKey ? 'Ctrl+' : ''}${e.altKey ? 'Alt+' : ''}C`
-    const game = d.isGameFront()
-    if (busy || !(game || (d.isSelfFront() && !e.ctrlKey))) {
+  /** The player pressed the game's own copy key: Ctrl+C, or Ctrl+Alt+C. */
+  async function pressed(e: Pick<KeyEvent, 'altKey'>): Promise<void> {
+    const keys = e.altKey ? 'Ctrl+Alt+C' : 'Ctrl+C'
+    if (busy || !d.isGameFront()) {
       const self = !busy && d.isSelfFront()
       d.log(`${keys}: ignored (${busy ? 'the last press is still running' : self ? 'the keyboard was in this window' : 'the game is not in front'})`)
       if (!busy && e.altKey && d.isVisible()) { if (self) d.release(); d.onMissed(self ? 'self' : 'away') }
@@ -175,9 +167,8 @@ export function createCopyListener(d: Deps) {
     busy = true
     let missed = false
     try {
-      if (!e.ctrlKey && (await fromGame('open'))) { d.open(); return }
-      if (e.ctrlKey) missed = !(await written(d.counter())) && e.altKey
-      d.log(`${keys}: ${await readOnce(e.altKey, e.ctrlKey && e.altKey && !missed ? d.copyThen() : null, e.altKey && !missed)}`)
+      missed = !(await written(d.counter())) && e.altKey
+      d.log(`${keys}: ${await readOnce(e.altKey, e.altKey && !missed ? d.copyThen() : null, e.altKey && !missed)}`)
       if (missed) d.onMissed('empty') // after the read: even if an old item still on the clipboard comes on screen, the warning shouldn't be cleared
       if (e.altKey) d.open()
     } finally {
@@ -189,16 +180,14 @@ export function createCopyListener(d: Deps) {
     async keydown(e: KeyEvent): Promise<void> {
       if (e.keycode !== d.keyC || isOwn('down') || held) return
       held = true
-      if (e.shiftKey || !(e.ctrlKey || e.altKey)) return
-      if (!e.ctrlKey && (!d.altCOpens() || samePress(SAME_PRESS_MS))) return
-      await pressed(e)
+      if (!e.shiftKey && e.ctrlKey) await pressed(e)
     },
-    /** The shortcut registered in Windows reported it. For "open" the same press can also come from the listener; repeats from holding a key down don't count. */
+    /** The shortcut registered in Windows reported it. Repeats from holding a key down don't count. */
     async press(a: KeyAction): Promise<void> {
-      if (repeated(a) || (a === 'open' && (samePress(SAME_PRESS_MS) || held))) return
+      if (repeated(a)) return
       if (takesPicture(a)) { shoot(a); return }
       if (a === 'guide') { d.log(`key ${a}: clipboard not read`); d.onGuide(); return } // only its own little window
-      await (a === 'open' ? pressed({ ctrlKey: false, altKey: true }) : act(a))
+      await act(a)
     },
     /** The app itself wrote to the clipboard (a message to a seller): the next press shouldn't take that for an item and read it. */
     keyup(e: KeyEvent): void {
