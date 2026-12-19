@@ -220,7 +220,7 @@ Oyunu Windowed Fullscreen, dilini İngilizce ya da Türkçe yap ve tuşa basarke
 
 Oyunu İngilizce ve Türkçe okur, öbür diller henüz çalışmıyor.
 
-İkisini karıştırabilirsin: kopyaladığın item, oyun hangi dilde olursa olsun uygulamanın dilinde görünür. Türkçede oyunun kendi adları kullanılır, üstüne gelince İngilizcesi çıkar. Pazar sitesinde arama hep İngilizce yapılır.
+İkisini karıştırabilirsin. **Ayarlar > Genel**'de uygulamanın dili ile oyun terimlerinin dili ayrı seçilir: oyun hangi dilde olursa olsun arayüz Türkçe, modlar İngilizce olabilir, tersi de olur. Türkçe terimler oyunun kendi adlarıdır, üstüne gelince İngilizcesi çıkar. Pazar sitesinde arama hep İngilizce yapılır.
 
 Türkçe oyunu okumak yeni bir özellik; oyunun metinleriyle karşılaştırıldı ama uzun süre oynanarak denenmedi. Bir item ya da Runeshape satırı yanlış çıkarsa kopyalanan metinle bir issue aç.
 </details>

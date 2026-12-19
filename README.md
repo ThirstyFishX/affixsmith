@@ -218,7 +218,7 @@ Set the game to Windowed Fullscreen and its language to English or Turkish, and 
 
 It reads the game in English and in Turkish. The other languages don't work yet.
 
-You can mix the two: the app shows a copied item in its own language, whatever the game is set to. In Turkish it uses the game's own names. Point at one to see the English. The trade site is always searched in English.
+You can mix the two. **Settings > General** has one language for the app and one for the game's terms, so an English app can show Turkish mods and the other way round, whatever the game is set to. Turkish terms are the game's own names. Point at one to see the English. The trade site is always searched in English.
 
 Reading a Turkish game is new and was checked against the game's texts, not in long play sessions. If an item or a Runeshape row comes out wrong, please open an issue with the copied text.
 </details>

@@ -3,6 +3,11 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.20.0', date: T('19 December 2026', '19 Aralık 2026'), items: [
+    T("The app and the game's terms now each have a language of their own: Settings > General. You can have the app in English with Turkish mods, item names and currency, or the app in Turkish with everything from the game in English.", "Uygulamanın ve oyun terimlerinin dili artık ayrı seçiliyor: Ayarlar > Genel. Arayüz Türkçe, oyundan gelen her şey İngilizce olabilir; tersi de olur."),
+    T("If you use the app in Turkish with English terms, its own explanations no longer write socket, rune, quality, skill and rarity in Turkish.", "Arayüz Türkçe, terimler İngilizceyken açıklamalarda da socket, rune, quality, skill ve rarity İngilizce yazar."),
+    T("Changing a language brings you back to the settings instead of the first page.", "Dili değiştirince ilk sayfaya değil, ayarlara dönersin."),
+  ] },
   { version: '0.19.0', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T("New tab next to Methods: Craft it yourself. Press a mod on your item to remove or replace it, or a free place to add one. Below the card you see whether that can be done, which steps get there and what it costs on average.", "Craft yolları'nın yanında yeni sekme: Kendin craft et. Itemindeki bir modu kaldırmak ya da değiştirmek için üstüne, yenisini eklemek için boş yere bas. Altında yapılıp yapılamayacağı, adımları ve ortalama masrafı çıkar."),
     T("It takes every kind of item: gear, jewels, flasks, charms, Tablets, Waystones and Relics. If something can't be changed, as on a Unique or a Corrupted item, it says why and what you can still do with it.", "Her item türünü alır: ekipman, jewel, flask, charm, Tablet, Waystone ve Relic. Unique ya da Corrupted itemdeki gibi değişmeyecek bir şey varsa nedenini ve o itemle hâlâ ne yapabileceğini söyler."),
