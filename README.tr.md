@@ -61,7 +61,7 @@
 <td colspan="2" valign="top">
 <h3>Campaign rehberi</h3>
 <img src="docs/guide.png" alt="Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'ten bir bölge">
-<p>Act 1'den 6'ya kadar bir bölgeye girdiğinde küçük bir pencere orada ne yapacağını ve sırada neresi olduğunu gösterir. Bölgede passive puanı, Spirit ya da başka bir kalıcı bonus varsa <b>Önemli</b> yazar, yoksa atlayabileceğini söyler. Sen <b>Ayarlar &gt; Genel</b>'den açana kadar kapalıdır.</p>
+<p>Act 1'den 6'ya kadar bir bölgeye girdiğinde küçük bir pencere orada ne yapacağını ve sırada neresi olduğunu gösterir. Bölgede passive puanı, Spirit ya da başka bir kalıcı bonus varsa <b>Önemli</b> yazar, yoksa atlayabileceğini söyler. Her karakterin ilerlemesi ayrı tutulur. Sen <b>Ayarlar &gt; Genel</b>'den açana kadar kapalıdır.</p>
 </td>
 </tr>
 </table>
@@ -120,7 +120,7 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarını değiş
 | Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar. Zamanlayıcı, zincirleme, tekrar yok |
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
 | Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash ya da Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır. Oyunun üstüne yazılan fiyatlar sonraki tıklaman ya da tuşunla kaybolur |
-| Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca iki tür satıra bakar: girdiğin bölge ve aldığın passive puanları. Sohbet ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
+| Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca üç tür satıra bakar: girdiğin bölge, aldığın passive puanları ve oyunun giriş yaptığı an; karakter değiştirdiğini bundan anlar. Sohbet, adlar ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
 | Oyun ve dosyaları değiştirilmez | Değiştirmez. Öndeki pencere oyun mu diye yalnızca başlığına bakar |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
 | Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Aşağıda anlatılıyor |
@@ -131,8 +131,9 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarını değiş
 Bu yüzden uygulama ilk aramadan önce bir kez sorar ve bu konuda katıdır:
 
 - İstek yalnızca **sen** isteyince gider: düğmeye veya bunun için ayarladığın tuşa basınca. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
-- **12 arama hakkın** vardır. 15 saniyede biri geri gelir, beş dakikada en çok 22 arama yapılır. Bittiğinde veya site ara istediğinde arama en az 10 dakika kilitlenir. Uygulamayı kapatmak sayacı sıfırlamaz.
-- Sitenin her yanıtta yazdığı sınırların epey öncesinde durur.
+- **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz.
+- Site bir aramayı geri çevirirse uygulama en az 10 dakika hiç istek göndermez, her tekrarında daha uzun bekler.
+- Sitenin her yanıtta yazdığı sınırların epey öncesinde durur. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
 - Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.
 - Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.
 
@@ -142,14 +143,15 @@ Bunları istemiyorsan **Sitede aç**'ı seç. Yalnızca [resmi pazar sitesini](h
 
 Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini hiçbir zaman istemez; isteyen hiçbir programa da verme.
 
-**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde işaretlediğin adımlar ve o karakterin başladığı saat, bir de her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
+**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde her karakterinin nerede kaldığı (adı olmadan), bir de her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
 
 <details>
 <summary><b>Uygulamanın bağlandığı bütün adresler</b></summary>
 
 | Adres | Neden | Ne zaman |
 |---|---|---|
-| `raw.githubusercontent.com` | bu depodaki yeni craft verisi | saatte bir küçük bir dosya; verinin kendisi yalnızca değiştiyse |
+| `raw.githubusercontent.com` | bu depodaki yeni craft verisi ve yeni sürüm var mı bilgisi | saatte bir iki küçük dosya; verinin kendisi yalnızca değiştiyse |
+| `github.com`, `release-assets.githubusercontent.com` | uygulamanın yeni sürümü, yalnızca bu projenin sürümlerinden | her sürüm için bir kez, oyun kapalıyken. Yalnızca kurulum dosyasını kullandıysan |
 | `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde. Stash fiyatları için tuş seçersen, liste fiyatı olan her şeyin resmi bir kez (yaklaşık 4 MB) |
 | `web.poecdn.com` | GGG'nin herkese açık saatlik Currency Exchange özeti | saatte bir |
 | `api.poe2scout.com` | unique ve öbür eşyaların fiyatı ve geçmişi | pencereyi kullanırken, en sık 10 dakikada bir |
@@ -187,7 +189,14 @@ Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı o
 
 Yalnızca campaign bölgelerinde ve oyun öndeyken açılır. Uygulama oyunun günlüğünü bulamazsa **Ayarlar > Genel** bunu söyler ve seçmeni ister: Path of Exile 2 klasöründeki `logs` içinde `Client.txt`. Oyunun dili İngilizce değilse bölgeler yine çalışır, ama passive puanlarını kendin işaretlemen gerekir.
 
-Günlükte hangi karakterle oynadığın yazmaz. Eski bir karakterle devam edersen aynı yerden **Baştan başla**'ya bas.
+</details>
+
+<details>
+<summary><b>Campaign rehberi yanlış ilerleme gösteriyor</b></summary>
+
+Günlükte hangi boss'u öldürdüğün ya da hangi bonusu aldığın yazmaz. Bu yüzden rehber kapalıyken geçtiğin bölgelerdeki her şey yapılmış sayılır. Orada bir şey bıraktıysan üstüne tıkla, yeniden açılır.
+
+Günlükte hangi karakterle oynadığın da yazmaz. Uygulama her karakterin en son nerede olduğuna bakar; ikisi aynı kasabada kaldıysa yanlış olanı seçebilir. Rehberin altında **Karakter 1**, **Karakter 2** diye yazar, tıklayınca öbürüne geçer. Ayarlar > Genel'deki **Baştan başla** yalnızca oynadığın karakteri sıfırlar.
 </details>
 
 <details>
@@ -217,7 +226,13 @@ Aralık 2026'da PoE2 pazar sitesi kendi adresine, pathofexile2.com'a taşındı.
 <details>
 <summary><b>Nasıl güncellerim, nasıl kaldırırım?</b></summary>
 
-Yeni sürüm çıkınca pencerenin altındaki satır söyler. İndir, kurulumu yeniden çalıştır; ayarların kalır. Her program gibi kaldırılır. Ayarlar da gitsin istersen `%APPDATA%\affixsmith` klasörünü sil.
+**Kurulum dosyasını kullandıysan** 0.18.0'dan itibaren kendini günceller. Yeni sürümü oyun kapalıyken indirir; uygulama açılırken ya da penceresi beş dakikadır gizliyken kurar. Yaklaşık 15 saniye sürer, ayarların kalır. Oyun açıkken bunu yapmaz, pencerenin altındaki **güncelle** yazısına sen basarsan yapar. **Ayarlar > Genel**'den kapatabilirsin. Daha eski bir sürümden gelirken yeni kurulumu bir kez elle çalıştırman gerekir.
+
+Uygulama yalnızca boyutu ve sağlaması bu depoda duyurulanla aynı olan dosyayı çalıştırır. Duyurulmadan önce bir iş, dosyanın gerçekten bu deponun kendi sürüm akışında derlendiğini denetler.
+
+**Zip kullanıyorsan** yeni sürümü pencerenin altındaki satır söyler. İndir, eskisinin üstüne çıkar.
+
+Her program gibi kaldırılır. Ayarlar da gitsin istersen `%APPDATA%\affixsmith` klasörünü sil.
 </details>
 
 <details>

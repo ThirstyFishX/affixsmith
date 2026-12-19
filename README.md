@@ -59,7 +59,7 @@
 <td colspan="2" valign="top">
 <h3>Campaign guide</h3>
 <img src="docs/guide.png" alt="The campaign guide in three areas: one with a permanent bonus, one to skip and one in act 4">
-<p>Enter an area in acts 1 to 6 and a small window shows what to do there and where to go next. If the area has a passive point, Spirit or another permanent bonus, it says <b>Important</b>. If not, it tells you that you can skip it. It's off until you turn it on in <b>Settings &gt; General</b>.</p>
+<p>Enter an area in acts 1 to 6 and a small window shows what to do there and where to go next. If the area has a passive point, Spirit or another permanent bonus, it says <b>Important</b>. If not, it tells you that you can skip it. Every character has its own progress. It's off until you turn it on in <b>Settings &gt; General</b>.</p>
 </td>
 </tr>
 </table>
@@ -118,7 +118,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 | Key presses sent to the game have to be started by hand, do one thing, and be one action in the game | One copy of the item under the mouse per press of your shortcut. No timers, no chains, no repeats |
 | The clipboard may be read once per key press | One read per press, and only while the game is in front |
 | The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash or the Runeshape key. It's read on your PC, then thrown away. Prices drawn over the game go away with your next click or key |
-| The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads two kinds of lines: the area you entered and the passive points you got. Chat and everything else is ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
+| The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads three kinds of lines: the area you entered, the passive points you got, and that the game logged in, which is how it notices another character. Chat, names and everything else are ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
 | No changes to the game and its files | None. It only looks at the title of the window in front, to know whether that's the game |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
 | Only documented APIs are supported | **The list of listings doesn't meet this one.** See below |
@@ -129,8 +129,9 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 That's why the app asks you once before the first search, and why it's strict about it:
 
 - A request goes out only when **you** ask for it, with the button or the key you set for it. Nothing searches, refreshes or retries on its own.
-- You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes. When they're used up, or the site asks for a break, searching is locked for at least 10 minutes. Closing the app doesn't reset the counter.
-- It stops well before the limits the site itself sends with every answer.
+- You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter.
+- If the site refuses a search, the app sends nothing for at least 10 minutes, and longer every time it happens again.
+- It stops well before the limits the site itself sends with every answer. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
 - No login, no cookies. The site sees your IP address, as it does with any visitor.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.
 
@@ -140,14 +141,15 @@ If you don't want any of this, choose **Open on the site**. It only opens the [o
 
 There's no account, no tracking and no server of ours. The app never asks for your Path of Exile login, and you shouldn't give it to any program that does.
 
-**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, the steps you ticked in the campaign guide and when that character started, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
+**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
 
 <details>
 <summary><b>Every address the app connects to, and when</b></summary>
 
 | Address | Why | When |
 |---|---|---|
-| `raw.githubusercontent.com` | new craft data from this repository | every hour, a tiny file. The data itself only if it changed |
+| `raw.githubusercontent.com` | new craft data from this repository, and whether there's a new version | every hour, two tiny files. The data itself only if it changed |
+| `github.com`, `release-assets.githubusercontent.com` | a new version of the app, only from this project's releases | once per version, while the game is closed. Only if you used the setup |
 | `repoe-fork.github.io` | item pictures | the first time an item is shown. If you pick a key for stash prices, the pictures of everything with a list price, once (about 4 MB) |
 | `web.poecdn.com` | GGG's public hourly summary of the Currency Exchange | every hour |
 | `api.poe2scout.com` | prices and price history of uniques and other items | while you use the window, every 10 minutes at most |
@@ -185,7 +187,14 @@ Nobody can promise you that you won't, because GGG doesn't approve any third-par
 
 It only opens in areas of the campaign, and only while the game is in front. If the app can't find the game's log, **Settings > General** says so and lets you pick it: `Client.txt` in the `logs` folder of Path of Exile 2. With the game in another language the areas still work, but you have to tick the passive points yourself.
 
-The log doesn't say which character you're playing. If you go on with an older one, press **Start over** in the same place.
+</details>
+
+<details>
+<summary><b>The campaign guide shows the wrong progress</b></summary>
+
+The log doesn't say which boss you killed or which bonus you took. So everything in the areas you passed while the guide was off counts as done. If you left something out there, click it and it's open again.
+
+The log doesn't say which character you're playing either. The app goes by where each one was last, so it can pick the wrong one, for example when two of them were in the same town. The guide shows **Character 1**, **Character 2** and so on at the bottom: click it to switch. **Start over** in Settings > General clears only the character you're playing.
 </details>
 
 <details>
@@ -215,7 +224,13 @@ Listings show what sellers ask, not what they get. The age of each price is writ
 <details>
 <summary><b>How do I update or remove it?</b></summary>
 
-When there's a new version, the line at the bottom of the window tells you. Download it and run the setup again, your settings stay. Uninstall it like any other program. If you want the settings gone too, delete `%APPDATA%\affixsmith`.
+**If you used the setup, it updates itself** from version 0.18.0 on. It downloads a new version while the game is closed, and installs it when the app starts or when its window has been hidden for five minutes. That takes about 15 seconds and your settings stay. It never does this while the game is open, unless you press **Update** at the bottom of the window. You can switch it off under **Settings > General**. An older version needs the new setup once, by hand.
+
+The app only starts a file that has exactly the size and checksum announced in this repository. Before they're announced, a workflow checks that the file was built by this repository's own release workflow.
+
+**If you use the zip**, the line at the bottom of the window tells you about a new version. Download it and unpack it over the old one.
+
+Uninstall it like any other program. If you want the settings gone too, delete `%APPDATA%\affixsmith`.
 </details>
 
 <details>
