@@ -52,6 +52,6 @@ export function sourcesOf(ds: Dataset, item: Item): Source[] {
     make('vaal', 'Vaal', T('The corruption enchantments a Vaal Orb can give. The arrow shows what they become after an Orb of Sacrifice.', 'Vaal Orb\'un verebileceği corruption enchantment\'ları. Ok işareti, Orb of Sacrifice sonrası halini gösterir.'), corrupted,
       { enchant: true, up: new Map(pool.corrupted.flatMap((i, n) => (pool.corruptedUp[n]! >= 0 ? [[def(i), def(pool.corruptedUp[n]!)] as [ModDef, ModDef]] : []))) }),
     make('rune', T('From a rune', 'Rünle açılan'), T('Joins the normal pool while the rune shown here is socketed.', 'Gösterilen rün takılıyken normal havuza katılır.'), themes.flatMap(([, l]) => l.map(def)), { via: new Map(themes.flatMap(([t, l]) => { const r = runesFor(ds, t); return l.map((i) => [def(i), r] as [ModDef, string[]]) })) }),
-    make('bloodmark', 'Bloodmark', T('A Bloodvial puts it in place of a suffix you choose, then the Reforging Bench turns it into the mod.', 'Bloodvial ile seçtiğin suffix\'in yerine konur, Reforging Bench\'te açılır.'), pool.bloodmark.map(def)),
+    make('bloodmark', 'Bloodmark', T('A Bloodvial puts it in place of a suffix you choose, then the Forgemaster\'s Bench turns it into the mod.', 'Bloodvial ile seçtiğin suffix\'in yerine konur, Forgemaster\'s Bench\'te açılır.'), pool.bloodmark.map(def)),
   ].filter((s) => s.id === 'normal' || s.count)
 }

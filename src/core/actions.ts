@@ -219,7 +219,7 @@ function forgemarks(ds: Dataset): Action[] {
     if (item.ilvl < min) return no(T(`needs item level ${min} or higher`, `item level en az ${min} olmalı`))
     const basic = !min && name !== 'Raw Bloodstone' && item.ilvl > 64
     return ok({
-      effect: T('Replaces a mod of your choice with a Forgemark, which turns into a random Fractured mod at the Reforging Bench.', 'Senin seçtiğin modun yerine Forgemark koyar; Reforging Bench\'te rastgele bir Fractured moda dönüşür.'),
+      effect: T('Replaces a mod of your choice with a Forgemark, which turns into a random Fractured mod at the Forgemaster\'s Bench.', 'Senin seçtiğin modun yerine Forgemark koyar; Forgemaster\'s Bench\'te rastgele bir Fractured moda dönüşür.'),
       adds: rollAfterRemoval(ds, item, removable(item), { minLevel: min }),
       notes: [
         ...(basic ? [{ text: T(`Some guides say ${name} only works up to item level 64 (this item is ${item.ilvl}). The game text doesn't mention it.`, `Bazı rehberlere göre ${name} yalnızca item level 64 ve altına uygulanır (bu item ${item.ilvl}); oyun metninde yazmıyor.`), sure: false }] : []),

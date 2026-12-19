@@ -37,7 +37,7 @@
 <td valign="top">
 <h3>Bütün craft yolları</h3>
 <img src="docs/methods.png" alt="Craft yolları sekmesi, açık bir anlatımla">
-<p>Orb'lar, essence, alloy, Liquid Emotion, Abyss, rün ve soket, catalyst, Vaal, Reforging Bench, Verisium Anvil, gem ve Soul Core. Her birinin adımları, maliyeti ve riski yazar.</p>
+<p>Orb'lar, essence, alloy, Liquid Emotion, Abyss, rün ve soket, catalyst, Vaal, Forgemaster's Bench, Verisium Anvil, gem ve Soul Core. Her birinin adımları, maliyeti ve riski yazar.</p>
 </td>
 <td valign="top">
 <h3>Üstüne daha ne gelebilir</h3>

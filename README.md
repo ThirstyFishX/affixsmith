@@ -35,7 +35,7 @@
 <td valign="top">
 <h3>Every crafting method</h3>
 <img src="docs/methods.png" alt="The Methods tab with a guide opened">
-<p>Orbs, essences, alloys, Liquid Emotions, Abyss, runes and sockets, catalysts, Vaal, the Reforging Bench, the Verisium Anvil, gems and Soul Cores. Each with steps, cost and risk.</p>
+<p>Orbs, essences, alloys, Liquid Emotions, Abyss, runes and sockets, catalysts, Vaal, the Forgemaster's Bench, the Verisium Anvil, gems and Soul Cores. Each with steps, cost and risk.</p>
 </td>
 <td valign="top">
 <h3>What can still land on it</h3>

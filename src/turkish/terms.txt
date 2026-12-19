@@ -261,6 +261,7 @@ Companion = Yoldaş
 Withered Willow = Kurumuş Söğüt!
 // These have no Turkish name in the game either, so they are named here to stay whole
 Reforging Bench = Reforging Bench!
+Forgemaster's Bench = Forgemaster's Bench!
 Verisium Anvil = Verisium Anvil!
 Well of Souls = Well of Souls!
 Runeshape Combinations = Rün Şekli Kombinasyonları*
@@ -332,7 +333,7 @@ Augment soketleri = takviye soketleri*
 Catalyst'iyle = Katalizörü'yle
 corruption enchantment'ları = bozulma efsunları*
 Orb of Sacrifice = Fedakârlık Küresi*!
-reforge edilince = Reforging Bench'te işlenince
+reforge edilince = Forgemaster's Bench'te işlenince
 Sanctify = Kutsama
 Thesis = Tez
 Vaal Orb = Vaal Küresi*!

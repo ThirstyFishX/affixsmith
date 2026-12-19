@@ -83,7 +83,7 @@ function readForge(page: string): Dataset['forge'] {
   })
 }
 
-/** Reforging Bench tarifleri: "Pearlescent Amulet | 1x Jade Amulet, 1x Amber Amulet, …". */
+/** Forgemaster's Bench tarifleri: "Pearlescent Amulet | 1x Jade Amulet, 1x Amber Amulet, …". */
 function readBench(page: string): Dataset['bench'] {
   return (page.match(/<tr>[\s\S]*?<\/tr>/g) ?? []).flatMap((row) => {
     const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => c[1]!)
@@ -410,7 +410,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const runeshapes = readRuneshapes(await recipePage('Runeshape_Combinations'))
   const listed = readUniques(await recipePage('Unique_item'))
   if (!listed.uniques) log('  ! Unique_item: no list')
-  log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Reforging Bench ${bench.length}, anoint ${notables.length}`)
+  log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Forgemaster's Bench ${bench.length}, anoint ${notables.length}`)
 
   const guide = await buildGuide(await load('world_areas'), get, log)
 

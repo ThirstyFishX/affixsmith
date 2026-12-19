@@ -9,11 +9,13 @@ const CASTER = new Set(['Wand', 'Staff', 'Sceptre'])
 const MARTIAL = new Set([...WEAPONS].filter((k) => !CASTER.has(k)))
 const FLASKS = new Set(['LifeFlask', 'ManaFlask'])
 const isFlask = (k: string) => FLASKS.has(k)
+/** No item goes over this quality, whatever raises its limit (40 before 1.0). */
+export const QUALITY_CAP = 50
 /** The usual limit is 20%; lines like "+20% to Maximum Quality" (Breach Ring, Greatbow…) and "Maximum Quality is 40%" raise it. */
 export function maxQuality(item: Item): number {
   const lines = [...item.mods.flatMap((m) => m.lines), ...item.extras, ...item.runes]
   const set = lines.map((l) => /^Maximum Quality is (\d+)/i.exec(l)?.[1]).find(Boolean)
-  return lines.reduce((s, l) => s + Number(/^\+(\d+)(?:\([^)]*\))?% to Maximum Quality/i.exec(l)?.[1] ?? 0), Number(set ?? 20))
+  return Math.min(QUALITY_CAP, lines.reduce((s, l) => s + Number(/^\+(\d+)(?:\([^)]*\))?% to Maximum Quality/i.exec(l)?.[1] ?? 0), Number(set ?? 20)))
 }
 const text = (m: ModDef) => m.x.replace(/\n/g, ' / ')
 
@@ -40,7 +42,7 @@ function quality(): Action[] {
   const raise = (gain: string): Run => (item) => (item.quality?.value ?? 0) >= maxQuality(item) ? no(T(`quality is already maxed (${item.quality!.value}%)`, `kalite zaten en yüksek (%${item.quality!.value})`))
     : ok({ effect: T(`Raises the quality (${item.quality?.value ?? 0}% now, ${maxQuality(item)}% at most): ${gain}.`, `Kaliteyi artırır (şu an %${item.quality?.value ?? 0}, en fazla %${maxQuality(item)}): ${gain}.`) })
   const infuse = (gain: string): Run => (item) => (item.quality?.value ?? 0) < maxQuality(item) ? no(T(`get the quality to ${maxQuality(item)}% first (${item.quality?.value ?? 0}% now)`, `önce kaliteyi %${maxQuality(item)} yap (şu an %${item.quality?.value ?? 0})`))
-    : item.quality!.value >= maxQuality(item) + 10 ? no(T('quality is already as far over the limit as it can go', 'kalite sınırı aşılmış en yüksek değerde'))
+    : item.quality!.value >= Math.min(QUALITY_CAP, maxQuality(item) + 10) ? no(T('quality is already as far over the limit as it can go', 'kalite sınırı aşılmış en yüksek değerde'))
     : ok({ effect: T(`Can push the quality up to 10% over the ${maxQuality(item)}% limit: ${gain}.`, `Kaliteyi %${maxQuality(item)} sınırının en fazla %10 üstüne çıkarabilir: ${gain}.`), notes: [{ text: T("It can corrupt the item, so don't use it until the rest of your crafting is done. The game text doesn't give the chance.", 'Itemi corrupt etme ihtimali var; diğer craft\'ları bitirmeden kullanma. Olasılık oyun metninde yazmıyor.'), sure: true }] })
   const martial = (k: string) => MARTIAL.has(k), caster = (k: string) => CASTER.has(k), armour = (k: string) => ARMOURS.has(k), jewel = (k: string) => k === 'Ring' || k === 'Amulet'
   return [
@@ -81,6 +83,9 @@ export const maxSockets = (k: string) => (k === 'Body Armour' || ['Bow', 'Crossb
 /** Item classes that can have Augment sockets. */
 export const takesSockets = (k: string) => MARTIAL.has(k) || k === 'Wand' || k === 'Staff' || ARMOURS.has(k)
 
+/** Runes that never leave the item again (1.0): the ones made from Uniques with Aldur's Legacy, and Astrid's Creativity. */
+const SOCKET_BOUND = /^Legacy of |^Astrid's Creativity$/
+
 function sockets(ds: Dataset): Action[] {
   const artificer = plain('Runes and sockets', "Artificer's Orb", takesSockets, T('martial weapons, wands, staves and armour', 'martial silah, wand, staff veya zırh'), (item) => {
     const max = maxSockets(item.baseDef!.k)
@@ -95,11 +100,12 @@ function sockets(ds: Dataset): Action[] {
     if (item.mirrored) return no('item mirrored')
     const theme = fx.x.map((l) => /^Can roll (.+) modifiers$/.exec(l)?.[1]?.toLowerCase()).find(Boolean)
     const notes: Note[] = [{ text: T("You can't take a rune out the normal way. You can only put another one over it.", 'Takılan rün normal yolla çıkarılamaz; yalnızca başka bir rünle değiştirilebilir.'), sure: true }]
+    if (SOCKET_BOUND.test(a.n)) notes.push({ text: T('Socket-bound: it stays in this item. An Orb of Extraction destroys it too.', 'Socket-bound: bu itemde kalır, Orb of Extraction ile de geri gelmez.'), sure: true })
     if (a.lim) notes.push({ text: T(`Limit: ${a.lim === '1' ? 'only 1 socketed at a time' : a.lim}.`, `Sınır: ${a.lim === '1' ? 'aynı anda 1 tane takılabilir' : a.lim}.`), sure: true })
     if (a.l) notes.push({ text: T(`Needs character level ${a.l}.`, `Gereken karakter seviyesi: ${a.l}.`), sure: true })
     if (fx.b.length) notes.push({ text: T(`Shaman only (Wisdom of the Maji): ${fx.b.join(' / ')}`, `Yalnızca Shaman (Wisdom of the Maji): ${fx.b.join(' / ')}`), sure: true })
     const next = a.t && ds.bench.find((b) => b.i.length === 1 && b.i[0]![0] === a.n)
-    if (next) notes.push({ text: T(`Reforging Bench: ${next.i[0]![1]}x ${a.n} = 1 ${next.r}.`, `Reforging Bench: ${next.i[0]![1]} adet ${a.n} = 1 ${next.r}.`), sure: true })
+    if (next) notes.push({ text: T(`Forgemaster's Bench: ${next.i[0]![1]}x ${a.n} = 1 ${next.r}.`, `Forgemaster's Bench: ${next.i[0]![1]} adet ${a.n} = 1 ${next.r}.`), sure: true })
     if (theme) notes.push({ text: T("These mods join the normal pool while the rune is socketed. Their odds aren't known.", 'Bu modlar, rün takılıyken normal havuza katılır; gelme şansları bilinmiyor.'), sure: false })
     return ok({ effect: fx.x.join(' / ') || T('Only gives a Shaman bonus.', 'Yalnızca Shaman bonusu verir.'), gives: fx.x, options: theme ? (poolOf(ds, item).unlock[theme] ?? []).map((i) => ds.mods[i]!) : [], notes })
   } }))
@@ -133,20 +139,20 @@ function forge(ds: Dataset): Action[] {
   } }))
 }
 
-/** Reforging Bench recipes that use this item (the 3-to-1 rune and essence recipes are a note on their own rows). */
+/** Forgemaster's Bench recipes that use this item (the 3-to-1 rune and essence recipes are a note on their own rows). */
 function bench(ds: Dataset): Action[] {
   const reforge: Action = { id: 'bench:reforge', name: T('Three into one', 'Üçten bir'), group: 'Bench and Anvil', omens: [], icon: ds.currencies['Liquid Verisium']?.a ?? null, run: (item) => {
     if (NON_GEAR[item.baseDef!.k] || item.rarity === 'Unique') return never(T('Magic and Rare gear only', 'yalnızca Magic ve Rare ekipman'))
     if (item.corrupted || item.mirrored) return no(item.corrupted ? 'item corrupted' : 'item mirrored')
     if (item.rarity === 'Normal') return no(T('Magic and Rare items only', 'yalnızca Magic ve Rare item'))
-    return ok({ effect: T(`Reforging Bench: 3x ${item.rarity} ${item.base} = a new, unidentified ${item.rarity} one with other mods.`, `Reforging Bench: 3 adet ${item.rarity} ${item.base} = başka modlarla yeni, unidentified bir ${item.rarity} item.`), notes: [{ text: T('All three need the same base and the same rarity. The new one gets the lowest item level of the three (from a guide).', 'Üçünün de tabanı ve nadirliği aynı olmalı. Yeni item, üçünün en düşük item level\'ını alır (bir rehberden).'), sure: false }] })
+    return ok({ effect: T(`Forgemaster's Bench: 3x ${item.rarity} ${item.base} = a new, unidentified ${item.rarity} one with other mods.`, `Forgemaster's Bench: 3 adet ${item.rarity} ${item.base} = başka modlarla yeni, unidentified bir ${item.rarity} item.`), notes: [{ text: T('All three need the same base and the same rarity. The new one gets the lowest item level of the three (from a guide).', 'Üçünün de tabanı ve nadirliği aynı olmalı. Yeni item, üçünün en düşük item level\'ını alır (bir rehberden).'), sure: false }] })
   } }
   return [reforge, ...ds.bench.filter((b) => /^[\x20-\x7e\u00c0-\u017f]+$/.test(b.r + b.i.map((x) => x[0]).join('')) && b.i.some(([n]) => ds.bases[n] || ds.uniqueArt[n])).map((b): Action => {
     const name = b.r.replace(' Item (rare, unidentified)', '')
     return { id: `bench:${b.r}`, name, group: 'Bench and Anvil', omens: [], icon: ds.bases[name]?.a ?? ds.uniqueArt[name] ?? ds.augments.find((a) => a.n === name)?.a ?? null, run: (item) => {
       if (!b.i.some(([n]) => (item.rarity === 'Unique' ? item.name === n : item.base === n && !ds.uniqueArt[n]))) return never(T('recipe for another item', 'başka itemin tarifi'))
       if (item.corrupted || item.mirrored) return no(item.corrupted ? 'item corrupted' : 'item mirrored')
-      return ok({ effect: `Reforging Bench: ${b.i.map(([n, c]) => `${c}x ${n}`).join(' + ')} = ${name}.`, notes: [{ text: T('The ingredients are used up. No source says their mods carry over to the result.', 'Malzemeler tüketilir; üzerlerindeki modların sonuca geçtiğine dair bir bilgi yok.'), sure: false }] })
+      return ok({ effect: `Forgemaster's Bench: ${b.i.map(([n, c]) => `${c}x ${n}`).join(' + ')} = ${name}.`, notes: [{ text: T('The ingredients are used up. No source says their mods carry over to the result.', 'Malzemeler tüketilir; üzerlerindeki modların sonuca geçtiğine dair bir bilgi yok.'), sure: false }] })
     } }
   })]
 }
@@ -159,7 +165,7 @@ function upgradeMarks(ds: Dataset): Action[] {
     const tiers = new Map(families(ds, item).flatMap((f) => f.tiers.map((t, i) => [t.mod, f.tiers[i - 1] ?? null] as const)))
     const changes = affixes(item).flatMap((mod) => { const up = mod.def && tiers.get(mod.def); return up ? [{ mod, to: `T${up.tier}: ${text(up.mod)}` }] : [] })
     if (!changes.length) return no(T('no mod that can go up a tier', 'yükseltilebilecek mod yok'))
-    return ok({ effect: T('Raises a mod of your choice by 1 tier at the Reforging Bench.', 'Senin seçtiğin modu Reforging Bench\'te 1 tier yükseltir.'), changes, notes: [{ text: T('Whether the item level limits the new tier is not verified.', 'Yeni tier\'ın item level sınırına takılıp takılmadığı doğrulanmadı.'), sure: false }] })
+    return ok({ effect: T('Raises a mod of your choice by 1 tier at the Forgemaster\'s Bench.', 'Senin seçtiğin modu Forgemaster\'s Bench\'te 1 tier yükseltir.'), changes, notes: [{ text: T('Whether the item level limits the new tier is not verified.', 'Yeni tier\'ın item level sınırına takılıp takılmadığı doğrulanmadı.'), sure: false }] })
   })
   return [
     mark('Sanguar Resin', (k) => WEAPONS.has(k) || k === 'Quiver', T('weapons and quivers', 'silah veya quiver')),

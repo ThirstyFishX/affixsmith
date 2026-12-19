@@ -107,7 +107,7 @@ export interface Dataset {
   uniqueLines: Record<string, number[]>
   /** Verisium Anvil: u (the Unique's name, if any) / base b + ingredients c -> base r. */
   forge: { r: string; u: string | null; b: string; c: [name: string, count: number][] }[]
-  /** Reforging Bench recipes. */
+  /** Forgemaster's Bench recipes. */
   bench: { r: string; i: [name: string, count: number][] }[]
   /** Anoint: the Liquid Emotions for Notable n, in the order of e. */
   notables: { n: string; e: string[]; x: string[] }[]
