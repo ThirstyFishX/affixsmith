@@ -1,7 +1,7 @@
 {
-  "version": "0.21.0",
+  "version": "0.21.1",
   "setup": {
-    "sha256": "4be8b4eb7dd5d2a01b3a2987e820fc4cd0b0f7cbe94d27f3cedb21bf6b1d8d40",
-    "size": 110082365
+    "sha256": "944f8e1423ad160298521da205f0f94aae37081cd56a3960c295f845343e3763",
+    "size": 110081062
   }
 }
