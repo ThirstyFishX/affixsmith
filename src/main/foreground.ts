@@ -3,7 +3,7 @@ import koffi from 'koffi'
 /**
  * Only a few things are asked from the window manager: the title and place of the window in front, whether there is a window with the
  * game's title, and the change counter of the clipboard.
- * The game's process isn't touched (no OpenProcess, no memory reading). The one key the app can press is in copy-key.ts.
+ * The game's process isn't touched (no OpenProcess, no memory reading). What the app can press in the game is in game-keys.ts.
  */
 const user32 = koffi.load('user32.dll')
 const GetForegroundWindow = user32.func('uintptr_t __stdcall GetForegroundWindow()')

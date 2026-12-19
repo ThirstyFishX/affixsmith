@@ -2,6 +2,7 @@ import './tr.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Go, KeyAction, Keys } from '../src/core/keys.ts'
+import { HOME, homePresses } from '../src/core/chat-presses.ts'
 import { VK, copyPresses, type CopyVk } from '../src/core/copy-presses.ts'
 import { hookCode } from '../src/main/hook-code.ts'
 import { createCopyListener, type Deps } from '../src/main/copy-listener.ts'
@@ -14,7 +15,7 @@ function rig(over: Partial<Deps> = {}) {
     keyC: 46, isGameFront: () => true, isSelfFront: () => false, isVisible: () => s.visible, openOnCopy: () => false,
     counter: () => s.counter, readText: async () => { s.reads++; return 'gizli pano metni' }, wait: async () => { s.counter++ }, now: () => s.time,
     copyThen: () => null, onShoot: () => { s.shots++ }, onGuide: () => { s.guide++ }, labelled: () => s.labels, unlabel: () => { s.labels = false }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
-    copies: () => false, pressCopy: () => { throw new Error('ayar kapalıyken oyuna tuş gönderildi') }, letGo: () => { throw new Error('basılmayan Alt bırakıldı') }, mouseOnSelf: () => false, codeOf: () => null,
+    copies: () => false, pressCopy: () => { throw new Error('ayar kapalıyken oyuna tuş gönderildi') }, letGo: () => { throw new Error('basılmayan Alt bırakıldı') }, mouseOnSelf: () => false, codeOf: () => null, letGoOf: () => true, goHome: () => { throw new Error('istenmeden sohbete yazıldı') },
     onItemText: (_t, asked, then) => { s.items.push(asked); s.then.push(then) }, open: () => { s.visible = true }, hide: () => { s.visible = false },
     log: (w) => { s.log.push(w) }, ...over,
   })
@@ -237,4 +238,40 @@ test('seçilebilen her tuşun dinleyicide karşılığı var', async () => {
   const { fromPress } = await import('../src/core/keys.ts'), names = new Set<string>()
   for (let k = 1; k < 256; k++) { const n = fromPress({ keyCode: k, ctrlKey: true, altKey: false, shiftKey: false, metaKey: false }); if (n) names.add(n.split('+').at(-1)!) }
   assert.ok(names.size > 80); for (const n of names) assert.equal(typeof hookCode(n), 'number', n); assert.equal(hookCode('C'), 46); assert.equal(hookCode('yok'), null)
+})
+
+/** Hideout tuşu için sahte oyun: kaç komut gittiğini sayar. until: tuşların bırakıldığı an. */
+function trip(over: Partial<Deps> = {}, until = 0) {
+  const n = { sent: 0, waited: 0 }, r = rig({ letGoOf: () => n.waited >= until, goHome: () => { n.sent++; return true }, wait: async (ms) => { n.waited += ms }, ...over }); r.s.time = 10_000
+  return { ...r, n }
+}
+test('hideout tuşu: bir basış bir komut; pano, resim, arama ve pencereyle işi yok', async () => {
+  const { l, s, n } = trip(); await l.press('home')
+  assert.deepEqual([n.sent, s.reads, s.shots, s.guide, s.visible, s.acts, s.items, s.missed, s.back], [1, 0, 0, 0, false, [], [], [], 0])
+  // Başka hiçbir tuş sohbete yazmaz (rig varsayılanı hata verir)
+  for (const a of ['toggle', 'search', 'prices', 'runes', 'stash', 'guide'] as const) { const r = rig(); r.s.time = 10_000; await r.l.press(a) }
+  const r = rig(); await r.press(BOTH); await r.press(CTRL)
+})
+test('hideout tuşu: basılı tutmak, üst üste basmak ve uçuştaki bir iş ikinci komut göndermez', async () => {
+  const { l, s, n } = trip({ codeOf: () => 5 }), up = () => l.keyup({ keycode: 5, ctrlKey: false, shiftKey: false, altKey: false })
+  for (let i = 0; i < 60; i++) { await l.press('home'); s.time += 33 } // Windows'un tekrarı
+  assert.equal(n.sent, 1); up(); await l.press('home'); assert.equal(n.sent, 1, 'ilk iki saniye'); up(); s.time += 2100; await l.press('home'); assert.equal(n.sent, 2)
+  let go = (): void => {}; const slow = trip({ letGoOf: () => true, isGameFront: () => false, wait: () => new Promise<void>((r) => { go = r }) }), first = slow.l.press('home'); slow.s.time += 5000; await slow.l.press('home')
+  assert.ok(slow.s.log.some((x) => /still running/.test(x))); for (let i = 0; i < 40; i++) { go(); await Promise.resolve(); await Promise.resolve() } await first; assert.equal(slow.n.sent, 0)
+})
+test('hideout tuşu: Ctrl, Alt, Shift ya da tuşun kendisi basılıyken gönderilmez; bırakılınca gider, bırakılmazsa vazgeçilir', async () => {
+  const soon = trip({}, 120); await soon.l.press('home'); assert.equal(soon.n.sent, 1); assert.ok(soon.n.waited >= 120 && soon.n.waited < 160)
+  const never = trip({}, Infinity); await never.l.press('home'); assert.equal(never.n.sent, 0); assert.ok(never.n.waited <= 1020); assert.match(never.s.log.at(-1)!, /still held/)
+  never.s.time += 5000; await never.l.press('home'); assert.equal(never.n.sent, 0)
+})
+test('hideout tuşu: oyun önde değilse gönderilmez; klavye bizim pencerede kaldıysa önce oyuna geri verilir', async () => {
+  const away = trip({ isGameFront: () => false }); await away.l.press('home'); assert.deepEqual([away.n.sent, away.s.back], [0, 1])
+  let front = false; const self = trip({ isGameFront: () => front, isSelfFront: () => !front, release: () => { front = true } }); await self.l.press('home'); assert.equal(self.n.sent, 1)
+  const failed = trip({ goHome: () => false }); await failed.l.press('home'); assert.match(failed.s.log.at(-1)!, /could not be sent/)
+})
+test('sohbete giden tek şey: Enter, "/hideout", Enter; harfler tuş değil yazı olarak, hepsi bırakılır', () => {
+  const list = homePresses(); assert.equal(HOME, '/hideout')
+  assert.equal(list.filter((p) => !p.up).map((p) => (p.vk ? '<' + p.vk + '>' : String.fromCharCode(p.char))).join(''), '<13>/hideout<13>')
+  for (let i = 0; i < list.length; i += 2) assert.deepEqual([list[i]!.up, list[i + 1]], [false, { ...list[i]!, up: true }])
+  assert.ok(list.every((p) => (p.vk === 13 && p.char === 0) || (p.vk === 0 && p.char > 32)))
 })

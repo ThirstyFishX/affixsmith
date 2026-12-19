@@ -116,8 +116,9 @@ Bunlar da var:
 | **Alt+H** | Pencereyi gizler, geri getirir |
 | Stash sekmesi açıkken *seçtiğin tuş* | Bütün sekmeyi fiyatlar, değerler itemlerin üstünde çıkar |
 | Runeshape listesi açıkken *seçtiğin tuş* | Ödülleri fiyatlar, satırlarının yanında |
+| *Seçtiğin tuş* | Sohbete `/hideout` yazıp seni hideout'una götürür |
 
-Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. Dolu olan ya da itemi kopyalayamayacak bir tuşa basarsan uygulama aynı tuşun Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener. O da olmuyorsa hiçbir şey kaydetmez ve nedenini yazar. *Seçtiğin tuş* yazan ikisi, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
+Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. Dolu olan ya da itemi kopyalayamayacak bir tuşa basarsan uygulama aynı tuşun Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener. O da olmuyorsa hiçbir şey kaydetmez ve nedenini yazar. *Seçtiğin tuş* yazan üçü, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
 
 > [!IMPORTANT]
 > Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar. Yukarıdaki iki tuşta da Ctrl var, o yüzden orada Ctrl basılıyken tıklama. 0.14.1 ve öncesinde Ctrl'ye senin yerine uygulama basıyordu ve tam o anda gelen bir tık itemi satın alabiliyor ya da taşıyabiliyordu. Bu sürümlerden birini kullanıyorsan güncelle.
@@ -128,13 +129,15 @@ Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
 Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarını değiştirmez, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
 
-**Oyunda bastığı tek şey Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar.** Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz, yazmaz. Fiyat tuşunda bu yüzden hep Ctrl vardır: onsuz oyun hiçbir şey kopyalamazdı. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
+**Oyunda basabildiği iki şey var.** Birincisi Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar. Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz. Fiyat tuşunda bu yüzden hep Ctrl vardır: onsuz oyun hiçbir şey kopyalamazdı. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat. O zaman itemi Ctrl+Alt+C ile sen kopyalarsın.
+
+İkincisi hideout tuşudur, sen seçene kadar boştur. Enter'a basar, sohbete `/hideout` yazar ve yeniden Enter'a basar; senin her basışında bir kez. Başka hiçbir şey yazamaz. GGG tuş başına bir sohbet komutuna izin veriyor, ama böyle araçları teşvik etmediğini de yazıyor. Enter, sohbette yarım kalmış yazını da gönderir ve ekrandaki bir soruyu onaylayabilir; önce onları bitir.
 
 [GGG'nin üçüncü parti araç kurallarıyla](https://www.pathofexile.com/developer/docs) karşılaştırması:
 
 | GGG'nin kuralı | Uygulama ne yapar |
 |---|---|
-| Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar. Zamanlayıcı, zincirleme, tekrar yok |
+| Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar ya da bir kez `/hideout` gönderir. Zamanlayıcı, zincirleme, tekrar yok |
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
 | Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash ya da Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır. Oyunun üstüne yazılan fiyatlar sonraki tıklaman ya da tuşunla kaybolur |
 | Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca üç tür satıra bakar: girdiğin bölge, aldığın passive puanları ve oyunun giriş yaptığı an; karakter değiştirdiğini bundan anlar. Sohbet, adlar ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |

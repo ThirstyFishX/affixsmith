@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.21.0', date: T('19 December 2026', '19 Aralık 2026'), items: [
+    T("New shortcut: go to your hideout. The app sends /hideout in the game's chat, once per press. It's empty until you pick a key in Settings > Shortcuts.", "Yeni kısayol: hideout'una git. Uygulama oyunun sohbetine /hideout yazıp gönderir, her basışta bir kez. Ayarlar > Tuşlar bölümünden tuş seçene kadar boştur."),
+    T("The app presses Enter for that, so first send what you are typing in the chat and close any question on the screen. It never presses Ctrl and leaves your clipboard alone.", "Bunun için Enter'a basar; önce sohbette yarım kalan yazını gönder ve ekrandaki onay penceresini kapat. Ctrl'ye basmaz, panona dokunmaz."),
+  ] },
   { version: '0.20.2', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T("You can search a Mageblood by its Legacies. Several of the same one are a single line, like 3× Legacy of Sulphur, and the search asks for at least 3 of it. You can change the number.", "Mageblood'u Legacy'lerine göre arayabilirsin. Aynı Legacy'den birkaç tane varsa tek satırda toplanır, 3× Legacy of Sulphur gibi, ve arama en az 3 tane ister. Sayıyı değiştirebilirsin."),
     T("Runeshape prices read long rewards too, like 3x Greater Orb of Transmutation. Their name comes so close to the icons that the app took the icons for letters.", "Runeshape fiyatları uzun ödülleri de okuyor, 3x Greater Orb of Transmutation gibi. Adları simgelere çok yaklaştığı için uygulama simgeleri harf sanıyordu."),

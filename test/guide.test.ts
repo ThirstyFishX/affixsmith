@@ -96,7 +96,7 @@ test('günlük yeri: Steam kütüphanesi listesinden bulunur; başka adlı dosya
 test('günlük okuyucu tuş, pano, resim ve internetle ilgili hiçbir şeye bağlı değil', () => {
   const seen = new Set<string>(), walk = (f: string): void => { if (seen.has(f)) return; seen.add(f); for (const m of fs.readFileSync(f, 'utf8').matchAll(/from '(\.[^']+)'/g)) walk(path.join(path.dirname(f), m[1]!)) }
   walk(path.join('src', 'main', 'game-log.ts')); assert.deepEqual([...seen].map((f) => path.basename(f)).sort(), ['game-log.ts', 'guide.ts', 'lang.ts', 'types.ts', ...[...seen].map((f) => path.basename(f)).filter((f) => !['game-log.ts', 'guide.ts', 'lang.ts', 'types.ts'].includes(f) && ['rewards.ts'].includes(f))].sort())
-  const own = ['src/main/guide.ts', 'src/main/game-log.ts', 'src/core/guide.ts', 'src/ui/guide.tsx'].map((f) => fs.readFileSync(f, 'utf8')).join('\n'); assert.ok(!/pressCopy|copy-key|clipboard|ticket|desktopCapturer|getUserMedia|fetch\(|https?:/.test(own))
+  const own = ['src/main/guide.ts', 'src/main/game-log.ts', 'src/core/guide.ts', 'src/ui/guide.tsx'].map((f) => fs.readFileSync(f, 'utf8')).join('\n'); assert.ok(!/pressCopy|goHome|game-keys|clipboard|ticket|desktopCapturer|getUserMedia|fetch\(|https?:/.test(own))
   assert.match(fs.readFileSync('src/main/main.ts', 'utf8'), /let config: Config = \{ guide: false,/); assert.match(fs.readFileSync('src/main/main.ts', 'utf8'), /guide: c\.guide === true/)
   assert.doesNotMatch(fs.readFileSync('src/main/main.ts', 'utf8'), /setOption\('guide'/) // açıklaması okunmadan, simge menüsünden açılamaz
 })

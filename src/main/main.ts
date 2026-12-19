@@ -5,7 +5,6 @@ import path from 'node:path'
 import { UiohookKey, uIOhook } from 'uiohook-napi'
 import { registerArtScheme, serveArt } from './art.ts'
 import { createCopyListener } from './copy-listener.ts'
-import { letAltGo, pressCopy } from './copy-key.ts'
 import { createUpdater, readData } from './data.ts'
 import { createReader, isTurkishCopy, type GameTurkish } from '../core/from-turkish.ts'
 import type { GameNames } from '../core/game-names.ts'
@@ -16,6 +15,7 @@ import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
 import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
 import { createGuide, type Spot } from './guide.ts'
+import { goHome, letAltGo, letGoOf, pressCopy } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels } from './labels.ts'
 import { createPrices } from './prices.ts'
@@ -56,7 +56,7 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
 let config: Config = { guide: false, openOnCopy: false, pressCopy: true, moved: [], copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
@@ -372,6 +372,8 @@ else {
       copies: (a) => config.pressCopy && canCopy(a, config.keys),
       pressCopy: (a) => pressCopy(split(config.keys[a] ?? '')?.key === 'C'),
       letGo: letAltGo,
+      letGoOf: (a) => letGoOf(config.keys[a] ?? ''),
+      goHome: (a) => goHome(config.keys[a] ?? ''),
       mouseOnSelf: () => { const p = screen.getCursorScreenPoint(), b = win?.isVisible() ? win.getBounds() : null; return !!b && p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height },
       codeOf: (a) => { const key = split(config.keys[a] ?? '')?.key; return key ? hookCode(key) : null },
       release: () => typing(false),

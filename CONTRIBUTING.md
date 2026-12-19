@@ -4,7 +4,7 @@ Bug reports with the copied item text are the most useful thing you can send. Pu
 
 ## What won't be merged
 
-- Anything that clicks in the game, sends it messages or presses a key. The only exception is the game's own copy key, once per press of the player, in `src/main/copy-key.ts`.
+- Anything that clicks in the game, sends it messages or presses a key. There are two exceptions, both once per press of the player and both in `src/main/game-keys.ts`: the game's own copy key, and the chat command `/hideout`.
 - Anything that reads the game's memory or touches its files.
 - Anything that needs a Path of Exile login, cookie or session id.
 - Searches that start, refresh or retry on their own, or looser request limits.

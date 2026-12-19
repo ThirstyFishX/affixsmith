@@ -184,7 +184,7 @@ function App() {
 
   /** A shortcut was pressed (if an item was read, it is on screen already). */
   doAction = (a) => {
-    if (a === 'toggle' || (a !== 'settings' && takesPicture(a))) return
+    if (a === 'toggle' || a === 'home' || (a !== 'settings' && takesPicture(a))) return
     if (a === 'settings' || a === 'prices') { setPanel(a); return }
     if (a === 'guide') { setPage('general'); setPanel('settings'); return } // the key of the guide while it is off: this is where it is turned on
     setPanel(null)

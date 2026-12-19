@@ -2,9 +2,9 @@ import { T } from './lang.ts'
 
 /**
  * The keys the user picks. They control this window. The one that needs an item has Ctrl in it and makes the game copy the one under the
- * mouse first: the app adds Alt+C to the player's Ctrl, once per press (main/copy-key.ts), and the setting "pressCopy" turns that off.
+ * mouse first: the app adds Alt+C to the player's Ctrl, once per press (main/game-keys.ts), and the setting "pressCopy" turns that off.
  * It never presses Ctrl itself, because Ctrl+click buys and moves items. That's why such a key can't be saved without Ctrl: the game would
- * copy nothing, and the key would seem broken. None of the keys clicks, types in chat or sends a command.
+ * copy nothing, and the key would seem broken. None of the keys clicks. One of them, "home", sends the game's own chat command /hideout, once per press.
  * Ctrl+Alt+C isn't here: that is the game's own copy key and it doesn't change.
  */
 export const KEY_ACTIONS = () => [
@@ -14,6 +14,7 @@ export const KEY_ACTIONS = () => [
   ['runes', T('Price the Runeshape rewards', 'Runeshape ödüllerini fiyatla'), T("With the Runeshape Combinations list open in an Expedition: the prices appear next to the rows, and go away with your next click or key. Takes one picture of the game window, which isn't saved and never leaves your PC.", "Expedition'da Runeshape Combinations listesi açıkken: fiyatlar satırların yanında çıkar, sonraki tıklaman ya da tuşunla kaybolur. Oyun penceresinin tek bir resmini alır; resim saklanmaz, bilgisayarından çıkmaz.")],
   ['stash', T('Price the open stash tab', 'Açık stash sekmesini fiyatla'), T('With a stash tab open: what each stack is worth appears on the item, the total above. For orbs, runes, essences and everything else with a list price. Takes one picture, like the key above.', 'Stash sekmen açıkken: her yığının değeri itemin üstünde, toplamı yukarıda çıkar. Orb, rune, essence ve liste fiyatı olan her şey için. Üstteki tuş gibi tek bir resim alır.')],
   ['guide', T('Show / hide the campaign guide', 'Campaign rehberini göster / gizle'), T('Hidden, it comes back in the next area. Turn the guide on in the General settings first.', 'Gizlenince sonraki bölgede geri gelir. Önce Genel ayarlardan rehberi aç.')],
+  ['home', T('Go to your hideout', "Hideout'una git"), T("Sends /hideout in the game's chat, once per press. The app presses Enter for that, so send what you are typing and close any question on the screen first.", "Oyunun sohbetine /hideout yazıp gönderir, her basışta bir kez. Bunun için Enter'a basar; önce yarım kalan yazını gönder ve ekrandaki onay penceresini kapat.")],
 ] as const
 /** What opens when Ctrl+Alt+C brings in a new item. */
 export const COPY_THEN = () => [['stay', T('The page I was on', 'Kaldığım sayfa')], ['market', T('Price screen', 'Fiyat ekranı')], ['search', T('Price screen, search listings too', 'Fiyat ekranı, ilanları da ara')]] as const
@@ -58,6 +59,9 @@ export function split(keys: string): { mods: string[]; key: string } | null {
   const parts = keys.split('+'), key = parts.pop()!, ok = LABEL.has(key) && parts.every((m, i) => MODS.indexOf(m as 'Ctrl') > (i ? MODS.indexOf(parts[i - 1] as 'Ctrl') : -1))
   return ok ? { mods: parts, key } : null
 }
+const CODES = new Map(Object.entries(NAMED).map(([code, [key]]) => [key, Number(code)]))
+/** Windows key code of the key in a shortcut, without Ctrl, Alt and Shift. */
+export const codeOfKey = (keys: string): number | null => CODES.get(split(keys)?.key ?? '') ?? null
 const label = (key: string): string => (key === 'Space' ? T('Space', 'Boşluk') : key === 'numdec' ? T('Num .', 'Num ,') : LABEL.get(key)!)
 export const caps = (keys: string): string[] => { const s = split(keys); return s ? [...s.mods, label(s.key)] : [keys] }
 

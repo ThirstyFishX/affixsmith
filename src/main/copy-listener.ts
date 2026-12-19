@@ -32,6 +32,10 @@ export interface Deps {
   onShoot: (a: PictureKey) => void
   /** Shows or hides the campaign guide. */
   onGuide: () => void
+  /** The player has let go of every key of the shortcut. */
+  letGoOf: (a: KeyAction) => boolean
+  /** Sends the game's own chat command for the hideout, once. false: nothing was sent. */
+  goHome: (a: KeyAction) => boolean
   /** Prices stand on top of the game. */
   labelled: () => boolean
   unlabel: () => void
@@ -56,6 +60,10 @@ const HOLD_MS = 1100
 const AGAIN_MS = 120
 /** How long to wait for the game to come back to the front after a text box of ours had the keyboard. */
 const FRONT_MS = 240
+/** How long the hideout key waits for its keys to be let go. Held longer, nothing is sent. */
+const LET_GO_MS = 1000
+/** After a trip home the key does nothing for this long: pressing it again while the game is loading would only send the command twice. */
+const HOME_MS = 2000
 /** Key presses sent by the app itself come back through the listener within this time. */
 const OWN_MS = 500
 
@@ -64,11 +72,12 @@ const OWN_MS = 500
  *  - Ctrl+Alt+C: the game copies the item, the window opens with the same press,
  *  - Ctrl+C: updates the item if the window is already open (or the setting is on),
  *  - the keys the user picked (core/keys.ts): price check, price list, pictures, guide; only "toggle" hides the window.
- * With the setting on, the keys with Ctrl in them copy the item under the mouse first: the app adds Alt+C to the player's Ctrl, once (copy-key.ts).
+ * With the setting on, the keys with Ctrl in them copy the item under the mouse first: the app adds Alt+C to the player's Ctrl, once (game-keys.ts).
  * A key without Ctrl uses the item that was copied last. The app never presses Ctrl itself: Ctrl+click buys and moves items.
+ * The hideout key sends the game's own chat command /hideout, once, after the player has let go of the shortcut.
  * GGG's rules: a key press sent to the game must come from a press made by hand and do one thing, and the clipboard may be read
  * at most once for every press made by hand. That's why
- *  - one press sends one copy key; it is never sent again if the game didn't copy anything, and never by a timer,
+ *  - one press sends one copy key or one chat command; it is never sent again if nothing came of it, and never by a timer,
  *  - repeats from holding a key down are ignored,
  *  - until the game has written the text only the change counter is watched, not the contents, and then it is read once,
  *  - the clipboard is never read while neither the game nor this window is in front.
@@ -96,14 +105,17 @@ export function createCopyListener(d: Deps) {
     for (let n = d.counter(), i = 0; n !== before && i < 4; i++) { await d.wait(STEP_MS); if (d.counter() === n) break; n = d.counter() }
     return d.counter() !== before
   }
+  /** Is the game in front? A text box of ours may still have the keyboard, while the mouse is back in the game: then the keyboard is given back. */
+  async function gameInFront(): Promise<boolean> {
+    if (d.isGameFront()) return true
+    d.release()
+    for (let t = 0; t < FRONT_MS && !d.isGameFront(); t += STEP_MS) await d.wait(STEP_MS)
+    return d.isGameFront()
+  }
   /** Copies the item under the mouse and shows it. If nothing was copied it says so; the old item is never searched instead. false: nothing was sent. */
   async function fromGame(a: KeyAction): Promise<boolean> {
     if (!d.copies(a) || d.mouseOnSelf()) return false
-    if (!d.isGameFront()) { // a text box of ours still has the keyboard, but the mouse is back in the game
-      d.release()
-      for (let t = 0; t < FRONT_MS && !d.isGameFront(); t += STEP_MS) await d.wait(STEP_MS)
-      if (!d.isGameFront()) return false
-    }
+    if (!(await gameInFront())) return false
     const before = d.counter(), sent = d.pressCopy(a)
     if (!sent) return false
     if (sent === 'ctrl') {
@@ -139,6 +151,21 @@ export function createCopyListener(d: Deps) {
     if (!d.isGameFront()) { d.log(`key ${a}: ignored (the game is not in front)`); return }
     d.log(`key ${a}: asked for one picture of the game window`)
     d.onShoot(a)
+  }
+
+  let homeAt = -Infinity
+  /** The hideout key: the window, the clipboard and the searches have nothing to do with it. */
+  async function home(a: KeyAction): Promise<void> {
+    if (busy || d.now() - homeAt < HOME_MS) { d.log(`key ${a}: ignored (${busy ? 'the last press is still running' : 'only just sent'})`); return }
+    busy = true
+    try {
+      if (!(await gameInFront())) { d.log(`key ${a}: nothing sent, the game is not in front`); return }
+      for (let t = 0; t < LET_GO_MS && !d.letGoOf(a); t += STEP_MS) await d.wait(STEP_MS)
+      if (!d.letGoOf(a)) { d.log(`key ${a}: nothing sent, the keys were still held`); return }
+      const sent = d.goHome(a)
+      if (sent) homeAt = d.now()
+      d.log(`key ${a}: ${sent ? 'the chat command was sent once' : 'the chat command could not be sent'}`)
+    } finally { busy = false }
   }
 
   /** A key the user picked: at most one read of the clipboard, then the window. Only "toggle" hides it: pressing a key twice because nothing seemed to happen must not close anything. */
@@ -186,6 +213,7 @@ export function createCopyListener(d: Deps) {
     async press(a: KeyAction): Promise<void> {
       if (repeated(a)) return
       if (takesPicture(a)) { shoot(a); return }
+      if (a === 'home') { await home(a); return }
       if (a === 'guide') { d.log(`key ${a}: clipboard not read`); d.onGuide(); return } // only its own little window
       await act(a)
     },
