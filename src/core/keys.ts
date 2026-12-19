@@ -2,9 +2,10 @@ import { ADVICE } from './features.ts'
 import { T } from './lang.ts'
 
 /**
- * The keys the user picks. They control this window. The ones that need an item and have Ctrl in them make the game copy the one under the
+ * The keys the user picks. They control this window. The ones that need an item have Ctrl in them and make the game copy the one under the
  * mouse first: the app adds Alt+C to the player's Ctrl, once per press (main/copy-key.ts), and the setting "pressCopy" turns that off.
- * It never presses Ctrl itself, because Ctrl+click buys and moves items. None of the keys clicks, types in chat or sends a command.
+ * It never presses Ctrl itself, because Ctrl+click buys and moves items. That's why such a key can't be saved without Ctrl: the game would
+ * copy nothing, and the key would seem broken. None of the keys clicks, types in chat or sends a command.
  * Ctrl+Alt+C isn't here: that is the game's own copy key and it doesn't change.
  */
 const ALL = () => [
@@ -39,11 +40,8 @@ export const DEFAULT_SEARCH = 'Ctrl+G'
 export const DEFAULT_KEYS: Keys = { toggle: DEFAULT_TOGGLE, search: DEFAULT_SEARCH }
 const NO_ITEM: readonly string[] = ['toggle', 'prices', 'guide', ...PICTURE_KEYS]
 export const needsItem = (a: KeyAction): boolean => !NO_ITEM.includes(a)
-/** The key can copy the item under the mouse: it needs one, and the player's own Ctrl is part of it. */
-export const canCopy = (a: KeyAction, keys: Keys): boolean => needsItem(a) && !!split(keys[a] ?? '')?.mods.includes('Ctrl')
-/** Until 0.14.1 the app pressed Ctrl for keys without it, and the price key was Alt+E. That one moves to the new default, if it's free. Keys the user picked stay. */
-export const upgradeKeys = (k: Keys): Keys => (k.search === 'Alt+E' && !Object.values(k).includes(DEFAULT_SEARCH) ? { ...k, search: DEFAULT_SEARCH } : k)
-
+/** The key can copy the item under the mouse: it needs one, and the player has picked a key for it. */
+export const canCopy = (a: KeyAction, keys: Keys): boolean => needsItem(a) && !!keys[a]
 /** Windows key code -> [Electron name, name on screen]. A key that isn't listed can't be picked. */
 const NAMED: Record<number, [string, string]> = {
   32: ['Space', 'Space'], 33: ['PageUp', 'Page Up'], 34: ['PageDown', 'Page Down'], 35: ['End', 'End'], 36: ['Home', 'Home'], 37: ['Left', '←'], 38: ['Up', '↑'], 39: ['Right', '→'], 40: ['Down', '↓'],
@@ -75,6 +73,7 @@ export function keyProblem(keys: string, action: KeyAction, all: Keys): string |
   const f = /^F\d+$/.test(s.key), ctrl = s.mods.includes('Ctrl'), alt = s.mods.includes('Alt'), letter = /^[A-Z0-9]$/.test(s.key)
   if (keys === 'Ctrl+Alt+C' || (ctrl && !alt && s.key === 'C')) return T("That's the game's own copy key, so you can't use it here.", 'Bu, oyunun kopyalama tuşu; değiştirilemez.')
   if (ctrl && alt && letter) return T("Ctrl+Alt is the same as AltGr, so you couldn't type characters like @ anymore. Try just Alt or just Ctrl.", 'Ctrl+Alt, AltGr ile aynıdır; @ gibi işaretleri yazamazsın. Yalnızca Alt veya yalnızca Ctrl dene.')
+  if (needsItem(action) && !ctrl) return T('The game only copies an item while you hold Ctrl.', "Oyun itemi yalnızca sen Ctrl'yi tutarken kopyalar.")
   if (!f && !ctrl && !alt) return T('On its own this key would get in the way when you type in chat. Press it together with Ctrl or Alt.', 'Tek başına bu tuş sohbette yazmanı bozar. Ctrl veya Alt ile birlikte bas.')
   if (['Alt+F4', 'Ctrl+V', 'Ctrl+X', 'Ctrl+A', 'Ctrl+Z', 'Alt+Space'].includes(keys)) return T('Windows uses this key.', 'Bu tuşu Windows kullanıyor.')
   const other = KEY_ACTIONS().find(([id]) => id !== action && all[id] === keys)
@@ -87,3 +86,49 @@ export function readKeys(raw: unknown): Keys {
   for (const [id] of KEY_ACTIONS()) { const k = (raw as Record<string, unknown>)[id]; if (typeof k === 'string' && !keyProblem(k, id, out)) out[id] = k }
   return out
 }
+const name = (keys: string): string => caps(keys).join('+')
+/** The skills on the game's second bar, unless the player changed them. A shortcut on one of these would take the key away from the game, in the middle of a fight too. */
+const SKILLS = /^Ctrl\+[QWERTDF]$/
+/** The same key with Ctrl instead of Alt, or Alt instead of Ctrl. A single F key gets Ctrl, if it needs that. */
+export function swapped(keys: string, action: KeyAction): string | null {
+  const s = split(keys)
+  if (!s) return null
+  const ctrl = s.mods.includes('Ctrl'), alt = s.mods.includes('Alt'), rest = s.mods.filter((m) => m === 'Shift')
+  if (ctrl === alt) return !ctrl && needsItem(action) && /^F\d+$/.test(s.key) ? ['Ctrl', ...rest, s.key].join('+') : null
+  return [ctrl ? 'Alt' : 'Ctrl', ...rest, s.key].join('+')
+}
+export interface Picked { /** The key to save; null: none. */ keys: string | null; /** What the player has to know: another key was saved, or why none was. */ note: string | null }
+/**
+ * A key was pressed in the settings. One that is in use, belongs to a skill or can't copy isn't saved: the same key with Ctrl instead of Alt
+ * (or the other way round) takes its place if that one works, and if it doesn't either, nothing changes and the reason is shown.
+ * free: no other program has registered the key in Windows.
+ */
+export function pickKey(keys: string, action: KeyAction, all: Keys, free: (keys: string) => boolean): Picked {
+  const why = (k: string): string | null => keyProblem(k, action, all)
+    ?? (SKILLS.test(k) ? T(`${name(k)} is a skill key in the game.`, `${name(k)} oyunda skill tuşudur.`) : free(k) ? null : T(`Another program is using ${name(k)}.`, `${name(k)} tuşunu başka bir program kullanıyor.`))
+  const bad = why(keys)
+  if (!bad) return { keys, note: null }
+  const other = swapped(keys, action), worse = other && why(other)
+  if (other && !worse) return { keys: other, note: `${bad} ${T(`${name(other)} was saved instead of ${name(keys)}.`, `${name(keys)} yerine ${name(other)} kaydedildi.`)}` }
+  const hint = ['Ctrl+G', 'Ctrl+H', 'Ctrl+B', 'Ctrl+N', 'Ctrl+J'].find((k) => !why(k)), also = worse && !(needsItem(action) && !other.includes('Ctrl')) && worse !== bad ? ` ${worse}` : ''
+  return { keys: null, note: `${bad}${also} ${hint ? T(`Nothing was saved. Pick another key, like ${name(hint)}.`, `Kaydedilmedi, ${name(hint)} gibi başka bir tuş seç.`) : T('Nothing was saved. Pick another key.', 'Kaydedilmedi, başka bir tuş seç.')}` }
+}
+/** A shortcut that changed with an update: what it was and what it is now; null: it has no key anymore. */
+export type Moved = [action: KeyAction, from: string, to: string | null]
+/**
+ * Reads the keys on disk. Up to 0.20.1 a key for an item could do without Ctrl, and then it copied nothing. Such a key gets Ctrl instead of
+ * Alt if that's free, otherwise the price key gets the default and the others are dropped. The window says what changed.
+ */
+export function upgradeKeys(raw: unknown): { keys: Keys; moved: Moved[] } {
+  const keys = readKeys(raw), moved: Moved[] = [], was = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  for (const [id] of KEY_ACTIONS()) {
+    const from = was[id], s = typeof from === 'string' ? split(from) : null
+    if (typeof from !== 'string' || !s || !needsItem(id) || s.mods.includes('Ctrl') || keys[id]) continue
+    const to = [swapped(from, id), ...(id === 'search' ? [DEFAULT_SEARCH] : [])].find((k) => k && !SKILLS.test(k) && !keyProblem(k, id, keys)) ?? null
+    if (to) keys[id] = to
+    moved.push([id, from, to])
+  }
+  return { keys, moved }
+}
+/** What is still to be said about an update, from the settings on disk. */
+export const readMoved = (raw: unknown): Moved[] => (Array.isArray(raw) ? raw : []).filter((m): m is Moved => Array.isArray(m) && m.length === 3 && isAction(m[0]) && typeof m[1] === 'string' && !!split(m[1]) && (m[2] === null || (typeof m[2] === 'string' && !!split(m[2]))))

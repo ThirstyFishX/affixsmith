@@ -44,6 +44,7 @@ footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; justif
 .data { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; } .data em { font-style: normal; color: var(--warn); } .data .link:disabled { color: inherit; cursor: default; text-decoration: none; }
 
 /* Bildirimler */
+.banner.moved p { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .banner { flex: none; padding: 9px var(--pad); color: var(--warn); background: #2a2114; border-bottom: 1px solid var(--line-2); }
 .news { flex: none; max-height: 46%; overflow: auto; padding: 9px var(--pad); background: #17211a; border-bottom: 1px solid #37523b; } .news-top { display: flex; align-items: center; gap: 12px; } .news-top p { flex: 1; min-width: 0; } .news b { color: var(--good); font-weight: 600; } .news-list p { font-size: 12.5px; } .news .link { flex: none; }
 .warn { color: var(--warn); margin: 6px 0; } .hint, .note, .game { color: var(--dim); margin: 6px 0; font-size: 12.5px; line-height: 1.5; } .hint b { color: var(--text); font-weight: 600; } .note.unsure { color: #c9a466; } .game { border-top: 1px solid var(--line); padding-top: 7px; }

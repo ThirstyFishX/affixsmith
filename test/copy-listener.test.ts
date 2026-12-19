@@ -227,6 +227,12 @@ test('gönderilen tuşlar, oyuncunun tuttuğu Ctrl ile tam bir Ctrl+Alt+C eder; 
     assert.equal(copies, 1); assert.ok(list.length <= 5); assert.deepEqual([...down], [VK.alt], 'eklenen Alt ayrıca bırakılır'); assert.equal(list.some((p) => p.vk === VK.alt), !held.has(VK.alt), 'oyuncunun tuttuğu Alt\'a dokunulmaz')
   }
 })
+test('tuş boş mu diye bakmak onu bırakır; kendi kısayolumuz dolu sayılmaz, başka programınki sayılır', () => {
+  const held = new Set<string>(), other = new Set(['Ctrl+H']); let front = true
+  const s = createShortcuts({ front: () => front, register: (k) => { if (other.has(k) || held.has(k)) return false; held.add(k); return true }, unregister: (k) => { assert.ok(held.delete(k), k) }, press: () => {}, log: () => {}, onTaken: () => {} }, { toggle: 'Alt+H', search: 'Ctrl+H' })
+  s.tick(); assert.deepEqual([s.free('Alt+H'), s.free('Ctrl+H'), s.free('Ctrl+G'), [...held]], [true, false, true, ['Alt+H']])
+  s.pause(true); assert.deepEqual([s.free('Alt+H'), s.free('Ctrl+H'), held.size], [true, false, 0]); front = false; s.pause(false); assert.equal(held.size, 0)
+})
 test('seçilebilen her tuşun dinleyicide karşılığı var', async () => {
   const { fromPress } = await import('../src/core/keys.ts'), names = new Set<string>()
   for (let k = 1; k < 256; k++) { const n = fromPress({ keyCode: k, ctrlKey: true, altKey: false, shiftKey: false, metaKey: false }); if (n) names.add(n.split('+').at(-1)!) }

@@ -34,5 +34,12 @@ export function createShortcuts(d: ShortcutDeps, start: Keys) {
     /** While the settings page waits for a new key, the old ones shouldn't fire. */
     pause(p: boolean): void { paused = p; tick() },
     paused: () => paused,
+    /** Can this key be registered, or does another program have it? Tried for a moment, while the settings page waits for a key. */
+    free(k: string): boolean {
+      if (on && list().some(([a, x]) => x === k && !taken.includes(a))) return true
+      if (!d.register(k, () => {})) return false
+      d.unregister(k)
+      return true
+    },
   }
 }
