@@ -159,7 +159,7 @@ function purpose(s: Stage): ComponentChildren {
   return T('Makes room for the next step.', 'Sonraki adım için yer hazırlar.')
 }
 const THEN = (m: Miss): ComponentChildren => (m.why === 'dead' || m.then === null ? T('Start over with a new white base', 'Yeni beyaz tabanla baştan başla') : m.then === 'same' ? T('Use the same one again', 'Aynısını yeniden at') : m.then === 'done' ? T("You're already done", 'Zaten tamam') : <span lang="en">{nameOf(m.then)}</span>)
-const IF = { dead: T('The wrong mod gets locked', 'Yanlış mod kilitlenirse'), lost: T('You lose a good mod', 'İyi bir mod silinirse'), nothing: T("It doesn't work", 'İşe yaramazsa'), other: T('Another mod you want comes', 'Aradığın başka bir mod gelirse'), junk: T('Some other mod comes', 'Başka bir mod gelirse') }
+const IF = { dead: T('The wrong mod gets locked', 'Yanlış mod kilitlenirse'), lost: T('You lose a good mod', 'İyi bir mod silinirse'), nothing: T("It doesn't work", 'İşe yaramazsa'), other: T('Another mod you want comes', 'Aradığın başka bir mod gelirse'), junk: T('Some other mod comes', 'Başka bir mod gelirse'), wrong: T('A different mod goes', 'Başka bir mod silinirse') }
 
 /** Compares the average cost with the price seen on the market. */
 function Profit({ route, among, base, setBase, white, mods, look }: { route: Route; among: number[]; base: number; setBase: (n: number) => void; white: boolean; mods: ModDef[]; look: () => void }) {

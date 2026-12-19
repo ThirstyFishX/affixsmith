@@ -4,6 +4,7 @@ import { T, s as plural } from './lang.ts'
 import { CHAOTIC_OMENS, removable, sideOf, type Action } from './outcome.ts'
 import { resolveSockets } from './sockets.ts'
 import { LORDS } from './sources.ts'
+import { inTurkish } from './turkish-names.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from './types.ts'
 
 /**
@@ -59,7 +60,7 @@ export function tryAction(ds: Dataset, item: Item, a: Action, omens: ReadonlySet
   if (o.blocked) return o.blocked
   if (!canTry(a, omens, item)) return T("trials don't support this one", 'bu eşya denemede desteklenmiyor')
   if (o.sure.length && o.sure.every((m) => m.l > item.ilvl)) return T(`the mod is level ${Math.min(...o.sure.map((m) => m.l))} and the item ${item.ilvl}, so it's not verified that you would get it`, `modun seviyesi ${Math.min(...o.sure.map((m) => m.l))}, itemin ${item.ilvl}; bu durumda geldiği doğrulanmadı`)
-  const via = omens.size ? `${a.name} (${[...omens].map((x) => x.replace('Omen of ', '')).join(', ')})` : a.name
+  const via = !omens.size ? a.name : inTurkish() ? [a.name, ...omens].join(' + ') : `${a.name} (${[...omens].map((x) => x.replace('Omen of ', '')).join(', ')})`
   const done = (next: Item, what: string): Trial => ({ item: next, text: `${via}: ${what}`, used: [a.name, ...[...omens].filter((o) => o !== 'Omen of Abyssal Echoes')] /* Echoes is used up by the reveal, which counts it */ })
   const only = sideOf(omens), minLevel = a.min ?? 0
   const kind = BASIC.exec(a.name)?.[1]

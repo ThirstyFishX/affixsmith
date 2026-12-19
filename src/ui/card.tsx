@@ -43,6 +43,8 @@ export const flagsOf = (item: Item): string[] => [item.corrupted && 'Corrupted',
 const CLASS: Record<string, string> = { Warstaff: 'Quarterstaff', Map: 'Waystone', LifeFlask: 'Life Flask', ManaFlask: 'Mana Flask', UtilityFlask: 'Charm', TowerAugmentation: 'Tablet', TrapTool: 'Trap', TowerShield: 'Tower Shield', CrestShield: 'Crest Shield' }
 const ATTRIBUTE = /^\d+ (Str|Dex|Int)/
 /** The facts under an item's name, always in this order. */
+/** Said in a trial, if the item has such numbers at all. */
+export const Stale = ({ item }: { item: Item }) => (item.props.some((l) => /Damage|Armour|Evasion|Energy Shield|Runic Ward|Block|Attacks per Second|Critical/.test(l)) ? <small class="hint stale-facts">{T("Damage and defenses aren't recalculated in a trial", 'Hasar ve savunma denemede yeniden hesaplanmaz')}</small> : null)
 export function Facts({ a }: { a: About }) {
   const props = a.props.filter((l) => !l.startsWith('Requires') && !(a.quality && l.startsWith('Quality'))).map((l) => l.replace(/ \((?:augmented|unmet)\)/g, ''))
   return <>

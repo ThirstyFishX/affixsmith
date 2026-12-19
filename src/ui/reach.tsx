@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact'
 import { useContext, useEffect, useMemo, useState } from 'preact/hooks'
 import type { Action } from '../core/actions.ts'
 import { cheapestWay, type Cheapest, type Rating } from '../core/advice.ts'
@@ -92,14 +93,14 @@ function Row({ ds, item, x, open, onOpen, targets, toggle, price, lab }: Props &
   </div>
 }
 /** The ways to get the top tier, cheapest first. */
-function Ways({ ds, item, r, at, price, lab }: { ds: Dataset; item: Item; r: Reach; at: ModDef; price: (n: string) => number | null; lab: Lab | null }) {
+export function Ways({ ds, item, r, at, price, lab, head }: { ds: Dataset; item: Item; r: Reach; at: ModDef; price: (n: string) => number | null; lab: Lab | null; head?: ComponentChildren }) {
   const [all, setAll] = useState(false)
   const list = useMemo(() => {
     const by = new Map<string, Way[]>()
     for (const l of r.ways.values()) for (const w of l) { const k = `${w.action.id}|${w.omens}|${w.need}`; by.set(k, [...(by.get(k) ?? []), w]) }
     return [...by.values()].flatMap((l) => { const c = cheapestWay({ ...r, ways: new Map([...r.ways].map(([m, x]) => [m, x.filter((w) => l.includes(w))])) }, at, price); return c ? [c] : [] }).sort((a, b) => Number(!!a.way.need) - Number(!!b.way.need) || (a.ex ?? 1e9) - (b.ex ?? 1e9))
   }, [r, at, price])
-  return <><h4>{T(`How to get the top tier (T${r.fam.tiers.find((t) => t.mod === at)?.tier}), easiest first`, `En yüksek kademe (T${r.fam.tiers.find((t) => t.mod === at)?.tier}) nasıl gelir, kolaydan zora`)}</h4>{(all ? list : list.slice(0, 4)).map((c) => <div class="way"><Art class="ico" a={iconOf(ds, c.way.action)} /><span class="text"><span lang="en">{nameOf(c.way)}</span>{c.way.need && <small>{c.way.need}</small>}</span>
+  return <><h4>{head ?? T(`How to get the top tier (T${r.fam.tiers.find((t) => t.mod === at)?.tier}), easiest first`, `En yüksek kademe (T${r.fam.tiers.find((t) => t.mod === at)?.tier}) nasıl gelir, kolaydan zora`)}</h4>{(all ? list : list.slice(0, 4)).map((c) => <div class="way"><Art class="ico" a={iconOf(ds, c.way.action)} /><span class="text"><span lang="en">{nameOf(c.way)}</span>{c.way.need && <small>{c.way.need}</small>}</span>
     <span class="num">{c.guess ? '≈' : ''}{pct(c.p)}</span><span class="num">{c.one !== null ? <Money ex={c.one} title={T('Price of one try', 'Bir denemenin fiyatı')} /> : '?'}</span>
     {lab && !c.way.need && canTry(c.way.action, new Set(c.way.omens), item) ? <button class="chip" title={T('Try it here: the real item isn\'t touched', 'Denemede at: gerçek iteme dokunmaz')} onClick={() => lab.run(c.way.action, new Set(c.way.omens))}>{T('Try', 'Dene')}</button> : <span />}</div>)}
     {list.length > 4 && <button class="link" onClick={() => setAll(!all)}>{all ? T('Show less', 'Daha az göster') : T(`Other ways (${list.length - 4})`, `Diğer yollar (${list.length - 4})`)}</button>}</>

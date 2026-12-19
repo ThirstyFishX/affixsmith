@@ -9,7 +9,7 @@ import { unpack, work, type Done, type Job, type Plan, type ToWorker } from './w
 /** What came of a request: undefined means still working on it, null means it couldn't be worked out. */
 type Result = Plan | null | undefined
 type Out = Plan | Gamble[] | null
-interface Ask { key: string; kind: Job['kind']; groups: string[] | null; item: Item; targets: ModDef[]; base: number }
+interface Ask { key: string; kind: Job['kind']; groups: string[] | null; item: Item; targets: ModDef[]; base: number; gone: number[]; exact: boolean }
 
 let ds: Dataset | null = null, text = '', actions: Action[] = [], byAction = new Map<string, Action>(), byMod = new Map<string, ModDef>()
 let worker: Worker | null = null, local = false, told = false, busy: Ask | null = null, queue: Ask[] = [], ids = 0, tell: () => void = () => {}
@@ -42,7 +42,7 @@ function next(): void {
   if (!job) return
   busy = job
   const w = start()
-  if (w) { w.postMessage({ type: 'job', id: ++ids, kind: job.kind, groups: job.groups, item: job.item, targets: job.targets.map((t) => t.id), prices: prices(), base: job.base } satisfies ToWorker); return }
+  if (w) { w.postMessage({ type: 'job', id: ++ids, kind: job.kind, groups: job.groups, item: job.item, targets: job.targets.map((t) => t.id), prices: prices(), base: job.base, gone: job.gone, exact: job.exact } satisfies ToWorker); return }
   setTimeout(() => { let p: Out = null; try { p = read(work(ds!, actions, job, job.targets, price)) } catch { /* counts as no plan */ } finish(p) }, 30)
 }
 const prices = (): [string, number][] => actions.flatMap((a) => [a.name, ...a.omens]).filter((n, i, l) => l.indexOf(n) === i).flatMap((n): [string, number][] => { const p = price(n); return p === null ? [] : [[n, p]] })
@@ -52,13 +52,13 @@ export const withFallback = (live: (n: string) => number | null) => (n: string):
 
 const sign = (i: Item) => JSON.stringify([i.base, i.rarity, i.ilvl, i.corrupted, i.sanctified, i.mirrored, i.unidentified, i.runes, i.mods.map((m) => [m.def?.id ?? m.lines, m.affix, m.fractured, m.desecrated, m.crafted])])
 /** The jobs asked for: plans and full Abyss trials, filled in as they finish. A job nobody needs anymore is cut short. */
-export interface Want { targets: ModDef[]; kind?: Job['kind']; groups?: readonly string[] | null }
+export interface Want { targets: ModDef[]; kind?: Job['kind']; groups?: readonly string[] | null; /** Places in item.mods of mods that have to go. */ gone?: number[]; /** Nothing but the targets may be on the item in the end. */ exact?: boolean }
 export function useJobs(item: Item, wants: Want[], base: number, live: (n: string) => number | null, stamp: string): (Out | undefined)[] {
   const [, redraw] = useState(0), head = `${sign(item)}|${base}|${stamp}|`
-  const keys = wants.map((w) => `${head}${w.kind ?? 'plan'}|${w.groups?.join(',') ?? '*'}|${w.targets.map((t) => t.id).sort().join()}`)
+  const keys = wants.map((w) => `${head}${w.kind ?? 'plan'}|${w.groups?.join(',') ?? '*'}|${w.targets.map((t) => t.id).sort().join()}|${w.gone?.join() ?? ''}|${w.exact ? 1 : 0}`)
   useEffect(() => {
     tell = () => redraw((n) => n + 1); price = live
-    queue = wants.map((w, i) => ({ key: keys[i]!, kind: w.kind ?? 'plan', groups: w.groups ? [...w.groups] : null, item, targets: w.targets, base })).filter((a) => a.targets.length && !cache.has(a.key) && a.key !== busy?.key)
+    queue = wants.map((w, i) => ({ key: keys[i]!, kind: w.kind ?? 'plan', groups: w.groups ? [...w.groups] : null, item, targets: w.targets, base, gone: w.gone ?? [], exact: !!w.exact })).filter((a) => (a.targets.length || a.gone.length || a.exact) && !cache.has(a.key) && a.key !== busy?.key)
     if (busy && !keys.includes(busy.key)) stop()
     next()
   }, [keys.join('\n')])
@@ -66,6 +66,9 @@ export function useJobs(item: Item, wants: Want[], base: number, live: (n: strin
 }
 /** Plans for the given sets of targets. */
 export const usePlans = (item: Item, sets: ModDef[][], base: number, live: (n: string) => number | null, stamp: string): Result[] => useJobs(item, sets.map((targets) => ({ targets })), base, live, stamp) as Result[]
+
+/** The plan for one job; null: nothing to work out. */
+export const usePlan = (item: Item, want: Want | null, base: number, live: (n: string) => number | null, stamp: string): Result => useJobs(item, want ? [want] : [], base, live, stamp)[0] as Result
 
 /** The price the user typed for a white base, in Exalted; remembered for each base. */
 export function useBase(name: string): [number, (n: number) => void] {

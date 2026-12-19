@@ -32,12 +32,12 @@ export interface Stage {
   /** Targets expected to be on the item after this use. */
   have: ModDef[]
 }
-/** lost: a target on the item was removed (something else may have come instead), junk: a useless mod came, other: another target came. */
-export interface Miss { p: number; why: 'nothing' | 'junk' | 'lost' | 'dead' | 'other'; then: Use | null | 'same' | 'done' }
+/** lost: a target on the item was removed (something else may have come instead), junk: a useless mod came, other: another target came, wrong: a mod went that wasn't in the way. */
+export interface Miss { p: number; why: 'nothing' | 'junk' | 'lost' | 'dead' | 'other' | 'wrong'; then: Use | null | 'same' | 'done' }
 export interface Route { /** Average cost to finish, in Exalted. */ cost: number; /** Average number of uses and bases. */ uses: number; bases: number; stages: Stage[]; states: number }
 export type PriceOf = (name: string) => number | null
 
-interface State { r: 0 | 1 | 2; had: number; blk: number; j: [number, number]; /** 0 none, 1 a target, 2 a useless prefix, 3 a useless suffix. */ des: number; crafted: boolean; /** The locked target + 1. */ f: number }
+interface State { r: 0 | 1 | 2; had: number; blk: number; j: [number, number]; /** 0 none, 1 a target, 2 a useless prefix, 3 a useless suffix. */ des: number; crafted: boolean; /** The locked target + 1. */ f: number; /** Mods of the item that have to go, of the useless ones on each side. */ bad: [number, number]; /** The useless desecrated mod is one of those. */ bd: boolean }
 type Dist = [p: number, s: State][]
 interface Info { w: [number, number]; t: number[]; g: number[] }
 const SIDES: Affix[] = ['p', 's'], ix = (a: Affix) => (a === 'p' ? 0 : 1)
@@ -55,8 +55,13 @@ class Model {
   readonly uses: { use: Use; cost: number; run: (s: State, real: ItemMod[] | null) => Dist | null }[] = []
   private infos = new Map<string, Info>()
   ds: Dataset; item: Item; targets: ModDef[]
-  constructor(ds: Dataset, item: Item, targets: ModDef[], actions: Action[], price: PriceOf) {
-    this.ds = ds; this.item = item; this.targets = targets
+  private readonly gone: ReadonlySet<ItemMod>; private readonly exact: boolean
+  /** Targets that the desecrated mod on the item blocks. */
+  private desBlk = 0
+  constructor(ds: Dataset, item: Item, targets: ModDef[], actions: Action[], price: PriceOf, o: Pick<RouteOptions, 'gone' | 'exact'> = {}) {
+    this.ds = ds; this.item = item; this.targets = targets; this.exact = !!o.exact
+    // A mod in the way of a target has to go anyway, so only the others are counted.
+    this.gone = new Set((o.gone ?? []).map((i) => item.mods[i]!).filter((m) => m && !targets.some((t) => m.def?.g.some((g) => t.g.includes(g)))))
     this.k = targets.length
     this.side = targets.map((t) => ix(t.t!))
     this.fixed = affixes(item).filter((m) => m.fractured && !targets.some((t) => fits(m.def, t)))
@@ -68,6 +73,7 @@ class Model {
     this.build(actions, price)
   }
 
+  done(s: State): boolean { return s.had === (1 << this.k) - 1 && !s.bad[0] && !s.bad[1] && !s.bd && (!this.exact || s.j[0] + s.j[1] === 0) }
   capOf(s: State, a: number): number { return s.r === 2 ? this.cap[a]! : s.r === 1 ? Math.min(1, this.cap[a]!) : 0 }
   hadOn(s: State, a: number): number { let c = 0; for (let i = 0; i < this.k; i++) if (s.had >> i & 1 && this.side[i] === a) c++; return c }
   open(s: State, a: number): boolean { return this.hadOn(s, a) + s.j[a]! < this.capOf(s, a) }
@@ -123,14 +129,19 @@ class Model {
   dropJunk(s: State, a: number, p: number): Dist {
     const n = s.j[a]!, out: Dist = []
     if (!n) return out
-    const base = this.junk(s, a, -1), marked = s.des === 2 + a ? 1 : 0, blocked: number[] = []
-    for (let i = 0; i < this.k; i++) if (s.blk >> i & 1 && this.side[i] === a) blocked.push(i)
+    const base = this.junk(s, a, -1), marked = s.des === 2 + a ? 1 : 0, own = marked ? this.desBlk : 0, blocked: number[] = []
+    for (let i = 0; i < this.k; i++) if ((s.blk & ~own) >> i & 1 && this.side[i] === a) blocked.push(i)
     let rest = n
-    if (marked) { out.push([p / n, { ...base, des: 0 }]); rest-- }
+    if (marked) { out.push([p / n, this.unmark(base)]); rest-- }
     for (const i of blocked) if (rest > 0) { out.push([p / n, { ...base, blk: s.blk & ~(1 << i) }]); rest-- }
+    const bad = Math.min(rest, s.bad[a]!)
+    if (bad > 0) { out.push([p * bad / n, this.less(base, a)]); rest -= bad }
     if (rest > 0) out.push([p * rest / n, base])
     return out
   }
+  /** The useless desecrated mod is gone. */
+  unmark(s: State): State { return { ...s, des: 0, bd: false, blk: s.blk & ~this.desBlk } }
+  less(s: State, a: number): State { const bad: [number, number] = [s.bad[0], s.bad[1]]; bad[a]! -= 1; return { ...s, bad } }
 
   /** Results of removing a mod. On the real item, which mods can be removed comes from the rule of the currency itself. */
   drop(s: State, real: ItemMod[] | null, only?: Affix): Dist {
@@ -148,7 +159,7 @@ class Model {
   without(s: State, m: ItemMod, p: number): Dist {
     const i = this.targets.findIndex((t) => fits(m.def, t))
     if (i >= 0) return [[p, { ...s, had: s.had & ~(1 << i), des: m.desecrated ? 0 : s.des, crafted: m.crafted ? false : s.crafted }]]
-    const a = ix(m.affix!), next = this.junk(s, a, -1)
+    const a = ix(m.affix!), left = this.junk(s, a, -1), next = !this.gone.has(m) ? left : m.desecrated ? { ...left, bd: false } : this.less(left, a)
     let blk = s.blk
     this.targets.forEach((t, n) => { if (m.def?.g.some((g) => t.g.includes(g))) blk &= ~(1 << n) })
     return [[p, { ...next, blk, des: m.desecrated ? 0 : s.des, crafted: m.crafted ? false : s.crafted }]]
@@ -228,9 +239,9 @@ class Model {
       }
       use(ch, ['Omen of Whittling'], (s, real) => { const d = s.r === 2 ? this.whittle(s, real) : []; return d.length ? this.add(d, min(ch)) : null })
     }
-    if (rare) use('Orb of Alchemy', [], (s) => { if (s.r === 2) return null; let d: Dist = [[1, { ...s, r: 2, had: 0, blk: 0, j: [0, 0], des: 0, crafted: false }]]; for (let i = 0; i < 4; i++) d = merge(this.add(d, 0)); return d })
+    if (rare) use('Orb of Alchemy', [], (s) => { if (s.r === 2) return null; let d: Dist = [[1, { ...s, r: 2, had: 0, blk: 0, j: [0, 0], des: 0, crafted: false, bad: [0, 0], bd: false }]]; for (let i = 0; i < 4; i++) d = merge(this.add(d, 0)); return d })
     for (const side of [undefined, 'p', 's'] as (Affix | undefined)[]) use('Orb of Annulment', side ? [`Omen of ${side === 'p' ? 'Sinistral' : 'Dextral'} Annulment`] : [], (s, real) => { const d = s.r ? this.drop(s, real, side) : []; return d.length ? d : null })
-    use('Orb of Annulment', ['Omen of Light'], (s) => (s.des > 1 ? [[1, { ...this.junk(s, s.des - 2, -1), des: 0 }]] : null))
+    use('Orb of Annulment', ['Omen of Light'], (s) => (s.des > 1 ? [[1, this.unmark(this.junk(s, s.des - 2, -1))]] : null))
     use('Fracturing Orb', [], (s) => {
       if (s.r !== 2 || s.f || this.fixed.length) return null
       const t = this.targets.map((_, i) => i).filter((i) => s.had >> i & 1 && !this.desOnly[i]), junk = s.j[0] + s.j[1] - (s.des > 1 ? 1 : 0), n = t.length + junk - (s.des === 1 && !this.desOnly.some((d, i) => d && s.had >> i & 1) ? 1 : 0)
@@ -282,22 +293,22 @@ class Model {
   }
   removables(s: State, a: number): number { return this.hadOn(s, a) + s.j[a]! - (s.f && this.side[s.f - 1] === a ? 1 : 0) }
 
-  key(s: State): number { return ((((((s.r * 64 + s.had) * 64 + s.blk) * 5 + s.j[0]) * 5 + s.j[1]) * 4 + s.des) * 2 + Number(s.crafted)) * 8 + s.f }
+  key(s: State): number { return (((((((((s.r * 64 + s.had) * 64 + s.blk) * 5 + s.j[0]) * 5 + s.j[1]) * 4 + s.des) * 2 + Number(s.crafted)) * 8 + s.f) * 4 + s.bad[0]) * 4 + s.bad[1]) * 2 + Number(s.bd) }
   /** State of the real item. */
   start(item = this.item): State {
-    const s: State = { r: item.rarity === 'Rare' ? 2 : item.rarity === 'Magic' ? 1 : 0, had: 0, blk: 0, j: [0, 0], des: 0, crafted: false, f: 0 }
+    const s: State = { r: item.rarity === 'Rare' ? 2 : item.rarity === 'Magic' ? 1 : 0, had: 0, blk: 0, j: [0, 0], des: 0, crafted: false, f: 0, bad: [0, 0], bd: false }
     for (const m of affixes(item)) {
       if (this.fixed.includes(m)) continue
       const i = this.targets.findIndex((t) => fits(m.def, t))
       if (i >= 0) { s.had |= 1 << i; if (m.fractured) s.f = i + 1; if (m.desecrated) s.des = 1 }
-      else { s.j[ix(m.affix!)]!++; if (m.desecrated) s.des = 2 + ix(m.affix!); this.targets.forEach((t, n) => { if (m.def?.g.some((g) => t.g.includes(g))) s.blk |= 1 << n }) }
+      else { s.j[ix(m.affix!)]!++; if (m.desecrated) s.des = 2 + ix(m.affix!); if (this.gone.has(m)) { if (m.desecrated) s.bd = true; else s.bad[ix(m.affix!)]!++ } this.targets.forEach((t, n) => { if (m.def?.g.some((g) => t.g.includes(g))) { s.blk |= 1 << n; if (m.desecrated && item === this.item) this.desBlk |= 1 << n } }) }
       if (m.crafted) s.crafted = true
     }
     s.blk &= ~s.had
     return s
   }
 }
-const merge = (d: Dist): Dist => { const by = new Map<string, [number, State]>(); for (const [p, s] of d) { const k = `${s.r}|${s.had}|${s.blk}|${s.j}|${s.des}|${s.crafted}|${s.f}`, o = by.get(k); o ? (o[0] += p) : by.set(k, [p, s]) } return [...by.values()] }
+const merge = (d: Dist): Dist => { const by = new Map<string, [number, State]>(); for (const [p, s] of d) { const k = `${s.r}|${s.had}|${s.blk}|${s.j}|${s.des}|${s.crafted}|${s.f}|${s.bad}|${s.bd}`, o = by.get(k); o ? (o[0] += p) : by.set(k, [p, s]) } return [...by.values()] }
 
 /** Packed table of state changes, and its solution. */
 interface Edge { u: number; /** With the effort. */ cost: number; stay: number; to: Int32Array; p: Float64Array }
@@ -305,7 +316,6 @@ interface Graph { model: Model; states: State[]; edges: Edge[][]; goal: Uint8Arr
 
 function explore(model: Model, first: State, real: boolean): Graph {
   const states: State[] = [], index = new Map<number, number>(), edges: Edge[][] = []
-  const full = (1 << model.k) - 1
   const at = (s: State): number => { const k = model.key(s); let i = index.get(k); if (i === undefined) { i = states.length; index.set(k, i); states.push(s) } return i }
   // The real item gets its own row: for the first step, the removal rule (Whittling for example) looks at the real mods of the item.
   if (real) states.push(first)
@@ -313,7 +323,7 @@ function explore(model: Model, first: State, real: boolean): Graph {
   const mods = real ? affixes(model.item) : null
   for (let n = 0; n < states.length; n++) {
     const s = states[n]!, out: Edge[] = []
-    if (s.had !== full) model.uses.forEach((x, u) => {
+    if (!model.done(s)) model.uses.forEach((x, u) => {
       let gone: ItemMod[] | null = null
       if (n === 0 && mods?.length) { const o = x.use.action.run(model.item, new Set(x.use.omens)); if (o.blocked) return; gone = o.removes.length ? o.removes.map((r) => r.mod) : null }
       const d = x.run(s, gone)
@@ -327,7 +337,7 @@ function explore(model: Model, first: State, real: boolean): Graph {
     })
     edges.push(out)
   }
-  return { model, states, edges, goal: Uint8Array.from(states, (s) => Number(s.had === full)) }
+  return { model, states, edges, goal: Uint8Array.from(states, (s) => Number(model.done(s))) }
 }
 
 interface Solution { v: Float64Array; b: Float64Array; best: Int32Array; lambda: number; /** Cost without the effort, and the number of uses. */ money: number; uses: number; bases: number }
@@ -410,19 +420,34 @@ function onlyThis(g: Graph): Solution | null {
   return null
 }
 
-export interface RouteOptions { /** Price of a white item on the same base, in Exalted. */ base: number }
-export interface Plan { targets: ModDef[]; /** With the item at hand, without ever dropping it. */ keep: Route | null; /** From a white base. */ fresh: Route | null; /** The cheaper of the two. */ better: 'keep' | 'fresh' | null }
+/** The best this item can do when a try can also spoil it for good. */
+function byLuck(g: Graph, worth: number | null): Solution | null {
+  for (const cap of [worth ?? 0, (worth ?? 0) * 10, 1e5, 1e7]) { if (!cap) continue; const sol = solve(g, cap, null); if (sol.best[0] !== RESTART && sol.b[0]! < 1 - 1e-9) return sol }
+  return null
+}
+
+export interface RouteOptions {
+  /** Price of a white item on the same base, in Exalted. */
+  base: number
+  /** Places in item.mods of the mods that have to go. Any other useless mod may stay. */
+  gone?: number[]
+  /** Nothing but the targets may be on it in the end. */
+  exact?: boolean
+}
+export interface Plan { targets: ModDef[]; /** With the item at hand, without ever dropping it. */ keep: Route | null; /** From a white base. */ fresh: Route | null; /** The cheaper of the two. */ better: 'keep' | 'fresh' | null; /** Only with gone or exact, when nothing is certain to work with this item: the best try, and the chance that it works. */ luck?: { route: Route; p: number } }
 
 export function planRoute(ds: Dataset, item: Item, targets: ModDef[], actions: Action[], price: PriceOf, o: RouteOptions): Plan {
   const closed = item.corrupted || item.sanctified || item.mirrored || item.unidentified || item.rarity === 'Unique'
   const out: Plan = { targets, keep: null, fresh: null, better: null }
-  if (!targets.length || targets.length > 6) return out
+  const edit = !!o.gone?.length || !!o.exact
+  if ((!targets.length && !edit) || targets.length > 6) return out
+  let own: Graph | null = null
   if (!closed) {
-    const m = new Model(ds, item, targets, actions, price), g = explore(m, m.start(), true), sol = onlyThis(g)
-    if (sol) out.keep = read(g, sol)
+    const m = new Model(ds, item, targets, actions, price, o), sol = onlyThis(own = explore(m, m.start(), true))
+    if (sol) out.keep = read(own, sol)
   }
-  const bare = white(item), m = new Model(ds, bare, targets, actions, price), g = explore(m, m.start(), false), w = fromWhite(g, o.base)
-  if (w) out.fresh = read(g, w)
+  if (targets.length) { const m = new Model(ds, white(item), targets, actions, price), g = explore(m, m.start(), false), w = fromWhite(g, o.base); if (w) out.fresh = read(g, w) }
+  if (edit && own && !out.keep) { const sol = byLuck(own, out.fresh?.cost ?? null); if (sol) out.luck = { route: read(own, sol), p: 1 - sol.b[0]! } }
   out.better = out.keep && (!out.fresh || out.keep.cost <= out.fresh.cost) ? 'keep' : out.fresh ? 'fresh' : null
   return out
 }
@@ -442,7 +467,7 @@ function read(g: Graph, sol: Solution): Route {
     const good = ahead.length ? ahead : [next], hit = good.reduce((c, r) => c + r.p, 0)
     const miss: Miss[] = all.filter((r) => !good.includes(r)).map((r): Miss => {
       const to = r.t >= 0 ? states[r.t]! : null
-      return { p: r.p, why: !to ? 'dead' : from.had & ~to.had ? 'lost' : to.had === from.had ? 'junk' : 'other', then: to ? useAt(r.t) : null }
+      return { p: r.p, why: !to ? 'dead' : from.had & ~to.had ? 'lost' : to.had !== from.had ? 'other' : to.j[0] + to.j[1] < from.j[0] + from.j[1] ? 'wrong' : 'junk', then: to ? useAt(r.t) : null }
     })
     if (e.stay > 1e-9) miss.push({ p: e.stay, why: 'nothing', then: 'same' })
     const by = new Map<string, Miss>()
@@ -457,7 +482,7 @@ function read(g: Graph, sol: Solution): Route {
 
 /** Asks the plan what to do in any state; used to play it in a real simulation and see if it is right. */
 export function followRoute(ds: Dataset, item: Item, targets: ModDef[], actions: Action[], price: PriceOf, o: RouteOptions, fresh: boolean): { cost: number; uses: number; next: (now: Item) => Use | null | 'done' | undefined } | null {
-  const from = fresh ? white(item) : item, m = new Model(ds, from, targets, actions, price), g = explore(m, m.start(), !fresh), sol = fresh ? fromWhite(g, o.base) : onlyThis(g)
+  const from = fresh ? white(item) : item, m = new Model(ds, from, targets, actions, price, fresh ? {} : o), g = explore(m, m.start(), !fresh), sol = fresh ? fromWhite(g, o.base) : onlyThis(g)
   if (!sol) return null
   const at = new Map(g.states.map((s, i) => [m.key(s), i]))
   return { cost: sol.money, uses: sol.uses, next: (now) => {

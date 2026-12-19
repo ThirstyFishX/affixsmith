@@ -109,7 +109,7 @@ const Recipe = ({ ds, title, steps }: { ds: Dataset; title: string; steps: [stri
 const Item3 = ({ ds, name, text }: { ds: Dataset; name: string; text: string }) => <div class="way"><Art class="ico cell" a={iconByName(ds, name)} /><span class="text"><span class="game-text gold" lang="en">{shown(name)}</span><small>{text}</small></span><Price names={[name]} /></div>
 
 /** Well of Souls: three options. */
-function Well({ ds, mod, lab, title }: { ds: Dataset; mod: ItemMod; lab: Lab; title: string }) {
+export function Well({ ds, mod, lab, title }: { ds: Dataset; mod: ItemMod; lab: Lab; title: string }) {
   const [open, setOpen] = useState(false)
   const list = open ? lab.options(mod) : [], used = lab.rerolled(mod)
   return <div class="well">

@@ -191,6 +191,8 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const radiusOf = (id: string, m: Any) => radiusKind.get(id) ?? (m.spawn_weights.some((s: Any) => s.tag.endsWith('radius_jewel') && s.weight > 0) ? radiusKind.get(`${m.name}|${m.required_level}|${affix(m)}|${m.groups.join(',')}`) : undefined)
 
   // --- list of mods
+  /** A mod the game data has no text for; on an item it names the Notable it got. */
+  const UNTOLD: Record<string, string> = { EssenceGrantedPassive: 'Allocates a random Notable Passive Skill' }
   const outMods: Dataset['mods'] = []
   const modIndex = new Map<string, number>()
   const intern = (id: string): number => {
@@ -199,7 +201,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     const m = mods[id]
     if (!m) return -1
     modIndex.set(id, outMods.length)
-    const radius = radiusOf(id, m), text = plain(m.text)
+    const radius = radiusOf(id, m), text = plain(m.text) || UNTOLD[id] || ''
     outMods.push({
       id, n: m.name, t: affix(m), l: m.required_level, g: m.groups, tags: m.implicit_tags,
       x: radius ? text.split('\n').map((l) => `${radius} Passive Skills in Radius also grant ${l}`).join('\n') : text, s: m.stats.map((s: Any) => [s.id, s.min, s.max]),

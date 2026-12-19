@@ -7,6 +7,7 @@ import { changeName, summaryOf } from '../data/compare.ts'
 import { buildActions, type Action, type Group } from '../core/actions.ts'
 import { rateItem, type Judged, type Rating } from '../core/advice.ts'
 import { unknownItems } from '../core/coverage.ts'
+import { isSame, renew, type Edit } from '../core/change.ts'
 import { affixes, canBeRare, families, maxSlots, poolOf, slots, type Family } from '../core/engine.ts'
 import { ADVICE } from '../core/features.ts'
 import type { Target } from '../core/goal.ts'
@@ -31,9 +32,10 @@ import { AdviceTab, type Choice } from './advice.tsx'
 import { GuideWindow } from './guide.tsx'
 import { HowTo } from './howto.tsx'
 import { Tag } from './listings.tsx'
+import { MakeTab } from './make.tsx'
 import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
-import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
+import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, Stale, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
 import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, Skill, makePrices, since, clean, flat, setNames } from './parts.tsx'
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
@@ -57,10 +59,10 @@ declare global {
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-type Tab = 'advice' | 'how' | 'mods' | 'ways' | 'market'
+type Tab = 'advice' | 'how' | 'mods' | 'ways' | 'make' | 'market'
 /** The tab to open after a click and how it starts. A new n builds the tab from scratch. */
 interface Jump { tab: Tab; n: number; only?: Affix; q?: string; group?: Group; view?: View; preset?: Preset; mod?: ItemMod; sockets?: number; mods?: ModDef[]; /** Search as soon as the market tab opens. */ search?: boolean }
-const TABS = ([['advice', T('Advice', 'Öneri')], ['how', T('How to', 'Nasıl yapılır?')], ['mods', T('Possible mods', 'Ne gelebilir?')], ['ways', T('Methods', 'Craft yolları')]] as [Tab, string][]).filter(([t]) => ADVICE || t !== 'advice')
+const TABS = ([['advice', T('Advice', 'Öneri')], ['how', T('How to', 'Nasıl yapılır?')], ['mods', T('Possible mods', 'Ne gelebilir?')], ['ways', T('Methods', 'Craft yolları')], ['make', T('Craft it yourself', 'Kendin craft et')]] as [Tab, string][]).filter(([t]) => ADVICE || t !== 'advice')
 /** The tab a new kind of item opens on. */
 const HOME: Tab = ADVICE ? 'advice' : 'mods'
 
@@ -86,6 +88,8 @@ function App() {
   const craft = useRef<Tab>(HOME); if (tab !== 'market') craft.current = tab
   const [targets, setTargets] = useState<Target[]>([])
   const [choice, setChoice] = useState<Choice>('start')
+  /** What the player wants changed on the item in "Craft it yourself"; it stays while the same item is copied again. */
+  const [edit, setEdit] = useState<Edit | null>(null)
   const [wantTheme, setTheme] = useState<Theme | null>(null)
   const [data, setData] = useState<DataState | null>(null)
   const [upgrade, setUpgrade] = useState<UpgradeState | null>(null)
@@ -108,8 +112,8 @@ function App() {
       if (r.ok) {
         last.current = text
         const other = current.current?.baseDef?.p !== r.item.baseDef?.p
-        setItem(r.item); setAsked(null); setPanel(null); setMessage(null)
-        if (other) { setTargets([]); setChoice('start'); setTheme(null); craft.current = HOME; setJump((j) => ({ tab: j.tab === 'market' ? 'market' : HOME, n: j.n + 1 })) }
+        setItem(r.item); setAsked(null); setPanel(null); setMessage(null); setEdit((e) => (e && isSame(e, r.item) ? e : null))
+        if (other) { setTargets([]); setChoice('start'); setTheme(null); craft.current = HOME; setJump((j) => ({ tab: j.tab === 'market' || j.tab === 'make' ? j.tab : HOME, n: j.n + 1 })) }
         if (then) doAction(then)
       } else if (r.why === 'not-item') { if (asked) setMessage(T('No item found. Hover an item in the game and press again.', 'Item bulunamadı. Oyunda bir itemin üstüne gelip yeniden bas.')); return }
       else if (r.why === 'language') setMessage(T('This language of the game can\'t be read yet. It works with the game in English or Turkish.', 'Oyunun bu dili henüz okunamıyor. Oyun İngilizce ya da Türkçeyken çalışıyor.'))
@@ -117,6 +121,7 @@ function App() {
       window.helper.itemShown()
     }
     showText = show
+    setEdit((e) => e && renew(e, ds))
     const again = last.current && parseItem(ds, last.current)
     if (again && again.ok) setItem(again.item)
   }, [ds])
@@ -231,12 +236,13 @@ function App() {
         {tab !== 'market' && <nav ref={tabs}>
           {TABS.map(([t, label]) => <button class={tab === t ? 'on' : ''} onClick={() => go(t)}>{label}</button>)}
         </nav>}
-        {tab !== 'market' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
+        {tab !== 'market' && tab !== 'make' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
         <main class={tab === 'market' && !unknown ? 'flush' : ''}>
           {tab === 'advice' && <AdviceTab ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} setTheme={setTheme} choice={choice} setChoice={setChoice} targets={targets} toggle={toggleTarget} setTargets={setTargets} lab={lab} toMods={() => go('mods')} toHow={() => go('how')} toItems={() => go('ways', { view: 'items' })} toBuilds={() => window.helper.openBuilds(league)} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} />}
           {tab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={ADVICE ? (mods) => { setTargets(mods); setChoice('own'); go('advice') } : null} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
           {tab === 'mods' && <ReachTab key={jump.n} ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} targets={targets} toggle={pickTarget} start={jump} lab={lab} toAdvice={ADVICE ? () => { setChoice('own'); go('advice') } : null} toMarket={() => go('market', { preset: 'goal' })} />}
           {tab === 'ways' && <MethodsTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} view={jump.view ?? 'ways'} setView={(view, group) => setJump((j) => ({ tab: 'ways', n: j.n, view, ...(group ? { group } : {}) }))} group={jump.group} toMarket={(sockets) => go('market', { preset: 'base', sockets })} />}
+          {tab === 'make' && <MakeTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} trial={trials.length > 0} edit={edit} setEdit={setEdit} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} toSockets={() => go('ways', { view: 'socket' })} toItems={(group) => go('ways', { view: 'items', group })} />}
           {tab === 'market' && unknown && <Which of={item} ds={ds} scout={scout} base={item.base} auto={jump.search ? jump.n + 0.5 : 0 /* never the number of another press */} league={where} />}
           {tab === 'market' && !unknown && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.n : 0} league={where} before={<Known ds={ds} scout={scout} item={item} trend={<Weekly scout={scout} item={item} league={where.name} />} />} trend={<Weekly scout={scout} item={item} league={where.name} />} />}
         </main>
@@ -348,7 +354,7 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
   return <section class="card">
     <Card title={item.name} rarity={item.name === item.base ? '' : item.rarity} sub={item.base} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags} fold={{ closed, set: (c) => { writeSaved({ itemFolded: c }); setClosed(c) }, brief: `${item.rarity} · ${item.base}` }}
       figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={sk.total} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} onEmpty={() => go('ways', { view: 'items', group: 'Runes and sockets' })} />}
-      facts={<><Facts a={aboutOf(item, sk.total)} />{trial && <small class="hint">{T("Damage and defenses aren't recalculated in a trial", 'Hasar ve savunma denemede yeniden hesaplanmaz')}</small>}</>}>
+      facts={<><Facts a={aboutOf(item, sk.total)} />{trial && <Stale item={item} />}</>}>
       {implicits.length + item.extras.length + item.runes.length > 0 && <Block>
         {implicits.map((l) => plain('implicit', l))}
         {item.extras.filter(isSkill).map((l) => <Skill ds={ds} line={clean(l)} sockets={atLeast(l)} />)}

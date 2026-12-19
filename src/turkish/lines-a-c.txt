@@ -59,6 +59,7 @@ Allies in your Presence Regenerate #% of your Maximum Life per second = Varlık 
 Allies in your Presence have Block Chance equal to yours = Varlık alanındaki Müttefiklerin Engelleme Şansı seninkine eşittir
 Allies in your Presence share Charges with you = Varlık alanındaki Müttefikler Yüklerini seninle paylaşır
 Allocates # Sinister Jewel sockets = # Uğursuz Mücevher yuvası açar
+Allocates a random Notable Passive Skill = Rastgele bir Önemli Pasif Yetenek açar
 Also grants # Guard = Ayrıca # Muhafaza verir
 Always Hits = Her zaman vurur
 Always Poison on Hit with Attacks = Saldırılarla vurunca her zaman Zehirlersin

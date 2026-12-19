@@ -152,7 +152,7 @@ function around(text: string): string | null {
     for (; n > 0 && t === null; n -= 2) t = lineInTurkish(parts.slice(i, i + n).join(''))
     n = t === null ? 1 : n + 2
     if (t !== null) found = true
-    else { const p = parts[i]!; t = exact.get(p)?.t ?? inside(p); if (t === p && ENGLISH.test(p)) return null }
+    else { const p = parts[i]!; t = exact.get(p)?.t ?? inside(p); if (t === p && ENGLISH.test(p) && p !== 'Well of Souls' /* the game's Turkish keeps this name */) return null }
     out += t + (parts[i + n] ?? ''); i += n + 1
   }
   return found ? out : null
