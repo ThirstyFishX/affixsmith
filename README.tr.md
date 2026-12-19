@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-MIT-4a4234" alt="MIT lisansı"></a>
 </p>
 
-<p align="center"><a href="#özellikler">Özellikler</a> · <a href="#indir">İndir</a> · <a href="#ilk-adımlar">İlk adımlar</a> · <a href="#izin-var-mı">İzin var mı?</a> · <a href="#verilerin">Verilerin</a> · <a href="#sorular">Sorular</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="#özellikler">Özellikler</a> · <a href="#i̇ndir">İndir</a> · <a href="#i̇lk-adımlar">İlk adımlar</a> · <a href="#i̇zin-var-mı">İzin var mı?</a> · <a href="#verilerin">Verilerin</a> · <a href="#sorular">Sorular</a> · <a href="README.md">English</a></p>
 
 <p align="center"><img src="docs/hero.png" alt="Affixsmith içinde açılmış bir ilan ve yanında kendi itemin" width="820"><br><sub>Uygulamanın içinde açılmış bir ilan. Kendi itemin yanında durur, aradaki fark satır satır yazar.</sub></p>
 
