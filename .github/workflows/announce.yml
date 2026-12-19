@@ -1,0 +1,54 @@
+# Tells installed copies of the app that a new version is out, right after the Release workflow has published it. Before that it
+# downloads the setup like a user would and checks that this repository's own release workflow built it. The app installs nothing
+# whose checksum isn't in the file written here.
+# If a version turns out to be bad: run this by hand with "hold". Copies that haven't installed it yet will then only show a link.
+name: Announce release
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      hold:
+        description: Don't let the app install the newest version by itself, only show the link
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  attestations: read
+
+concurrency:
+  group: craft-data # writes to the same branch
+
+jobs:
+  announce:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HOLD: ${{ inputs.hold && '--hold' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: The newest release, downloaded and checked
+        run: |
+          TAG="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          gh release download "$TAG" -p Affixsmith-Setup.exe -p SHA256SUMS.txt -D new
+          (cd new && sha256sum --check --ignore-missing --strict SHA256SUMS.txt)
+          gh attestation verify new/Affixsmith-Setup.exe -R "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/tags/$TAG"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - name: Tell the app
+        run: |
+          git fetch --depth=1 origin data
+          git worktree add published FETCH_HEAD
+          node scripts/announce.mjs published "${TAG#v}" new/Affixsmith-Setup.exe $HOLD
+          cd published
+          git add app.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "App: $TAG ${HOLD#--}"
+          git push origin HEAD:data

@@ -1,12 +1,14 @@
 import koffi from 'koffi'
 
 /**
- * Only a few things are asked from the window manager: the title and place of the window in front and the change counter of the clipboard.
+ * Only a few things are asked from the window manager: the title and place of the window in front, whether there is a window with the
+ * game's title, and the change counter of the clipboard.
  * The game's process isn't touched (no OpenProcess, no memory reading). The one key the app can press is in copy-key.ts.
  */
 const user32 = koffi.load('user32.dll')
 const GetForegroundWindow = user32.func('uintptr_t __stdcall GetForegroundWindow()')
 const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(uintptr_t hWnd, _Out_ uint16_t* text, int max)')
+const FindWindowW = user32.func('uintptr_t __stdcall FindWindowW(str16 cls, str16 title)')
 const GetClipboardSequenceNumber = user32.func('uint32_t __stdcall GetClipboardSequenceNumber()')
 
 export const GAME_TITLE = 'Path of Exile 2'
@@ -16,6 +18,8 @@ export function foregroundTitle(): string {
   const n = GetWindowTextW(GetForegroundWindow(), buf, 256)
   return buf.toString('utf16le', 0, n * 2)
 }
+/** Is there a window with the game's title, in front or not? New versions of the app wait until there is none. Asked from the window manager, not from the game. */
+export const gameOpen = (): boolean => Number(FindWindowW(null, GAME_TITLE)) !== 0
 /** Number of the front window if it is the game. Nothing is sent to that window; the number is only used to ask Windows for a picture of it. */
 export const gameWindow = (): string | null => (foregroundTitle() === GAME_TITLE ? String(GetForegroundWindow()) : null)
 const DwmGetWindowAttribute = koffi.load('dwmapi.dll').func('int __stdcall DwmGetWindowAttribute(uintptr_t hWnd, uint32_t attribute, _Out_ int32_t* value, uint32_t size)')

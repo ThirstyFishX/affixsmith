@@ -8,6 +8,7 @@ import type { Missed } from './copy-listener.ts'
 import type { DataState } from './data.ts'
 import type { GuideState } from './guide.ts'
 import type { Reading } from './reader.ts'
+import type { UpgradeState } from './upgrade.ts'
 
 contextBridge.exposeInMainWorld('helper', {
   lang: ipcRenderer.sendSync('lang') as Lang,
@@ -16,6 +17,9 @@ contextBridge.exposeInMainWorld('helper', {
   onDataState: (f: (s: DataState) => void) => { ipcRenderer.on('data-state', (_e, s: DataState) => f(s)) },
   onDataChanged: (f: () => void) => { ipcRenderer.on('data-changed', () => f()) },
   checkData: () => ipcRenderer.send('check-data'),
+  upgradeState: () => ipcRenderer.invoke('upgrade-state') as Promise<UpgradeState>,
+  onUpgradeState: (f: (s: UpgradeState) => void) => { ipcRenderer.on('upgrade-state', (_e, s: UpgradeState) => f(s)) },
+  upgrade: () => ipcRenderer.invoke('upgrade') as Promise<'ok' | 'page' | 'failed'>,
   readClipboard: () => ipcRenderer.invoke('read-clipboard') as Promise<string>,
   hide: () => ipcRenderer.send('hide'),
   sideSize: (height: number) => ipcRenderer.send('side-size', height),
@@ -49,7 +53,7 @@ contextBridge.exposeInMainWorld('helper', {
   onItemText: (f: (text: string, asked: boolean, then: KeyAction | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: KeyAction | null) => f(t, asked, then ?? null)) },
   onAction: (f: (a: KeyAction | 'settings') => void) => { ipcRenderer.on('action', (_e, a: KeyAction | 'settings') => f(a)) },
   keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
-  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; moved: boolean; copyThen: CopyThen; lang: Lang; autoStart: boolean | null }>,
+  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; moved: boolean; copyThen: CopyThen; lang: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
   setOption: (name: string, on: boolean | CopyThen | Lang) => ipcRenderer.send('set-option', name, on),
   setKey: (action: KeyAction, keys: string | null) => ipcRenderer.invoke('set-key', action, keys) as Promise<string | null>,
   resetKeys: () => ipcRenderer.send('reset-keys'),

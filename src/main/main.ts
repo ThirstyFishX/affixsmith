@@ -1,4 +1,5 @@
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, net, screen, session, shell, Tray } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, net, Notification, screen, session, shell, Tray } from 'electron'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { UiohookKey, uIOhook } from 'uiohook-napi'
@@ -11,7 +12,7 @@ import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
 import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, isAction, isCopyThen, keyProblem, readKeys, split, upgradeKeys, type CopyThen, type Keys } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
-import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
+import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
 import { createGuide, type Spot } from './guide.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels } from './labels.ts'
@@ -21,15 +22,17 @@ import { createScout } from './scout.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { createSide } from './side.ts'
 import { createTrade } from './trade.ts'
-import { createWire } from './wire.ts'
+import { hop } from './hop.ts'
+import { createUpgrade } from './upgrade.ts'
+import { createWire, type Send } from './wire.ts'
 import { createTicket } from '../core/guard.ts'
-import { ID, NAME, REPO_URL, userAgent } from '../core/brand.ts'
+import { APP_ID, ID, NAME, REPO_URL, userAgent } from '../core/brand.ts'
 import { T, isLang, language, locale, setLanguage, type Lang } from '../core/lang.ts'
 
 const DEMO = process.argv.includes('--demo')
 /** Development: `--item=file.txt` shows that item text without the game. */
 const ITEM_FILE = process.argv.find((a) => a.startsWith('--item='))?.slice(7)
-const HIDDEN = process.argv.includes('--hidden') // started with Windows: waits in the tray, no window
+const HIDDEN = process.argv.includes('--hidden') || process.argv.includes('--updated') // started with Windows or by the setup of a new version: waits in the tray, no window
 const NO_UPDATE = process.argv.includes('--no-update')
 const root = app.getAppPath(), ICON = path.join(root, 'dist', 'icon.ico')
 let win: BrowserWindow | null = null
@@ -51,9 +54,15 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut with Ctrl in it copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** 2: the keys are already the ones that go with the player's own Ctrl. */ keyset: number; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; keys: Keys; lang: Lang }
+interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut with Ctrl in it copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** 2: the keys are already the ones that go with the player's own Ctrl. */ keyset: number; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
-let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keyset: 2, copyThen: 'stay', prices: true, listings: false, keys: { ...DEFAULT_KEYS }, lang: 'en' }
+let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keyset: 2, copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en' }
+/** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
+const installed = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), `Uninstall ${NAME}.exe`)) && canWrite(path.dirname(process.execPath))
+function canWrite(dir: string): boolean {
+  const probe = path.join(dir, `.write-${process.pid}`)
+  try { fs.writeFileSync(probe, ''); fs.rmSync(probe); return true } catch { return false }
+}
 /** The settings come from a version whose shortcuts pressed Ctrl: the window says once that the price key moved. */
 let keysMoved = false
 function loadConfig(): void {
@@ -156,7 +165,7 @@ async function openTrade(league: unknown, query: unknown): Promise<string | null
 }
 
 /** Options shared by the settings page and the tray menu. */
-const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, moved: keysMoved, copyThen: config.copyThen, lang: language(), autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
+const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, moved: keysMoved, copyThen: config.copyThen, lang: language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
 let setOption: (name: unknown, on: unknown) => void = () => {}
 
 function createTray(checkData: () => void): () => void {
@@ -201,12 +210,12 @@ else {
   app.on('will-quit', () => { globalShortcut.unregisterAll(); uIOhook.stop() })
   app.on('window-all-closed', () => { /* keeps running in the tray */ })
 
-  void app.whenReady().then(() => {
+  void app.whenReady().then(async () => {
     loadConfig()
     log(`version ${app.getVersion()} started`, true)
     // A clock that keeps going even if the computer's clock changes: turning the clock doesn't open the limits
     const t0 = Date.now() - performance.now(), steady = () => t0 + performance.now()
-    const wire = createWire({ fetch: (url, init) => net.fetch(url, init), now: steady, log })
+    const wire = createWire({ fetch: (url, init) => net.fetch(url, init), hop, now: steady, log })
     // The window itself can never reach the internet; every request goes through wire
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (r, done) => done({ cancel: r.webContentsId !== undefined }))
     // Permission for a picture of the screen: only when the Runeshape or the stash key is pressed, once for that press. Camera, microphone,
@@ -220,6 +229,23 @@ else {
     const ticket = createTicket(steady)
     const pressed = (i: Electron.InputEvent) => i.type === 'mouseDown' || ((i.type === 'keyDown' || i.type === 'rawKeyDown') && !i.modifiers?.some((x) => x.toLowerCase() === 'isautorepeat'))
     const agent = userAgent(app.getVersion())
+    // A new version that was already downloaded is installed here, before the shortcuts and the window exist
+    const upgrade = createUpgrade({
+      wire: Object.assign(((url, init) => wire(url, { ...init, headers: { ...init?.headers, 'User-Agent': agent } })) as Send, { where: (url: string, headers?: Record<string, string>) => wire.where(url, { ...headers, 'User-Agent': agent }) }),
+      dir: path.join(app.getPath('userData'), 'update'), version: app.getVersion(), now: steady, log,
+      installed: () => installed, on: () => config.selfUpdate !== false && !NO_UPDATE, gameOpen, away: () => !win?.isVisible(),
+      run: (setup) => new Promise((ok, no) => {
+        if (!win && !HIDDEN) { app.setAppUserModelId(APP_ID); new Notification({ title: NAME, body: T('Installing the new version. The app opens by itself in a moment.', 'Yeni sürüm kuruluyor. Uygulama birazdan kendiliğinden açılacak.') }).show() }
+        // The switches of the setup: no questions, keep the shortcuts as they are, start the app again, into the folder of this copy.
+        // The folder has to come last and without quotes, so the line is put together here
+        const p = spawn(setup, ['/S', '--updated', '--force-run', `/D=${path.dirname(process.execPath)}`], { argv0: `"${setup}"`, windowsVerbatimArguments: true, detached: true, stdio: 'ignore' })
+        p.once('error', no); p.once('spawn', () => { p.unref(); ok() })
+      }),
+      quit: () => { quitting = true; app.quit() },
+      onState: (s) => { if (!quitting) win?.webContents.send('upgrade-state', s) },
+    })
+    const start = await upgrade.atStart(!HIDDEN)
+    if (start === 'leaving') return
     serveArt((url, init) => wire(url, { ...init, headers: { 'User-Agent': agent } }))
     const updater = createUpdater({
       send: (url, init) => wire(url, { ...init, headers: { 'User-Agent': agent } }),
@@ -263,7 +289,9 @@ else {
     ipcMain.handle('price-days', (_e, league: unknown, id: unknown) => (NO_UPDATE ? null : scout.days(league, id)))
     ipcMain.handle('data', readData)
     ipcMain.handle('data-state', updater.state)
-    ipcMain.on('check-data', updater.check)
+    ipcMain.on('check-data', () => { updater.check(); upgrade.check() })
+    ipcMain.handle('upgrade-state', upgrade.state)
+    ipcMain.handle('upgrade', upgrade.press)
     ipcMain.handle('read-clipboard', readText) // only when the button in the window is pressed
     ipcMain.handle('open-trade', (_e, league: unknown, query: unknown) => openTrade(league, query))
     ipcMain.on('planner', (_e, how: unknown) => log(`craft plan: ${String(how).slice(0, 80)}`))
@@ -284,7 +312,7 @@ else {
     ipcMain.on('item-shown', () => { if (config.openOnCopy || drawing) reveal(); drawing = false })
     createWindow()
     win!.webContents.on('input-event', (_e, i) => { if (pressed(i)) ticket.give() })
-    const redrawTray = createTray(updater.check)
+    const redrawTray = createTray(() => { updater.check(); upgrade.check() })
     setOption = (name, on) => {
       if (name === 'lang' && isLang(on)) { config.lang = on; setLanguage(on); saveConfig(); redrawTray(); win?.webContents.reload(); return } // the window starts over in the new language
       if (name === 'copyThen' && isCopyThen(on)) config.copyThen = on
@@ -292,6 +320,7 @@ else {
       else if (name === 'autoStart' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] })
       else if (name === 'prices') { config.prices = on; prices.enable(on); scout.enable(on) }
       else if (name === 'guide') { config.guide = on; void guide.turn(on, config.guideLog) }
+      else if (name === 'selfUpdate') { config.selfUpdate = on; upgrade.changed() }
       else if (name === 'openOnCopy') config.openOnCopy = on
       else if (name === 'pressCopy') config.pressCopy = on
       else if (name === 'listings') { config.listings = on; win?.webContents.send('trade-state', trade.state()) }
@@ -300,7 +329,7 @@ else {
     }
     ipcMain.handle('options', options)
     ipcMain.on('set-option', (_e, name: unknown, on: unknown) => setOption(name, on))
-    if (!NO_UPDATE) { updater.start(); prices.start(config.prices) }
+    if (!NO_UPDATE) { updater.start(); prices.start(config.prices); setTimeout(upgrade.check, 15_000); setInterval(upgrade.tick, 30_000) }
 
     const listener = createCopyListener({
       keyC: UiohookKey.C,
@@ -386,6 +415,6 @@ else {
     }
 
     // The window shows at launch, so the user can see that the app is running and which key to use.
-    win!.once('ready-to-show', () => { if (!HIDDEN) reveal(); if (DEMO) win?.webContents.send('demo'); if (ITEM_FILE) { const text = fs.readFileSync(ITEM_FILE, 'utf8'); setTimeout(() => win?.webContents.send('item-text', text, true), 600) } })
+    win!.once('ready-to-show', () => { if (!HIDDEN || (start.show && !gameOpen())) reveal(); if (DEMO) win?.webContents.send('demo'); if (ITEM_FILE) { const text = fs.readFileSync(ITEM_FILE, 'utf8'); setTimeout(() => win?.webContents.send('item-text', text, true), 600) } })
   })
 }

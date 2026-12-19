@@ -2,6 +2,8 @@
 export const NAME = 'Affixsmith'
 /** Folder under %APPDATA% and the name sent with web requests. */
 export const ID = 'affixsmith'
+/** Windows knows the installed app by this; the same as build.appId in package.json. */
+export const APP_ID = 'io.github.thirstyfishx.affixsmith'
 export const REPO = 'ThirstyFishX/affixsmith'
 export const REPO_URL = `https://github.com/${REPO}`
 /** Craft data built by the repository's own workflow (scripts/publish-data.mjs). */

@@ -15,13 +15,18 @@ test('kural: giriş, çerez ve hesap kodda yok; pazar adresine yalnızca trade.t
   for (const [f, s] of code) if (!/main.trade\.ts$/.test(f)) assert.doesNotMatch(s, /api\/trade/, f)
   assert.doesNotMatch(code.find(([f]) => /main.trade\.ts$/.test(f))![1], /setInterval|setTimeout|while ?\(/, 'kendiliğinden veya yeniden arama yok')
   // internete tek kapı: wire.ts; güncelleyici iş parçacığının kendi indiricisi ayrıdır
-  assert.deepEqual(code.filter(([, s]) => /\bnet\.(fetch|request)\(/.test(s)).map(([f, s]) => [f.replace(/^.*src./, '').replace('\\', '/'), s.match(/\bnet\.(fetch|request)\(/g)!.length]), [['main/main.ts', 1]])
+  assert.deepEqual(code.filter(([, s]) => /\bnet\.(fetch|request)\(/.test(s)).map(([f, s]) => [f.replace(/^.*src./, '').replace('\\', '/'), s.match(/\bnet\.(fetch|request)\(/g)!.length]), [['main/hop.ts', 1], ['main/main.ts', 1]])
+  // hop.ts yalnızca yönlendirme adresini sorar, izlemez; onu da yalnızca kapı çağırır
+  const of = (f: string) => code.find(([x]) => x.replace('\\', '/').endsWith(f))![1]
+  assert.match(of('main/hop.ts'), /redirect: 'manual', credentials: 'omit', useSessionCookies: false/); assert.deepEqual(code.flatMap(([, s]) => [...s.matchAll(/\bhop\b(?=[(,])/g)].map((m) => m[0])), ['hop', 'hop'], 'createWire’a verilir, wire.ts çağırır')
+  // Program başlatan tek yer: duyurulan sağlaması tutan kendi kurulum dosyamız (upgrade.ts denetler)
+  assert.deepEqual(code.flatMap(([f, s]) => [...s.matchAll(/(?<![.\w])(?:spawn|exec|execFile|fork)(?:Sync)?\(/g)].map(() => f.replace(/^.*src./, '').replace('\\', '/'))), ['main/main.ts']); assert.match(of('main/main.ts'), /spawn\(setup, \['\/S', '--updated', '--force-run', /)
   assert.deepEqual(code.filter(([, s]) => /(?<![.\w])fetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')), ['data/source.ts'])
   const own = code.flatMap(([, s]) => s.split('\n').filter((l) => /stayInactive\(/.test(l) && !/function/.test(l))); assert.equal(own.length, 1); assert.match(own[0]!, /w\.getNativeWindowHandle\(\)/); const quiet = code.flatMap(([, s]) => [...s.matchAll(/\bquiet\((\w+)\)/g)].map((m) => m[1])); assert.deepEqual(quiet.sort(), ['n', 'n', 'w', 'win']) // pencere ayarı yalnızca kendi dört penceremize
 })
 test('kural: yalnızca bilinen adreslere gidilir', () => {
   const hosts = new Set(code.flatMap(([, s]) => [...s.matchAll(/https?:\/\/([\w.-]+)/g)].map((m) => m[1])))
-  assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'pathofexile2.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com']) // github.com, poe.ninja ve pathofexile2.com yalnızca tarayıcıda açılır
+  assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'pathofexile2.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com']) // poe.ninja ve pathofexile2.com yalnızca tarayıcıda açılır; github.com'dan yalnızca bu projenin kurulum dosyası iner
   // poe2db'ye uygulama değil, yalnızca depodaki veri betiği gider: sayfaları her kullanıcı için ayrı ayrı istenmez
   assert.deepEqual(code.filter(([, s]) => /data\/source|createSource|buildDataset/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')).sort(), ['data/build.ts', 'data/solo-worker.ts', 'data/source.ts'])
   // solo-worker yalnızca depo gizliyken kendim için yaptığım pakete girer; GitHub'ın ürettiği sürümlere hiçbir zaman
@@ -41,7 +46,7 @@ test('kural: oyuna yalnızca tek yerden ve yalnızca Alt+C gönderilir, Ctrl hi�
   assert.deepEqual(code.flatMap(([f, s]) => [...s.matchAll(/(?<!function )\bpressCopy\(/g)].map(() => name(f))).sort(), ['main/copy-listener.ts', 'main/main.ts'], 'tek çağrı: oyuncunun bastığı kısayol')
   const writes = code.flatMap(([f, s]) => s.split('\n').filter((l) => /writeText|clipboard\.write/.test(l)).map((l) => [f, l] as const)); assert.deepEqual(writes, [], 'uygulama panoya hiçbir şey yazmaz')
   const native = code.flatMap(([, s]) => [...s.matchAll(/\.func\('([^']+)'/g)].map((m) => m[1]!.match(/(\w+)\(/)![1]))
-  assert.deepEqual(native.sort(), ['DwmGetWindowAttribute', 'GetAsyncKeyState', 'GetClipboardSequenceNumber', 'GetForegroundWindow', 'GetWindowLongPtrW', 'GetWindowTextW', 'MapVirtualKeyW', 'SendInput', 'SetForegroundWindow', 'SetWindowLongPtrW'], 'oyunun penceresini değiştiren çağrı yok; SetForegroundWindow yalnızca klavyeyi önceki pencereye geri verir')
+  assert.deepEqual(native.sort(), ['DwmGetWindowAttribute', 'FindWindowW', 'GetAsyncKeyState', 'GetClipboardSequenceNumber', 'GetForegroundWindow', 'GetWindowLongPtrW', 'GetWindowTextW', 'MapVirtualKeyW', 'SendInput', 'SetForegroundWindow', 'SetWindowLongPtrW'], 'oyunun penceresini değiştiren çağrı yok; SetForegroundWindow yalnızca klavyeyi önceki pencereye geri verir')
   assert.equal(code.flatMap(([, s]) => s.match(/SetForegroundWindow\(/g) ?? []).length, 2) // tanımı ve giveBack
 })
 test('kural: sık aramada site açılmaz; sitenin yazdığı her sınırın bir altında durulur', () => {

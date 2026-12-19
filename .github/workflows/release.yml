@@ -35,6 +35,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run dist
+      - name: The setup installs, updates and removes itself
+        shell: powershell
+        run: scripts/try-setup.ps1 release/Affixsmith-Setup.exe
       - name: Checksums
         shell: bash
         run: |

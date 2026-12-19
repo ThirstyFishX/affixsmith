@@ -1,3 +1,5 @@
+import { REPO } from '../core/brand.ts'
+
 /**
  * The only door of the app to the internet: it only goes to the addresses below, and each one has a ceiling that can't be passed.
  * Even if every rule above this one (guard.ts, limits.ts, prices.ts, scout.ts) breaks, a bug can't send a flood of requests.
@@ -9,14 +11,21 @@ const HOSTS: Record<string, readonly (readonly [max: number, seconds: number])[]
   'api.poe2scout.com': [[12, 60], [40, 600], [120, 3600]],
   'repoe-fork.github.io': [[900, 60], [2500, 3600]],
   'raw.githubusercontent.com': [[6, 60], [20, 3600]],
+  // New versions of the app: a request is the whole setup or the rest of it
+  'github.com': [[4, 600], [8, 3600], [20, 86_400]],
+  'release-assets.githubusercontent.com': [[4, 600], [8, 3600], [20, 86_400]],
 }
+/** Of github.com only the files of this project's releases. */
+const ONLY: Record<string, string> = { 'github.com': `/${REPO}/releases/download/` }
 export type Send = (url: string, init?: RequestInit) => Promise<Response>
+/** `where` asks an address where it redirects to. Nothing is followed on its own: the answer has to come through this door again. */
+export type Wire = Send & { where: (url: string, headers?: Record<string, string>) => Promise<string> }
 
-export function createWire(d: { fetch: Send; now: () => number; log: (s: string) => void }): Send {
+export function createWire(d: { fetch: Send; hop?: (url: string, headers: Record<string, string>) => Promise<string>; now: () => number; log: (s: string) => void }): Wire {
   const sent = new Map<string, number[]>(), blown = new Set<string>()
-  return async (url, init) => {
+  const pass = (url: string) => {
     const u = new URL(url), rules = HOSTS[u.hostname]
-    if (u.protocol !== 'https:' || u.port || !rules) throw new Error('address not allowed')
+    if (u.protocol !== 'https:' || u.port || u.username || !rules || !u.pathname.startsWith(ONLY[u.hostname] ?? '/')) throw new Error('address not allowed')
     const now = d.now(), list = (sent.get(u.hostname) ?? []).filter((t) => t > now - 86_400_000)
     if (rules.some(([max, s]) => list.filter((t) => t > now - s * 1000).length >= max)) {
       if (!blown.has(u.hostname)) d.log(`request fuse blown: ${u.hostname}`)
@@ -25,6 +34,7 @@ export function createWire(d: { fetch: Send; now: () => number; log: (s: string)
     }
     blown.delete(u.hostname)
     sent.set(u.hostname, [...list, now])
-    return d.fetch(url, { ...init, credentials: 'omit', redirect: 'error' })
   }
+  const send: Send = async (url, init) => { pass(url); return d.fetch(url, { ...init, credentials: 'omit', redirect: 'error' }) }
+  return Object.assign(send, { where: async (url: string, headers: Record<string, string> = {}) => { pass(url); if (!d.hop) throw new Error('address not allowed'); return d.hop(url, headers) } })
 }
