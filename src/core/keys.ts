@@ -1,36 +1,31 @@
-import { ADVICE } from './features.ts'
 import { T } from './lang.ts'
 
 /**
- * The keys the user picks. They control this window. The ones that need an item have Ctrl in them and make the game copy the one under the
+ * The keys the user picks. They control this window. The one that needs an item has Ctrl in it and makes the game copy the one under the
  * mouse first: the app adds Alt+C to the player's Ctrl, once per press (main/copy-key.ts), and the setting "pressCopy" turns that off.
  * It never presses Ctrl itself, because Ctrl+click buys and moves items. That's why such a key can't be saved without Ctrl: the game would
  * copy nothing, and the key would seem broken. None of the keys clicks, types in chat or sends a command.
  * Ctrl+Alt+C isn't here: that is the game's own copy key and it doesn't change.
  */
-const ALL = () => [
+export const KEY_ACTIONS = () => [
   ['toggle', T('Show / hide the window', 'Pencereyi göster / gizle'), T('The only key that hides the window. Opens it the way you left it.', 'Pencereyi yalnızca bu tuş gizler. Açınca bıraktığın hali gelir.')],
   ['search', T('Price check the item under the mouse', 'Farenin altındaki itemin fiyatına bak'), T('Searches right away and lists similar items. Uses one search each time.', 'Hemen arar, benzer itemlerin ilanlarını listeler. Her basış bir arama hakkı harcar.')],
   ['prices', T('Open the price list', 'Fiyat listesini aç'), T('Prices of orbs, omens, runes and uniques.', 'Orb, omen, rune ve unique fiyatları.')],
   ['runes', T('Price the Runeshape rewards', 'Runeshape ödüllerini fiyatla'), T("With the Runeshape Combinations list open in an Expedition: the prices appear next to the rows, and go away with your next click or key. Takes one picture of the game window, which isn't saved and never leaves your PC.", "Expedition'da Runeshape Combinations listesi açıkken: fiyatlar satırların yanında çıkar, sonraki tıklaman ya da tuşunla kaybolur. Oyun penceresinin tek bir resmini alır; resim saklanmaz, bilgisayarından çıkmaz.")],
   ['stash', T('Price the open stash tab', 'Açık stash sekmesini fiyatla'), T('With a stash tab open: what each stack is worth appears on the item, the total above. For orbs, runes, essences and everything else with a list price. Takes one picture, like the key above.', 'Stash sekmen açıkken: her yığının değeri itemin üstünde, toplamı yukarıda çıkar. Orb, rune, essence ve liste fiyatı olan her şey için. Üstteki tuş gibi tek bir resim alır.')],
   ['guide', T('Show / hide the campaign guide', 'Campaign rehberini göster / gizle'), T('Hidden, it comes back in the next area. Turn the guide on in the General settings first.', 'Gizlenince sonraki bölgede geri gelir. Önce Genel ayarlardan rehberi aç.')],
-  ['advice', T('Open the Advice tab', 'Öneri sekmesini aç'), ''],
-  ['how', T('Open the How to tab', 'Nasıl yapılır? sekmesini aç'), ''],
-  ['mods', T('Open the Possible mods tab', 'Ne gelebilir? sekmesini aç'), ''],
-  ['ways', T('Open the Methods tab', 'Craft yolları sekmesini aç'), ''],
-  ['market', T('Open the Price screen', 'Fiyat ekranını aç'), ''],
 ] as const
-export const KEY_ACTIONS = () => ALL().filter(([id]) => ADVICE || id !== 'advice')
 /** What opens when Ctrl+Alt+C brings in a new item. */
 export const COPY_THEN = () => [['stay', T('The page I was on', 'Kaldığım sayfa')], ['market', T('Price screen', 'Fiyat ekranı')], ['search', T('Price screen, search listings too', 'Fiyat ekranı, ilanları da ara')]] as const
 export type CopyThen = ReturnType<typeof COPY_THEN>[number][0]
 export const isCopyThen = (x: unknown): x is CopyThen => COPY_THEN().some(([id]) => id === x)
 export type KeyAction = ReturnType<typeof KEY_ACTIONS>[number][0]
+/** What the window is told to do: a key, or the Price screen without a search. */
+export type Go = KeyAction | 'market'
 /** The keys that read the screen: one press, one picture (main.ts). */
 export const PICTURE_KEYS = ['runes', 'stash'] as const
 export type PictureKey = typeof PICTURE_KEYS[number]
-export const takesPicture = (a: KeyAction): a is PictureKey => (PICTURE_KEYS as readonly KeyAction[]).includes(a)
+export const takesPicture = (a: Go): a is PictureKey => (PICTURE_KEYS as readonly Go[]).includes(a)
 export type Keys = Partial<Record<KeyAction, string>>
 export const isAction = (x: unknown): x is KeyAction => KEY_ACTIONS().some(([id]) => id === x)
 export const DEFAULT_TOGGLE = 'Alt+H'
@@ -38,8 +33,8 @@ export const DEFAULT_TOGGLE = 'Alt+H'
 export const DEFAULT_SEARCH = 'Ctrl+G'
 /** The others start empty, so they don't clash with the keys of other programs. An item can be opened with the game's own Ctrl+Alt+C. */
 export const DEFAULT_KEYS: Keys = { toggle: DEFAULT_TOGGLE, search: DEFAULT_SEARCH }
-const NO_ITEM: readonly string[] = ['toggle', 'prices', 'guide', ...PICTURE_KEYS]
-export const needsItem = (a: KeyAction): boolean => !NO_ITEM.includes(a)
+/** Works on the item under the mouse. Everything else opens or closes something, or takes a picture. */
+export const needsItem = (a: KeyAction): boolean => a === 'search'
 /** The key can copy the item under the mouse: it needs one, and the player has picked a key for it. */
 export const canCopy = (a: KeyAction, keys: Keys): boolean => needsItem(a) && !!keys[a]
 /** Windows key code -> [Electron name, name on screen]. A key that isn't listed can't be picked. */
@@ -117,14 +112,14 @@ export function pickKey(keys: string, action: KeyAction, all: Keys, free: (keys:
 export type Moved = [action: KeyAction, from: string, to: string | null]
 /**
  * Reads the keys on disk. Up to 0.20.1 a key for an item could do without Ctrl, and then it copied nothing. Such a key gets Ctrl instead of
- * Alt if that's free, otherwise the price key gets the default and the others are dropped. The window says what changed.
+ * Alt if that's free, otherwise the default. The window says what changed.
  */
 export function upgradeKeys(raw: unknown): { keys: Keys; moved: Moved[] } {
   const keys = readKeys(raw), moved: Moved[] = [], was = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   for (const [id] of KEY_ACTIONS()) {
     const from = was[id], s = typeof from === 'string' ? split(from) : null
     if (typeof from !== 'string' || !s || !needsItem(id) || s.mods.includes('Ctrl') || keys[id]) continue
-    const to = [swapped(from, id), ...(id === 'search' ? [DEFAULT_SEARCH] : [])].find((k) => k && !SKILLS.test(k) && !keyProblem(k, id, keys)) ?? null
+    const to = [swapped(from, id), DEFAULT_SEARCH].find((k) => k && !SKILLS.test(k) && !keyProblem(k, id, keys)) ?? null
     if (to) keys[id] = to
     moved.push([id, from, to])
   }

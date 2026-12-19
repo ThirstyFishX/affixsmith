@@ -85,7 +85,7 @@
 
 Also in there:
 
-- **Your own shortcuts** for all of this, and for single tabs. They work on the item under your mouse, no copying first.
+- **Your own shortcuts** for all of this. The price check works on the item under your mouse, no copying first.
 - **The item card** shows the tier of each mod, how high it rolled, how sought after it is, and the rune, bone or orb it came from. Unique mods have no tier in the game, so they show the range they can roll in. Runes and granted skills can be picked for a price check too.
 - **Try it out** on a copy of your item, with undo. Nothing happens to the real one.
 - **Unidentified Uniques:** press the price key on one and you see every Unique it could be, with picture and price.
@@ -128,7 +128,7 @@ Read this part before you install any tool for the game, this one included.
 
 Affixsmith never plays for you. It doesn't read the game's memory, doesn't change its files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
 
-**There's one thing it presses in the game: Alt+C, which completes the game's own copy key, Ctrl+Alt+C.** You hold Ctrl for your shortcut, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. The app never presses Ctrl, because Ctrl+click buys and moves items. It never repeats the copy, never does it on a timer, and never clicks or types anything. That's also why a shortcut for an item can't be saved without Ctrl: the game would copy nothing. If you don't want even that, switch off **Shortcuts copy the item themselves** under Settings > Shortcuts. Then the app sends nothing to the game, and you copy with Ctrl+Alt+C yourself.
+**There's one thing it presses in the game: Alt+C, which completes the game's own copy key, Ctrl+Alt+C.** You hold Ctrl for the price check, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. The app never presses Ctrl, because Ctrl+click buys and moves items. It never repeats the copy, never does it on a timer, and never clicks or types anything. That's also why the price check key always has Ctrl in it: without it the game would copy nothing. If you don't want even that, switch off **The price key copies the item itself** under Settings > Shortcuts. Then the app sends nothing to the game, and you copy with Ctrl+Alt+C yourself.
 
 This is how it lines up with [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs):
 
@@ -198,7 +198,7 @@ A workflow in this repository looks for a new game version every three hours and
 <details>
 <summary><b>Can I get banned for this?</b></summary>
 
-Nobody can promise you that you won't, because GGG doesn't approve any third-party tool. What the app does and doesn't do is written above, and the code is open. If you want to stay away from any doubt, use *Open on the site* instead of the listings and switch off *Shortcuts copy the item themselves*.
+Nobody can promise you that you won't, because GGG doesn't approve any third-party tool. What the app does and doesn't do is written above, and the code is open. If you want to stay away from any doubt, use *Open on the site* instead of the listings and switch off *The price key copies the item itself*.
 </details>
 
 <details>

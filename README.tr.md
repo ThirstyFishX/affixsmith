@@ -85,7 +85,7 @@
 
 Bunlar da var:
 
-- **Kendi tuşların:** bunların hepsine ve tek tek sekmelere tuş verebilirsin. Farenin altındaki itemde çalışırlar, önce kopyalamak gerekmez.
+- **Kendi tuşların:** bunların hepsine tuş verebilirsin. Fiyat tuşu farenin altındaki itemde çalışır, önce kopyalamak gerekmez.
 - **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir. Oyunda unique modların kademesi yoktur; onlarda gelebilecekleri aralık yazar. Rünler ve itemin verdiği skiller de fiyat aramasına eklenebilir.
 - İtemin bir kopyası üstünde **deneme**, geri almalı. Gerçek iteme bir şey olmaz.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceği resmi ve fiyatıyla gelir.
@@ -128,7 +128,7 @@ Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
 Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarını değiştirmez, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
 
-**Oyunda bastığı tek şey Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar.** Kısayolun için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz, yazmaz. Itemle çalışan bir kısayol bu yüzden Ctrl'siz kaydedilmez: oyun hiçbir şey kopyalamazdı. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Kısayollar itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
+**Oyunda bastığı tek şey Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar.** Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz, yazmaz. Fiyat tuşunda bu yüzden hep Ctrl vardır: onsuz oyun hiçbir şey kopyalamazdı. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
 
 [GGG'nin üçüncü parti araç kurallarıyla](https://www.pathofexile.com/developer/docs) karşılaştırması:
 
@@ -198,7 +198,7 @@ Bu depodaki bir iş üç saatte bir oyunun yeni sürümüne bakar ve veriyi herk
 <details>
 <summary><b>Bunun yüzünden ban yer miyim?</b></summary>
 
-Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı onaylamıyor. Uygulamanın ne yapıp ne yapmadığı yukarıda yazıyor, kodu da açık. Hiç şüphe istemiyorsan ilanlar yerine *Sitede aç*'ı kullan ve *Kısayollar itemi kendisi kopyalasın* seçeneğini kapat.
+Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı onaylamıyor. Uygulamanın ne yapıp ne yapmadığı yukarıda yazıyor, kodu da açık. Hiç şüphe istemiyorsan ilanlar yerine *Sitede aç*'ı kullan ve *Fiyat tuşu itemi kendisi kopyalasın* seçeneğini kapat.
 </details>
 
 <details>

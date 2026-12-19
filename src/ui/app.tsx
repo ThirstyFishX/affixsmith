@@ -40,7 +40,7 @@ import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, S
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
 import { ReachTab } from './reach.tsx'
-import { DEFAULT_KEYS, KEY_ACTIONS, canCopy, takesPicture, type CopyThen, type KeyAction, type Keys, type Picked, type PictureKey } from '../core/keys.ts'
+import { DEFAULT_KEYS, KEY_ACTIONS, canCopy, takesPicture, type CopyThen, type Go, type KeyAction, type Keys, type Picked, type PictureKey } from '../core/keys.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Day, ScoutBook } from '../core/scout.ts'
 import { Caps, type KeyState } from './keys.tsx'
@@ -55,7 +55,7 @@ import { ThingView, type Thing } from './thing.tsx'
 import { Which } from './which.tsx'
 
 declare global {
-  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; upgradeState(): Promise<UpgradeState>; onUpgradeState(f: (s: UpgradeState) => void): void; /** Downloads and installs the new version. */ upgrade(): Promise<'ok' | 'page' | 'failed'>; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** What the guide knows from the game's log, oldest first. */ guide(): Promise<GuideEvent[]>; onGuide(f: (events: GuideEvent[]) => void): () => void; onGuideKey(f: () => void): () => void; /** The guide is drawn, this high. */ guideSize(height: number): void; /** Lets the player pick the game's log; returns the reason if it isn't one. */ pickLog(): Promise<string | null>; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ /** The search is answered, the first listings are still on the way. */ onTradeTotal(f: (total: number) => void): () => void; onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number, what: PictureKey) => void): void; /** The stash was read; how it went, for the log. */ pictureRead(how: string): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }): void; onLabelsGone(f: () => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null, again?: boolean): Promise<Reading & { game?: GameLang }>; gameNames(): Promise<GameNames>; gameIs(game: GameLang): void; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: KeyAction | null) => void): void; onAction(f: (a: KeyAction | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the key that was saved, and what the player has to know about it. */ setKey(a: KeyAction, keys: string | null): Promise<Picked>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
+  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; upgradeState(): Promise<UpgradeState>; onUpgradeState(f: (s: UpgradeState) => void): void; /** Downloads and installs the new version. */ upgrade(): Promise<'ok' | 'page' | 'failed'>; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** What the guide knows from the game's log, oldest first. */ guide(): Promise<GuideEvent[]>; onGuide(f: (events: GuideEvent[]) => void): () => void; onGuideKey(f: () => void): () => void; /** The guide is drawn, this high. */ guideSize(height: number): void; /** Lets the player pick the game's log; returns the reason if it isn't one. */ pickLog(): Promise<string | null>; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ /** The search is answered, the first listings are still on the way. */ onTradeTotal(f: (total: number) => void): () => void; onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number, what: PictureKey) => void): void; /** The stash was read; how it went, for the log. */ pictureRead(how: string): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }): void; onLabelsGone(f: () => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null, again?: boolean): Promise<Reading & { game?: GameLang }>; gameNames(): Promise<GameNames>; gameIs(game: GameLang): void; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: Go | null) => void): void; onAction(f: (a: Go | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the key that was saved, and what the player has to know about it. */ setKey(a: KeyAction, keys: string | null): Promise<Picked>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -107,7 +107,7 @@ function App() {
   }, [])
   useEffect(() => {
     if (!ds) return
-    const show = (text: string, asked: boolean, then: KeyAction | null = null) => {
+    const show = (text: string, asked: boolean, then: Go | null = null) => {
       const r = parseItem(ds, text)
       if (r.ok) {
         last.current = text
@@ -228,7 +228,7 @@ function App() {
         <button class="icon close" title={T('Hide', 'Gizle')} aria-label={T('Hide', 'Gizle')} onClick={() => window.helper.hide()}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
       </header>
       {ds && data?.news && <News ds={ds} news={data.news} actions={actions} />}
-      {!!options?.moved.length && <div class="banner moved"><p>{T('A shortcut for an item now needs Ctrl in it, because the game only copies an item while you hold Ctrl. This changed:', 'Itemle çalışan kısayollarda artık Ctrl olmalı, çünkü oyun itemi yalnızca Ctrl basılıyken kopyalıyor. Değişenler:')}</p>
+      {!!options?.moved.length && <div class="banner moved"><p>{T('The price check key now needs Ctrl in it, because the game only copies an item while you hold Ctrl. Yours changed:', 'Fiyat tuşunda artık Ctrl olmalı, çünkü oyun itemi yalnızca Ctrl basılıyken kopyalıyor. Senin tuşun değişti:')}</p>
         {options.moved.map(([a, from, to]) => <p><span>{KEY_ACTIONS().find(([id]) => id === a)?.[1]}</span><Caps keys={from} /> → {to ? <Caps keys={to} /> : <b>{T('no key', 'tuş yok')}</b>}</p>)}
         <button class="chip" onClick={() => window.helper.setOption('moved', false)}>{T('Got it', 'Anladım')}</button></div>}
       {message && <p class="banner">{message}</p>}
@@ -261,13 +261,13 @@ function App() {
   )
 }
 let manualRead: () => void = () => {}
-let showText: (text: string, asked: boolean, then?: KeyAction | null) => void = () => {}
-let doAction: (a: KeyAction | 'settings') => void = () => {}
+let showText: (text: string, asked: boolean, then?: Go | null) => void = () => {}
+let doAction: (a: Go | 'settings') => void = () => {}
 let shootNow: (source: string, h: number, what: PictureKey) => void = () => {}
 const MISSED = {
   self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
-  same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C. A shortcut with Ctrl in it can copy the item itself: Settings > Shortcuts.', 'Bu, son kopyaladığın item. Başka bir item için üstündeyken Ctrl+Alt+C bas. İçinde Ctrl olan bir kısayol itemi kendisi kopyalayabilir: Ayarlar > Tuşlar.'),
+  same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C. The price check key can copy it for you: Settings > Shortcuts.', 'Bu, son kopyaladığın item. Başka bir item için üstündeyken Ctrl+Alt+C bas. Fiyat tuşu itemi senin için kopyalayabilir: Ayarlar > Tuşlar.'),
   ctrl: T('Nothing was copied, because Ctrl was let go too early. Hover the item, hold Ctrl and press again.', 'Ctrl erken bırakıldığı için item kopyalanmadı. Itemin üstündeyken Ctrl basılı kalsın, öyle yeniden bas.'),
   none: T('No item under the mouse. Hover an item and press again.', 'Farenin altında item yok. Bir itemin üstüne gelip yeniden bas.'),
   empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
@@ -327,7 +327,7 @@ function News({ ds, news, actions }: { ds: Dataset; news: NonNullable<DataState[
   </div>
 }
 
-const Empty = ({ keys, copies }: { keys: Keys; /** Shortcuts copy the item themselves. */ copies: boolean }) => (
+const Empty = ({ keys, copies }: { keys: Keys; /** The price key copies the item itself. */ copies: boolean }) => (
   <div class="empty start">
     <p class="lead">{T('Hover an item in the game and press:', 'Oyunda fareyi bir itemin üstüne getir ve bas:')}</p>
     <dl class="press">
@@ -336,7 +336,7 @@ const Empty = ({ keys, copies }: { keys: Keys; /** Shortcuts copy the item thems
       {keys.toggle && <><dt><Caps keys={keys.toggle} /></dt><dd>{T('Hide the window', 'Pencereyi gizle')}</dd></>}
     </dl>
     <Rule />
-    <p class="dim">{copies ? T("While you hold Ctrl for a shortcut, the app adds Alt+C once, so that the game copies the item. It never presses Ctrl, never clicks and does nothing on its own.", "Kısayol için Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da itemi kopyalar. Ctrl'ye hiç basmaz, tıklamaz, kendiliğinden bir şey yapmaz.") : T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
+    <p class="dim">{copies ? T("While you hold Ctrl for the price check, the app adds Alt+C once, so that the game copies the item. It never presses Ctrl, never clicks and does nothing on its own.", "Fiyat tuşu için Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da itemi kopyalar. Ctrl'ye hiç basmaz, tıklamaz, kendiliğinden bir şey yapmaz.") : T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
     <button class="primary" onClick={() => manualRead()}>{T('Read the copied item', 'Panodaki itemi oku')}</button>
     <aside class="beta"><b>{T('About the crafting help', 'Craft yardımı hakkında')}</b><p>{T("It's for beginners, not a professional crafting tool. Something may be missing or wrong, and chances and costs are estimates. You use it at your own risk: check each step in the game before you spend anything valuable. For expensive or complicated crafts, ask players who know the game very well.", 'Başlangıç seviyesi için hazırlandı, profesyonel bir craft aracı değildir. Eksiği veya yanlışı olabilir; şanslar ve masraflar tahminidir. Sorumluluk sana ait: değerli bir şey harcamadan önce adımı oyunda kontrol et. Pahalı veya karmaşık craftlar için oyunu çok iyi bilen oyunculardan yardım al.')}</p></aside>
   </div>

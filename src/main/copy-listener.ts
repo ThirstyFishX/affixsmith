@@ -1,4 +1,4 @@
-import { takesPicture, type KeyAction, type PictureKey } from '../core/keys.ts'
+import { takesPicture, type Go, type KeyAction, type PictureKey } from '../core/keys.ts'
 
 export interface KeyEvent { keycode: number; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }
 export interface Deps {
@@ -13,11 +13,11 @@ export interface Deps {
   wait: (ms: number) => Promise<void>
   now: () => number
   /** What to do when Ctrl+Alt+C brings in a new item; null: just show it. */
-  copyThen: () => KeyAction | null
+  copyThen: () => Go | null
   /** asked: the player wanted the window; if there is no item, the reason has to be shown too. then: what to do after the item is read. */
-  onItemText: (text: string, asked: boolean, then: KeyAction | null) => void
+  onItemText: (text: string, asked: boolean, then: Go | null) => void
   /** Nothing new on the clipboard; use the item at hand. */
-  onAction: (a: KeyAction) => void
+  onAction: (a: Go) => void
   /** The key copies the item under the mouse itself: the setting is on and the key has Ctrl in it. */
   copies: (a: KeyAction) => boolean
   /** Completes the game's copy key once, for the item under the mouse. Returns what that did to the C key; 'ctrl': the player had let go of Ctrl already, so nothing was sent; null: it couldn't be sent. */
@@ -63,7 +63,7 @@ const OWN_MS = 500
  * Listens to the keys the player presses:
  *  - Ctrl+Alt+C: the game copies the item, the window opens with the same press,
  *  - Ctrl+C: updates the item if the window is already open (or the setting is on),
- *  - the other keys the user picked (core/keys.ts): open the window on that tab; only "toggle" hides it.
+ *  - the keys the user picked (core/keys.ts): price check, price list, pictures, guide; only "toggle" hides the window.
  * With the setting on, the keys with Ctrl in them copy the item under the mouse first: the app adds Alt+C to the player's Ctrl, once (copy-key.ts).
  * A key without Ctrl uses the item that was copied last. The app never presses Ctrl itself: Ctrl+click buys and moves items.
  * GGG's rules: a key press sent to the game must come from a press made by hand and do one thing, and the clipboard may be read
@@ -107,7 +107,7 @@ export function createCopyListener(d: Deps) {
     const before = d.counter(), sent = d.pressCopy(a)
     if (!sent) return false
     if (sent === 'ctrl') {
-      d.onAction(a === 'search' ? 'market' : a)
+      d.onAction('market')
       d.onMissed('ctrl')
       d.log(`key ${a}: nothing sent, Ctrl wasn't down anymore`)
       return true
@@ -119,15 +119,15 @@ export function createCopyListener(d: Deps) {
       d.onItemText(await d.readText(), true, a)
       d.log(`key ${a}: Alt+C sent once, clipboard read once`)
     } else {
-      d.onAction(a === 'search' ? 'market' : a)
+      d.onAction('market')
       d.onMissed('none')
       d.log(`key ${a}: Alt+C sent once, the game copied nothing`)
     }
     return true
   }
 
-  async function readOnce(asked: boolean, then: KeyAction | null = null, tell = asked): Promise<string> {
-    if (d.counter() === seen) { if (then) d.onAction(then); if (tell && !d.mouseOnSelf() && (!then || then === 'search' || then === 'market')) d.onMissed('same'); return 'nothing new on the clipboard' }
+  async function readOnce(asked: boolean, then: Go | null = null, tell = asked): Promise<string> {
+    if (d.counter() === seen) { if (then) d.onAction(then); if (tell && !d.mouseOnSelf()) d.onMissed('same'); return 'nothing new on the clipboard' }
     seen = d.counter()
     d.onItemText(await d.readText(), asked, then)
     return 'clipboard read once'

@@ -3,7 +3,7 @@ import { VK, copyPresses, type CopyPress, type CopyVk } from '../core/copy-press
 import { GAME_TITLE, foregroundTitle } from './foreground.ts'
 
 /**
- * The only place where the app sends something to the game: Alt+C, once, right after the player pressed a shortcut with Ctrl in it. With the
+ * The only place where the app sends something to the game: Alt+C, once, right after the player pressed the price key, which has Ctrl in it. With the
  * player's own Ctrl that is the game's copy key. The app itself never presses Ctrl: without the player's, nothing is sent.
  * GGG's rule for that (pathofexile.com/developer/docs, "macros"): started by hand, one function, one action in the game. So there is no
  * timer, no repeat, no second key and no mouse click, and the player can switch it off in the settings (copy-listener.ts calls it).
