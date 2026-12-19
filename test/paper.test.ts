@@ -45,6 +45,27 @@ test('yan pencere her zaman ekranda kalır', () => {
   for (const x of [0, 700, 1440]) for (const off of [undefined, { dx: 9000, dy: 50 }, { dx: -5000, dy: -900 }]) { const b = beside({ x, y: 80, width: 480, height: 900 }, area, 640, 500, off); assert.ok(b.x >= 0 && b.x + b.width <= 1920 && b.y >= 0 && b.y + b.height <= 1040, JSON.stringify([x, off, b])) }
 })
 
+/**
+ * 5 simge ve onlara yaklaşan uzun bir ad, 19 Aralık 2026 listesinin ölçüleriyle (1440 yükseklikte simge 46, aralık 54, kelime arası 10 piksel).
+ * near: son simge ile yazı arası; split: simge, küçük ekranda olduğu gibi parçalı.
+ */
+function tight(H: number, near: number, split = false) {
+  const k = H / 1440, u = (v: number) => Math.round(v * k), data = new Uint8Array(H * H * 4), fill = (x0: number, y0: number, x1: number, y1: number, c: number[]) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) data.set([...c, 255], (y * H + x) * 4) }, INK = [40, 34, 30]
+  fill(0, 0, H, H, [60, 55, 45])
+  const words = [21, 80, 34, 22, 187], text = u(337 + near), right = text + u(words.reduce((a, b) => a + b) + 40)
+  for (let r = 0; r < 4; r++) {
+    const y = u(203 + r * 63); fill(u(69), y, right + u(11), y + u(52), [205, 190, 165])
+    for (let i = 0; i < 5; i++) { const x = u(76 + i * 54); if (split) { fill(x + u(6), y + u(9), x + u(28), y + u(28), INK); fill(x + u(38), y + u(33), x + u(45), y + u(47), INK) } else for (const [a, b, c, d] of [[0, 4, 46, 6], [0, 46, 46, 48], [0, 4, 2, 48], [44, 4, 46, 48], [10, 12, 36, 40]] as const) fill(x + u(a), y + u(b), x + Math.max(u(a) + 1, u(c)), y + Math.max(u(b) + 1, u(d)), INK) }
+    let x = text; for (const w of words) { for (let a = 0; a < u(w); a += u(9)) fill(x + a, y + u(17), x + Math.min(u(w), a + u(5)), y + u(35), INK); x += u(w + 10) }
+  }
+  return { img: { width: H, height: H, data }, text }
+}
+test('uzun ödül adı son simgeye yaklaşınca simgeler yazı sanılmaz (3x Greater Orb of Transmutation)', () => {
+  for (const [H, near] of [[2160, 17], [1440, 200], [1440, 23], [1440, 17], [1200, 17], [1080, 33], [1080, 17], [900, 17]] as const) for (const split of [false, true]) {
+    const { img, text } = tight(H, near, split), p = findPlates(img); assert.equal(p.length, 4); for (const r of p) assert.ok(Math.abs(r.textX - text) <= 1, `${H} ${near} ${split}: ${r.textX}, yazı ${text}`)
+  }
+})
+
 /** Koyu sayfada açık şeritler; her şeridin solunda simge, sağında yazı yerine koyu çubuklar. */
 function sheet(rows: number, gain = 1) {
   const W = 1080, H = 1080, data = new Uint8Array(W * H * 4).fill(255), dot = (x: number, y: number, r: number, g: number, b: number) => data.set([r, g, b].map((v) => Math.min(255, Math.round(v * gain))), (y * W + x) * 4)
@@ -97,4 +118,14 @@ test('unique: tier yerine aralık yazılır; gereksinim ve DPS iki kartta da ayn
   const own = parseItem(ds, ['Item Class: Bows', 'Rarity: Unique', 'Deneme', 'Heavy Bow', '--------', 'Physical Damage: 10-30', 'Attacks per Second: 1.50', '--------', 'Requires: Level 65, 121 (unmet) Dex', '--------', 'Item Level: 80', '--------', '{ Unique Modifier }', '+50(40-60) to maximum Life'].join('\n')); assert.ok(own.ok)
   const p = paperOf(own.item, [], () => null, []); assert.equal(p.needs, 'Level 65, 121 Dex'); assert.deepEqual(p.mods.map((m) => m.range), [['40–60']]); assert.ok(p.props.includes('DPS: 30') && !p.props.some((x) => x.startsWith('Physical DPS')))
   assert.equal(gaps(p, l).props.get('DPS: 30')?.by, -30)
+})
+test('ödül adı: önünde simge kırıntısı olan satır da okunur, kısa bir ad araya girmez', () => {
+  const m = createMatcher([...ds.runeshapes.flatMap((r) => [r.n, ...r.r]), ...Object.keys(ds.currencies)], ds.runeshapes)
+  // Kullanıcının ekranından okunan satırlar
+  for (const t of ['IES ky AF [5] 3x Greater Orb of Transmutation', 'EES NF [5] 3x Greater Orb of Transmutation', '3 3x Greater Orb of Transmutation', '59 3x Greater Orb of Transmutation |']) assert.deepEqual(m(t), { stack: 3, name: 'Greater Orb of Transmutation' }, t)
+  for (const t of ['EE 2 [6 3x Greater orb of Augmentation', 'J Bi IF] 6) 3x Greater orb of Augmentation']) assert.deepEqual(m(t), { stack: 3, name: 'Greater Orb of Augmentation' }, t)
+  for (const t of ['Rare Unique Item |', 'Rare Unique item J', 'Rare Unique teem |f']) assert.equal(m(t)?.name, 'Rare Unique Item', t)
+  assert.deepEqual(m(['5x Greater Orb of Augmentation', '3x Greater Orb of Augmentation']), { stack: 3, name: 'Greater Orb of Augmentation' }, 'oyunun verdiği adet seçilir')
+  // Oyunun vermediği bir adet uydurulmaz
+  assert.equal(m('IES ky AF [5] 77x Greater Orb of Transmutation'), null); assert.equal(m('IES ky AF [5] 3x bambaşka bir şey'), null)
 })

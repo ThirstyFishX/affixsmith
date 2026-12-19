@@ -53,7 +53,30 @@ function textStart(s: Seen, x0: number, y0: number, x1: number, y1: number): num
   if (x < ink.length - Math.round(H * 0.03)) return null
   let at = x, blank = 0
   for (; x >= 0; x--) if (ink[x]) { at = x; blank = 0 } else if (++blank > split) break
-  return x0 + at
+  return afterIcons(s, x0 + at, y0, x1, y1)
+}
+/**
+ * A long name ("3x Greater Orb of Transmutation") comes so close to the last icon that the gap is hardly wider than a space. Icons are told
+ * apart by their height then: they fill the strip from top to bottom, letters only its middle. On tall strips the icons are above the text.
+ */
+function afterIcons(s: Seen, textX: number, y0: number, x1: number, y1: number): number {
+  const H = s.img.height, h = y1 - y0, edge = Math.round(h * 0.15), space = Math.max(2, Math.round(H * 0.005))
+  if (h > H * 0.05) return textX
+  const pieces: { x0: number; x1: number; top: number; bottom: number }[] = [] // words and icons, from left to right
+  for (let x = textX; x < x1 - Math.round(H * 0.006); x++) for (let y = y0 + edge; y < y1 - edge; y++) if (is(s, x, y, INK)) {
+    const p = pieces[pieces.length - 1]
+    if (p && x - p.x1 <= space) { p.x1 = x; p.top = Math.min(p.top, y); p.bottom = Math.max(p.bottom, y) } else pieces.push({ x0: x, x1: x, top: y, bottom: y })
+  }
+  let best: { x: number; gap: number } | null = null
+  for (let i = pieces.length - 1; i > 0; i--) {
+    const last = pieces[i - 1]!, gap = pieces[i]!.x0 - last.x1 - 1, wide = gap > H * 0.0095
+    if (best && best.x - pieces[i]!.x0 > H * 0.045) break
+    // On a small screen an icon falls apart into a few pieces. A gap wider than a space ends it, and everything up to one icon to the left counts
+    const of = wide ? pieces.slice(0, i).filter((p) => p.x1 >= last.x1 - H * 0.045) : last.x1 - last.x0 >= H * 0.012 ? [last] : []
+    // If there is a much wider gap just before it, this one was only the space after the count
+    if (Math.max(...of.map((p) => p.bottom)) - Math.min(...of.map((p) => p.top)) + 1 >= h * 0.53 && (!best || gap > best.gap * 1.5)) best = { x: pieces[i]!.x0, gap }
+  }
+  return best?.x ?? textX
 }
 /** Top and bottom of the line of text; on tall strips the icons are above the text, so the lowest block is taken. */
 function textLine(s: Seen, textX: number, x1: number, y0: number, y1: number): [number, number] {

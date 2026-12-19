@@ -53,10 +53,11 @@ export function createMatcher(names: Iterable<string>, known: Runeshape[] = [], 
     let best: string | null = null, d1 = Infinity, d2 = Infinity
     const twin = (a: string | null, b: string) => a !== null && bare(bases.get(a)![0]!.n) === bare(bases.get(b)![0]!.n) // two spellings of one name don't compete
     for (const b of bases.keys()) {
-      const d = words === b ? 0 : distance(words, b, Math.min(d2, Math.ceil(b.length * 0.28)))
+      const most = Math.ceil(b.length * 0.28), d = words === b ? 0 : distance(words, b, Math.min(d2, most))
+      if (d > most) continue // too far from this one to compete: a name of three letters would be "2 away" from anything
       if (d < d1) { if (!twin(best, b)) d2 = d1; d1 = d; best = b } else if (d < d2 && !twin(best, b)) d2 = d
     }
-    if (best === null || d1 > Math.ceil(best.length * 0.28) || (d1 > 0 && d2 - d1 < 1)) return null
+    if (best === null || (d1 > 0 && d2 - d1 < 1)) return null
     const same = meant(best)
     if (!same) return null
     const sure = level === 1 && !same.some((x) => x.level === 1) ? 11 : level // the second 1 of 11 is often lost
@@ -67,9 +68,14 @@ export function createMatcher(names: Iterable<string>, known: Runeshape[] = [], 
   }
   /** readings: what was read for one row, the surest first. */
   return (readings: string | readonly string[]): Reward | null => {
-    const all = typeof readings === 'string' ? [readings] : readings
-    let some: Reward | null = null
-    for (const whole of [true, false]) for (const r of all) { const x = find(r, whole); if (x?.stack) return x; some ??= x }
+    const all = typeof readings === 'string' ? [readings] : readings, usual = (x: Reward | null) => !!x?.stack && !!stacks.get(x.name)?.includes(x.stack)
+    let some: Reward | null = null, counted: Reward | null = null
+    for (const whole of [true, false]) {
+      for (const r of all) { const x = find(r, whole); if (usual(x)) return x; if (x?.stack) counted ??= x; some ??= x } // an amount the game gives counts more than one read at first sight
+      if (counted) return counted
+    }
+    // Signs from an icon in front of the count ("[5] 3x Name"): what comes after them is read, if the game gives that many of it
+    for (const r of all) { const m = /.*[^0-9a-z](\d{1,2}\s?[xX×]\s.+)$/i.exec(r), x = m && find(m[1]!, true); if (usual(x)) return x }
     return some
   }
 }
