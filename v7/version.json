@@ -1,7 +1,7 @@
 {
   "schema": 7,
-  "builtAt": "2026-12-19T00:22:24.430Z",
+  "builtAt": "2026-12-19T12:35:18.803Z",
   "gameVersion": "1.0.0.5.3",
-  "sha256": "ade20ab0dc2ed8a465f43d00f5c864e45c4c2128c9f0e7cbc2c441e457ac0629",
-  "app": "0.18.0"
+  "sha256": "77bb6f78c870c11d38ad9593d8420ec3bf78d9c41c377754faac8a45c1e56f62",
+  "app": "0.19.0"
 }
