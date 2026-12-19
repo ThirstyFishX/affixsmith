@@ -4,7 +4,7 @@ import { PAY } from '../core/bulk.ts'
 import { T, locale } from '../core/lang.ts'
 import type { Bulk, Problem } from '../core/listings.ts'
 import { stuffOf, type Gem } from '../core/gems.ts'
-import { plainQuery } from '../core/market.ts'
+import { gemForm, plainQuery, type Edit, type GemForm } from '../core/market.ts'
 import type { ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
 import { Trend, Week, useDays } from './chart.tsx'
@@ -12,6 +12,7 @@ import { LeagueGone, type League } from './league.tsx'
 import { LockCard, Notice, Offers, Searching, Strip, Total, isLocked, TradeNote, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
 import { StuffCrafts } from './methods.tsx'
+import { Pill } from './mine.tsx'
 import { Art, Menu, Money, PriceContext, shown, since } from './parts.tsx'
 import { artOf, baseArt, usePriceList } from './prices.tsx'
 
@@ -67,11 +68,23 @@ function Sellers({ ds, thing, code, league, fair, price, chart }: { ds: Dataset;
   </>
 }
 
+/** What the gem has to have: each value is switched on by its name, the fields next to it narrow it. */
+function GemFilters({ form, on, search }: { form: GemForm; on: (f: GemForm) => void; search: () => void }) {
+  const put = (key: 'level' | 'quality' | 'sockets', x: Partial<Edit>) => on({ ...form, [key]: { ...form[key], ...x } })
+  const field = (key: 'level' | 'quality' | 'sockets', end: 'min' | 'max', name: string) => <input inputMode="numeric" aria-label={end === 'min' ? T(`Min: ${name}`, `En az: ${name}`) : T(`Max: ${name}`, `En çok: ${name}`)} placeholder={end} value={form[key][end]} onInput={(e) => put(key, { [end]: e.currentTarget.value, on: true })} onKeyDown={(e) => { if (e.key === 'Enter') search() }} />
+  const value = (key: 'level' | 'quality' | 'sockets', name: string) => <Pill on={form[key].on} press={() => put(key, { on: !form[key].on })} field={<span class="two">{field(key, 'min', name)}{field(key, 'max', name)}</span>}>{name}</Pill>
+  const next = form.corrupted === null ? false : form.corrupted ? null : true
+  return <div class="pills">{value('level', T('Level', 'Level'))}{value('quality', T('Quality', 'Kalite'))}{value('sockets', T('Sockets', 'Soket'))}
+    <Pill on={form.corrupted !== null} title={T('Click to change', 'Değiştirmek için tıkla')} press={() => on({ ...form, corrupted: next })}>{form.corrupted === null ? T('Corrupted or not', 'Corrupted fark etmez') : form.corrupted ? <span class="Corrupted">Corrupted</span> : T('Not corrupted', 'Corrupted değil')}</Pill></div>
+}
+
 /** An item that isn't sold in bulk (skill gem, lineage gem, unique): uses the normal market search. */
 function Single({ ds, thing, type, name, league, price, chart, trend }: { ds: Dataset; thing: Thing; type: string | null; name: string | null; league: League; price: ComponentChildren; chart: ComponentChildren; /** The same days, small, once the listings are in. */ trend: ComponentChildren }) {
-  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(thing, league), query = JSON.stringify(plainQuery({ type, name, level: thing.level }))
+  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(thing, league), [form, setForm] = useState<GemForm | null>(() => (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), query = JSON.stringify(plainQuery({ type, name, gem: form }))
   const search = () => s.search(query, league.name, () => {})
   useEffect(() => { if (fresh(thing) && !s.left) search() }, [thing])
   const save = (x: Partial<Saved>) => setSaved(writeSaved(x))
-  return <><Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(query)} again={s.shown?.query === query ? search : undefined} /><Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} saved={saved} save={save} before={<section class="value">{price}{chart}</section>} trend={trend} /></>
+  return <><Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(query)} again={s.shown?.query === query ? search : undefined} />
+    {form && <GemFilters form={form} on={setForm} search={() => { if (!s.busy && !s.left && s.shown?.query !== query) search() }} />}
+    <Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} saved={saved} save={save} before={<section class="value">{price}{chart}</section>} trend={trend} /></>
 }

@@ -81,17 +81,32 @@ test('site filtreleri: rün satırlarının ve yeteneklerin karşılığı bilin
 test('çok sayılı satır: sitenin sorduğu sayı aranır, ilandan da aynı sayı okunur', () => {
   const both = (line: string, plain: string, want: number) => {
     const r = marketRows(ds, read(`Item Class: Wands\nRarity: Unique\nAdonia's Ego\nSiphoning Wand\n--------\nItem Level: 82\n--------\n{ Unique Modifier }\n${line}`)).find((x) => x.id === 'u0:0')!
-    assert.equal(r.value, want, line); assert.equal(Math.abs(numberIn(plain)!), want, plain)
+    assert.equal(r.value, want, line); assert.equal(numberIn(plain), want, plain)
     return r
   }
   both('8(5-10)% increased Attack Speed per 20 Dexterity', '8% increased Attack Speed per 20 Dexterity', 8)
   both('Drop Ignited Ground while moving, which lasts 8 seconds and Ignites as though dealing Fire Damage equal to 12(10-15)% of your maximum Life', 'Drop Ignited Ground while moving, which lasts 8 seconds and Ignites as though dealing Fire Damage equal to 12% of your maximum Life', 12)
   both('Adds 1 to 5(4-6) Lightning Damage to Attacks', 'Adds 1 to 5 Lightning Damage to Attacks', 3)
-  // The site keeps "-1" as a negative number: a search for "at least 1" would never find it
-  const r = both('-1(-1-1) to Maximum Power Charges', '-1 to Maximum Power Charges', 1), up = both('+1(-1-1) to Maximum Power Charges', '+1 to Maximum Power Charges', 1)
-  assert.deepEqual([r.flip, r.span, up.flip, up.span], [true, [-1, 1], false, [-1, 1]])
+  // The site keeps "-1" as a negative number, and +1 is better than -1: the value keeps its sign
+  const r = both('-1(-1-+1) to Maximum Power Charges', '-1 to Maximum Power Charges', -1), up = both('+1(-1-1) to Maximum Power Charges', '+1 to Maximum Power Charges', 1)
+  assert.deepEqual([r.flip, r.span, up.flip, up.span], [false, [-1, 1], false, [-1, 1]])
   const l = (text: string) => ({ ilvl: 82, sockets: 1, props: [], mods: [{ text, kind: 'explicit' as const, tier: null, stat: r.ids[0]! }] })
-  assert.deepEqual([valueIn(l('-1 to Maximum Power Charges'), r), valueIn(l('+1 to Maximum Power Charges'), r), valueIn(l('-1 to Maximum Power Charges'), up)], [1, -1, -1])
+  assert.deepEqual([valueIn(l('-1 to Maximum Power Charges'), r), valueIn(l('+1 to Maximum Power Charges'), r), valueIn(l('-1 to Maximum Power Charges'), up)], [-1, 1, -1])
+})
+test('sıfırı geçen aralık ("-28(-40-+40)%") her itemde okunur: satır işaretiyle aranır, toplam dirençten düşer', () => {
+  const head = "Item Class: Rings\nRarity: Unique\nVentor's Gamble\nGold Ring\n--------\nItem Level: 80\n--------\n", lines = ['+0(0-80) to maximum Life', '16(-25-+25)% increased Rarity of Items found', '9(25--25)% reduced Rarity of Items found', '-28(-40-+40)% to Fire Resistance', '+32(-40-+40)% to Cold Resistance']
+  const rows = marketRows(ds, read(head + lines.map((l) => `{ Unique Modifier }\n${l}`).join('\n'))), mods = rows.filter((r) => r.kind === 'mod'), wide = presetEdits(rows, 'wide', 10, () => 1)
+  assert.deepEqual(mods.map((r) => [r.label, r.value, r.span]), [['+0 to maximum Life', 0, [0, 80]], ['16% increased Rarity of Items found', 16, [-25, 25]], ['9% reduced Rarity of Items found', 9, [-25, 25]], ['-28% to Fire Resistance', -28, [-40, 40]], ['+32% to Cold Resistance', 32, [-40, 40]]])
+  // Less rarity is worse, so the search asks for at most that much less; the site gets it as "at least -14"
+  assert.deepEqual(mods.map((r) => [wide[r.id]!.min, wide[r.id]!.max]), [['0', ''], ['11', ''], ['', '14'], ['-36', ''], ['24', '']])
+  const asked = (buildQuery(read(head), mods, Object.fromEntries(mods.map((r) => [r.id, { ...wide[r.id]!, on: true }])), FORM) as { query: { stats: { filters: { value?: object }[] }[] } }).query.stats[0]!.filters.map((f) => JSON.stringify(f.value))
+  assert.deepEqual([...new Set(asked)], ['{"min":0}', '{"min":11}', '{"min":-14}', '{"min":-36}', '{"min":24}']); assert.equal(rows.find((r) => r.id === 'res')!.value, 4)
+})
+test('eksi değer: istenen yönde aranır', () => {
+  const ask = (line: string, opposite = false) => { const rows = marketRows(ds, read(`Item Class: Rings\nRarity: Unique\nVentor's Gamble\nGold Ring\n--------\nItem Level: 80\n--------\n{ Unique Modifier }\n${line}`)), r = rows.find((x) => x.id === 'u0:0')!; assert.ok(r, line); const e = presetEdits(rows, 'quick', 0, () => 1)[r.id]!; return (buildQuery(read('Item Class: Rings\nRarity: Rare\nA\nGold Ring\n--------\nItem Level: 80\n--------\n'), [r], { [r.id]: { ...e, on: true } }, FORM) as { query: { stats: { filters: { value?: object }[] }[] } }).query.stats[0]!.filters[0]!.value }
+  assert.deepEqual(ask('-12(-15--10)% to Fire Resistance'), { min: -12 }, 'daha az eksi daha iyidir')
+  assert.deepEqual(ask('-40(-60--30) Physical Damage taken from Attack Hits'), { max: -40 }, 'alınan hasarda çok eksi iyidir')
+  assert.deepEqual(ask('20(30-10)% reduced Attribute Requirements'), { max: -20 })
 })
 test('sitenin cevabındaki rün ve yetenek satırı, aranan satırla eşleşir', () => {
   const l = readListing({ id: 'a', listing: { account: { name: 'Deneme#1' } }, item: { rarity: 'Unique', name: 'Screamcatcher', baseType: 'Roaring Staff', ilvl: 80,

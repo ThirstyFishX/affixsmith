@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { estimate, type Asked } from '../src/core/estimate.ts'
 import { kindsOnSite } from '../src/data/trade-kinds.ts'
 import * as S from './samples.ts'
-import { buildQuery, marketRows, plainQuery, presetEdits, type Form, type Row } from '../src/core/market.ts'
+import { buildQuery, marketRows, gemForm, plainQuery, presetEdits, type Form, type Row } from '../src/core/market.ts'
 import { parseItem } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
 
@@ -57,6 +57,9 @@ test('toplam süzgeci: yalnızca direnç ve statlarda, o da itemde tek kaynak va
 })
 test('craftlanmayan eşya araması: ad, taban, gem seviyesi', () => {
   assert.deepEqual(plainQuery({ type: 'Heavy Belt', name: 'Headhunter' }), { query: { status: { option: 'securable' }, name: 'Headhunter', type: 'Heavy Belt', stats: [{ type: 'and', filters: [] }] }, sort: { price: 'asc' } })
-  const q = JSON.parse(JSON.stringify(plainQuery({ type: 'Uncut Skill Gem', level: 19 }))).query
+  const q = JSON.parse(JSON.stringify(plainQuery({ type: 'Uncut Skill Gem', gem: gemForm(19) }))).query
   assert.deepEqual(q.filters, { misc_filters: { filters: { gem_level: { min: 19 } } } })
+  const gem = gemForm(20, { quality: 20, sockets: 4, corrupted: false }), ask = (g: typeof gem) => JSON.parse(JSON.stringify(plainQuery({ type: 'Spark', gem: g }))).query.filters
+  assert.deepEqual(ask(gem), { misc_filters: { filters: { gem_level: { min: 20 }, corrupted: { option: 'false' } } } }, 'kalite ve soket seçilmeden aranmaz')
+  assert.deepEqual(ask({ level: { on: true, min: '19', max: '20' }, quality: { ...gem.quality, on: true }, sockets: { ...gem.sockets, on: true, max: '5' }, corrupted: null }), { misc_filters: { filters: { gem_level: { min: 19, max: 20 }, gem_sockets: { min: 4, max: 5 } } }, type_filters: { filters: { quality: { min: 20 } } } })
 })

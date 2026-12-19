@@ -6,7 +6,7 @@ import { commonLines, gaps, recognize, type Gap, type Paper } from '../core/comp
 import { RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
-import { headOf, signed, valueIn, wants, type Row } from '../core/market.ts'
+import { headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
 import type { Dataset } from '../core/types.ts'
 import { skillOf } from '../core/skill.ts'
 import { Figure, tagOf, tierTip } from './card.tsx'
@@ -72,7 +72,7 @@ export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside,
   const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} pic={!who} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
   const qs = found.list.some((l) => l.quality)
   /** Better than yours is green, worse is red; a tie and a line where less is better stay plain. */
-  const tone = (v: number, r: Row) => (v === r.value || r.flip || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
+  const tone = (v: number, r: Row) => (v === r.value || r.flip || lowerIsBetter(r) || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
   return <>
     <Table cls="t-item" list={found.list} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
       top={!!mine && (!!guess || !plain) && <tr class="own"><td class="c-price" colSpan={2}>{T('Yours', 'Seninki')}{guess && <span class="sum" title={basis(guess, found.total)}>≈ <Money ex={guess.value} /></span>}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{num(signed(r, r.value!))}{unit(r)}</td>)}{plain && qs && <td class="c-q" />}</tr>}

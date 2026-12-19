@@ -84,6 +84,7 @@ test('büyük günlük: parçaların sınırına denk gelen satırlar kaybolmaz,
   // Parça parça yazılan satır: her parçadan sonra bakılsa da bir kez sayılır
   fs.writeFileSync(f, lines[0]!); const seen: Event[][] = [], log = createGameLog({ onEvents: (e) => { seen.push(e) }, log: () => {} }); log.follow(f); for (let i = 0; i < 50 && !seen.length; i++) await new Promise((r) => setTimeout(r, 10))
   for (const piece of `${HEAD}Generating level 2 area "G1_2" with seed 1\r\n`.match(/.{1,7}|[\r\n]+/g)!) { fs.appendFileSync(f, piece); await log.read() }
+  for (let i = 0; i < 50 && seen.length < 2; i++) { await log.read(); await new Promise((r) => setTimeout(r, 10)) } // a read of its own may still have been running
   assert.deepEqual(seen.map((e) => e.map((x) => x[1])), [['G1_1'], ['G1_1', 'G1_2']]); log.follow(null); fs.rmSync(dir, { recursive: true })
 })
 test('günlük yeri: Steam kütüphanesi listesinden bulunur; başka adlı dosya kabul edilmez', async () => {

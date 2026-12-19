@@ -5,7 +5,7 @@ import { paperOf, type Paper } from '../core/compare.ts'
 import { poolOf, tiersOf } from '../core/engine.ts'
 import { T, locale, percent, s as plural } from '../core/lang.ts'
 import type { Answer, Found, Listing, Problem } from '../core/listings.ts'
-import { WAYSTONE_FILTER, buildQuery, hasCategory, listingQuery, loosened, marketRows, presetEdits, targetRows, type Edit, type Form, type Preset, type Row } from '../core/market.ts'
+import { WAYSTONE_FILTERS, buildQuery, fieldsOf, hasCategory, listingQuery, marketRows, presetEdits, targetRows, type Edit, type Form, type Preset, type Row } from '../core/market.ts'
 import type { On } from '../core/origin.ts'
 import { atLeast, isSkill, skillOf } from '../core/skill.ts'
 import { resolveSockets } from '../core/sockets.ts'
@@ -30,7 +30,7 @@ localStorage.removeItem('recent') // 0.8.0 and older wrote them to disk
 let lastAuto = 0
 const isGoal = (r: Row) => r.id.startsWith('t'), OFF: Edit = { on: false, min: '', max: '' }
 /** Filters for the whole item that stand among the mods. The rest (attacks per second, free slots and so on) wait under “More”. */
-const MAIN = new Set(['res', 'dps', 'pdps', 'edps', 'ar', 'ev', 'es', 'spirit', 'block', ...Object.values(WAYSTONE_FILTER)])
+const MAIN = new Set(['res', 'dps', 'pdps', 'edps', 'ar', 'ev', 'es', 'spirit', 'block', ...WAYSTONE_FILTERS])
 /** Plain names for the filters that look at the whole item instead of one mod. */
 const WHOLE: Record<string, string> = { res: T('Total Elemental Resistance', 'Toplam elemental direnç'), empty_p: T('Free prefix slots', 'Boş prefix yeri'), empty_s: T('Free suffix slots', 'Boş suffix yeri'), rune_sockets: T('Sockets', 'Soket sayısı'), dps: T('Total DPS', 'Toplam DPS'), pdps: T('Physical DPS', 'Fiziksel DPS'), edps: T('Elemental DPS', 'Elemental DPS') }
 /** The ways to search, with what each one does. */
@@ -166,7 +166,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const fact = (id: string, text: string, name: string) => { const r = facts.has(id) && rows.find((x) => x.id === id), x = r && pick(r); return r && x ? <Pill key={id} on={!!x.on} press={x.press!} field={field(r, 'min')}>{x.on ? `${name} ≥` : text}</Pill> : null }
   const ways: Preset[] = [...(unique ? [] : ['base' as const]), 'quick', 'wide', ...(goals.length ? ['goal' as const] : [])]
   const low = item.rarity.toLowerCase() as Form['rarity'], rarities = [...new Set<Form['rarity']>(['any', low, local.rarity])]
-  const widen = (t: number) => { save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && r.kind !== 'base') set(r.id, { min: loosened(r, t) }) }
+  const widen = (t: number) => { save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && r.kind !== 'base') set(r.id, fieldsOf(r, t)) }
   const affixed = own.some((r) => r.mod?.affix), base = !unique && hasCategory(item), kinds = affixed && !unique
   /** What is set under “More” and would otherwise go unnoticed. */
   const hidden = others.filter((r) => edits[r.id]?.on).length + (!unique && local.rarity !== 'any' ? 1 : 0) + (kinds && saved.anyKind ? 1 : 0), toggle = (p: 'how' | 'more') => setPanel(panel === p ? null : p)

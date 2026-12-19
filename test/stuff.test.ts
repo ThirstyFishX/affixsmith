@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { buildActions } from '../src/core/actions.ts'
 import { OUT_OF_SCOPE, unknownItems } from '../src/core/coverage.ts'
 import { stuffCrafts, stuffNames, stuffOf, type Gem } from '../src/core/gems.ts'
-import { marketRows } from '../src/core/market.ts'
+import { marketRows, presetEdits } from '../src/core/market.ts'
 import { evenOdds } from '../src/core/engine.ts'
 import { METHODS, suits } from '../src/core/howto.ts'
 import { parseItem } from '../src/core/parse.ts'
@@ -53,9 +53,24 @@ test('tablet: her modu ve kalan kullanım sayısı aranabilir, iki kopyalama bi�
     assert.deepEqual(rows.filter((r) => r.id === 'uses').map((r) => [r.value, r.ids[0]]), [[10, 'pseudo.pseudo_number_of_uses_remaining']])
   }
 })
+test("unique tablet: zar atan satırı aralığıyla, sabit satırı tek başına aranır; pahalılaştıran satırda sınır yukarıdan konur", () => {
+  for (const basic of [false, true]) {
+    const item = read(text('Item Class: Tablet', 'Rarity: Unique', 'Freedom of Faith', 'Ritual Tablet', '--------', 'Item Level: 80', '--------', ...(basic ? [] : ['{ Implicit Modifier }']), 'Adds Ritual Altars to a Map', `5 uses remaining${basic ? '' : ' (implicit)'}`, '--------',
+      ...(basic ? ['Favours at Ritual Altars in Area costs 12% increased Tribute', 'Can Reroll Favours at Ritual Altars in your Maps twice as many times'] : ['{ Unique Modifier }', 'Favours at Ritual Altars in Area costs 12(10-15)% increased Tribute', '{ Unique Modifier }', 'Can Reroll Favours at Ritual Altars in your Maps twice as many times']), '--------', 'Can be used in a personal Map Device to add modifiers to a Map.'))
+    const rows = marketRows(ds, item), mods = rows.filter((r) => r.kind === 'mod'); assert.deepEqual(mods.map((r) => [r.ids, r.value]), [[['explicit.stat_1228222525'], 12], [['explicit.stat_2500154144'], null]], basic ? 'sade' : 'ayrıntılı'); assert.equal(rows.find((r) => r.id === 'uses')?.value, 5)
+    if (!basic) { assert.deepEqual(mods[0]!.span, [10, 15]); const e = presetEdits(rows, 'wide', 10, () => 1)[mods[0]!.id]!; assert.deepEqual([e.on, e.min, e.max], [true, '', '12']); assert.equal(presetEdits(rows, 'quick', 10, () => 1)[mods[0]!.id]!.max, '12') }
+  }
+})
+test('flask ve charm: her mod aranabilir; charm\'ın ne zaman çalıştığı da', () => {
+  const charm = marketRows(ds, read(text('Item Class: Charms', 'Rarity: Magic', 'Golden Charm of the Constant', '--------', 'Lasts 1 Second', 'Consumes 80 of 80 Charges on use', '--------', 'Item Level: 79', '--------', 'Used when you Kill a Rare or Unique Enemy (implicit)', '--------', '{ Suffix Modifier "of the Constant" (Tier: 6) }', '27(23-30)% increased Charges gained')))
+  assert.deepEqual(charm.filter((r) => r.kind === 'mod').map((r) => [r.ids[0], r.value]), [['explicit.stat_3196823591', 27], ['implicit.stat_4010341289', null]])
+  const flask = marketRows(ds, read(text('Item Class: Life Flasks', 'Rarity: Magic', 'Saturated Ultimate Life Flask of the Distiller', '--------', 'Recovers 2254 Life over 3 Seconds', '--------', 'Item Level: 84', '--------', '{ Prefix Modifier "Saturated" (Tier: 1) — Life }', '78(76-80)% increased Amount Recovered', '{ Suffix Modifier "of the Distiller" (Tier: 3) }', '25(26-24)% reduced Charges per use')))
+  assert.deepEqual(flask.filter((r) => r.kind === 'mod').map((r) => [r.value, r.flip]), [[78, false], [25, true]])
+})
 test('waystone ve relic: modun kendisi aranır, sitede karşılığı olmayan ödül satırları aranmaz', () => {
   const way = marketRows(ds, read(text('Item Class: Waystones', 'Rarity: Rare', 'Hex Route', 'Waystone (Tier 15)', '--------', 'Waystone Tier: 15', 'Pack Size: +12% (augmented)', '--------', 'Item Level: 80', '--------', '{ Prefix Modifier "Infernal" (Tier: 1) }', 'Monsters deal 17(15-19)% of Damage as Extra Fire', '15% more Waystones found in Area', 'Monsters have 16% more Effectiveness')))
   assert.deepEqual(way.filter((r) => r.kind === 'mod').map((r) => [r.label, r.value]), [['Monsters deal 17% of Damage as Extra Fire', 17]]); assert.equal(way.find((r) => r.id === 'map_packsize')?.value, 12)
+  const tier = presetEdits(way, 'wide', 10, () => 1).map_tier!; assert.deepEqual([way.find((r) => r.id === 'map_tier')?.value, tier.on, tier.min, tier.max], [15, true, '15', '15'], 'yalnızca aynı tier karşılaştırılır')
   const relic = marketRows(ds, read(text('Item Class: Relics', 'Rarity: Magic', 'Steadfast Urn Relic of Dampening', '--------', 'Item Level: 82', '--------', '{ Prefix Modifier "Steadfast" (Tier: 1) }', '5(5-8)% increased maximum Life', '{ Suffix Modifier "of Dampening" (Tier: 1) }', 'Monsters have 5(5-6)% chance to drop double Sacred Water')))
   assert.ok(relic.filter((r) => r.kind === 'mod').length === 2 && relic.filter((r) => r.kind === 'mod').every((r) => r.ids[0]!.startsWith('sanctum.')))
 })

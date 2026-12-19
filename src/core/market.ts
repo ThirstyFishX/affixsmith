@@ -1,5 +1,6 @@
 import { ARMOURS, WEAPONS, affixes, poolOf, slots } from './engine.ts'
 import { template } from './parse.ts'
+import type { Gem } from './gems.ts'
 import { isSkill, skillOf } from './skill.ts'
 import { kindsOnSite } from '../data/trade-kinds.ts'
 import { askedNumbers, lineStats, onlyWords, skillStat } from '../data/trade-lines.ts'
@@ -83,6 +84,17 @@ function spanOf(line: string): [number, number] | undefined {
 }
 const tidy = (l: string) => l.replace(/\(-?[\d.]+--?[\d.]+\)/g, '')
 
+/** Things you want little of, so "reduced", "less" and a minus are good there: "-40 Physical Damage taken", "25% reduced Charges per use". */
+const LOW = /\btaken\b|\bcosts?\b|\bon you\b|against you|Requirements?\b|Charges (?:per use|used)|Penalty|Slowing Potency|\bEnem|\bMonsters\b|\bBosses\b|\bTraps\b|applies -|timer|seconds? to Cooldown|Prices|Detonation Time|Life Loss/i
+/** What a row asks for. The site keeps some values with the opposite sign, and so it does with a minus that's good to have; any other negative value keeps its sign, -28 to Fire Resistance is simply less than +10. */
+function reading(line: string, def: string | null, opposite: boolean): Pick<Row, 'value' | 'flip' | 'minus' | 'span'> {
+  const n = valueOf(line, def), minus = hasMinus(line), span = spanOf(line)
+  if (minus && n !== null && !LOW.test(line)) return { value: -n || 0, flip: opposite, ...(span ? { span: [-span[1] || 0, -span[0] || 0] } : {}) }
+  return { value: n, flip: opposite !== minus, ...(minus ? { minus } : {}), ...(span ? { span } : {}) }
+}
+/** Without the range: only a Unique's own lines are measured by it. */
+const plainReading = (line: string, def: string | null, opposite: boolean) => { const { span: _, ...r } = reading(line, def, opposite); return r }
+
 /** The kinds the site has for this mod, its own kind first. A kind the site doesn't know would make it refuse the whole search. */
 const kindsOf = (hash: number, own: string): string[] => {
   const known = own === 'enchant' || own === 'sanctum' ? [] : kindsOnSite(hash)
@@ -110,6 +122,19 @@ function fitting(hashes: number[], item: Item, line: string): number[] {
   return left.length ? left : hashes
 }
 
+/** The site's filters for a line that isn't a known prefix or suffix: what the game data says about Uniques, then what the site has itself. */
+export const ownStats = (ds: Dataset, pattern: string): number[] => ds.uniqueLines[pattern] ?? lineStats(pattern, 'explicit')
+/** The lines of a mod, joined where the site has one filter for two or three of them ("... when you kill an" / "enemy affected by ..."). */
+function joined(ds: Dataset, lines: string[]): { line: string; stats: number[] }[] {
+  const out: { line: string; stats: number[] }[] = []
+  for (let i = 0; i < lines.length; ) {
+    const n = [3, 2].find((k) => i + k <= lines.length && ownStats(ds, template(lines.slice(i, i + k).join(' '))).length) ?? 1, line = lines.slice(i, i + n).join(' ')
+    out.push({ line, stats: ownStats(ds, template(line)) })
+    i += n
+  }
+  return out
+}
+
 function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | undefined, key: string): Row[] {
   let h = defText.h
   const dx = defText.x.split('\n')
@@ -120,15 +145,15 @@ function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | u
     const hash = h[i]
     if (!hash) return [] // 0: a line the site has no filter for
     const any = kindsOf(hash, own).map((k) => `${k}.stat_${Math.abs(hash)}`)
-    return [{ id: `${key}:${i}`, kind: 'mod', label: tidy(l), side: defText.t, ids: [any[0]!], any, value: valueOf(l, one ? null : dx[i] ?? null), ...signs(hash < 0, l), ...(own === 'explicit' || own === 'sanctum' ? {} : { mark: own as NonNullable<Row['mark']> }), ...(mod ? { mod } : {}) }]
+    return [{ id: `${key}:${i}`, kind: 'mod', label: tidy(l), side: defText.t, ids: [any[0]!], any, ...plainReading(l, one ? null : dx[i] ?? null, hash < 0), ...(own === 'explicit' || own === 'sanctum' ? {} : { mark: own as NonNullable<Row['mark']> }), ...(mod ? { mod } : {}) }]
   })
 }
 
 /** The number of a line to compare with the same line on another item. */
 export const numberIn = (line: string): number | null => { const n = valueOf(line, null) ?? numbersOf(line)[0]?.n; return n === undefined ? null : hasMinus(line) ? -n : n }
-const RESIST = /^\+?(\d+)% to (all Elemental|Fire|Cold|Lightning|Fire and Cold|Fire and Lightning|Cold and Lightning) Resistances?$/
+const RESIST = /^([+-]?\d+)% to (all Elemental|Fire|Cold|Lightning|Fire and Cold|Fire and Lightning|Cold and Lightning) Resistances?$/
 const num = (s: string | undefined) => (s === undefined ? 0 : Number(s))
-const resistIn = (line: string): number => { const m = RESIST.exec(shown(line)); return m ? num(m[1]) * (m[2] === 'all Elemental' ? 3 : m[2]!.includes(' and ') ? 2 : 1) : 0 }
+const resistIn = (line: string): number => { const m = RESIST.exec(shown(line)); return m ? Number(m[1]) * (m[2] === 'all Elemental' ? 3 : m[2]!.includes(' and ') ? 2 : 1) : 0 }
 /** Damage per second from the "Physical Damage: 35-58" lines. */
 export function weaponStats(item: Pick<Item, 'props'>): { aps: number; pdps: number; edps: number; dps: number; crit: number } | null {
   const line = (name: string) => item.props.filter((p) => p.startsWith(`${name}: `)).join(', ')
@@ -147,18 +172,21 @@ export function dpsLines(props: string[]): string[] {
 
 /** Properties of a Waystone and their filters on the site. */
 const WAYSTONE: Record<string, string> = { map_bonus: 'Waystone Drop Chance', map_iir: 'Item Rarity', map_packsize: 'Pack Size', map_magic_monsters: 'Magic Monsters', map_rare_monsters: 'Rare Monsters' }
-export const WAYSTONE_FILTER: Record<string, string> = Object.fromEntries(Object.entries(WAYSTONE).map(([id, name]) => [name, id]))
+export const WAYSTONE_FILTERS: readonly string[] = ['map_tier', 'map_revives', ...Object.keys(WAYSTONE)]
 
 /** All search rows an item gives. */
 export function marketRows(ds: Dataset, item: Item): Row[] {
   const rows: Row[] = []
-  const single = (id: string, kind: string, h: number[], l: string, more: Partial<Row>) => { const ids = h.map((x) => `${kind}.stat_${Math.abs(x)}`); rows.push({ id, kind: 'mod', label: tidy(l), side: null, ids, any: ids, value: onlyWords(template(l)) ? null : valueOf(l, null), ...signs(h.every((x) => x < 0), l), ...more }) }
+  const single = (id: string, kind: string, h: number[], l: string, more: Partial<Row>) => { const ids = h.map((x) => `${kind}.stat_${Math.abs(x)}`); rows.push({ id, kind: 'mod', label: tidy(l), side: null, ids, any: ids, ...plainReading(l, null, h.every((x) => x < 0)), ...(onlyWords(template(l)) ? { value: null } : {}), ...more }) }
   affixes(item).forEach((m, i) => {
-    if (m.def && !m.pending) rows.push(...modRows(m.def, m.lines, m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : item.baseDef!.k === 'Relic' ? 'sanctum' : 'explicit', m, `m${i}`))
+    if (m.pending) return
+    const own = m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : item.baseDef!.k === 'Relic' ? 'sanctum' : 'explicit', known = m.def ? modRows(m.def, m.lines, own, m, `m${i}`) : []
+    if (known.length || own === 'sanctum' || own === 'crafted') { rows.push(...known); return }
+    // A mod the game data doesn't have yet, or has no number for: its words are enough if the site has them
+    joined(ds, m.lines).forEach(({ line, stats }, n) => { if (stats.length) { const any = [...new Set(fitting(stats, item, line).flatMap((h) => kindsOf(h, own).map((k) => `${k}.stat_${Math.abs(h)}`)))]; single(`m${i}:${n}`, own, stats, line, { mod: m, side: m.affix, ids: any.filter((id) => id.startsWith(any[0]!.split('.')[0]!)), any, ...(own === 'explicit' ? {} : { mark: own }) }) } })
   })
-  if (item.rarity === 'Unique') item.mods.filter((m) => m.kind === 'unique').forEach((m, i) => m.lines.forEach((l, n) => {
-    const h = ds.uniqueLines[template(l)]
-    if (h?.length) single(`u${i}:${n}`, 'explicit', fitting(h, item, l), l, { mod: m, ...(spanOf(l) ? { span: spanOf(l)! } : item.detailed ? { fixed: true } : {}) })
+  if (item.rarity === 'Unique') item.mods.filter((m) => m.kind === 'unique').forEach((m, i) => joined(ds, m.lines).forEach(({ line: l, stats: h }, n) => {
+    if (h.length) single(`u${i}:${n}`, 'explicit', fitting(h, item, l), l, { mod: m, ...(spanOf(l) ? { span: reading(l, null, false).span! } : item.detailed ? { fixed: true } : {}) })
   }))
   // What isn't a mod of its own: runes, implicits and granted skills. Never switched on by themselves, but they can be picked.
   item.runes.forEach((l, i) => { const h = lineStats(template(l), 'rune'); if (h.length) single(`r${i}`, 'rune', fitting(h, item, l), l, { mark: 'rune' }) })
@@ -181,6 +209,7 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
   stat('ar', 'Armour', prop('Armour')); stat('ev', 'Evasion Rating', prop('Evasion Rating')); stat('es', 'Energy Shield', prop('Energy Shield')); stat('block', 'Block Chance (%)', prop('Block chance') || prop('Block Chance')); stat('spirit', 'Spirit', prop('Spirit'))
   const uses = item.mods.filter((m) => m.kind === 'implicit').flatMap((m) => m.lines).concat(item.extras).map((l) => /^(\d+) uses? remaining/.exec(l)?.[1]).find(Boolean)
   if (uses) rows.push({ id: 'uses', kind: 'base', label: 'Uses remaining', side: null, ids: ['pseudo.pseudo_number_of_uses_remaining'], any: ['pseudo.pseudo_number_of_uses_remaining'], value: Number(uses), flip: false })
+  if (item.baseDef!.k === 'Map') { stat('map_tier', 'Waystone Tier', prop('Waystone Tier') || num(/\(Tier (\d+)\)/.exec(item.base)?.[1]), 'map_filters'); stat('map_revives', 'Revives Available', prop('Revives Available'), 'map_filters') }
   for (const [id, name] of Object.entries(WAYSTONE)) stat(id, `${name} (%)`, prop(name), 'map_filters')
   stat('ilvl', 'Item Level', item.ilvl, 'type_filters'); stat('quality', 'Quality (%)', item.quality?.value ?? 0, 'type_filters'); stat('rune_sockets', 'Sockets', WEAPONS.has(item.baseDef!.k) || ARMOURS.has(item.baseDef!.k) ? Math.max(1, item.sockets) : 0)
   if (item.rarity !== 'Unique') {
@@ -191,7 +220,7 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
 }
 
 /** Names of the item's own properties for the filters that aren't stats. */
-const PROPS: Record<string, RegExp> = { dps: /^DPS: /, pdps: /^Physical DPS: /, edps: /^Elemental DPS: /, aps: /^Attacks per Second: /, crit: /^Critical Hit Chance: /, ar: /^Armour: /, ev: /^Evasion Rating: /, es: /^Energy Shield: /, block: /^Block chance: /i, spirit: /^Spirit: /, quality: /^Quality\b/, ...Object.fromEntries(Object.entries(WAYSTONE).map(([id, name]) => [id, new RegExp(`^${name}: `)])) }
+const PROPS: Record<string, RegExp> = { dps: /^DPS: /, pdps: /^Physical DPS: /, edps: /^Elemental DPS: /, aps: /^Attacks per Second: /, crit: /^Critical Hit Chance: /, ar: /^Armour: /, ev: /^Evasion Rating: /, es: /^Energy Shield: /, block: /^Block chance: /i, spirit: /^Spirit: /, quality: /^Quality\b/, map_tier: /^Waystone Tier: /, map_revives: /^Revives Available: /, ...Object.fromEntries(Object.entries(WAYSTONE).map(([id, name]) => [id, new RegExp(`^${name}: `)])) }
 /** What a listing has for a search row; null if it can't be told. */
 export function valueIn(l: Pick<Listing, 'ilvl' | 'sockets' | 'props' | 'mods'>, r: Row): number | null {
   if (r.id === 'ilvl') return l.ilvl
@@ -212,7 +241,7 @@ export const headOf = (r: Row): string => (r.mark === 'skill' ? skillOf(r.label)
 export const targetRows = (targets: ModDef[]): Row[] => targets.flatMap((t, i) => {
   const low = t.x.replace(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g, (_, a: string, b: string) => String(Math.min(Math.abs(Number(a)), Math.abs(Number(b)))))
   const own = t.id.startsWith('Abyss') ? 'desecrated' : 'explicit'
-  return modRows(t, low.split('\n'), own, undefined, `t${i}`).map((r, n) => ({ ...r, value: valueOf(low.split('\n')[n] ?? low, t.x.split('\n')[n] ?? null) }))
+  return modRows(t, low.split('\n'), own, undefined, `t${i}`).map((r, n) => ({ ...r, value: plainReading(low.split('\n')[n] ?? low, t.x.split('\n')[n] ?? null, false).value }))
 })
 
 /** Only listings you can buy at once: the others are often old, or the seller doesn't answer. */
@@ -231,7 +260,7 @@ export interface Form {
 }
 
 /** Whole numbers are rounded up: +3 levels stays 3 with a tolerance of 10%. */
-export const lowered = (v: number, tolerance: number): string => String(Number.isInteger(v) ? Math.ceil(v * (1 - tolerance / 100) - 1e-9) : round(v * (1 - tolerance / 100)))
+export const lowered = (v: number, tolerance: number): string => { const x = v - Math.abs(v) * tolerance / 100; return String(Number.isInteger(v) ? Math.ceil(x - 1e-9) || 0 : round(x)) }
 
 /** On a Unique the tolerance is a part of the range, not of the value: 97 from 80-100 with 10% asks for 95. A perfect roll stays perfect. */
 export function loosened(r: Pick<Row, 'value' | 'span' | 'fixed' | 'mark'>, tolerance: number): string {
@@ -240,6 +269,17 @@ export function loosened(r: Pick<Row, 'value' | 'span' | 'fixed' | 'mark'>, tole
   if (!r.span) return lowered(v, tolerance)
   const [low, high] = r.span, x = v - (high - low) * tolerance / 100
   return v >= high || v <= low ? String(v) : String(Math.max(low, [v, low, high].every(Number.isInteger) ? Math.floor(x + 1e-9) : round(x)))
+}
+
+/** Lines that are worse the higher they roll: "Favours at Ritual Altars in Area costs 15% increased Tribute". */
+const COST = /^(?:\d\S*% chance to be inflicted with Bleeding|\d\S*% increased (?:Attribute Requirements|Charges per use|(?:Charm|Flask) Charges used|.+ on You$)|.*\bcosts? \d\S*% increased Tribute|\d\S*% more Damage taken)/i
+export const lowerIsBetter = (r: Pick<Row, 'label' | 'minus'>): boolean => !r.minus && (/% (?:reduced|less)\b/.test(r.label) ? !LOW.test(r.label) : COST.test(r.label))
+/** The fields a row starts with: from its value up, or for a cost up to its value. */
+export function fieldsOf(r: Row, tolerance: number): Pick<Edit, 'min' | 'max'> {
+  if (r.value === null) return { min: '', max: '' }
+  if (!lowerIsBetter(r)) return { min: loosened(r, tolerance), max: '' }
+  const most = r.value + (r.span ? r.span[1] - r.span[0] : Math.abs(r.value)) * tolerance / 100, top = r.span ? Math.min(r.span[1], most) : most
+  return { min: '', max: String(r.fixed ? r.value : Number.isInteger(r.value) ? Math.floor(top + 1e-9) : round(top)) }
 }
 
 /** Which rows start switched on for each preset. worth: 2 for a mod that's good here, 1 for a weak one, 0 for one that isn't worth searching. */
@@ -253,11 +293,14 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   // Buyers look at the total resistance, not at each one: a listing with Fire is as good a comparison as one with Cold
   const sum = rows.find((r) => r.id === 'res'), resist = [...keep].filter((r) => RESIST.test(r.label) && !r.mark)
   if (sum && resist.length) { for (const r of resist) keep.delete(r); keep.add(sum) }
+  // A Waystone is worth what its tier is worth: only the same tier is a comparison
+  const tier = rows.find((r) => r.id === 'map_tier')
+  if (tier && preset !== 'base' && preset !== 'goal') keep.add(tier)
   const pay = preset === 'quick' ? 0 : tolerance
   return Object.fromEntries(rows.map((r) => {
     const goal = r.id.startsWith('t')
     const on = preset === 'goal' ? goal : preset === 'base' ? ['ilvl', 'rune_sockets'].includes(r.id) && (r.id !== 'rune_sockets' || (r.value ?? 0) > 1) : keep.has(r)
-    return [r.id, { on, min: r.value === null ? '' : goal || r.kind === 'base' ? String(r.value) : loosened(r, pay), max: '' }]
+    return [r.id, { on, ...(r.value !== null && (goal || r.kind === 'base') ? { min: String(r.value), max: r === tier ? String(r.value) : '' } : fieldsOf(r, pay)) }]
   }))
 }
 
@@ -267,9 +310,6 @@ const range = (e: Edit, flip: boolean): { min?: number; max?: number } => {
   if (flip) [min, max] = [max === undefined ? undefined : -max, min === undefined ? undefined : -min]
   return { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }
 }
-
-/** The site keeps some values with the opposite sign, and so it does with every line that has a minus. */
-const signs = (opposite: boolean, line: string): Pick<Row, 'flip' | 'minus'> => { const minus = hasMinus(line); return { flip: opposite !== minus, ...(minus ? { minus } : {}) } }
 
 /** Totals the site adds up from every kind of mod. Life and mana aren't here: their totals also count Strength and Intelligence. */
 const TOTALS: [id: string, stat: number, line: RegExp][] = [
@@ -319,14 +359,24 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   }
 }
 
-/** Search for something that can't be crafted (a gem, a map fragment, a unique from the list): its name, its base if it is known for sure, and the gem level. A unique is found by its name alone. */
-export const plainQuery = (o: { type: string | null; name?: string | null; level?: number | null }): object => ({
-  query: {
-    status: { option: SALE }, ...(o.name ? { name: o.name } : {}), ...(o.type ? { type: o.type } : {}), stats: [{ type: 'and', filters: [] }],
-    ...(o.level ? { filters: { misc_filters: { filters: { gem_level: { min: o.level } } } } } : {}),
-  },
-  sort: { price: 'asc' },
-})
+/** What a gem is searched with. corrupted: null takes both. */
+export interface GemForm { level: Edit; quality: Edit; sockets: Edit; corrupted: boolean | null }
+/** A gem to compare with: at least its level, and Corrupted only if it is too. The rest only counts once you pick it. */
+export const gemForm = (level: number | null, gem?: Pick<Gem, 'quality' | 'sockets' | 'corrupted'>): GemForm => {
+  const edit = (v: number, on = false): Edit => ({ on, min: v ? String(v) : '', max: '' })
+  return { level: edit(level ?? 0, !!level), quality: edit(gem?.quality ?? 0), sockets: edit(gem?.sockets ?? 0), corrupted: gem && level ? gem.corrupted : null }
+}
+
+/** Search for something that can't be crafted (a gem, a map fragment, a unique from the list): its name, its base if it is known for sure, and what a gem has. A unique is found by its name alone. */
+export function plainQuery(o: { type: string | null; name?: string | null; gem?: GemForm | null }): object {
+  const g = o.gem, level = g?.level.on ? range(g.level, false) : {}, quality = g?.quality.on ? range(g.quality, false) : {}, sockets = g?.sockets.on ? range(g.sockets, false) : {}, any = (x: object) => Object.keys(x).length > 0
+  const misc = { ...(any(level) ? { gem_level: level } : {}), ...(any(sockets) ? { gem_sockets: sockets } : {}), ...(g?.corrupted === null || !g ? {} : { corrupted: { option: String(g.corrupted) } }) }
+  const filters = { ...(any(misc) ? { misc_filters: { filters: misc } } : {}), ...(any(quality) ? { type_filters: { filters: { quality } } } : {}) }
+  return {
+    query: { status: { option: SALE }, ...(o.name ? { name: o.name } : {}), ...(o.type ? { type: o.type } : {}), stats: [{ type: 'and', filters: [] }], ...(any(filters) ? { filters } : {}) },
+    sort: { price: 'asc' },
+  }
+}
 
 /** Every Unique on a base, to look at on the site. */
 export const familyQuery = (base: string): object => ({ query: { status: { option: SALE }, type: base, stats: [{ type: 'and', filters: [] }], filters: { type_filters: { filters: { rarity: { option: 'unique' } } } } }, sort: { price: 'asc' } })

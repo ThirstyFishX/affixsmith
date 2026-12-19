@@ -1,6 +1,9 @@
+import { lineStats } from '../data/trade-lines.ts'
 import type { Gem } from './gems.ts'
 import type { BaseDef, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
 
+/** The lines every Tablet has. */
+const USES = /^\d+ uses? remaining$/, ADDS = /^(?:Adds .+ to a Map|Empowers the Map Boss of a Map)$/
 const SEP = /^-{4,}$/
 const RARITIES: Rarity[] = ['Normal', 'Magic', 'Rare', 'Unique']
 const RUNE = /\s*\((?:added )?rune\)\s*$/i
@@ -85,7 +88,8 @@ function findBase(ds: Dataset, raw: string, cls: string, exact: boolean): { name
 const gemOf = (lines: string[], level: string | undefined): Gem => ({ level: level ? Number(level) : null, quality: Number(lines.map((l) => /^Quality: \+?(\d+)%/.exec(l)?.[1]).find(Boolean) ?? 0), sockets: lines.find((l) => l.startsWith('Sockets: '))?.match(/\bG\b/g)?.length ?? 0, corrupted: lines.some((l) => l === 'Corrupted' || l === 'Twice Corrupted') })
 
 export function parseItem(ds: Dataset, text: string): ParseResult {
-  const lines = text.replace(/\r/g, '').split('\n').map((l) => l.trim().replace(/\s+[—–-]\s+Unscalable Value$/i, '')) // the game's note that nothing raises this value
+  // A range across zero is written "(-40-+40)": without the plus it reads like every other range
+  const lines = text.replace(/\r/g, '').replace(/\(([+-]?[\d.]+)-\+?(-?[\d.]+)\)/g, (_, a: string, b: string) => `(${a.replace('+', '')}-${b})`).split('\n').map((l) => l.trim().replace(/\s+[—–-]\s+Unscalable Value$/i, '')) // the game's note that nothing raises this value
   while (lines.length && !lines[0]) lines.shift()
   if (!lines.some((l) => SEP.test(l))) return { ok: false, why: 'not-item' }
   if (lines[0] === 'Rarity: Gem') lines.unshift('Item Class: Skill Gems') // some copies of a gem come without this line
@@ -174,6 +178,7 @@ function parseDetailed(sections: string[][]): ItemMod[] {
         out.push(cur)
         continue
       }
+      if (!cur && /\(implicit\)$/i.test(line)) { cur = { ...blank(), kind: 'implicit' }; out.push(cur) } // an implicit without its header
       if (!cur || /^\(.*\)$/.test(line) || RUNE.test(line)) continue // reminder text or a rune
       addLine(cur, line)
     }
@@ -203,7 +208,8 @@ function parseBasic(ds: Dataset, candidates: ModDef[], sections: string[][], uni
     for (let i = 0; i < sec.length; i++) {
       if (/\(implicit\)$/i.test(sec[i]!)) { addLine(implicit, sec[i]!); continue }
       if (/\((?:rune|added rune|enchant)\)$/i.test(sec[i]!)) continue
-      if (unique) { if (ds.uniqueLines[template(sec[i]!)]) { const mod: ItemMod = { ...blank(), kind: 'unique' }; addLine(mod, sec[i]!); out.push(mod) } continue }
+      if (USES.test(sec[i]!) || ADDS.test(sec[i]!)) { addLine(implicit, sec[i]!); continue } // what a Tablet does: without its "(implicit)" in this kind of copy
+      if (unique) { if (ds.uniqueLines[template(sec[i]!)] ?? lineStats(template(sec[i]!), 'explicit')[0]) { const mod: ItemMod = { ...blank(), kind: 'unique' }; addLine(mod, sec[i]!); out.push(mod) } continue }
       for (const n of [2, 1]) {
         if (i + n > sec.length) continue
         const mod = blank()
