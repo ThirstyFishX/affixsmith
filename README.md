@@ -44,6 +44,13 @@
 </td>
 </tr>
 <tr>
+<td colspan="2" valign="top">
+<h3>Craft it yourself</h3>
+<img src="docs/make.png" alt="The same item three times: its mods with the buttons Remove and Replace, the list of new mods, and the steps that get there">
+<p>Change the item on its own card: press a mod to remove or replace it, or a free place to add one. Below it you see whether that can be done, how, and what it costs on average. Try every step on a copy first. It works for gear, jewels, flasks, charms, Tablets, Waystones and Relics, and if something can't be changed, it says why.</p>
+</td>
+</tr>
+<tr>
 <td valign="top">
 <h3>Your stash, priced</h3>
 <img src="docs/stash.png" alt="A stash tab with the value of each stack on the item and the total above">
@@ -63,6 +70,9 @@
 </td>
 </tr>
 </table>
+
+> [!NOTE]
+> The crafting help is made for beginners. It isn't a professional crafting tool, it can have gaps, and its chances and costs are estimates. Check a step in the game before you spend something valuable, and for expensive or complicated crafts ask players who know the game very well.
 
 Also in there:
 
@@ -86,7 +96,7 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 
 ## First steps
 
-1. Set the game to **Windowed Fullscreen** or **Windowed**, with the game language set to **English**.
+1. Set the game to **Windowed Fullscreen** or **Windowed**, with the game language set to **English** or **Turkish**.
 2. Hover an item in the game and press **Ctrl+G** for its price, or **Ctrl+Alt+C** for crafting help.
 3. Press **Alt+H** to hide the window and to bring it back.
 
@@ -98,7 +108,7 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 | *Your pick* with a stash tab open | Prices the whole tab, right on the items |
 | *Your pick* with the Runeshape list open | Prices the rewards, next to their rows |
 
-You set the keys in **Settings > Shortcuts**. The two marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch to Turkish, go to **Settings > General > Language**.
+You set the keys in **Settings > Shortcuts**. The two marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch the app to Turkish, go to **Settings > General > Language**.
 
 > [!IMPORTANT]
 > In a shop or a reward window, the game takes **Ctrl+click** as buying. Both keys above have Ctrl in them, so don't click while you hold it there. Up to version 0.14.1 the app pressed Ctrl for you, and a click at that moment could buy or move an item. Please update if you still have one of those.
@@ -200,13 +210,17 @@ The log doesn't say which character you're playing either. The app goes by where
 <details>
 <summary><b>Nothing happens when I press the key</b></summary>
 
-Set the game to Windowed Fullscreen and its language to English, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always uses Ctrl+Alt+C. The same goes for a shortcut without Ctrl in it. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
+Set the game to Windowed Fullscreen and its language to English or Turkish, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always uses Ctrl+Alt+C. The same goes for a shortcut without Ctrl in it. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
 </details>
 
 <details>
-<summary><b>It says the item isn't in English</b></summary>
+<summary><b>It says the language of the game can't be read</b></summary>
 
-Only the English game client works for now.
+It reads the game in English and in Turkish. The other languages don't work yet.
+
+You can mix the two: the app shows a copied item in its own language, whatever the game is set to. In Turkish it uses the game's own names. Point at one to see the English. The trade site is always searched in English.
+
+Reading a Turkish game is new and was checked against the game's texts, not in long play sessions. If an item or a Runeshape row comes out wrong, please open an issue with the copied text.
 </details>
 
 <details>

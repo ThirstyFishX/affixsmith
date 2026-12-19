@@ -46,6 +46,13 @@
 </td>
 </tr>
 <tr>
+<td colspan="2" valign="top">
+<h3>Kendin craft et</h3>
+<img src="docs/make.png" alt="Aynı item üç kez: Kaldır ve Değiştir tuşlarıyla modları, yeni modların listesi ve oraya götüren adımlar">
+<p>İtemi kendi kartının üstünde değiştir: bir modu kaldırmak ya da değiştirmek için üstüne, yenisini eklemek için boş yere bas. Yapılıp yapılamayacağı, nasıl yapılacağı ve ortalama masrafı altında çıkar. Her adımı önce bir kopyada deneyebilirsin. Ekipman, jewel, flask, charm, Tablet, Waystone ve Relic'te çalışır; değişmeyecek bir şey varsa nedenini söyler.</p>
+</td>
+</tr>
+<tr>
 <td valign="top">
 <h3>Stash'in, fiyatlarıyla</h3>
 <img src="docs/stash.png" alt="Her yığının değeri itemin üstünde, toplamı yukarıda yazan bir stash sekmesi">
@@ -65,6 +72,9 @@
 </td>
 </tr>
 </table>
+
+> [!NOTE]
+> Craft yardımı başlangıç seviyesi için hazırlandı. Profesyonel bir craft aracı değildir, eksiği olabilir; şanslar ve masraflar tahminidir. Değerli bir şey harcamadan önce adımı oyunda kontrol et. Pahalı ya da karmaşık craftlar için oyunu çok iyi bilen oyunculardan yardım al.
 
 Bunlar da var:
 
@@ -88,7 +98,7 @@ Bunlar da var:
 
 ## İlk adımlar
 
-1. Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** olsun.
+1. Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** ya da **Türkçe** olsun.
 2. Oyunda bir itemin üstüne gel. Fiyatı için **Ctrl+G**'ye, craft yardımı için **Ctrl+Alt+C**'ye bas.
 3. Pencereyi gizlemek ve geri getirmek için **Alt+H**'ye bas.
 
@@ -202,13 +212,17 @@ Günlükte hangi karakterle oynadığın da yazmaz. Uygulama her karakterin en s
 <details>
 <summary><b>Tuşa basınca bir şey olmuyor</b></summary>
 
-Oyunu Windowed Fullscreen, dilini İngilizce yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'yi kullanır. İçinde Ctrl olmayan kısayol da kopyalayamaz. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
+Oyunu Windowed Fullscreen, dilini İngilizce ya da Türkçe yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'yi kullanır. İçinde Ctrl olmayan kısayol da kopyalayamaz. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
 </details>
 
 <details>
-<summary><b>"Item İngilizce değil" diyor</b></summary>
+<summary><b>Oyunun dili okunamıyor diyor</b></summary>
 
-Şimdilik yalnızca İngilizce oyun istemcisi çalışıyor.
+Oyunu İngilizce ve Türkçe okur, öbür diller henüz çalışmıyor.
+
+İkisini karıştırabilirsin: kopyaladığın item, oyun hangi dilde olursa olsun uygulamanın dilinde görünür. Türkçede oyunun kendi adları kullanılır, üstüne gelince İngilizcesi çıkar. Pazar sitesinde arama hep İngilizce yapılır.
+
+Türkçe oyunu okumak yeni bir özellik; oyunun metinleriyle karşılaştırıldı ama uzun süre oynanarak denenmedi. Bir item ya da Runeshape satırı yanlış çıkarsa kopyalanan metinle bir issue aç.
 </details>
 
 <details>
