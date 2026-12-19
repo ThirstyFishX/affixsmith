@@ -22,6 +22,18 @@ export function maxSlots(item: Item, rarity = item.rarity): Record<Affix, number
   return { p: Math.max(0, max.p), s: Math.max(0, max.s) }
 }
 
+/** A mod that changes how many fit ("+1 Suffix Modifier allowed"): the side and by how many. */
+export function extraPlaces(def: ModDef): [side: Affix, by: number] | null {
+  const x = /^([+-]\d+) (Prefix|Suffix) Modifiers? allowed/i.exec(def.x)
+  return x ? [x[2]!.toLowerCase() === 'prefix' ? 'p' : 's', Number(x[1])] : null
+}
+/** The same, with mods that are still to come. */
+export function maxSlotsWith(item: Item, rarity: Item['rarity'], wanted: ModDef[]): Record<Affix, number> {
+  const max = maxSlots(item, rarity), mods = affixes(item)
+  for (const t of wanted) { const x = extraPlaces(t); if (x && !mods.some((m) => m.def && family(m.def) === family(t))) max[x[0]] = Math.max(0, max[x[0]] + x[1]) }
+  return max
+}
+
 export function slots(item: Item, rarity = item.rarity, mods = affixes(item)): Record<Affix, Slots> {
   const max = maxSlots(item, rarity)
   const one = (a: Affix): Slots => {

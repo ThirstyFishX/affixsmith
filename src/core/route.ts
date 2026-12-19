@@ -1,5 +1,5 @@
 import type { Action } from './actions.ts'
-import { affixes, canBeRare, families, family, maxSlots, normalPool, poolOf, rollable } from './engine.ts'
+import { affixes, canBeRare, extraPlaces, families, family, maxSlots, normalPool, poolOf, rollable } from './engine.ts'
 import { GONE_OMENS } from './outcome.ts'
 import { LORDS } from './sources.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from './types.ts'
@@ -52,12 +52,18 @@ const EFFORT = 0.5, FETCH = 1.5
 class Model {
   k: number; cap: [number, number]; side: number[]; fixed: ItemMod[]
   desOnly: boolean[]; maxCrafted: number
+  /** Targets that change how many mods fit ("+1 Suffix Modifier allowed"): the side and by how many. */
+  private readonly extra: ([side: number, by: number] | null)[]
   readonly uses: { use: Use; cost: number; run: (s: State, real: ItemMod[] | null) => Dist | null }[] = []
   private infos = new Map<string, Info>()
   ds: Dataset; item: Item; targets: ModDef[]
   private readonly gone: ReadonlySet<ItemMod>; private readonly exact: boolean
   /** Targets that the desecrated mod on the item blocks. */
   private desBlk = 0
+  /** Side of the mods that can block a target. The other one for targets with a twin there (the Mark of the Abyssal Lord can be a prefix or a suffix). */
+  private readonly from: number[]
+  /** Targets whose twin is Crafted: with the twin, the Crafted mod goes too. */
+  private readonly craftedTwin: boolean[]
   constructor(ds: Dataset, item: Item, targets: ModDef[], actions: Action[], price: PriceOf, o: Pick<RouteOptions, 'gone' | 'exact'> = {}) {
     this.ds = ds; this.item = item; this.targets = targets; this.exact = !!o.exact
     // A mod in the way of a target has to go anyway, so only the others are counted.
@@ -67,14 +73,19 @@ class Model {
     this.fixed = affixes(item).filter((m) => m.fractured && !targets.some((t) => fits(m.def, t)))
     const max = maxSlots(item, canBeRare(item) ? 'Rare' : 'Magic')
     this.cap = [max.p - this.fixed.filter((m) => m.affix === 'p').length, max.s - this.fixed.filter((m) => m.affix === 's').length]
+    this.extra = targets.map((t) => { const x = extraPlaces(t); return x && [ix(x[0]), x[1]] })
+    for (const [i, x] of this.extra.entries()) if (x && affixes(item).some((m) => fits(m.def, targets[i]!))) this.cap[x[0]]! -= x[1]
     this.maxCrafted = 1 + item.runes.filter((l) => l === 'Can have 1 additional Crafted Modifier').length
     const pool = poolOf(ds, item), easy = new Set([...normalPool(ds, item).map(([i]) => i), ...pool.guaranteed.map(([, i]) => i)].map((i) => ds.mods[i]!))
     this.desOnly = targets.map((t) => ![...easy].some((m) => fits(m, t)))
+    const twins = targets.map((t) => pool.guaranteed.filter(([, i]) => ds.mods[i]!.t !== t.t && ds.mods[i]!.g.some((g) => t.g.includes(g))).map(([n]) => n))
+    this.from = targets.map((t, i) => (twins[i]!.length ? 1 - ix(t.t!) : ix(t.t!)))
+    this.craftedTwin = twins.map((l) => l.some((n) => /\bCrafted\b/.test(ds.currencies[n]?.d ?? '')))
     this.build(actions, price)
   }
 
   done(s: State): boolean { return s.had === (1 << this.k) - 1 && !s.bad[0] && !s.bad[1] && !s.bd && (!this.exact || s.j[0] + s.j[1] === 0) }
-  capOf(s: State, a: number): number { return s.r === 2 ? this.cap[a]! : s.r === 1 ? Math.min(1, this.cap[a]!) : 0 }
+  capOf(s: State, a: number): number { return s.r === 2 ? this.extra.reduce((c, x, i) => (x && x[0] === a && s.had >> i & 1 ? c + x[1] : c), this.cap[a]!) : s.r === 1 ? Math.min(1, this.cap[a]!) : 0 }
   hadOn(s: State, a: number): number { let c = 0; for (let i = 0; i < this.k; i++) if (s.had >> i & 1 && this.side[i] === a) c++; return c }
   open(s: State, a: number): boolean { return this.hadOn(s, a) + s.j[a]! < this.capOf(s, a) }
 
@@ -114,7 +125,7 @@ class Model {
     }
     return out
   }
-  blockers(s: State, a: number): number { let c = 0; for (let i = 0; i < this.k; i++) if (s.blk >> i & 1 && this.side[i] === a) c++; return c }
+  blockers(s: State, a: number): number { let c = 0; for (let i = 0; i < this.k; i++) if (s.blk >> i & 1 && this.from[i] === a) c++; return c }
   junk(s: State, a: number, d: number): State { const j: [number, number] = [s.j[0], s.j[1]]; j[a]! += d; return { ...s, j } }
 
   lose(s: State, i: number, p: number): Dist {
@@ -130,10 +141,10 @@ class Model {
     const n = s.j[a]!, out: Dist = []
     if (!n) return out
     const base = this.junk(s, a, -1), marked = s.des === 2 + a ? 1 : 0, own = marked ? this.desBlk : 0, blocked: number[] = []
-    for (let i = 0; i < this.k; i++) if ((s.blk & ~own) >> i & 1 && this.side[i] === a) blocked.push(i)
+    for (let i = 0; i < this.k; i++) if ((s.blk & ~own) >> i & 1 && this.from[i] === a) blocked.push(i)
     let rest = n
     if (marked) { out.push([p / n, this.unmark(base)]); rest-- }
-    for (const i of blocked) if (rest > 0) { out.push([p / n, { ...base, blk: s.blk & ~(1 << i) }]); rest-- }
+    for (const i of blocked) if (rest > 0) { out.push([p / n, { ...base, blk: s.blk & ~(1 << i), crafted: s.crafted && !this.craftedTwin[i] }]); rest-- }
     const bad = Math.min(rest, s.bad[a]!)
     if (bad > 0) { out.push([p * bad / n, this.less(base, a)]); rest -= bad }
     if (rest > 0) out.push([p * rest / n, base])
@@ -260,10 +271,22 @@ class Model {
       })
       const clash = (s: State) => hits.some((i) => i >= 0 && ((s.had | s.blk) >> i & 1)) || sure.some((m) => this.targets.some((t, i) => s.had >> i & 1 && t.g.some((g) => m.g.includes(g))))
       if (text.startsWith('Upgrades a Magic')) { if (rare) use(name, [], (s) => (s.r === 1 && !clash(s) ? give({ ...s, r: 2 }, 1) : null)); continue }
-      const sides = new Set(sure.map((m) => m.t!))
-      if (sides.size !== 1) continue
-      const a = [...sides][0]!, group = by.get(name)?.group
-      for (const side of group === 'Delirium (Emotion)' ? [undefined] : [undefined, 'p', 's'] as (Affix | undefined)[]) use(name, side ? [`Omen of ${side === 'p' ? 'Sinistral' : 'Dextral'} Crystallisation`] : [], (s, real) => {
+      const sides = new Set(sure.map((m) => m.t!)), group = by.get(name)?.group, choice = group === 'Delirium (Emotion)' ? [undefined] : [undefined, 'p', 's'] as (Affix | undefined)[]
+      if (sides.size !== 1) {
+        // Prefix or suffix, whatever has room after the removal. On the wrong side it blocks the target until it is gone.
+        const land = (s: State, p: number): Dist => {
+          const free = sure.flatMap((m, n) => (this.open(s, ix(m.t!)) ? [[m, hits[n]!] as const] : []))
+          return free.length ? free.map(([m, i]): [number, State] => [p / free.length, i >= 0 ? { ...s, had: s.had | 1 << i, crafted: s.crafted || crafted, f: locks ? i + 1 : s.f } : locks ? (null as unknown as State) /* locked on the wrong side: it blocks the target for good */ : { ...this.junk(s, ix(m.t!), 1), crafted: s.crafted || crafted, blk: this.targets.reduce((b, t, n) => (m.g.some((g) => t.g.includes(g)) ? b | 1 << n : b), s.blk) }]) : [[p, s]]
+        }
+        for (const side of choice) use(name, side ? [`Omen of ${side === 'p' ? 'Sinistral' : 'Dextral'} Crystallisation`] : [], (s, real) => {
+          if (s.r !== 2 || clash(s) || (crafted && s.crafted && this.maxCrafted < 2) || (locks && (s.f || this.fixed.length))) return null
+          const d = this.drop(s, real, side)
+          return d.length ? d.flatMap(([p, x]) => land(x, p)) : null
+        })
+        continue
+      }
+      const a = [...sides][0]!
+      for (const side of choice) use(name, side ? [`Omen of ${side === 'p' ? 'Sinistral' : 'Dextral'} Crystallisation`] : [], (s, real) => {
         if (s.r !== 2 || clash(s) || (crafted && s.crafted && this.maxCrafted < 2) || (locks && (s.f || this.fixed.length))) return null
         const full = !this.open(s, ix(a))
         if (full && side && side !== a) return null
@@ -273,13 +296,15 @@ class Model {
     }
     const bones = actions.filter((x) => x.group === 'Abyss (Desecration)' && !x.run({ ...item, rarity: 'Rare', corrupted: false }).irrelevant)
     const lords = new Set(this.targets.map((t) => LORDS.find(([l]) => t.n.includes(l))).filter(Boolean) as [string, string][])
+    // A bone always takes the Mark of the Abyssal Lord away, so one that is wanted has to come after it.
+    const mark = this.targets.findIndex((t) => t.g.includes('EssenceAbyss'))
     for (const b of bones) {
       const ancient = b.name.startsWith('Ancient')
       if ((ancient && item.ilvl < 40) || (b.name.startsWith('Gnawed') && item.ilvl > 64)) continue
       for (const side of [undefined, 'p', 's'] as (Affix | undefined)[]) for (const lord of [null, ...(b.omens.includes('Omen of the Liege') ? lords : [])]) for (const echoes of [false, true]) {
         const bone = { min: ancient ? 40 : 0, altered: b.name.startsWith('Altered'), lord: lord?.[0] ?? null, echoes }
         use(b.name, [...(side ? [`Omen of ${side === 'p' ? 'Sinistral' : 'Dextral'} Necromancy`] : []), ...(lord ? [lord[1]] : []), ...(echoes ? ['Omen of Abyssal Echoes'] : [])], (s, real) => {
-          if (s.r !== 2 || s.des) return null
+          if (s.r !== 2 || s.des || (mark >= 0 && (s.had | s.blk) >> mark & 1)) return null
           const open = SIDES.filter((a) => (!side || a === side) && this.open(s, ix(a)))
           if (open.length) return open.flatMap((a) => this.reveal(s, 1 / open.length, ix(a), bone))
           if (real) return real.flatMap((m) => this.without(s, m, 1 / real.length).flatMap(([p, x]) => this.reveal(x, p, ix(side ?? m.affix!), bone)))
@@ -434,7 +459,7 @@ export interface RouteOptions {
   /** Nothing but the targets may be on it in the end. */
   exact?: boolean
 }
-export interface Plan { targets: ModDef[]; /** With the item at hand, without ever dropping it. */ keep: Route | null; /** From a white base. */ fresh: Route | null; /** The cheaper of the two. */ better: 'keep' | 'fresh' | null; /** Only with gone or exact, when nothing is certain to work with this item: the best try, and the chance that it works. */ luck?: { route: Route; p: number } }
+export interface Plan { targets: ModDef[]; /** With the item at hand, without ever dropping it. */ keep: Route | null; /** From a white base. */ fresh: Route | null; /** The cheaper of the two. */ better: 'keep' | 'fresh' | null; /** When nothing is certain to work with this item: the best try, and the chance that it works. */ luck?: { route: Route; p: number } }
 
 export function planRoute(ds: Dataset, item: Item, targets: ModDef[], actions: Action[], price: PriceOf, o: RouteOptions): Plan {
   const closed = item.corrupted || item.sanctified || item.mirrored || item.unidentified || item.rarity === 'Unique'
@@ -447,7 +472,7 @@ export function planRoute(ds: Dataset, item: Item, targets: ModDef[], actions: A
     if (sol) out.keep = read(own, sol)
   }
   if (targets.length) { const m = new Model(ds, white(item), targets, actions, price), g = explore(m, m.start(), false), w = fromWhite(g, o.base); if (w) out.fresh = read(g, w) }
-  if (edit && own && !out.keep) { const sol = byLuck(own, out.fresh?.cost ?? null); if (sol) out.luck = { route: read(own, sol), p: 1 - sol.b[0]! } }
+  if (own && !out.keep) { const sol = byLuck(own, out.fresh?.cost ?? null); if (sol) out.luck = { route: read(own, sol), p: 1 - sol.b[0]! } }
   out.better = out.keep && (!out.fresh || out.keep.cost <= out.fresh.cost) ? 'keep' : out.fresh ? 'fresh' : null
   return out
 }

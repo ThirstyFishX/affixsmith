@@ -3,12 +3,13 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { buildActions } from '../src/core/actions.ts'
-import { answerFor, bareOf, extras, higher, isDone, isEdited, isSame, jobOf, keyOf, kindOfLine, lookAt, makesRoom, putBack, putOn, removers, renew, startEdit, takeOff, type Ask, type Edit } from '../src/core/change.ts'
-import { affixes, families, maxSlots } from '../src/core/engine.ts'
+import { answerFor, bareOf, extras, higher, isDone, isEdited, isSame, jobOf, keyOf, kindOfLine, lookAt, makesRoom, putBack, putOn, removers, renew, startEdit, takeOff, unpriced, type Ask, type Edit } from '../src/core/change.ts'
+import { affixes, families, maxSlots, poolOf } from '../src/core/engine.ts'
 import { checkTargets } from '../src/core/goal.ts'
 import { parseItem } from '../src/core/parse.ts'
 import { SNAPSHOT } from '../src/core/price-snapshot.ts'
-import { fits, planRoute, type Plan } from '../src/core/route.ts'
+import { fits, followRoute, planRoute, type Plan, type Use } from '../src/core/route.ts'
+import { reachAll } from '../src/core/reach.ts'
 import { reveal, revealOptions, tryAction } from '../src/core/simulate.ts'
 import type { Dataset, Item, ItemMod, ModDef } from '../src/core/types.ts'
 import { relink, unpack, work } from '../src/ui/wire.ts'
@@ -137,4 +138,52 @@ test('Beyaz itemde eklenen mod: yol var, bittiğinde mod üstünde', () => {
   const e = putOn(startEdit(white), want, null)
   assert.deepEqual(lookAt(white, e).free, { p: 2, s: 3 })
   for (const s of [1, 2, 3]) assert.ok(affixes(play(white, e, s).item).some((m) => fits(m.def, want)))
+})
+
+const given = (it: Item, name: string, side: 'p' | 's'): ModDef => { const g = poolOf(ds, it).guaranteed.find(([n, i]) => n === name && ds.mods[i]!.t === side); assert.ok(g, name); return ds.mods[g[1]]! }
+/** Average cost of playing the plan, next to what the plan says. */
+function average(it: Item, targets: ModDef[], runs: number): { real: number; said: number } {
+  const f = followRoute(ds, it, targets, actions, price, { base: 2 }, false), rand = seeded(11)
+  assert.ok(f)
+  let spent = 0
+  for (let n = 0; n < runs; n++) for (let cur: Item = it, k = 0; ; k++) {
+    assert.ok(k < 20000)
+    const use: Use | null | 'done' | undefined = f.next(cur)
+    if (use === 'done') break
+    assert.ok(use, 'plan bu durumu bilmiyor')
+    const t = tryAction(ds, cur, use.action, new Set(use.omens), rand)
+    assert.ok(typeof t !== 'string', String(t))
+    spent += [use.action.name, ...use.omens].reduce((s, x) => s + price(x)!, 0); cur = t.item
+  }
+  return { real: spent / runs, said: f.cost }
+}
+
+test('Prefix de suffix de olabilen modların yolu çıkar, masrafı denemelerle uyuşur', () => {
+  const bow = read(S.BOW_MAGIC), jewel = read(S.JEWEL), keep = (it: Item) => affixes(it).map((m) => m.def!)
+  for (const [it, name] of [[bow, 'Essence of the Abyss'], [jewel, 'Potent Liquid Ferocity']] as const) for (const side of ['p', 's'] as const) {
+    const want = [...keep(it), given(it, name, side)]
+    assert.ok(planRoute(ds, it, want, actions, price, { base: 2 }).keep, `${name} ${side}`)
+    const { real, said } = average(it, want, 500)
+    assert.ok(Math.abs(real / said - 1) < 0.25, `${name} ${side}: deneme ${real.toFixed(0)}, hesap ${said.toFixed(0)}`)
+  }
+})
+
+test('Kilitli gelen mod yanlış tarafa düşebiliyorsa şansa kalmış der, açtığı yer de sayılır', () => {
+  const jewel = read(S.JEWEL), more = given(jewel, 'Potent Liquid Contempt', 'p'), p = planRoute(ds, jewel, [...affixes(jewel).map((m) => m.def!), more], actions, price, { base: 2 })
+  assert.equal(p.keep, null)
+  assert.ok(p.luck && p.luck.p > 0.2 && p.luck.p < 0.8, String(p.luck?.p))
+  assert.ok(p.fresh)
+  const before = lookAt(jewel, startEdit(jewel)), after = lookAt(jewel, putOn(startEdit(jewel), more, 'p0', null))
+  assert.equal(after.max.s, before.max.s + 1)
+  const three = families(ds, jewel).filter((f) => f.tiers[0]!.mod.t === 's').slice(0, 3).map((f) => f.tiers[0]!.mod)
+  assert.ok(checkTargets(jewel, three, ds).problems.length)
+  assert.deepEqual(checkTargets(jewel, [...three, more], ds).problems, [])
+})
+
+test('Yol fiyat yüzünden çıkmıyorsa eksik fiyatın adını söyler', () => {
+  const ring = read(S.RING_OPEN), bone = poolOf(ds, ring).desecrated.map((i) => ds.mods[i]!).find((m) => m.l <= ring.ilvl && m.t === 's')!, reach = reachAll(ds, ring, actions)
+  assert.deepEqual(unpriced(reach, [bone], price), [])
+  const names = unpriced(reach, [bone], (n) => (/Collarbone|Rib|Jawbone|Vertebrae/.test(n) ? null : price(n)))
+  assert.ok(names.length && names.every((n) => /Collarbone/.test(n)), names.join())
+  assert.deepEqual(unpriced(reach, [], () => null), [])
 })

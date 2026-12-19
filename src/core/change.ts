@@ -1,8 +1,9 @@
 import type { Action } from './actions.ts'
-import { affixes, canBeRare, family, maxSlots } from './engine.ts'
+import { affixes, canBeRare, family, maxSlotsWith } from './engine.ts'
 import { T } from './lang.ts'
 import { rangeOf } from './origin.ts'
 import { CHAOTIC_OMENS, GONE_OMENS, locked, type Outcome } from './outcome.ts'
+import type { Reach } from './reach.ts'
 import { fits } from './route.ts'
 import { isSkill } from './skill.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from './types.ts'
@@ -70,7 +71,7 @@ export function lookAt(item: Item, e: Edit): Look {
   const mods = affixes(item), want = wantedOf(e), added = e.add.map((a) => a.mod)
   const rows = mods.map((mod): Look['rows'][number] => ({ mod, state: mod.pending ? 'loose' : e.gone.includes(keyOf(mod)) ? 'gone' : added.some((t) => fits(mod.def, t)) ? 'new' : e.unknown.includes(keyOf(mod)) || want.some((t) => fits(mod.def, t)) ? 'keep' : 'loose' }))
   const missing = want.filter((t) => !mods.some((m) => fits(m.def, t))).map((mod) => ({ mod, lost: !added.includes(mod) }))
-  const max = maxSlots(item, item.rarity === 'Unique' ? 'Unique' : canBeRare(item) ? 'Rare' : 'Magic')
+  const max = maxSlotsWith(item, item.rarity === 'Unique' ? 'Unique' : canBeRare(item) ? 'Rare' : 'Magic', want)
   const used = (a: Affix) => rows.filter((r) => r.mod.affix === a && r.state !== 'gone' && (r.state !== 'loose' || r.mod.pending)).length + missing.filter((m) => m.mod.t === a).length
   return { rows, missing, max, free: { p: Math.max(0, max.p - used('p')), s: Math.max(0, max.s - used('s')) } }
 }
@@ -81,6 +82,17 @@ export const jobOf = (item: Item, e: Edit): { targets: ModDef[]; gone: number[];
 export const isDone = (look: Look, e: Edit): boolean => !look.missing.length && !look.rows.some((r) => r.state === 'gone' || (r.state === 'loose' && (!!r.mod.pending || !e.add.length)))
 /** The item without the mods that have to go and the ones that don't matter: what can be added to this one, can be added in the end. */
 export const bareOf = (item: Item, e: Edit): Item => { const { rows } = lookAt(item, e); return { ...item, mods: item.mods.filter((m) => !rows.some((r) => r.mod === m && (r.state === 'gone' || (r.state === 'loose' && !m.pending)))) } }
+
+/** What has no price, of the mods that can't be had without it. The item that brings the mod first. */
+export function unpriced(reach: Reach[], missing: ModDef[], price: (name: string) => number | null): string[] {
+  const out = new Set<string>()
+  for (const t of missing) {
+    const ways = [...(reach.find((r) => r.fam.tiers.some((x) => x.mod === t))?.ways ?? [])].flatMap(([m, l]) => (m.l >= t.l ? l : [])), names = ways.map((w) => [w.action.name, ...w.omens])
+    if (names.some((l) => l.every((n) => price(n) !== null))) continue
+    for (const w of ways) if (price(w.action.name) === null) out.add(w.action.name)
+  }
+  return [...out].slice(0, 3)
+}
 
 // ---------------------------------------------------------------- one line
 
@@ -114,7 +126,7 @@ export function answerFor(item: Item, actions: Action[], kind: LineKind, mod: It
   if (kind === 'rune') return ask === 'swap'
     ? yes(T('You can put another rune over it', 'Üstüne başka bir rün takabilirsin'), T('The old rune is lost. Pick the new one under "Runes and sockets" in Methods.', 'Eski rün yok olur. Yenisini Craft yolları\'ndaki "Rün ve soket" bölümünden seç.'), [])
     : no(CANT, ask === 'value' ? T('A rune always gives the same value. A higher tier of the same rune gives more.', 'Rünün verdiği değer hep aynıdır. Daha yüksek kademesini takarsan artar.') : T("A rune can't be taken out, only another one can go over it. An Orb of Extraction gives the runes back, but it destroys the item.", 'Takılı rün sökülmez, yalnızca üstüne başkası takılır. Orb of Extraction rünleri geri verir ama itemi yok eder.'), ask === 'remove' ? tool(item, actions, 'Orb of Extraction') : [])
-  if (kind === 'skill') return ask === 'value' ? yes(T('You can raise its level', 'Level\'ı yükseltilebilir'), T('Perfect Flux raises the skill of the item to level 20.', "Perfect Flux, itemin verdiği yeteneği level 20'ye çıkarır."), tool(item, actions, 'Perfect Flux')) : no(CANT, T('The skill belongs to the base. For another skill you need another base.', 'Bu yetenek tabanın kendisine ait. Başka yetenek için başka taban gerekir.'))
+  if (kind === 'skill') return ask === 'value' ? yes(T('You can raise its level', 'Seviyesi yükseltilebilir'), T('Perfect Flux raises the skill of the item to level 20.', "Perfect Flux, itemin verdiği yeteneği level 20'ye çıkarır."), tool(item, actions, 'Perfect Flux')) : no(CANT, T('The skill belongs to the base. For another skill you need another base.', 'Bu yetenek tabanın kendisine ait. Başka yetenek için başka taban gerekir.'))
   if (kind === 'anoint') return ask === 'swap' ? yes(T('You can anoint it again', 'Yeniden anoint yapabilirsin'), T('The new Notable takes the place of the old one. All recipes are under "Possible mods", source Anoint.', 'Yeni Notable eskisinin yerine geçer. Bütün tarifler "Ne gelebilir?" sekmesinde, kaynak: Anoint.'), tool(item, actions, 'Anoint (Instilling)')) : no(CANT, T('An anointed Notable stays until you anoint another one over it.', 'Anoint edilen Notable, üstüne başkasını yapana kadar kalır.'))
   if (kind === 'enchant') return no(CANT, T("No currency removes or changes a line like this.", 'Böyle bir satırı silen ya da değiştiren bir eşya yok.'))
   if (ask === 'value') {

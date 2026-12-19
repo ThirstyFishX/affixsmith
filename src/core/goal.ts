@@ -1,5 +1,5 @@
 import type { Action, Outcome } from './actions.ts'
-import { affixes, canBeRare, family, maxSlots, poolOf } from './engine.ts'
+import { affixes, canBeRare, family, maxSlotsWith, poolOf } from './engine.ts'
 import { T, either } from './lang.ts'
 import { GONE_OMENS } from './outcome.ts'
 import { runesFor } from './sources.ts'
@@ -26,7 +26,7 @@ export function checkTargets(item: Item, targets: Target[], ds?: Dataset): { sta
   const mods = affixes(item)
   const problems: string[] = []
   const finalRarity = canBeRare(item) ? 'Rare' : 'Magic'
-  const max = maxSlots(item, item.rarity === 'Unique' ? 'Unique' : finalRarity)
+  const max = maxSlotsWith(item, item.rarity === 'Unique' ? 'Unique' : finalRarity, targets)
   const kept = mods.filter((m) => m.fractured && !targets.some((t) => satisfies(m.def, t)))
   for (const a of ['p', 's'] as const) {
     const want = targets.filter((t) => t.t === a).length, stuck = kept.filter((m) => m.affix === a).length

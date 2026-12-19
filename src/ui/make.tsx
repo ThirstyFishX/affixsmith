@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Action } from '../core/actions.ts'
 import { cheapestWay } from '../core/advice.ts'
-import { answerFor, bareOf, extras, forget, higher, isDone, isEdited, jobOf, keyOf, kindOfLine, lockText, lookAt, makesRoom, putBack, putOn, removers, startEdit, takeOff, type Answer, type Ask, type Edit, type Extra, type LineKind, type Look, type RowState, type Tool } from '../core/change.ts'
+import { answerFor, bareOf, extras, forget, higher, isDone, isEdited, jobOf, keyOf, kindOfLine, lockText, lookAt, makesRoom, putBack, putOn, removers, startEdit, takeOff, type Answer, type Ask, type Edit, type Extra, type LineKind, type Look, type RowState, type Tool, unpriced } from '../core/change.ts'
 import { slots, tiersOf } from '../core/engine.ts'
 import { checkTargets } from '../core/goal.ts'
 import { T } from '../core/lang.ts'
@@ -223,7 +223,7 @@ function Result(p: Props & { e: Edit; look: Look }) {
         : <Head tone="yes" title={sure(keep) ? T('Possible, no luck needed', 'Yapılabilir, şansa bağlı değil') : T('Possible', 'Yapılabilir')}><p>{T(<>It costs about <Cash ex={keep.cost} among={both} /> on average.</>, <>Ortalama masrafı ≈ <Cash ex={keep.cost} among={both} />.</>)}</p></Head>
       : luck ? <Head tone="maybe" title={T(`Down to luck: ${pct(luck.p)} chance`, `Şansa kalmış: ${pct(luck.p)}`)}><p>{T("If it goes wrong, the item can't be repaired, because at least one of its mods can't be brought back.", 'Tutmazsa item düzeltilemez, çünkü modlarından en az biri geri getirilemiyor.')}</p></Head>
       : fresh ? <Head tone="no" title={T('Not possible on this item', 'Bu itemle olmuyor')}><p>{T(<>From a white base it costs about <Cash ex={fresh.cost} among={both} />.</>, <>Beyaz bir tabandan ≈ <Cash ex={fresh.cost} among={both} />.</>)}</p></Head>
-      : <Head tone="maybe" title={T("I can't work out the steps for this", 'Bunun yolunu hesaplayamıyorum')}><p>{T("The game doesn't say how likely some of these are. What can bring or remove the mod is below.", 'Oyun bazılarının ne kadar olası olduğunu söylemiyor. Modu getirebilen ya da silebilenler aşağıda.')}</p></Head>}
+      : <NoWay {...p} />}
     {fresh && !white && <div class="mk-two" role="tablist">{([['keep', T('On this item', 'Bu itemle'), keep?.cost ?? luck?.route.cost], ['fresh', T('From a white base', 'Beyaz tabandan'), fresh.cost]] as const).map(([id, label, c]) => c !== undefined && <button role="tab" aria-selected={use === id} class={use === id ? 'on' : ''} onClick={() => setWay(id)}><b>{label}</b><span>≈ <Cash ex={c} among={both} /></span></button>)}</div>}
     {route && route.stages.length > 0 ? <>
       <h3>{T('Step by step', 'Adım adım')}</h3>
@@ -236,6 +236,15 @@ function Result(p: Props & { e: Edit; look: Look }) {
   </section>
 }
 const sure = (r: Route) => r.stages.every((s) => s.hit > 0.995)
+
+/** No plan: usually because something it takes wasn't traded in the last hour, so there is nothing to compare the ways by. */
+function NoWay({ ds, item, actions, e, look }: Props & { e: Edit; look: Look }) {
+  const { one } = useContext(PriceContext), bare = useMemo(() => bareOf(item, e), [item, e])
+  const names = useMemo(() => { const price = withFallback(one); return look.missing.length ? unpriced(reachAll(ds, bare, actions), look.missing.map((m) => m.mod), price) : [] }, [ds, bare, actions, look.missing, one])
+  return names.length
+    ? <Head tone="maybe" title={T('Possible, but I have no price for it', 'Yapılabilir ama fiyatını bilmiyorum')}><p>{T(`Nobody traded ${names.join(', ')} in the last hour. Without its price I can't compare the steps. What can bring the mod is below.`, `Son bir saatte hiç satılmamış: ${names.join(', ')}. Fiyatı olmadan adımları karşılaştıramıyorum. Modu getirebilenler aşağıda.`)}</p></Head>
+    : <Head tone="maybe" title={T("I can't work out the steps for this", 'Bunun yolunu hesaplayamıyorum')}><p>{T("The game doesn't say how likely some of these are. What can bring or remove the mod is below.", 'Oyun bazılarının ne kadar olası olduğunu söylemiyor. Modu getirebilen ya da silebilenler aşağıda.')}</p></Head>
+}
 
 /** Every way to take the mods off and to bring the new ones, with the chance of a single use. */
 function Others({ ds, item, actions, lab, e, look }: Props & { e: Edit; look: Look }) {
