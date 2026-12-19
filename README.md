@@ -117,7 +117,7 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 | *Your pick* with a stash tab open | Prices the whole tab, right on the items |
 | *Your pick* with the Runeshape list open | Prices the rewards, next to their rows |
 
-You set the keys in **Settings > Shortcuts**. The two marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch the app to Turkish, go to **Settings > General > Language**.
+You set the keys in **Settings > Shortcuts**. If you press one that is already taken, or one that couldn't copy an item, the app tries the same key with Ctrl instead of Alt, or the other way round. If that doesn't work either, it saves nothing and tells you why. The two marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch the app to Turkish, go to **Settings > General > Language**.
 
 > [!IMPORTANT]
 > In a shop or a reward window, the game takes **Ctrl+click** as buying. Both keys above have Ctrl in them, so don't click while you hold it there. Up to version 0.14.1 the app pressed Ctrl for you, and a click at that moment could buy or move an item. Please update if you still have one of those.
@@ -128,7 +128,7 @@ Read this part before you install any tool for the game, this one included.
 
 Affixsmith never plays for you. It doesn't read the game's memory, doesn't change its files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
 
-**There's one thing it presses in the game: Alt+C, which completes the game's own copy key, Ctrl+Alt+C.** You hold Ctrl for your shortcut, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. The app never presses Ctrl, because Ctrl+click buys and moves items. It never repeats the copy, never does it on a timer, and never clicks or types anything. A shortcut without Ctrl in it sends nothing: it uses the item you copied last. If you don't want even that, switch off **Shortcuts copy the item themselves** under Settings > Shortcuts. Then the app sends nothing to the game, and you copy with Ctrl+Alt+C yourself.
+**There's one thing it presses in the game: Alt+C, which completes the game's own copy key, Ctrl+Alt+C.** You hold Ctrl for your shortcut, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. The app never presses Ctrl, because Ctrl+click buys and moves items. It never repeats the copy, never does it on a timer, and never clicks or types anything. That's also why a shortcut for an item can't be saved without Ctrl: the game would copy nothing. If you don't want even that, switch off **Shortcuts copy the item themselves** under Settings > Shortcuts. Then the app sends nothing to the game, and you copy with Ctrl+Alt+C yourself.
 
 This is how it lines up with [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs):
 
@@ -219,7 +219,7 @@ The log doesn't say which character you're playing either. The app goes by where
 <details>
 <summary><b>Nothing happens when I press the key</b></summary>
 
-Set the game to Windowed Fullscreen and its language to English or Turkish, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always uses Ctrl+Alt+C. The same goes for a shortcut without Ctrl in it. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
+Set the game to Windowed Fullscreen and its language to English or Turkish, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always uses Ctrl+Alt+C. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
 </details>
 
 <details>

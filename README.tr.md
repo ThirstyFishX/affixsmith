@@ -117,7 +117,7 @@ Bunlar da var:
 | Stash sekmesi açıkken *seçtiğin tuş* | Bütün sekmeyi fiyatlar, değerler itemlerin üstünde çıkar |
 | Runeshape listesi açıkken *seçtiğin tuş* | Ödülleri fiyatlar, satırlarının yanında |
 
-Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. *Seçtiğin tuş* yazan ikisi, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
+Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. Dolu olan ya da itemi kopyalayamayacak bir tuşa basarsan uygulama aynı tuşun Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener. O da olmuyorsa hiçbir şey kaydetmez ve nedenini yazar. *Seçtiğin tuş* yazan ikisi, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
 
 > [!IMPORTANT]
 > Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar. Yukarıdaki iki tuşta da Ctrl var, o yüzden orada Ctrl basılıyken tıklama. 0.14.1 ve öncesinde Ctrl'ye senin yerine uygulama basıyordu ve tam o anda gelen bir tık itemi satın alabiliyor ya da taşıyabiliyordu. Bu sürümlerden birini kullanıyorsan güncelle.
@@ -128,7 +128,7 @@ Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
 Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarını değiştirmez, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
 
-**Oyunda bastığı tek şey Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar.** Kısayolun için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz, yazmaz. İçinde Ctrl olmayan kısayol hiçbir şey göndermez, son kopyaladığın itemi kullanır. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Kısayollar itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
+**Oyunda bastığı tek şey Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar.** Kısayolun için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz, yazmaz. Itemle çalışan bir kısayol bu yüzden Ctrl'siz kaydedilmez: oyun hiçbir şey kopyalamazdı. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Kısayollar itemi kendisi kopyalasın** seçeneğini kapat. O zaman uygulama oyuna hiçbir şey göndermez, itemi Ctrl+Alt+C ile sen kopyalarsın.
 
 [GGG'nin üçüncü parti araç kurallarıyla](https://www.pathofexile.com/developer/docs) karşılaştırması:
 
@@ -219,7 +219,7 @@ Günlükte hangi karakterle oynadığın da yazmaz. Uygulama her karakterin en s
 <details>
 <summary><b>Tuşa basınca bir şey olmuyor</b></summary>
 
-Oyunu Windowed Fullscreen, dilini İngilizce ya da Türkçe yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'yi kullanır. İçinde Ctrl olmayan kısayol da kopyalayamaz. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
+Oyunu Windowed Fullscreen, dilini İngilizce ya da Türkçe yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'yi kullanır. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
 </details>
 
 <details>

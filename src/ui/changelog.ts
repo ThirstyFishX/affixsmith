@@ -3,6 +3,13 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.20.2', date: T('19 December 2026', '19 Aralık 2026'), items: [
+    T("A shortcut for an item can no longer be saved without Ctrl. The game only copies an item while you hold Ctrl, so a key like Alt+E looked fine in the settings but didn't read the item under the mouse.", "Itemle çalışan bir kısayol artık Ctrl'siz kaydedilmiyor. Oyun itemi yalnızca sen Ctrl'yi tutarken kopyalar; Alt+E gibi bir tuş ayarlarda düzgün görünüyor ama farenin altındaki itemi okumuyordu."),
+    T("If you pick a key that is taken or can't work, the app tries the same key with Ctrl instead of Alt, or the other way round, and tells you. If that doesn't work either, it saves nothing and says why.", "Dolu olan ya da işe yaramayacak bir tuş seçersen uygulama aynı tuşun Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener ve bunu söyler. O da olmuyorsa hiçbir şey kaydetmez, nedenini yazar."),
+    T("Ctrl+Q, W, E, R, T, D and F count as taken, because the game uses them for skills.", "Ctrl+Q, W, E, R, T, D ve F dolu sayılır, çünkü oyun bunları skiller için kullanır."),
+    T("If you already had such a key, it changes with this update, and the app shows you once what it is now.", "Böyle bir tuşun zaten varsa bu güncellemeyle değişir, uygulama yeni halini sana gösterir."),
+    T("The shortcut “Show the item under the mouse” is gone, because the game's own Ctrl+Alt+C does the same.", "“Farenin altındaki itemi göster” kısayolu kalktı, çünkü oyunun kendi Ctrl+Alt+C tuşu aynı işi yapıyor."),
+  ] },
   { version: '0.20.1', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T("Price check: you see how many listings there are as soon as the trade site answers the search. Their prices follow with its second answer.", "Fiyat kontrolü: pazar sitesi aramayı yanıtlar yanıtlamaz kaç ilan olduğunu görürsün. Fiyatları ikinci yanıtla gelir."),
     T("If the trade site is slow to answer, the app says so while it waits.", "Pazar sitesi yavaş yanıt veriyorsa uygulama beklerken bunu söyler."),
