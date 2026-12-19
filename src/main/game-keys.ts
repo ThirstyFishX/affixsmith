@@ -1,6 +1,6 @@
 import koffi from 'koffi'
 import { homePresses, type ChatPress } from '../core/chat-presses.ts'
-import { VK, copyPresses, type CopyPress } from '../core/copy-presses.ts'
+import { C_TAP, VK, altPresses, type CopyPress } from '../core/copy-presses.ts'
 import { codeOfKey } from '../core/keys.ts'
 import { GAME_TITLE, foregroundTitle } from './foreground.ts'
 
@@ -25,7 +25,7 @@ const MODIFIERS = [CTRL, VK.alt, VK.shift, 0x5b, 0x5c]
 /** Is the key down at this moment. Only asked for Ctrl, Alt, Shift, the Windows keys, C and the key of the shortcut, right after the player's press. */
 const down = (vk: number): boolean => GetAsyncKeyState(vk) < 0
 
-function send(list: (CopyPress | ChatPress)[]): number {
+function send(list: readonly (CopyPress | ChatPress)[]): number {
   const inputs = Buffer.alloc(SIZE * list.length)
   list.forEach((p, i) => {
     inputs.writeUInt32LE(KEYBOARD, SIZE * i)
@@ -40,17 +40,23 @@ function send(list: (CopyPress | ChatPress)[]): number {
 let ours = false
 
 /** Returns what happened to the C key, so the listener doesn't take it for a press of the player. Nothing was sent: 'ctrl' if the player isn't holding Ctrl (anymore), null if the game isn't in front. */
-export function pressCopy(shortcutUsesC: boolean): ('down' | 'up')[] | 'ctrl' | null {
+type Sent = ('down' | 'up')[] | 'ctrl' | null
+function sendCopy(list: readonly CopyPress[]): Sent {
   if (foregroundTitle() !== GAME_TITLE) return null
   if (!down(CTRL)) return 'ctrl'
-  const held = new Set(Object.values(VK).filter(down))
-  if (shortcutUsesC) held.add(VK.c)
-  const list = copyPresses(held), sent = send(list)
-  ours = sent > 0 && !held.has(VK.alt)
+  const sent = list.length && send(list)
+  if (sent) ours ||= list.some((p) => p.vk === VK.alt)
   if (sent === list.length) return list.filter((p) => p.vk === VK.c).map((p) => (p.up ? 'up' : 'down'))
   letAltGo()
   return null
 }
+/** The copy key in two halves: first Alt, then, a moment later, C. Both ask again whether the game is in front and the player holds Ctrl. */
+export function pressAlt(shortcutUsesC: boolean): Sent {
+  const held = new Set(Object.values(VK).filter(down))
+  if (shortcutUsesC) held.add(VK.c)
+  return sendCopy(altPresses(held))
+}
+export const pressCopy = (): Sent => sendCopy(C_TAP)
 /** Lets go of the Alt pressed above. The listener calls it a moment later: the game can miss a key that goes down and up at the same instant, and would think it is still held. */
 export function letAltGo(): void {
   if (!ours) return

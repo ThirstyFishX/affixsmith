@@ -15,7 +15,7 @@ import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
 import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
 import { createGuide, type Spot } from './guide.ts'
-import { goHome, letAltGo, letGoOf, pressCopy } from './game-keys.ts'
+import { goHome, letAltGo, letGoOf, pressAlt, pressCopy } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels } from './labels.ts'
 import { createPrices } from './prices.ts'
@@ -370,7 +370,8 @@ else {
       onGuide: () => { if (config.guide) win?.webContents.send('guide-key'); else { win?.webContents.send('action', 'guide'); reveal() } },
       onMissed: (why) => win?.webContents.send('missed', why),
       copies: (a) => config.pressCopy && canCopy(a, config.keys),
-      pressCopy: (a) => pressCopy(split(config.keys[a] ?? '')?.key === 'C'),
+      pressAlt: (a) => pressAlt(split(config.keys[a] ?? '')?.key === 'C'),
+      pressCopy,
       letGo: letAltGo,
       letGoOf: (a) => letGoOf(config.keys[a] ?? ''),
       goHome: (a) => goHome(config.keys[a] ?? ''),

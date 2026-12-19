@@ -7,11 +7,12 @@ export type CopyVk = (typeof VK)[keyof typeof VK]
 export interface CopyPress { vk: CopyVk; up: boolean }
 
 /**
- * Completes the game's own copy key, Ctrl+Alt+C, once. The player holds Ctrl; the app adds Alt if it isn't down, and taps C.
+ * Together these two complete the game's own copy key, Ctrl+Alt+C, once. The player holds Ctrl; the app adds Alt if it isn't down, and taps C.
  * Shift isn't part of the copy key, so it's let go first. If the shortcut itself uses C, that one is let go too, or the game would take
  * ours for a repeat. An Alt pressed here is let go by the caller right after.
  */
-export function copyPresses(held: ReadonlySet<CopyVk>): CopyPress[] {
+export function altPresses(held: ReadonlySet<CopyVk>): CopyPress[] {
   const letGo = [VK.shift, VK.c].filter((k) => held.has(k))
-  return [...letGo.map((vk) => ({ vk, up: true })), ...(held.has(VK.alt) ? [] : [{ vk: VK.alt, up: false }]), { vk: VK.c, up: false }, { vk: VK.c, up: true }]
+  return [...letGo.map((vk) => ({ vk, up: true })), ...(held.has(VK.alt) ? [] : [{ vk: VK.alt, up: false }])]
 }
+export const C_TAP: readonly CopyPress[] = [{ vk: VK.c, up: false }, { vk: VK.c, up: true }]

@@ -372,7 +372,7 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
       </Block>
     </Card>
     {item.rarity === 'Unique' && !item.unidentified && <Worth ds={ds} scout={scout} name={item.name} onSite={onSite} />}
-    {!item.detailed && mods.length > 0 && <p class="warn mid">{T('This is a short copy, so the mods were guessed from the text. Press Ctrl+Alt+C for a more exact result.', 'Kısa kopya algılandı, modlar metinden tahmin edildi. Daha kesin sonuç için Ctrl+Alt+C bas.')}</p>}
+    {!item.detailed && mods.length > 0 && <p class="warn mid">{T('This is a short copy, so the mods were guessed from the text. The game gives no more for an item linked in chat. For your own items, press Ctrl+Alt+C for a more exact result.', 'Kısa kopya, modlar metinden tahmin edildi. Oyun sohbette gösterilen item için daha fazlasını vermiyor. Kendi itemlerinde daha kesin sonuç için Ctrl+Alt+C bas.')}</p>}
     {mods.some((m) => !m.def && !m.pending) && <p class="warn mid">{T("Mods marked “★” with no value bar weren't found in the data, so the percentages can be a little off.", 'Veride bulunamayan modlar var; yüzdeler biraz sapabilir.')}</p>}
   </section>
 }

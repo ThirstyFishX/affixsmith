@@ -20,9 +20,11 @@ export interface Deps {
   onAction: (a: Go) => void
   /** The key copies the item under the mouse itself: the setting is on and the key has Ctrl in it. */
   copies: (a: KeyAction) => boolean
-  /** Completes the game's copy key once, for the item under the mouse. Returns what that did to the C key; 'ctrl': the player had let go of Ctrl already, so nothing was sent; null: it couldn't be sent. */
-  pressCopy: (a: KeyAction) => ('down' | 'up')[] | 'ctrl' | null
-  /** Lets go of the Alt that pressCopy added. */
+  /** The first half of the game's copy key: adds Alt to the player's Ctrl. Returns what that did to the C key; 'ctrl': the player had let go of Ctrl already, so nothing was sent; null: it couldn't be sent. */
+  pressAlt: (a: KeyAction) => ('down' | 'up')[] | 'ctrl' | null
+  /** The second half: taps C once, for the item under the mouse. Returns the same. */
+  pressCopy: () => ('down' | 'up')[] | 'ctrl' | null
+  /** Lets go of the Alt that pressAlt added. */
   letGo: () => void
   /** The mouse is on our own window: the item at hand is meant, not one in the game. */
   mouseOnSelf: () => boolean
@@ -53,7 +55,12 @@ export interface Deps {
 export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl'
 
 const STEP_MS = 15
-const MAX_WAIT_MS = 400
+const MAX_WAIT_MS = 600
+/**
+ * How long Alt is down before C. An item linked in chat only becomes the one that gets copied once the game has drawn a frame or two with Alt
+ * down: with both keys at the same instant it copied nothing or the item before it, and only the second press worked (19 December 2026).
+ */
+const ALT_MS = 40
 /** While a key is held down, the Windows shortcut repeats; the first time after one second at the latest. Until the key was let go, that isn't a new press. */
 const HOLD_MS = 1100
 /** After the key was let go, the next press counts almost at once: the player goes from item to item. */
@@ -87,6 +94,8 @@ export function createCopyListener(d: Deps) {
   let busy = false
   /** Counter at the last read: if it hasn't changed, there is nothing new on the clipboard. */
   let seen = -1
+  /** The last text, only to tell in the log that the game gave the same item again. */
+  let shown: string | null = null
   /** Last press of each shortcut and whether its key was let go since. */
   const last = new Map<KeyAction, { at: number; free: boolean }>()
   function repeated(a: KeyAction): boolean {
@@ -116,20 +125,31 @@ export function createCopyListener(d: Deps) {
   async function fromGame(a: KeyAction): Promise<boolean> {
     if (!d.copies(a) || d.mouseOnSelf()) return false
     if (!(await gameInFront())) return false
-    const before = d.counter(), sent = d.pressCopy(a)
+    let sent = d.pressAlt(a), before = d.counter()
     if (!sent) return false
+    if (sent !== 'ctrl') {
+      own = [...sent]; ownAt = d.now()
+      try {
+        await d.wait(ALT_MS)
+        before = d.counter(); sent = d.pressCopy()
+        if (sent && sent !== 'ctrl') { own.push(...sent); ownAt = d.now(); await d.wait(STEP_MS) }
+      } finally { d.letGo() }
+    }
+    if (!sent) {
+      d.onAction('market')
+      d.onMissed('away')
+      d.log(`key ${a}: no C sent, the game wasn't in front anymore`)
+      return true
+    }
     if (sent === 'ctrl') {
       d.onAction('market')
       d.onMissed('ctrl')
-      d.log(`key ${a}: nothing sent, Ctrl wasn't down anymore`)
+      d.log(`key ${a}: no C sent, Ctrl wasn't down anymore`)
       return true
     }
-    own = [...sent]; ownAt = d.now()
-    try { await d.wait(STEP_MS) } finally { d.letGo() }
     if (await written(before)) {
-      seen = d.counter()
-      d.onItemText(await d.readText(), true, a)
-      d.log(`key ${a}: Alt+C sent once, clipboard read once`)
+      const ms = Math.round(d.now() - ownAt), again = await take(true, a)
+      d.log(`key ${a}: Alt+C sent once, clipboard read once, ${ms} ms${again ? ', the same item as before' : ''}`)
     } else {
       d.onAction('market')
       d.onMissed('none')
@@ -138,11 +158,17 @@ export function createCopyListener(d: Deps) {
     return true
   }
 
+  /** Reads the clipboard, once, and shows what is on it. true: the same text as the last time. */
+  async function take(asked: boolean, then: Go | null): Promise<boolean> {
+    seen = d.counter()
+    const text = await d.readText(), again = text === shown
+    shown = text
+    d.onItemText(text, asked, then)
+    return again
+  }
   async function readOnce(asked: boolean, then: Go | null = null, tell = asked): Promise<string> {
     if (d.counter() === seen) { if (then) d.onAction(then); if (tell && !d.mouseOnSelf()) d.onMissed('same'); return 'nothing new on the clipboard' }
-    seen = d.counter()
-    d.onItemText(await d.readText(), asked, then)
-    return 'clipboard read once'
+    return `clipboard read once${(await take(asked, then)) ? ', the same item as before' : ''}`
   }
 
   /** Runeshape and stash keys: the clipboard isn't read; with the game in front, one press is one picture. While the prices are shown they take them away. */

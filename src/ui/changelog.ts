@@ -3,6 +3,9 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.21.2', date: T('19 December 2026', '19 Aralık 2026'), items: [
+    T('The price key works on the first press for items linked in chat. Before, the first press found no item or showed the previous one.', 'Fiyat tuşu sohbette gösterilen itemlerde ilk basışta çalışıyor. Önceden ilk basış item bulamıyor ya da bir önceki itemi gösteriyordu.'),
+  ] },
   { version: '0.21.1', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T("Runeshape rewards that are skills or supports are read now, like “Skill Level 20: Grim Pillars” or “Support: Scouring Flame”. No price list has them, so the row says so instead of “couldn't read it”.", "Skill ve support veren Runeshape ödülleri artık okunuyor, “Skill Level 20: Grim Pillars” ya da “Support: Scouring Flame” gibi. Hiçbir fiyat listesinde yoklar; satırda “okunamadı” yerine “fiyatı yok” yazar."),
   ] },
