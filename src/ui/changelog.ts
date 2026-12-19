@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.20.1', date: T('19 December 2026', '19 Aralık 2026'), items: [
+    T("Price check: you see how many listings there are as soon as the trade site answers the search. Their prices follow with its second answer.", "Fiyat kontrolü: pazar sitesi aramayı yanıtlar yanıtlamaz kaç ilan olduğunu görürsün. Fiyatları ikinci yanıtla gelir."),
+    T("If the trade site is slow to answer, the app says so while it waits.", "Pazar sitesi yavaş yanıt veriyorsa uygulama beklerken bunu söyler."),
+  ] },
   { version: '0.20.0', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T("The app and the game's terms now each have a language of their own: Settings > General. You can have the app in English with Turkish mods, item names and currency, or the app in Turkish with everything from the game in English.", "Uygulamanın ve oyun terimlerinin dili artık ayrı seçiliyor: Ayarlar > Genel. Arayüz Türkçe, oyundan gelen her şey İngilizce olabilir; tersi de olur."),
     T("If you use the app in Turkish with English terms, its own explanations no longer write socket, rune, quality, skill and rarity in Turkish.", "Arayüz Türkçe, terimler İngilizceyken açıklamalarda da socket, rune, quality, skill ve rarity İngilizce yazar."),
