@@ -29,7 +29,7 @@ export function ThingView({ ds, scout, thing, league, note }: { /** Said under t
   const n = thing.stack, unique = row?.k === 'Unique' || !!thing.base, many = n.toLocaleString(locale())
   const price = row ? <><p class="big"><Art class="ico" or={baseArt(ds, row.b)} a={artOf(ds, row)} />{n > 1 && <><b>{many}</b><svg class="swap" viewBox="0 0 16 16" aria-label={T('is worth', 'karşılığı')}><path d="M2 5.5h11M10.5 3 13 5.5 10.5 8M14 10.5H3M5.5 8 3 10.5 5.5 13" /></svg></>}<Money ex={row.p * n} /></p>
     {n > 1 && <p class="dim">{many} × <Money ex={row.p} /></p>}
-    <p class="hint">{row.own ? T(`Real trades from the last full hour (GGG)${book ? `, ${new Date(book.at * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}`, `GGG'nin son kapanan saatteki gerçek takasları${book ? `, ${new Date(book.at * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}`) : T(`Cheapest ${row.q ? `of ${row.q.toLocaleString(locale())} listings` : 'listing'}${row.t ? `, checked ${since(row.t)} ago` : ''} (poe2scout)`, `En ucuz ilan${row.q ? `, ${row.q.toLocaleString(locale())} ilan arasından` : ''}${row.t ? `, ${since(row.t)} önce ölçüldü` : ''} (poe2scout)`)}</p></>
+    <p class="hint">{row.own ? T(`Real trades in the Currency Exchange (Ange), last full hour${book ? `, ${new Date(book.at * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}`, `Oyundaki takas penceresinde (Ange) son kapanan saatin gerçek takasları${book ? `, ${new Date(book.at * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}`) : T(`Cheapest ${row.q ? `of ${row.q.toLocaleString(locale())} listings` : 'listing'}${row.t ? `, checked ${since(row.t)} ago` : ''} (poe2scout)`, `En ucuz ilan${row.q ? `, ${row.q.toLocaleString(locale())} ilan arasından` : ''}${row.t ? `, ${since(row.t)} önce ölçüldü` : ''} (poe2scout)`)}</p></>
     : <p class="hint">{T(`No known price in ${league.name}.`, `${league.name} liginde bilinen bir fiyatı yok.`)}</p>
   const chart = days && <Week days={days} what={row?.own ? T('traded', 'takas') : T('listed', 'ilan')} />
   const kind = stuffOf(ds, thing.names, thing.gem ?? null)
@@ -38,7 +38,7 @@ export function ThingView({ ds, scout, thing, league, note }: { /** Said under t
     {note && <p class="hint mid">{note}</p>}
     <LeagueGone league={league} />
     {ref?.[1] ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} />
-      : <Single ds={ds} thing={thing} type={thing.base ?? (unique ? null : name.replace(/ \(Level \d+\)$/, ''))} name={unique ? name : null} league={league} price={price} chart={chart} trend={<Trend days={days} />} />}
+      : <Single ds={ds} thing={thing} type={thing.base ?? (unique ? null : name.replace(/ \(Level \d+\)$/, ''))} name={unique ? name : null} league={league} price={price} chart={chart} trend={<Trend days={days} />} own={!!row?.own} />}
     {kind && <><h2 class="next">{T('What you can craft with it', 'Bununla yapılabilecek craft\'lar')}</h2><StuffCrafts ds={ds} kind={kind} gem={thing.gem ?? null} /></>}
   </div>
 }
@@ -79,12 +79,14 @@ function GemFilters({ form, on, search }: { form: GemForm; on: (f: GemForm) => v
 }
 
 /** An item that isn't sold in bulk (skill gem, lineage gem, unique): uses the normal market search. */
-function Single({ ds, thing, type, name, league, price, chart, trend }: { ds: Dataset; thing: Thing; type: string | null; name: string | null; league: League; price: ComponentChildren; chart: ComponentChildren; /** The same days, small, once the listings are in. */ trend: ComponentChildren }) {
+function Single({ ds, thing, type, name, league, price, chart, trend, own }: { /** The price comes from real trades in the Currency Exchange: it stays on screen, whatever the search finds. */ own: boolean; ds: Dataset; thing: Thing; type: string | null; name: string | null; league: League; price: ComponentChildren; chart: ComponentChildren; /** The same days, small, once the listings are in. */ trend: ComponentChildren }) {
   const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(ds, thing, league), [form, setForm] = useState<GemForm | null>(() => (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), query = JSON.stringify(plainQuery({ type, name, gem: form }))
   const search = () => s.search(query, league.name, () => {})
   useEffect(() => { if (fresh(thing) && !s.left) search() }, [thing])
   const save = (x: Partial<Saved>) => setSaved(writeSaved(x))
+  const known = <section class="value">{price}{chart}</section>
   return <><Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(query)} again={s.shown?.query === query ? search : undefined} />
+    {own && known}
     {form && <GemFilters form={form} on={setForm} search={() => { if (!s.busy && !s.left && s.shown?.query !== query) search() }} />}
-    <Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} saved={saved} save={save} before={<section class="value">{price}{chart}</section>} trend={trend} /></>
+    <Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} saved={saved} save={save} before={own ? null : known} trend={own ? null : trend} none={own ? T('Nobody has listed one on the site right now. It is traded in the Currency Exchange in the game (Ange); the price above comes from there.', 'Şu an sitede satışa koyan yok. Bu eşya oyundaki takas penceresinde (Ange) alınıp satılıyor, yukarıdaki fiyat oradan.') : undefined} /></>
 }
