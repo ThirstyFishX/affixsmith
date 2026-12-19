@@ -16,11 +16,25 @@
 
 <p align="center"><img src="docs/hero.png" alt="Affixsmith içinde açılmış bir ilan ve yanında kendi itemin" width="820"><br><sub>Uygulamanın içinde açılmış bir ilan. Kendi itemin yanında durur, aradaki fark satır satır yazar.</sub></p>
 
-<p align="center"><sub>Ekran görüntüleri İngilizce. Uygulamanın tamamı Türkçe de kullanılabilir.</sub></p>
+<p align="center"><sub>Bazı ekran görüntüleri İngilizce. Uygulamada hepsinin Türkçesi var.</sub></p>
 
 ## Özellikler
 
 <table>
+<tr>
+<td colspan="2" valign="top">
+<h3>Türkçe, İngilizce ya da ikisi birden</h3>
+<img src="docs/languages.tr.png" alt="Aynı item üç kez: her şey Türkçe, arayüz Türkçe ve terimler İngilizce, arayüz İngilizce ve terimler Türkçe">
+<p>Modlar, itemler ve currencyler oyundaki Türkçe adlarıyla yazar, üstüne gelince İngilizcesi çıkar. Terimleri İngilizce seviyorsan arayüz Türkçe kalırken onları orijinal bırakabilirsin; tersi de olur. İkisini de <b>Ayarlar &gt; Genel</b>'den seçersin. Oyunun kendisi Türkçe de olsa İngilizce de olsa itemini okur.</p>
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top">
+<h3>Kendin craft et</h3>
+<img src="docs/make.tr.png" alt="Aynı item üç kez: Kaldır ve Değiştir tuşlarıyla modları, yeni modların listesi ve oraya götüren adımlar">
+<p>İtemi kendi kartının üstünde değiştir: bir modu kaldırmak ya da değiştirmek için üstüne, yenisini eklemek için boş yere bas. Yapılıp yapılamayacağı, nasıl yapılacağı ve ortalama masrafı altında çıkar. Her adımı önce bir kopyada deneyebilirsin. Ekipman, jewel, flask, charm, Tablet, Waystone ve Relic'te çalışır; değişmeyecek bir şey varsa nedenini söyler.</p>
+</td>
+</tr>
 <tr>
 <td width="50%" valign="top">
 <h3>Fiyat kontrolü</h3>
@@ -43,13 +57,6 @@
 <h3>Üstüne daha ne gelebilir</h3>
 <img src="docs/mods.png" alt="İteme gelebilecek bütün modlar ve her birinin en ucuz yolu">
 <p>İtemin alabileceği bütün modlar; en ucuz yolu, ihtimali ve fiyatıyla. Gelemeyen bir şey varsa nedenini söyler.</p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-<h3>Kendin craft et</h3>
-<img src="docs/make.png" alt="Aynı item üç kez: Kaldır ve Değiştir tuşlarıyla modları, yeni modların listesi ve oraya götüren adımlar">
-<p>İtemi kendi kartının üstünde değiştir: bir modu kaldırmak ya da değiştirmek için üstüne, yenisini eklemek için boş yere bas. Yapılıp yapılamayacağı, nasıl yapılacağı ve ortalama masrafı altında çıkar. Her adımı önce bir kopyada deneyebilirsin. Ekipman, jewel, flask, charm, Tablet, Waystone ve Relic'te çalışır; değişmeyecek bir şey varsa nedenini söyler.</p>
 </td>
 </tr>
 <tr>

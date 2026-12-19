@@ -16,6 +16,8 @@
 
 <p align="center"><img src="docs/hero.png" alt="A listing opened in Affixsmith, with your own item next to it" width="820"><br><sub>A listing, opened inside the app. Your own item stands next to it, with the difference on every line.</sub></p>
 
+<p align="center"><b>Oyunu Türkçe mi oynuyorsun?</b> Modlar, itemler ve currencyler oyundaki Türkçe adlarıyla yazar. <a href="README.tr.md">Türkçe sayfaya geç</a></p>
+
 ## Features
 
 <table>
@@ -32,6 +34,20 @@
 </td>
 </tr>
 <tr>
+<td colspan="2" valign="top">
+<h3>Craft it yourself</h3>
+<img src="docs/make.png" alt="The same item three times: its mods with the buttons Remove and Replace, the list of new mods, and the steps that get there">
+<p>Change the item on its own card: press a mod to remove or replace it, or a free place to add one. Below it you see whether that can be done, how, and what it costs on average. Try every step on a copy first. It works for gear, jewels, flasks, charms, Tablets, Waystones and Relics, and if something can't be changed, it says why.</p>
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top">
+<h3>English or Turkish, or both</h3>
+<img src="docs/languages.png" alt="The same item three times: English app with Turkish game terms, Turkish app with English game terms, and everything in Turkish">
+<p>The app and the game's terms each have a language of their own in <b>Settings &gt; General</b>. Mods, items and currency can have the game's Turkish names while the app stays English, or the other way round. Point at a Turkish name to see the English one. It reads the game in both languages too.</p>
+</td>
+</tr>
+<tr>
 <td valign="top">
 <h3>Every crafting method</h3>
 <img src="docs/methods.png" alt="The Methods tab with a guide opened">
@@ -41,13 +57,6 @@
 <h3>What can still land on it</h3>
 <img src="docs/mods.png" alt="All mods the item can get, with the cheapest way to each">
 <p>Every mod the item can get, with the cheapest way to it, the odds and the price. If something can't come, it says why.</p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-<h3>Craft it yourself</h3>
-<img src="docs/make.png" alt="The same item three times: its mods with the buttons Remove and Replace, the list of new mods, and the steps that get there">
-<p>Change the item on its own card: press a mod to remove or replace it, or a free place to add one. Below it you see whether that can be done, how, and what it costs on average. Try every step on a copy first. It works for gear, jewels, flasks, charms, Tablets, Waystones and Relics, and if something can't be changed, it says why.</p>
 </td>
 </tr>
 <tr>
