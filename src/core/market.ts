@@ -381,15 +381,45 @@ export function plainQuery(o: { type: string | null; name?: string | null; gem?:
 /** Every Unique on a base, to look at on the site. */
 export const familyQuery = (base: string): object => ({ query: { status: { option: SALE }, type: base, stats: [{ type: 'and', filters: [] }], filters: { type_filters: { filters: { rarity: { option: 'unique' } } } } }, sort: { price: 'asc' } })
 
-/** One listing on the site. It has no address of its own there, so this asks for what only that listing is: this seller's item with this name, item level and, unless it is a Unique, the same mods. */
-export const listingQuery = (l: { name: string; base: string; rarity: Rarity; ilvl: number | null; seller: string; mods: Pick<ListingMod, 'kind' | 'stat'>[] }): object => ({
-  query: {
-    status: { option: 'any' }, ...(l.rarity === 'Unique' ? { name: l.name } : {}), type: l.base,
-    stats: [{ type: 'and', filters: l.rarity === 'Unique' ? [] : [...new Set(l.mods.flatMap((m) => (m.stat && m.kind !== 'rune' ? [m.stat] : [])))].slice(0, 6).map((id) => ({ id })) }],
-    filters: { trade_filters: { filters: { account: { input: l.seller } } }, ...(l.ilvl ? { type_filters: { filters: { ilvl: { min: l.ilvl, max: l.ilvl } } } } : {}) },
-  },
-  sort: { price: 'asc' },
-})
+const LESS = /\b(?:reduced|less|fewer|slower)\b/i
+/**
+ * What the site keeps for a line of a listing: the number in it, with the sign the site gives it ("25% reduced" is -25 of "increased").
+ * null: it has no number, or nothing says which sign it has, so only the line itself can be asked for.
+ */
+function siteValue(ds: Dataset, m: Pick<ListingMod, 'kind' | 'stat' | 'text'>): number | null {
+  const hash = Number(/\d+$/.exec(m.stat ?? '')?.[0]), t = template(m.text), n = numberIn(m.text)
+  if (n === null || !hash) return null
+  const sign = [...ownStats(ds, t), ...(['explicit', 'implicit', 'enchant'] as const).flatMap((k) => lineStats(t, k))].find((h) => Math.abs(h) === hash)
+    ?? (LESS.test(m.text) ? ds.mods.flatMap((d) => d.x.split('\n').map((x, i) => [x, d.h?.[i] ?? 0] as const)).find(([x, h]) => Math.abs(h) === hash && LESS.test(x) && template(x) === t)?.[1] : hash)
+  return sign === undefined ? null : sign < 0 ? -n || 0 : n
+}
+/**
+ * One listing on the site. It has no address of its own there, so this asks for everything that tells it apart: this seller's item with this
+ * name, item level, quality, sockets and the numbers of its mods. The same seller often has the same item twice, one a little better than the other.
+ */
+export function listingQuery(ds: Dataset, l: Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'quality' | 'sockets' | 'seller' | 'flags' | 'props' | 'mods'>): object {
+  const unique = l.rarity === 'Unique', is = (f: string) => l.flags.includes(f), same = (n: number) => ({ min: n, max: n })
+  // A catalyst or a Sanctify changes the numbers on the card, and what the site compares then isn't known
+  const loose = is('Sanctified') || l.props.some((p) => /^Quality \(/.test(p)), stats = new Map<string, object>()
+  for (const m of l.mods) {
+    const skill = m.kind === 'skill' ? skillOf(m.text) : null, id = skill ? skillStat(skill[1]) : m.stat
+    if (!id || stats.has(id)) continue
+    const n = skill ? skill[0] : loose || m.kind === 'rune' ? null : siteValue(ds, m)
+    if (n === null && unique && m.kind !== 'rune') continue // every copy of this Unique has that line
+    stats.set(id, n === null ? { id } : { id, value: Number.isInteger(n * 2) ? same(n) : { min: round(n - 0.05), max: round(n + 0.05) } })
+  }
+  const type = { ...(l.ilvl ? { ilvl: same(l.ilvl) } : {}), ...(l.quality ? { quality: same(l.quality) } : {}) }
+  return {
+    query: {
+      status: { option: 'any' }, ...(unique && !is('Unidentified') ? { name: l.name } : {}), type: l.base, stats: [{ type: 'and', filters: [...stats.values()].slice(0, 12) }],
+      filters: {
+        trade_filters: { filters: { account: { input: l.seller } } }, ...(Object.keys(type).length ? { type_filters: { filters: type } } : {}), ...(l.sockets ? { equipment_filters: { filters: { rune_sockets: same(l.sockets) } } } : {}),
+        misc_filters: { filters: { corrupted: { option: String(is('Corrupted')) }, ...(is('Mirrored') ? { mirrored: { option: 'true' } } : {}), ...(is('Unidentified') ? { identified: { option: 'false' } } : {}) } },
+      },
+    },
+    sort: { price: 'asc' },
+  }
+}
 
 export const BUILDS_PAGE = 'https://poe.ninja/poe2/builds/'
 /**

@@ -44,7 +44,7 @@ const PRESETS: Record<Preset, [name: string, what: (tolerance: number, unique: b
 const Choice = <V extends string>({ name, value, list, on }: { name: string; value: V; list: (readonly [value: V, name: string, what?: string])[]; on: (v: V) => void }) => <div class="opt"><span>{name}</span>
   <div class="seg" role="radiogroup" aria-label={name}>{list.map(([v, text, what]) => <button role="radio" title={what} aria-checked={v === value} class={v === value ? 'on' : ''} onClick={() => on(v)}>{text}</button>)}</div></div>
 /** Runs the search: one press, one search. Shared by the screens for items and for things you don't craft. */
-export function useSearch(of: object, league: League) {
+export function useSearch(ds: Dataset, of: object, league: League) {
   const [problem, setProblem] = useState<Problem | null>(null), [busy, setBusy] = useState(false), [last, setLast] = useState<Shown | null>(() => keptFor(of)), state = useTrade(), left = useLeft(state?.until ?? 0), consent = useConsent(of)
   useEffect(() => { setLast(keptFor(of)); setProblem(null) }, [of])
   const shown = last?.of === of && last.league === league.name && 'left' in last.found ? (last as Shown & { found: Found }) : null // a listing from another league is not a price in this one
@@ -59,7 +59,7 @@ export function useSearch(of: object, league: League) {
     /** Opens the search on the site. */
     onSite: openSite,
     /** Opens one listing there. */
-    onListing(l: Listing) { open(JSON.stringify(listingQuery(l))) },
+    onListing(l: Listing) { open(JSON.stringify(listingQuery(ds, l))) },
   }
 }
 export type Search = ReturnType<typeof useSearch>
@@ -86,7 +86,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const [saved, setSaved] = useState<Saved>(readSaved), save = (x: Partial<Saved>) => setSaved(writeSaved(x))
   const [preset, setPreset] = useState<Preset>(start ?? saved.way)
   const [local, setLocal] = useState<Pick<Form, 'scope' | 'rarity' | 'corrupted'>>({ scope: 'class', rarity: 'any', corrupted: item.corrupted })
-  const [panel, setPanel] = useState<'how' | 'more' | null>(null), [recent, setRecent] = useState<Recent[]>(recentSearches), s = useSearch(item, league)
+  const [panel, setPanel] = useState<'how' | 'more' | null>(null), [recent, setRecent] = useState<Recent[]>(recentSearches), s = useSearch(ds, item, league)
   const [edits, setEdits] = useState<Record<string, Edit>>({})
   const rows = useMemo(() => [...targetRows(targets), ...marketRows(ds, item)], [ds, item, targets])
   const tiers = useMemo(() => tiersOf(ds, item), [ds, item])

@@ -8,6 +8,7 @@ import { buildQuery, headOf, listingQuery, loosened, marketRows, numberIn, prese
 import { parseItem } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { lineStats, skillStat } from '../src/data/trade-lines.ts'
+import { MAX_URL, tradeUrl } from '../src/main/site.ts'
 import * as S from './samples.ts'
 
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
@@ -56,11 +57,26 @@ test('arama: aynı yazılı satırda sitenin o item türü için tuttuğu filtre
   assert.deepEqual([uniq('Belts', 'Heavy Belt', slots), uniq('Wands', 'Attuned Wand', '90(80-100)% more Spell Damage')], [['explicit.stat_2582079000'], ['explicit.stat_586295982']])
   assert.equal(uniq('Rings', 'Gold Ring', '90(80-100)% more Spell Damage')?.length, 3, 'türü bilinmeyende üçü birden sorulur')
 })
-test('tek ilanı sitede açma: satıcı, unique adı ya da taban ve item level', () => {
-  const l = { name: 'Screamcatcher', base: 'Roaring Staff', rarity: 'Unique' as const, ilvl: 70, seller: 'Deneme#0000', mods: [{ kind: 'explicit' as const, stat: 'explicit.stat_1' }, { kind: 'rune' as const, stat: 'rune.stat_2' }, { kind: 'skill' as const, stat: null }] }, q = (listingQuery(l) as unknown as Q).query
-  assert.deepEqual(q, { status: { option: 'any' }, name: 'Screamcatcher', type: 'Roaring Staff', stats: [{ type: 'and', filters: [] }], filters: { trade_filters: { filters: { account: { input: 'Deneme#0000' } } }, type_filters: { filters: { ilvl: { min: 70, max: 70 } } } } })
-  const rare = (listingQuery({ ...l, rarity: 'Rare', name: 'Doom Song', ilvl: null }) as unknown as Q).query; assert.equal(rare.name, undefined); assert.equal(rare.filters.type_filters, undefined)
-  assert.deepEqual([q.stats[0]!.filters, rare.stats[0]!.filters], [[], [{ id: 'explicit.stat_1' }]])
+test('tek ilanı sitede açma: aynı satıcının iki benzer itemi birbirinden ayrılır', () => {
+  const staff = (int: number, more: object = {}) => readListing({ id: 'a', listing: { price: { amount: 2, currency: 'divine' }, account: { name: 'Deneme#0000' } }, item: { name: 'Screamcatcher', baseType: 'Roaring Staff', rarity: 'Unique', ilvl: 75, corrupted: true, sockets: [{}, {}], properties: [{ name: '[Quality]', values: [['+20%', 1]] }],
+    grantedSkills: [{ values: [['Level 20 Unleash', 25]] }], runeMods: [{ description: '60% increased [Spell] Damage', hash: 'stat.rune.stat_2974417149' }],
+    explicitMods: [{ description: '97% more [Spell] Damage', hash: 'stat.explicit.stat_2886964002' }, { description: `+${int} to [Intelligence]`, hash: 'stat.explicit.stat_328541901' }, { description: 'Deal no [ElementalDamage|Elemental Damage]', hash: 'stat.explicit.stat_1' }], ...more } }) as Listing
+  const q = (l: Listing) => (listingQuery(ds, l) as unknown as { query: { name?: string; type: string; status: object; stats: { filters: { id: string; value?: object }[] }[]; filters: Record<string, { filters: object }> } }).query, same = (n: number) => ({ min: n, max: n })
+  const a = q(staff(30)), b = q(staff(29)), of = (x: typeof a, id: string) => x.stats[0]!.filters.find((f) => f.id === id)?.value
+  assert.deepEqual([a.name, a.type, a.status], ['Screamcatcher', 'Roaring Staff', { option: 'any' }])
+  assert.deepEqual(a.filters, { trade_filters: { filters: { account: { input: 'Deneme#0000' } } }, type_filters: { filters: { ilvl: same(75), quality: same(20) } }, equipment_filters: { filters: { rune_sockets: same(2) } }, misc_filters: { filters: { corrupted: { option: 'true' } } } })
+  assert.deepEqual([of(a, 'explicit.stat_328541901'), of(b, 'explicit.stat_328541901'), of(a, 'explicit.stat_2886964002')], [same(30), same(29), same(97)])
+  assert.ok(a.stats[0]!.filters.some((f) => f.id === 'rune.stat_2974417149' && !f.value), 'rünün kendisi sorulur, sayısı sorulmaz'); assert.ok(!of(a, 'explicit.stat_1') && !a.stats[0]!.filters.some((f) => f.id === 'explicit.stat_1'), 'her kopyada aynı olan satır sorulmaz')
+  assert.ok(a.stats[0]!.filters.some((f) => /^skill\./.test(f.id) && JSON.stringify(f.value) === JSON.stringify(same(20))))
+})
+test('tek ilanı sitede açma: işaretler sitenin yazdığı gibi, adres tarayıcıya sığar', () => {
+  const l = (mods: [string, string][], more: object = {}, props: object[] = []) => readListing({ id: 'a', listing: { account: { name: 'Uzunca bir satıcı adı#0000' } }, item: { name: 'Doom Song', baseType: 'Gold Ring', rarity: 'Rare', ilvl: 80, properties: props, explicitMods: mods.map(([description, n]) => ({ description, hash: `stat.explicit.stat_${n}` })), ...more } }) as Listing
+  const values = (x: Listing) => (listingQuery(ds, x) as unknown as Q).query.stats[0]!.filters.map((f) => (f as { value?: { min: number; max: number } }).value)
+  const red = ds.mods.flatMap((m) => m.x.split('\n').map((x, i) => [x, m.h?.[i] ?? 0] as const)).find(([x, h]) => h < 0 && /^\(\d+-\d+\)% reduced /.test(x))!
+  assert.deepEqual(values(l([['-28% to [Resistances|Fire Resistance]', '3372524247'], ['Adds 5 to 12 [Fire] Damage to [Attack|Attacks]', '1573130764'], ['Regenerate 3.4 [Life] per second', '3325883026'], [red[0].replace(/\(\d+-\d+\)/, '25'), String(-red[1])]])), [{ min: -28, max: -28 }, { min: 8.5, max: 8.5 }, { min: 3.35, max: 3.45 }, { min: -25, max: -25 }])
+  assert.deepEqual(values(l([['+30 to [Intelligence]', '328541901']], {}, [{ name: '[Quality] ([Attack] Modifiers)', values: [['+20%', 1]] }])), [undefined], 'katalizörlü itemde sayı sorulmaz')
+  const many = l(Array.from({ length: 16 }, (_, i): [string, string] => [`+${i + 10} to [Intelligence]`, `32854190${i}`]), { name: 'Uzun Bir İsim', sockets: [{}, {}, {}], corrupted: true, duplicated: true })
+  assert.ok(tradeUrl('Runes of Aldur', listingQuery(ds, many) as Q).length <= MAX_URL)
 })
 test('tablo sütunu: ilanın değeri doğru satırdan okunur; rünün satırı modla karışmaz', () => {
   const it = read(S.SCREAM), rows = marketRows(ds, it), row = (x: RegExp) => rows.find((r) => x.test(r.label))!

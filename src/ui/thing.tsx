@@ -80,7 +80,7 @@ function GemFilters({ form, on, search }: { form: GemForm; on: (f: GemForm) => v
 
 /** An item that isn't sold in bulk (skill gem, lineage gem, unique): uses the normal market search. */
 function Single({ ds, thing, type, name, league, price, chart, trend }: { ds: Dataset; thing: Thing; type: string | null; name: string | null; league: League; price: ComponentChildren; chart: ComponentChildren; /** The same days, small, once the listings are in. */ trend: ComponentChildren }) {
-  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(thing, league), [form, setForm] = useState<GemForm | null>(() => (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), query = JSON.stringify(plainQuery({ type, name, gem: form }))
+  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(ds, thing, league), [form, setForm] = useState<GemForm | null>(() => (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), query = JSON.stringify(plainQuery({ type, name, gem: form }))
   const search = () => s.search(query, league.name, () => {})
   useEffect(() => { if (fresh(thing) && !s.left) search() }, [thing])
   const save = (x: Partial<Saved>) => setSaved(writeSaved(x))
