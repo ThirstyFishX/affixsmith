@@ -1,6 +1,7 @@
 import { useContext, useMemo, useState } from 'preact/hooks'
 import { T, locale, percent, s } from '../core/lang.ts'
 import { KINDS, type Kind, type Quote, type ScoutBook } from '../core/scout.ts'
+import { finder } from '../core/turkish-names.ts'
 import type { Dataset } from '../core/types.ts'
 import { LeagueGone, type League } from './league.tsx'
 import { kindName } from './names.ts'
@@ -36,8 +37,8 @@ export const UniquePrice = ({ row, live }: { row: Row; live: () => void }) => <d
 
 export function PricesPanel({ ds, rows, scout, league, back, toRunes, open }: { ds: Dataset; rows: Row[]; scout: ScoutBook | null; league: League; back: () => void; toRunes: () => void; /** The item's chart and listings. */ open: (r: Row) => void }) {
   const { book } = useContext(PriceContext), [q, setQ] = useState(''), [kind, setKind] = useState<Kind | null>(null), [many, setMany] = useState(60)
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  const list = rows.filter((r) => (!kind || r.k === kind) && words.every((w) => shown(r.n).toLowerCase().includes(w)))
+  const find = finder(q)
+  const list = rows.filter((r) => (!kind || r.k === kind) && find(shown(r.n)))
   return <>
     <Back on={back} />
     <h2>{T('Prices', 'Fiyatlar')}</h2>

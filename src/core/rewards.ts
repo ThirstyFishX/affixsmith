@@ -5,7 +5,7 @@ export interface Runeshape { n: string; q: number; l: [number, number | null]; r
 
 const SLIPS: Record<string, string> = { i: '1', l: '1', I: '1', '|': '1', t: '1', o: '0', O: '0', b: '6', G: '6', S: '5', s: '5', Z: '2', z: '2', A: '4' }
 const digits = (t: string) => Number(t.replace(/./g, (c) => SLIPS[c] ?? c))
-const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
+const plain = (t: string) => t.replace(/ı/g, 'i').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim()
 
 /** Number of letters to change; gives up once it passes the limit. */
 export function distance(a: string, b: string, limit = Infinity): number {
@@ -21,18 +21,28 @@ export function distance(a: string, b: string, limit = Infinity): number {
   return prev[b.length]!
 }
 
-const LEVEL = /\(?\s*l[ec]ve[l1i|]\s*\W?(mn|[mn]|[0-9ilIoObGSsZz|]{1,2})\W*$/i
+/** "(Level 19)", in a Turkish game "(Seviye 19)". */
+const LEVEL = /\(?\s*(?:l[ec]ve[l1i|]|sev[iı1l|]y?e)\s*\W?(mn|[mn]|[0-9ilIoObGSsZz|]{1,2})\W*$/i
 /** 11 runs together into an m or an n. */
 const levelIn = (t: string): number => (/^[mn]/i.test(t) ? 11 : digits(t))
 /** Is there a word in it at all? Otherwise it was only a pattern in the picture. */
-export const wordy = (readings: readonly string[]): boolean => readings.some((r) => /[a-z]{4}/i.test(r))
+export const wordy = (readings: readonly string[]): boolean => readings.some((r) => /[a-z]{4}/.test(plain(r)))
 /** Is a second look at this row worth it? sure: how certain the reader was, 0 to 100. */
-export const unsure = (text: string, sure: number): boolean => sure < 85 || (/l[ec]ve[l1i|]/i.test(text) && !/ve[l1i|]\s*\d\d\)?\W*$/i.test(text))
-/** Finds the known name closest to the text; if two names are about equally close it doesn't guess. names: all possible names. */
-export function createMatcher(names: Iterable<string>, known: Runeshape[] = []) {
-  const list = [...new Set(names)].map((n) => ({ n, base: plain(n.replace(/ \(Level \d+\)$/, '')), level: Number(/ \(Level (\d+)\)$/.exec(n)?.[1]) || null }))
+export const unsure = (text: string, sure: number): boolean => sure < 85 || (/l[ec]ve[l1i|]|sev[iı]ye/i.test(text) && !/(?:ve[l1i|]|ye)\s*\d\d\)?\W*$/i.test(text))
+/**
+ * Finds the known name closest to the text; if two names are about equally close it doesn't guess. names: all possible names.
+ * called: what the game calls a thing in its own language, if that isn't English; the result is always the English name.
+ */
+export function createMatcher(names: Iterable<string>, known: Runeshape[] = [], called: (name: string) => readonly string[] = (n) => [n]) {
+  const list = [...new Set(names)].flatMap((n) => { const bare = n.replace(/ \(Level \d+\)$/, ''), level = Number(/ \(Level (\d+)\)$/.exec(n)?.[1]) || null; return [...new Set(called(bare).map(plain))].map((base) => ({ n, base, level })) })
   const bases = new Map<string, typeof list>()
   for (const x of list) bases.set(x.base, [...(bases.get(x.base) ?? []), x])
+  const given = new Set(known.map((k) => k.n)), bare = (n: string) => n.replace(/ \(Level \d+\)$/, '')
+  /** Another language can call two things the same: then the one this list can give counts. null: it can't be told. */
+  const meant = (b: string): typeof list | null => {
+    const all = bases.get(b)!, of = [...new Set(all.map((x) => bare(x.n)))], can = of.length > 1 ? of.filter((n) => all.some((x) => bare(x.n) === n && given.has(x.n))) : of
+    return can.length === 1 ? all.filter((x) => bare(x.n) === can[0]) : null
+  }
   const stacks = new Map<string, number[]>()
   for (const k of known) stacks.set(k.n, [...new Set([...(stacks.get(k.n) ?? []), k.q])])
   /** whole: the text as it was read. Without it, a short scrap at the start (a count that couldn't be read) is left out. */
@@ -41,12 +51,15 @@ export function createMatcher(names: Iterable<string>, known: Runeshape[] = []) 
     const n = m ? digits(m[1]!) : NaN, lv = LEVEL.exec(m ? m[2]! : text), level = lv ? levelIn(lv[1]!) : null, words = plain((m ? m[2]! : text).replace(LEVEL, ''))
     if (words.length < 4) return null
     let best: string | null = null, d1 = Infinity, d2 = Infinity
+    const twin = (a: string | null, b: string) => a !== null && bare(bases.get(a)![0]!.n) === bare(bases.get(b)![0]!.n) // two spellings of one name don't compete
     for (const b of bases.keys()) {
       const d = words === b ? 0 : distance(words, b, Math.min(d2, Math.ceil(b.length * 0.28)))
-      if (d < d1) { d2 = d1; d1 = d; best = b } else if (d < d2) d2 = d
+      if (d < d1) { if (!twin(best, b)) d2 = d1; d1 = d; best = b } else if (d < d2 && !twin(best, b)) d2 = d
     }
     if (best === null || d1 > Math.ceil(best.length * 0.28) || (d1 > 0 && d2 - d1 < 1)) return null
-    const same = bases.get(best)!, sure = level === 1 && !same.some((x) => x.level === 1) ? 11 : level // the second 1 of 11 is often lost
+    const same = meant(best)
+    if (!same) return null
+    const sure = level === 1 && !same.some((x) => x.level === 1) ? 11 : level // the second 1 of 11 is often lost
     const hit = same.find((x) => x.level === sure) ?? same.find((x) => x.level === null) ?? (same.length === 1 ? same[0]! : null)
     if (!hit) return null
     const can = stacks.get(hit.n) ?? [], stack = Number.isInteger(n) && n > 0 && n <= 100 ? n : can.length === 1 ? can[0]! : null

@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'preact/hooks'
 import { caps, type Keys } from '../core/keys.ts'
+import { namesInGame } from '../core/game-names.ts'
 import { T } from '../core/lang.ts'
 import { createMatcher, wordy, type Reward, type Runeshape } from '../core/rewards.ts'
 import type { ScoutBook } from '../core/scout.ts'
+import { finder, runeName } from '../core/turkish-names.ts'
 import type { Dataset } from '../core/types.ts'
 import { Labels, notice, type Tag } from './labels.tsx'
 import { LeagueGone, type League } from './league.tsx'
@@ -13,12 +15,23 @@ import { shoot } from './shoot.ts'
 /** The list that was read. A row without a reward: the strip was seen but its text was not recognized. x, y: the middle of its right edge, in game heights. */
 export type Scan = { busy: true } | { error: string } | { at: number; rows: { is: Reward | null; x: number; y: number }[] }
 
+let called: ReturnType<typeof namesInGame> | undefined
 /** The key was pressed: one frame is taken and read, then the picture is dropped. */
 export async function scanRunes(ds: Dataset, scout: ScoutBook | null, source: string): Promise<Scan> {
-  const r = await window.helper.readPicture(await shoot(source).catch(() => null))
+  const picture = await shoot(source).catch(() => null), r = await window.helper.readPicture(picture), known = ds.runeshapes
+  const names = [...known.map((k) => k.n), ...known.flatMap((k) => k.r), ...Object.keys(ds.currencies), ...Object.keys(scout?.refs ?? {})]
+  const rowsOf = async (read: typeof r) => {
+    if ('error' in read) return []
+    const match = createMatcher(names, known, read.game === 'tr' ? (called ??= namesInGame(await window.helper.gameNames())) : undefined)
+    return read.rows.filter((l) => wordy(l.text) && !l.text.some((t) => /undiscovered|ke[sş]fedilmemi/i.test(t))).map((l) => ({ is: match(l.text), x: l.x1, y: (l.y0 + l.y1) / 2 }))
+  }
   if ('error' in r) return { error: r.error }
-  const known = ds.runeshapes, match = createMatcher([...known.map((k) => k.n), ...known.flatMap((k) => k.r), ...Object.keys(ds.currencies), ...Object.keys(scout?.refs ?? {})], known)
-  return { at: Date.now(), rows: r.rows.filter((l) => wordy(l.text) && !l.text.some((t) => /undiscovered/i.test(t))).map((l) => ({ is: match(l.text), x: l.x1, y: (l.y0 + l.y1) / 2 })) }
+  const first = await rowsOf(r), hits = (rows: typeof first) => rows.filter((x) => x.is).length
+  if (hits(first) * 2 >= first.length) return { at: Date.now(), rows: first }
+  // Most rows mean nothing in this language: the game may run in the other one. Which one it was is kept for the next time
+  const other = await window.helper.readPicture(picture, true), second = await rowsOf(other), better = hits(second) > hits(first)
+  if (better && 'rows' in other && other.game) window.helper.gameIs(other.game)
+  return { at: Date.now(), rows: better ? second : first }
 }
 
 const RANDOM = /^(Unique |Rare Unique|Random |\d+x Random|Uncut \w+ Gem$)/
@@ -53,7 +66,7 @@ export function RunesPanel({ ds, scout, league, keys, scan, back, open, toKeys }
   const rows = usePriceList(ds, scout), price = usePriced(ds, rows), [q, setQ] = useState(''), [many, setMany] = useState(40)
   const read = scan && 'rows' in scan ? scan.rows.map((r) => r.is && price(r.is)) : null, top = Math.max(0, ...(read ?? []).map((r) => r?.total ?? 0)), sure = !!read && read.every((r) => r && !r.unread)
   const all = useMemo(() => ds.runeshapes.map((s) => ({ s, p: price({ name: s.n, stack: s.q }) })).sort((a, b) => (b.p.total ?? -1) - (a.p.total ?? -1)), [ds, price])
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean), list = all.filter(({ s }) => { const t = `${shown(s.n)} ${s.r.join(' ')}`.toLowerCase(); return words.every((w) => t.includes(w)) })
+  const find = finder(q), list = all.filter(({ s }) => find(shown(s.n), ...s.r, ...s.r.map(runeName)))
   const level = (s: Runeshape) => T(`area level ${s.l[0]}${s.l[1] ? `-${s.l[1]}` : '+'}`, `bölge ${s.l[0]}${s.l[1] ? `–${s.l[1]}` : '+'}`)
   return <>
     <Back on={back} />
@@ -69,7 +82,7 @@ export function RunesPanel({ ds, scout, league, keys, scan, back, open, toKeys }
     <details class="more" open={!scan}><summary>{T('All combinations', 'Bütün kombinasyonlar')} ({ds.runeshapes.length})</summary>
       <input class="find" type="search" placeholder={T('Search rewards or runes', 'Ödül veya rün ara')} aria-label={T('Search rewards or runes', 'Ödül veya rün ara')} value={q} onInput={(e) => { setQ(e.currentTarget.value); setMany(40) }} />
       {!list.length && <p class="hint">{T('No reward or rune matches that name.', 'Bu adla bir ödül veya rün yok.')}</p>}
-      {list.slice(0, many).map(({ s, p }) => <Line ds={ds} p={p} sub={`${s.r.join(' + ')} · ${level(s)}`} open={open} />)}
+      {list.slice(0, many).map(({ s, p }) => <Line ds={ds} p={p} sub={`${s.r.map(runeName).join(' + ')} · ${level(s)}`} open={open} />)}
       {list.length > many && <button class="chip wide" onClick={() => setMany(many + 100)}>{T('Show more', 'Daha fazla göster')} ({list.length - many})</button>}
     </details>
   </>

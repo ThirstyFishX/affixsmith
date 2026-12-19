@@ -7,6 +7,7 @@ import { T, percent, s as plural } from '../core/lang.ts'
 import { vaalOutcomes, type VaalOutcome } from '../core/simulate.ts'
 import { resolveSockets } from '../core/sockets.ts'
 import { LORDS } from '../core/sources.ts'
+import { finder } from '../core/turkish-names.ts'
 import type { Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import { Art, ModLine, Price, flat, iconByName, pct, shown, side } from './parts.tsx'
 
@@ -56,8 +57,8 @@ function Abyss({ ds, item, actions, lab }: Props) {
     setWish(m)
     setPlan((p) => ({ ...p, side: m.t, lord: lordsWork(item) ? lordOf(m) : null, putrefaction: false }))
   }
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  const list = (wish ? every : o.options).filter((m) => words.every((w) => `${m.x} ${m.n}`.toLowerCase().includes(w)))
+  const find = finder(q)
+  const list = (wish ? every : o.options).filter((m) => find(m.x, m.n))
   const omen = (name: string, label: string, on: boolean, flip: () => void) => <button class={`chip ${on ? 'on' : ''}`} aria-pressed={on} title={ds.currencies[name]?.d} onClick={flip}><Art class="ico" a={ds.currencies[name]?.a} />{label}<Price names={[name]} /></button>
   const canBone = stage === 'ready' || stage === 'mark'
   return <>

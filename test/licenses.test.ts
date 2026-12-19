@@ -16,7 +16,7 @@ test('pakete giren her paket: lisansı serbest kullanıma açık ve bildirimlerd
     assert.ok(notices.includes(name(p).startsWith('@koromix/koffi-') ? 'koffi' : name(p)), `${name(p)} bildirimlerde yok`)
   }
   // Derlemede uygulamanın içine karışanlar kilit dosyasında geliştirme paketi sayılır
-  for (const n of ['preact', 'tesseract.js-core', '@tesseract.js-data/eng', 'electron']) { assert.ok(notices.includes(n), n); assert.ok(['MIT', 'Apache-2.0'].includes(lock[`node_modules/${n}`]?.license ?? ''), n) }
+  for (const n of ['preact', 'tesseract.js-core', '@tesseract.js-data/eng', '@tesseract.js-data/tur', 'electron']) { assert.ok(notices.includes(n), n); assert.ok(['MIT', 'Apache-2.0'].includes(lock[`node_modules/${n}`]?.license ?? ''), n) }
 })
 
 test('uygulamanın içine yalnızca bilinen paketler karışır', () => {

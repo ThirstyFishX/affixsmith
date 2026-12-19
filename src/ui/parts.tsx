@@ -95,7 +95,7 @@ export function Skill({ ds, line, sockets }: { ds: Dataset; line: string; socket
   const [level, name] = skillOf(line) ?? [null, line]
   return <div class="skill"><Art class="ico" a={ds.skillArt[name]} /><span class="what"><small>Grants Skill</small><b lang="en">{level && <i>Level {level}</i>} {name}</b></span><Links s={sockets} /></div>
 }
-export const Back = ({ to, on }: { /** Where it leads; "Back" if not given. */ to?: string; on: () => void }) => <button class="back" onClick={on}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8H3M7.5 3.5 3 8l4.5 4.5" /></svg><span>{to ?? T('Back', 'Geri')}</span></button>
+export const Back = ({ to, rarity, on }: { /** Where it leads; "Back" if not given. */ to?: string; /** If it leads to an item. */ rarity?: string; on: () => void }) => <button class="back" onClick={on}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M14 8H3M7.5 3.5 3 8l4.5 4.5" /></svg><span {...(rarity === 'Rare' ? { translate: false } : {})}>{to ?? T('Back', 'Geri')}</span></button>
 export const Stars = ({ n, why }: { n: number; why: string }) => <span class="fl-worth" title={why} aria-label={T(`Demand ${n}/3`, `Talep ${n}/3`)}>{[1, 2, 3].map((i) => <i class={i <= n ? 'full' : ''} />)}</span>
 export const marks = (mod: ItemMod) => <>{mod.fractured && <em class="flag fractured">Fractured</em>}{mod.desecrated && <em class="flag desecrated">Desecrated</em>}{mod.crafted && <em class="flag crafted">Crafted</em>}</>
 export const flat = (m: ModDef) => m.x.replace(/\n/g, ' / ')

@@ -9,7 +9,7 @@ import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Pr
 import { headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
 import type { Dataset } from '../core/types.ts'
 import { skillOf } from '../core/skill.ts'
-import { Figure, tagOf, tierTip } from './card.tsx'
+import { Figure, named, tagOf, tierTip } from './card.tsx'
 import { Art, Came, Links, Money, PriceContext, since } from './parts.tsx'
 import { Side } from './side.tsx'
 
@@ -106,7 +106,7 @@ function Peek({ ds, p, pic, inRow, fold, wanted, head, foot, diff }: { ds: Datas
   return <section class={`peek k-${p.rarity}`} lang="en">
     {head && <header lang={T('en', 'tr')}>{head}</header>}
     <div class={`peek-name ${pic ? 'pic' : ''}`}>{pic && <Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} needs={p.needs} />}
-      <h4 title={pic ? undefined : p.needs}>{p.name}{p.base !== p.name && <small>{p.base}</small>}</h4>
+      <h4 title={pic ? undefined : p.needs}>{named(p.name, p.base === p.name ? '' : p.rarity)}{p.base !== p.name && <small>{p.base}</small>}</h4>
       <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && !inRow && <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'soket')}</span>}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
       {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l), i = l.indexOf(': ') + 2; return <span>{i > 1 ? <>{l.slice(0, i)}<b>{l.slice(i)}</b></> : l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
     {low.length > 0 && <div class="peek-mods">{low.map(row)}</div>}

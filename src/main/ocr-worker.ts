@@ -6,14 +6,15 @@ import { gunzipSync } from 'node:zlib'
 import createCore from 'tesseract.js-core/tesseract-core-simd-lstm.js'
 import { findPlates, textOf, type Picture, type Plate } from '../core/plates.ts'
 import { unsure } from '../core/rewards.ts'
-import type { ReadRow } from './reader.ts'
+import type { GameLang, ReadRow } from './reader.ts'
 
-async function read({ dir, picture }: { dir: string; picture: Picture }): Promise<ReadRow[]> {
+async function read({ dir, picture, game }: { dir: string; picture: Picture; game: GameLang }): Promise<ReadRow[]> {
   const plates = findPlates(picture)
   if (!plates.length) return []
   const core = await createCore({ wasmBinary: fs.readFileSync(path.join(dir, 'reader.wasm')), print: () => {}, printErr: () => {} }), api = new core.TessBaseAPI()
-  core.FS.writeFile('./eng.traineddata', gunzipSync(fs.readFileSync(path.join(dir, 'eng.gz'))))
-  api.Init(null, 'eng', 1)
+  const model = game === 'tr' ? 'tur' : 'eng'
+  core.FS.writeFile(`./${model}.traineddata`, gunzipSync(fs.readFileSync(path.join(dir, `${model}.gz`))))
+  api.Init(null, model, 1)
   api.SetVariable('tessedit_pageseg_mode', '7') // a single line
   api.SetVariable('user_defined_dpi', '300')
   const look = (p: Plate, again: boolean): string => {

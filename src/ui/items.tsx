@@ -4,6 +4,7 @@ import { families, type Roll } from '../core/engine.ts'
 import { T, percent, s as plural } from '../core/lang.ts'
 import { GONE_OMENS } from '../core/outcome.ts'
 import { canTry } from '../core/simulate.ts'
+import { finder } from '../core/turkish-names.ts'
 import type { Dataset, Item } from '../core/types.ts'
 import { groupName } from './names.ts'
 import { Art, ModLine, Options, Price, Tile, clean, iconByName, iconOf, pct, shown, topTier } from './parts.tsx'
@@ -28,13 +29,13 @@ export function ActionsTab({ ds, item, actions, start, lab }: { ds: Dataset; ite
   const count = (g: Group) => all.filter((x) => x.a.group === g && !x.o.blocked).length
   const tabs = GROUPS.filter((g) => all.some((x) => x.a.group === g))
   const now = tabs.includes(group) ? group : tabs[0]
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean)
-  const list = all.filter(({ a, o }) => words.length ? words.every((w) => `${shown(a.name)} ${o.effect} ${o.sure.map((m) => m.x).join(' ')}`.toLowerCase().includes(w)) : a.group === now)
-  if (now === 'Runes and sockets' || words.length) list.sort((x, y) => Number(x.a.id.startsWith('rune:')) - Number(y.a.id.startsWith('rune:')) || (x.a.id.startsWith('rune:') ? runeKey(x.a.name).localeCompare(runeKey(y.a.name)) : 0))
+  const find = finder(q)
+  const list = all.filter(({ a, o }) => find.empty ? a.group === now : find(shown(a.name), o.effect, ...o.sure.map((m) => m.x)))
+  if (now === 'Runes and sockets' || !find.empty) list.sort((x, y) => Number(x.a.id.startsWith('rune:')) - Number(y.a.id.startsWith('rune:')) || (x.a.id.startsWith('rune:') ? runeKey(x.a.name).localeCompare(runeKey(y.a.name)) : 0))
   const usable = list.filter((x) => !x.o.blocked), blocked = list.filter((x) => x.o.blocked)
   return <>
     <div class="tools"><input type="search" placeholder={T('Search orbs, runes, effects: chaos, cast speed…', 'Orb, rün veya etki ara: chaos, cast speed…')} value={q} onInput={(e) => setQ(e.currentTarget.value)} /></div>
-    {!words.length && <div class="tiles">{tabs.map((g) => <Tile icon={iconByName(ds, GROUP_ICON[g])} label={groupName(g)[0]} title={groupName(g)[1]} count={count(g)} on={g === now} off={!count(g)} onClick={() => { setGroup(g); setOpen(null) }} />)}</div>}
+    {find.empty && <div class="tiles">{tabs.map((g) => <Tile icon={iconByName(ds, GROUP_ICON[g])} label={groupName(g)[0]} title={groupName(g)[1]} count={count(g)} on={g === now} off={!count(g)} onClick={() => { setGroup(g); setOpen(null) }} />)}</div>}
     {usable.map(({ a, o }) => <ActionRow key={a.id} ds={ds} item={item} a={a} base={o} open={openId === a.id} onOpen={() => setOpen(openId === a.id ? null : a.id)} lab={lab} />)}
     {!list.length && <p class="empty">{T('No crafting items match your search.', 'Aramana uyan craft eşyası yok.')}</p>}
     {blocked.length > 0 && <><h3>{T('Can\'t be used right now', 'Şu an kullanılamaz')} ({blocked.length})</h3>

@@ -103,9 +103,13 @@ export function Rolls({ of }: { of: number[] }) {
 export const Block = ({ head, children }: { /** Small label over the tier column. */ head?: string | undefined; children: ComponentChildren }) => <div class="ic-group">{head && <small class="ic-head">{head}</small>}{children}</div>
 export const TIER_HEAD = (stars: boolean) => (stars ? T('Tier, demand', 'Kademe, talep') : T('Tier', 'Kademe'))
 
-export function Card({ title, sub, who, figure, tall = 2, facts, kinds, flags, fold, children, under }: {
+/** The name of an item. The name of a Rare is made up and means nothing, so it isn't translated. */
+export const named = (n: string, rarity: string): ComponentChildren => (rarity === 'Rare' ? <span translate={false}>{n}</span> : n)
+
+export function Card({ title, rarity, sub, who, figure, tall = 2, facts, kinds, flags, fold, children, under }: {
   /** Name of the item. */
   title: string
+  rarity: string
   /** Its base, on a second line like in the game; left out if it's the name already. */
   sub?: string | undefined
   /** "Yours", "Listing" in the comparison. */
@@ -121,11 +125,11 @@ export function Card({ title, sub, who, figure, tall = 2, facts, kinds, flags, f
   children?: ComponentChildren
   under?: ComponentChildren
 }) {
-  if (fold?.closed) return <section class={`ic closed`} lang="en"><h4><button class="fold" aria-expanded={false} title={T('Open', 'Aç')} onClick={() => fold.set(false)}><span class="text">{title}<small lang={T('en', 'tr')}>{fold.brief}</small></span><span class="fold-box"><i class="chev" /></span></button></h4></section>
+  if (fold?.closed) return <section class={`ic closed`} lang="en"><h4><button class="fold" aria-expanded={false} title={T('Open', 'Aç')} onClick={() => fold.set(false)}><span class="text">{named(title, rarity)}<small lang={T('en', 'tr')}>{fold.brief}</small></span><span class="fold-box"><i class="chev" /></span></button></h4></section>
   return <section class={`ic ${fold ? 'folds' : ''}`} lang="en">
     {fold && <button class="fold ic-fold" aria-expanded={true} aria-label={T('Close the item card', 'Item kartını kapat')} title={T('Close', 'Kapat')} onClick={() => fold.set(true)}><span class="fold-box"><i class="chev" /></span></button>}
     {who && <small class="ic-who" lang={T('en', 'tr')}>{who}</small>}
-    <h4>{title}{sub && sub !== title && <small>{sub}</small>}</h4>
+    <h4>{named(title, rarity)}{sub && sub !== title && <small>{sub}</small>}</h4>
     <div class={`ic-top h${Math.min(tall, 3)}`}>{figure}<div class="ic-facts">{facts}</div></div>
     {children}
     <Legend kinds={kinds} />

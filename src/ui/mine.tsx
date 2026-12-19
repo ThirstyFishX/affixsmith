@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import type { About, Extra } from './card.tsx'
+import { named, type About, type Extra } from './card.tsx'
 import { clean } from './parts.tsx'
 
 /**
@@ -7,7 +7,7 @@ import { clean } from './parts.tsx'
  * you pick becomes part of the search. The craft tabs use the fuller card of card.tsx.
  */
 export const Head = ({ a, flags, figure, children }: { a: About; flags: string[]; figure: ComponentChildren; /** What it's worth, on the right. */ children?: ComponentChildren }) => <header class={`mine-head k-${a.rarity}`}>
-  {figure}<h4 lang="en">{a.name || a.base}<small>{a.name && a.name !== a.base && a.base}{flags.map((f) => <em class={f}>{f}</em>)}</small></h4>{children}</header>
+  {figure}<h4 lang="en">{named(a.name || a.base, a.name && a.name !== a.base ? a.rarity : '')}<small>{a.name && a.name !== a.base && a.base}{flags.map((f) => <em class={f}>{f}</em>)}</small></h4>{children}</header>
 
 /** A choice that takes as little room as its words. A picked one can have a field. */
 export const Pill = ({ on, press, title, field, open, children }: { on: boolean; press: () => void; title?: string | undefined; field?: ComponentChildren; /** It opens a panel, and whether that's open. */ open?: boolean; children: ComponentChildren }) => <span class={`pill ${on ? 'on' : ''}`}>

@@ -21,6 +21,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 - [portlek](https://github.com/portlek) (MIT, Copyright (c) 2026 portlek): finding the reward rows of the Runeshape list by color (`src/core/plates.ts`) and matching their names (`src/core/rewards.ts`); finding the cells of a stash tab, recognizing the items in them and reading their stack sizes, with the shapes of the digits (`src/core/stash/`, except for `number.ts`, `shape.ts` and `scan.ts`).
 - [Exile UI](https://github.com/Lailloken/Exile-UI) (MIT, Copyright (c) 2022 Lailloken): the order of the areas in the campaign guide and what is done in each of them (`src/data/guide-text.ts`). The words are our own.
 - [PoE2 leveling guide](https://github.com/domistae/poe2-leveling) (MIT, Copyright (c) 2026 domistae): hints for finding the way in acts 1 to 4 of the campaign guide (the same file).
+- [mrw-overlay-poe2](https://github.com/kadircelebi/mrw-overlay-poe2) (MIT, Copyright (c) 2026 kadircelebi): the list of what a Turkish game calls its items, gems and stats, used to read items copied from it (`data/game-turkish.json`).
 
 ## Software shipped with the app
 
@@ -33,7 +34,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 | [node-gyp-build](https://github.com/prebuild/node-gyp-build) | MIT, Copyright (c) 2017 Mathias Buus |
 | [libuiohook](https://github.com/kwhat/libuiohook), part of uiohook-napi | LGPL-3.0-or-later, Copyright (C) 2006-2023 Alexander Barker, see below |
 | [tesseract.js-core](https://github.com/naptha/tesseract.js-core) with [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) | Apache-2.0, text in [licenses/Apache-2.0.txt](licenses/Apache-2.0.txt). Leptonica, libjpeg, libpng, LibTIFF, libwebp, GIFLIB, zlib, OpenLibm and the Emscripten runtime are built into it; their notices are in [licenses/text-reader.txt](licenses/text-reader.txt). This software is based in part on the work of the Independent JPEG Group |
-| [@tesseract.js-data/eng](https://github.com/naptha/tessdata) | MIT; trained data from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best), Apache-2.0 |
+| [@tesseract.js-data/eng and @tesseract.js-data/tur](https://github.com/naptha/tessdata) | MIT; trained data from [tessdata_best](https://github.com/tesseract-ocr/tessdata_best), Apache-2.0 |
 
 **libuiohook** is used unmodified, as a separate file: `resources/app.asar.unpacked/node_modules/uiohook-napi/prebuilds/win32-x64/uiohook-napi.node`. You can replace it with your own build. The source is part of the `uiohook-napi` package and of the projects linked above. Texts: [licenses/LGPL-3.0.txt](licenses/LGPL-3.0.txt) and [licenses/GPL-3.0.txt](licenses/GPL-3.0.txt).
 

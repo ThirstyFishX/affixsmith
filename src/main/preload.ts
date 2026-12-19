@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { CopyThen, KeyAction, Keys, PictureKey } from '../core/keys.ts'
+import type { GameNames } from '../core/game-names.ts'
 import type { Event } from '../core/guide.ts'
 import type { Lang } from '../core/lang.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
@@ -7,11 +8,13 @@ import type { Picture } from '../core/plates.ts'
 import type { Missed } from './copy-listener.ts'
 import type { DataState } from './data.ts'
 import type { GuideState } from './guide.ts'
-import type { Reading } from './reader.ts'
+import type { GameLang, Reading } from './reader.ts'
 import type { UpgradeState } from './upgrade.ts'
 
 contextBridge.exposeInMainWorld('helper', {
   lang: ipcRenderer.sendSync('lang') as Lang,
+  /** Show the names and lines of the game in Turkish. */
+  turkish: ipcRenderer.sendSync('turkish') as boolean,
   data: () => ipcRenderer.invoke('data') as Promise<string>,
   dataState: () => ipcRenderer.invoke('data-state') as Promise<DataState>,
   onDataState: (f: (s: DataState) => void) => { ipcRenderer.on('data-state', (_e, s: DataState) => f(s)) },
@@ -40,7 +43,10 @@ contextBridge.exposeInMainWorld('helper', {
   pictureRead: (how: string): void => ipcRenderer.send('picture-read', how),
   labelsAt: (box: { x: number; y: number; width: number; height: number }) => ipcRenderer.send('labels-at', box),
   onLabelsGone: (f: () => void): void => { ipcRenderer.on('labels-gone', () => f()) },
-  readPicture: (picture: Picture | null) => ipcRenderer.invoke('read-picture', picture) as Promise<Reading>,
+  /** again: the same picture in the other language a game can run in. */
+  readPicture: (picture: Picture | null, again = false) => ipcRenderer.invoke('read-picture', picture, again) as Promise<Reading & { game?: GameLang }>,
+  gameNames: () => ipcRenderer.invoke('game-names') as Promise<GameNames>,
+  gameIs: (game: GameLang): void => ipcRenderer.send('game-is', game),
   onMissed: (f: (why: Missed) => void): void => { ipcRenderer.on('missed', (_e, why) => f(why)) },
   openRepo: (page?: 'releases') => ipcRenderer.send('open-repo', page),
   openBuilds: (league: string) => ipcRenderer.send('open-builds', league),

@@ -7,6 +7,7 @@ import { white } from '../core/route.ts'
 import { canTry } from '../core/simulate.ts'
 import { sourcesOf } from '../core/sources.ts'
 import type { Affix, Dataset, Item, ModDef } from '../core/types.ts'
+import { finder } from '../core/turkish-names.ts'
 import { THEME_NAME, VALUED, fitsTheme, type Theme } from '../core/value.ts'
 import { Notice } from './listings.tsx'
 import { Odds, WayName, floorTier, nameOf, span } from './advice.tsx'
@@ -36,8 +37,8 @@ export function ReachTab(props: Props) {
     const tiers = r.fam.tiers.filter((t) => !t.locked && ways.has(t.mod)), top = tiers[0] ?? null, floor = floorTier(own)
     return { r: own, top, floor, best: floor ? cheapestWay(own, floor.mod, price) : null }
   }), [reach, src, price])
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean), has = (t: string) => words.every((w) => t.toLowerCase().includes(w))
-  const shown = rows.filter(({ r }) => (!only || r.fam.affix === only) && (src === 'all' || r.ways.size) && has(`${r.fam.label} ${r.fam.tags.join(' ')} ${words.length ? [...r.ways.values()].flat().map((w) => w.action.name).join(' ') : ''}`))
+  const find = useMemo(() => finder(q), [q])
+  const shown = rows.filter(({ r }) => (!only || r.fam.affix === only) && (src === 'all' || r.ways.size) && (find.empty || find(r.fam.label, ...r.fam.tags, ...new Set([...r.ways.values()].flat().map((w) => w.action.name)))))
   const valued = VALUED.has(item.baseDef!.k), star = (r: Reach) => (valued ? (theme && r.worth.stars > 1 && !fitsTheme(r.worth.theme, theme) ? 1 : r.worth.stars) : 2)
   const can = shown.filter((x) => x.r.state !== 'never'), never = shown.filter((x) => x.r.state === 'never')
   const order = (a: typeof can[number], b: typeof can[number]) => (a.r.state === 'now' ? 0 : 1) - (b.r.state === 'now' ? 0 : 1) || (a.best?.ex ?? 1e9) - (b.best?.ex ?? 1e9)
@@ -52,15 +53,15 @@ export function ReachTab(props: Props) {
     </div>
     {list ? <>
       <p class="hint">{list.how}</p>
-      {list.id === 'vaal' && list.mods.filter((m) => has(m.x)).map((m) => <div class="mod"><span class="text" lang="en">{flat(m)}{list.up.has(m) && <small class="to">→ {flat(list.up.get(m)!)}</small>}</span></div>)}
-      {list.id === 'anoint' && <Notables ds={ds} words={words} />}</>
+      {list.id === 'vaal' && list.mods.filter((m) => find(m.x)).map((m) => <div class="mod"><span class="text" lang="en">{flat(m)}{list.up.has(m) && <small class="to">→ {flat(list.up.get(m)!)}</small>}</span></div>)}
+      {list.id === 'anoint' && <Notables ds={ds} find={find} />}</>
     : <>
       {closed && <Notice locked title={T(`This item is ${closed}, it can't get new mods`, `Bu item ${closed}, yeni mod gelmez`)}><p>{T(<>The list below is for a white <b lang="en">{item.base}</b>.</>, <>Aşağıdaki liste beyaz bir <b lang="en">{item.base}</b> için.</>)}</p></Notice>}
       <p class="order-note">{theme && T(<>Most wanted first (<b>{THEME_NAME[theme]}</b>). </>, <><b>{THEME_NAME[theme]}</b> için en çok aranandan aza. </>)}{T('On the right: chance and price of one try. Click a row for details.', 'Sağda tek denemede gelme şansı ve fiyatı yazar. Ayrıntı için satıra dokun.')}</p>
       <EvenOdds ds={ds} item={item} />
       {targets.length > 0 && <p class="tip2">{T(`${targets.length} mod${plural(targets.length)} picked. `, `${targets.length} mod seçtin. `)}{p.toAdvice && <><button class="link" onClick={p.toAdvice}>{T('Show the steps', 'Yolunu göster')}</button>{' · '}</>}<button class="link" onClick={p.toMarket}>{T('Price of an item with them', 'Bunlarla bir item kaça?')}</button></p>}
-      {groups.map((g) => g.list.length > 0 && <Group title={g.title} what={g.what} stars={g.n} count={g.list.length} folded={valued && g.n < 2 && !words.length && src === 'all' && !only}>{() => g.list.map(row)}</Group>)}
-      {never.length > 0 && <Group title={T('Not possible on this item now', 'Bu iteme şu an gelmez')} what={T('The reason is under each row', 'Nedeni her satırın altında yazar')} stars={-2} count={never.length} folded={!words.length}>{() => never.map(row)}</Group>}
+      {groups.map((g) => g.list.length > 0 && <Group title={g.title} what={g.what} stars={g.n} count={g.list.length} folded={valued && g.n < 2 && find.empty && src === 'all' && !only}>{() => g.list.map(row)}</Group>)}
+      {never.length > 0 && <Group title={T('Not possible on this item now', 'Bu iteme şu an gelmez')} what={T('The reason is under each row', 'Nedeni her satırın altında yazar')} stars={-2} count={never.length} folded={find.empty}>{() => never.map(row)}</Group>}
       {!shown.length && <p class="empty">{T('No mods match your search.', 'Aramana uyan mod yok.')}</p>}</>}
   </>
 }
@@ -105,10 +106,10 @@ function Ways({ ds, item, r, at, price, lab }: { ds: Dataset; item: Item; r: Rea
 }
 
 /** Anoint recipes. */
-function Notables({ ds, words }: { ds: Dataset; words: string[] }) {
+function Notables({ ds, find }: { ds: Dataset; find: ReturnType<typeof finder> }) {
   const [max, setMax] = useState(40)
-  const list = useMemo(() => ds.notables.filter((n) => words.every((w) => `${n.n} ${n.x.join(' ')} ${n.e.join(' ')}`.toLowerCase().includes(w))), [ds, words.join(' ')])
-  useEffect(() => setMax(40), [words.join(' ')])
+  const list = useMemo(() => ds.notables.filter((n) => find(n.n, ...n.x, ...n.e)), [ds, find])
+  useEffect(() => setMax(40), [find])
   return <>
     {list.slice(0, max).map((n) => <div class="mod notable"><span class="text"><span class="game-text gold" lang="en">{n.n}</span><small>{n.x.join(' / ')}</small><small class="to">{n.e.join(' + ')}</small></span><Price names={n.e} />{n.e.map((e) => <Art class="ico" a={ds.currencies[e]?.a} title={e} />)}</div>)}
     {list.length > max && <button class="link" onClick={() => setMax(max + 100)}>{T('Show more', 'Devamını göster')} ({list.length - max})</button>}

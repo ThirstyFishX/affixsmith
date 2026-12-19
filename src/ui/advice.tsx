@@ -10,6 +10,7 @@ import type { Reach } from '../core/reach.ts'
 import { fits, type Miss, type Route, type Stage, type Use } from '../core/route.ts'
 import { canTry } from '../core/simulate.ts'
 import type { Dataset, Item, ModDef } from '../core/types.ts'
+import { inTurkish } from '../core/turkish-names.ts'
 import { THEME_NAME, VALUED, type Theme } from '../core/value.ts'
 import { gradeName } from './names.ts'
 import { Art, Cash, EvenOdds, Money, PriceContext, iconOf, pct, shown } from './parts.tsx'
@@ -31,7 +32,8 @@ export function floorTier(r: Reach): Tier | null {
   const open = r.fam.tiers.filter((t) => !t.locked && r.ways.has(t.mod))
   return open[Math.min(open.length, Math.min(3, Math.max(1, Math.ceil(open.length * 0.4)))) - 1] ?? null
 }
-export const nameOf = (u: Use) => [shown(u.action.name), ...u.omens.map((o) => shown(o).replace('Omen of ', ''))].join(' + ')
+/** The English omens are known by their last words; the Turkish ones are written out, or they couldn't be found in the game. */
+export const nameOf = (u: Use) => [shown(u.action.name), ...u.omens.map((o) => (inTurkish() ? shown(o) : shown(o).replace('Omen of ', '')))].join(' + ')
 /** 1234 -> "1,234", 12.6 -> "13" */
 const whole = (n: number) => Math.round(n).toLocaleString(locale())
 const times = (n: number) => (n < 1.5 ? T('1 currency use', '1 kez') : T(`${whole(n)} currency uses`, `${whole(n)} kez`))

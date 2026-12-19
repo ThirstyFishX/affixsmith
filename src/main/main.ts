@@ -7,6 +7,8 @@ import { registerArtScheme, serveArt } from './art.ts'
 import { createCopyListener } from './copy-listener.ts'
 import { letAltGo, pressCopy } from './copy-key.ts'
 import { createUpdater, readData } from './data.ts'
+import { createReader, isTurkishCopy, type GameTurkish } from '../core/from-turkish.ts'
+import type { GameNames } from '../core/game-names.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
 import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, isAction, isCopyThen, keyProblem, readKeys, split, upgradeKeys, type CopyThen, type Keys } from '../core/keys.ts'
@@ -17,7 +19,7 @@ import { createGuide, type Spot } from './guide.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels } from './labels.ts'
 import { createPrices } from './prices.ts'
-import { readPicture } from './reader.ts'
+import { readPicture, type GameLang } from './reader.ts'
 import { createScout } from './scout.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { createSide } from './side.ts'
@@ -54,9 +56,9 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut with Ctrl in it copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** 2: the keys are already the ones that go with the player's own Ctrl. */ keyset: number; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang }
+interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** A shortcut with Ctrl in it copies the item under the mouse itself (copy-key.ts). */ pressCopy: boolean; /** 2: the keys are already the ones that go with the player's own Ctrl. */ keyset: number; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** With Turkish: the names and lines of the game in Turkish as well. */ turkish: boolean; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
-let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keyset: 2, copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en' }
+let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keyset: 2, copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', turkish: true, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
 const installed = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), `Uninstall ${NAME}.exe`)) && canWrite(path.dirname(process.execPath))
 function canWrite(dir: string): boolean {
@@ -66,7 +68,7 @@ function canWrite(dir: string): boolean {
 /** The settings come from a version whose shortcuts pressed Ctrl: the window says once that the price key moved. */
 let keysMoved = false
 function loadConfig(): void {
-  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); keysMoved = c.keyset !== 2; config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: keysMoved ? upgradeKeys(readKeys(c.keys)) : readKeys(c.keys), keyset: 2, pressCopy: c.pressCopy !== false, guide: c.guide === true, listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' } } catch { /* first run */ }
+  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); keysMoved = c.keyset !== 2; config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: keysMoved ? upgradeKeys(readKeys(c.keys)) : readKeys(c.keys), keyset: 2, pressCopy: c.pressCopy !== false, guide: c.guide === true, turkish: c.turkish !== false, game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' } } catch { /* first run */ }
   // In the older builds the open key also hid the window; now that takes a key of its own
   if (movedIn && !config.keys.toggle && !Object.values(config.keys).includes(DEFAULT_TOGGLE)) config.keys.toggle = DEFAULT_TOGGLE
   setLanguage(config.lang)
@@ -145,7 +147,19 @@ const toggle = () => { if (win?.isVisible()) conceal(); else reveal() }
 let drawing = false
 function revealDrawn(): void { if (!drawing || win?.isVisible()) reveal(); else setTimeout(reveal, 250) }
 
-const readText = async () => (await clipboard.readText()).slice(0, 20_000)
+/** The words of a Turkish game; read from the disk with the first Turkish copy. */
+let words: GameTurkish | null = null, reader: ReturnType<typeof createReader> | null = null
+const gameWords = (): GameTurkish => (words ??= JSON.parse(fs.readFileSync(path.join(root, 'data', 'game-turkish.json'), 'utf8')) as GameTurkish)
+function gameIs(game: GameLang): void { if (config.game !== game) { config.game = game; saveConfig() } }
+/** The text on the clipboard. An item copied in a Turkish game is turned into the English text right here, so nothing after this has to know about it. */
+const readText = async () => {
+  const text = (await clipboard.readText()).slice(0, 20_000)
+  if (!isTurkishCopy(text)) { if (/^\s*(?:Item Class|Rarity): /.test(text)) gameIs('en'); return text }
+  gameIs('tr')
+  const r = (reader ??= createReader(gameWords())).english(text)
+  log(`item copied from a Turkish game${r.unknown ? `, ${r.unknown} lines not known` : ''}`)
+  return r.text
+}
 
 /**
  * "Open on site": opens the official search page in the user's own browser. The address is built here; a ready-made address from the
@@ -165,7 +179,7 @@ async function openTrade(league: unknown, query: unknown): Promise<string | null
 }
 
 /** Options shared by the settings page and the tray menu. */
-const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, moved: keysMoved, copyThen: config.copyThen, lang: language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
+const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, moved: keysMoved, copyThen: config.copyThen, lang: language(), turkish: config.turkish, selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
 let setOption: (name: unknown, on: unknown) => void = () => {}
 
 function createTray(checkData: () => void): () => void {
@@ -297,6 +311,7 @@ else {
     ipcMain.on('planner', (_e, how: unknown) => log(`craft plan: ${String(how).slice(0, 80)}`))
     ipcMain.on('open-repo', (_e, page: unknown) => void shell.openExternal(page === 'releases' ? `${REPO_URL}/releases/latest` : REPO_URL).catch(() => {}))
     ipcMain.on('lang', (e) => { e.returnValue = language() })
+    ipcMain.on('turkish', (e) => { e.returnValue = language() === 'tr' && config.turkish })
     ipcMain.on('open-builds', (_e, league: unknown) => void shell.openExternal(buildsUrl(String(league).slice(0, 60))).catch(() => {}))
     ipcMain.on('hide', conceal)
     ipcMain.handle('guide', guide.events)
@@ -321,6 +336,7 @@ else {
       else if (name === 'prices') { config.prices = on; prices.enable(on); scout.enable(on) }
       else if (name === 'guide') { config.guide = on; void guide.turn(on, config.guideLog) }
       else if (name === 'selfUpdate') { config.selfUpdate = on; upgrade.changed() }
+      else if (name === 'turkish') { config.turkish = on; saveConfig(); win?.webContents.reload(); return }
       else if (name === 'openOnCopy') config.openOnCopy = on
       else if (name === 'pressCopy') config.pressCopy = on
       else if (name === 'listings') { config.listings = on; win?.webContents.send('trade-state', trade.state()) }
@@ -378,12 +394,19 @@ else {
     const watch = setInterval(() => { const game = foregroundTitle() === GAME_TITLE; seeFront(); shortcuts.tick(); if (labels.shown() && !game) labels.hide(); guide.tick(game, selfFront()) }, 500)
     app.on('before-quit', () => clearInterval(watch)) // don't ask a window that is closing
     const useKeys = (keys: Keys) => { config.keys = keys; saveConfig(); shortcuts.set(keys); redrawTray(); win?.webContents.send('keys-changed') }
-    ipcMain.handle('read-picture', async (_e, picture: unknown) => {
-      if (!shooting) return { error: T('nothing was asked for', 'istenmedi') }
-      const t = performance.now(), r = picture === null ? { error: T('no picture of the game window', 'resim alınamadı') } : await readPicture(path.join(root, 'dist', 'ocr-worker.cjs'), path.join(root, 'dist', 'ocr'), picture)
+    ipcMain.handle('game-names', (): GameNames => { const { names, uniques, classes } = gameWords(); return { names, uniques, classes } })
+    ipcMain.on('game-is', (_e, game: unknown) => gameIs(game === 'tr' ? 'tr' : 'en'))
+    // other: hardly anything on it was known, so the same picture is read once more in the other language of the game
+    let other = false
+    ipcMain.handle('read-picture', async (_e, picture: unknown, again: unknown) => {
+      if (again === true ? !other : !shooting) return { error: T('nothing was asked for', 'istenmedi') }
+      other = false
+      const game: GameLang = (config.game === 'tr') === (again === true) ? 'en' : 'tr'
+      const t = performance.now(), r = picture === null ? { error: T('no picture of the game window', 'resim alınamadı') } : await readPicture(path.join(root, 'dist', 'ocr-worker.cjs'), path.join(root, 'dist', 'ocr'), picture, game)
       shooting = 0
-      log(`runeshape: ${'rows' in r ? `${r.rows.length} rows read (${r.rows.filter((x) => x.text.some((l) => /^\W*\d+\s*x/i.test(l))).length} with an amount) in ${Math.round(performance.now() - t)} ms` : r.error}`)
-      return r
+      other = again !== true && 'rows' in r && r.rows.length > 0
+      log(`runeshape${game === 'tr' ? ' (Turkish)' : ''}: ${'rows' in r ? `${r.rows.length} rows read (${r.rows.filter((x) => x.text.some((l) => /^\W*\d+\s*x/i.test(l))).length} with an amount) in ${Math.round(performance.now() - t)} ms` : r.error}`)
+      return 'rows' in r ? { ...r, game } : r
     })
     ipcMain.on('picture-read', (_e, how: unknown) => { if (!shooting) return; shooting = 0; log(`stash: ${String(how).slice(0, 160)}`) }) // the stash is read in the window's own worker
     ipcMain.on('labels-at', (_e, box: unknown) => labels.put(box))

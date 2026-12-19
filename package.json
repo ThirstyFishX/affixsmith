@@ -36,6 +36,7 @@
   },
   "devDependencies": {
     "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/tur": "^1.0.0",
     "@types/node": "^26.6.12",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
@@ -62,6 +63,7 @@
     "files": [
       "dist/**/*",
       "data/craft-data.json",
+      "data/game-turkish.json",
       "!node_modules/koffi/{doc,vendor}/**",
       "!node_modules/uiohook-napi/{libuiohook,src,build}/**",
       "!node_modules/uiohook-napi/prebuilds/{darwin,linux}-*/**"
