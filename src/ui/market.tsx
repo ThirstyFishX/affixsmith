@@ -5,7 +5,7 @@ import { paperOf, type Paper } from '../core/compare.ts'
 import { tiersOf } from '../core/engine.ts'
 import { T, locale, percent, s as plural } from '../core/lang.ts'
 import type { Answer, Found, Listing, Problem } from '../core/listings.ts'
-import { WAYSTONE_FILTERS, asIs, buildQuery, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, targetRows, totalsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
+import { WAYSTONE_FILTERS, anyFractured, asIs, buildQuery, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, targetRows, totalsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
 import type { On } from '../core/origin.ts'
 import { atLeast, isSkill, skillOf } from '../core/skill.ts'
 import { askOf, covers, findable, off as without, passes, ranking, weakest, type Ask } from '../core/sift.ts'
@@ -126,7 +126,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const found = useMemo<Found | undefined>(() => (sifted ? { ...had!, list: fit!, total: fit!.length } : had), [had, fit, sifted])
   /** The search with every kind of mod that the site refused without a login. It isn't sent again: the choice goes back, and the next press searches the plain way. mark: it was the Fractured button. */
   const [refused, setRefused] = useState<{ query: string; mark: boolean } | null>(null)
-  useEffect(() => { if (s.problem?.complex && (form.anyKind || form.fractured)) { setRefused({ query: text, mark: !form.anyKind }); if (form.anyKind) save({ anyKind: false }); else setLocal({ ...local, fractured: null }); s.setProblem(null) } }, [s.problem])
+  useEffect(() => { if (s.problem?.complex && (form.anyKind || anyFractured(rows, form))) { setRefused({ query: text, mark: !form.anyKind }); if (form.anyKind) save({ anyKind: false }); else setLocal({ ...local, fractured: null }); s.setProblem(null) } }, [s.problem])
   useEffect(() => setRefused(null), [item])
   const label = `${unique ? item.name : local.scope === 'type' ? item.base : item.cls} · ${T(`${count} filter${plural(count)}`, `${count} filtre`)}`, box = useRef<HTMLDivElement>(null)
   /** One press, one search. */
