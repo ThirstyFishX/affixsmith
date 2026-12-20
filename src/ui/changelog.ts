@@ -4,8 +4,8 @@ import { T } from '../core/lang.ts'
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
   { version: '0.25.0', date: T('21 December 2026', '21 Aralık 2026'), items: [
-    T('The campaign guide follows the way through the campaign, in order: under every area it shows the next three stops, trips to town included, and which ones matter. A trip to sell no longer sends you somewhere else.', 'Campaign rehberi artık yolu sırayla izler: her bölgede yoldaki sıradaki üç durağı ve hangisinin önemli olduğunu gösterir, Town\'a dönüşler de dahil. Satmak için Town\'a gitmek seni başka yere yollamaz.'),
-    T('A new area shows in the guide within half a second.', 'Yeni bölge rehbere yarım saniyede gelir.'),
+    T('The campaign guide follows the way in order: every area shows the next three stops, trips to town included, and which ones matter. A stop you went past stays on the list, and a trip to sell no longer sends you elsewhere.', 'Campaign rehberi yolu sırayla izler: her bölgede Town dahil sıradaki üç durağı ve hangisinin önemli olduğunu gösterir. Gitmeden geçtiğin durak listede kalır, satmak için Town\'a gitmek seni başka yere yollamaz.'),
+    T('The guide reads the game\'s log twice a second, so a new area shows sooner.', 'Rehber oyunun günlüğünü saniyede iki kez okur, yeni bölge daha çabuk gelir.'),
   ] },
   { version: '0.24.0', date: T('20 December 2026', '20 Aralık 2026'), items: [
     T('New buttons next to Corrupted on the price screen: Mirrored, Fractured and Sanctified. Search only for such items, leave them out, or ignore it. Leaving them out only sorts the listings you have, so it uses no search.', 'Fiyat ekranında Corrupted’ın yanında yeni düğmeler: Mirrored, Fractured ve Sanctified. Yalnızca öyle olanları arayabilir, onları çıkarabilir ya da boş bırakabilirsin. Çıkarmak eldeki ilanları ayıklar, hak harcamaz.'),

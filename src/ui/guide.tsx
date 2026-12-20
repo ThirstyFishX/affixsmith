@@ -45,7 +45,7 @@ const Step = ({ s, tick }: { s: CardStep; tick: (key: string) => void }) => <li 
     <i>{s.done && <svg viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" /></svg>}</i>
     <span>{s.text} {s.kind === 'once' && <em class="first">{T('first character', 'ilk karakter')}</em>}{s.loot?.split(', ').map((g) => <em class="gem">{g}</em>)}{s.perm.map((p) => <em class="perm">{p.replace(/ Skill Points?$/, '')}</em>)}</span></button></li>
 
-const Tag = ({ s }: { s: Stop }) => (s.tag === 'must' ? <em class="perm">{s.why.replace(/ Skill Points?$/, '')}</em> : s.tag === 'town' ? <em class="first">Town</em> : s.tag === 'skip' ? <em class="first">{T('can skip', 'atlanabilir')}</em> : null)
+const Tag = ({ s }: { s: Stop }) => (s.tag === 'must' ? <em class="perm">{s.why.replace(/ Skill Points?$/, '')}</em> : s.back ? <em class="first" title={T('You went past it without going there', 'Oraya gitmeden ilerledin')}>{T('not done', 'gidilmedi')}</em> : s.tag === 'town' ? <em class="first">Town</em> : s.tag === 'skip' ? <em class="first">{T('can skip', 'atlanabilir')}</em> : null)
 /** The next stops on the way, the first one marked; folded only that one. */
 const Route = ({ stops, one }: { stops: Stop[]; one: boolean }) => <footer class="route"><small>{T('Next', 'Sıradaki')}</small><ol>{stops.slice(0, one ? 1 : 3).map((s, i) => <li key={i} class={i ? '' : 'up'}><b>{s.n}</b><Tag s={s} /></li>)}</ol></footer>
 

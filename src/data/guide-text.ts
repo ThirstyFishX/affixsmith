@@ -213,7 +213,7 @@ export const ROUTE: { id: string; skip?: 1; s: GuideStep[] }[] = [
   // --- Act 4
   { id: 'G4_town', s: [
     act('Doryani, then Alva and Rog: take the Boat Charter', "Doryani, sonra Alva ve Rog: Boat Charter'ı al", { till: 'G4_1_1' }),
-    act('Makoru sails you to the islands, in the order shown below', 'Makoru seni adalara götürür, aşağıdaki sırayla', { till: 'G4_8b' }),
+    act('Makoru sails you to the islands. Next says which one comes first', "Makoru seni adalara götürür. Hangisinin önce olduğu Sıradaki'de yazar", { till: 'G4_8b' }),
     act("Dannig: have the Verisium Spikes made, back to Journey's End", "Dannig: Verisium Spikes yaptır, Journey's End'e dön", { need: 'G4_2_2', till: 'G4_8b' }),
     act('Tujen, once Omniphobia is dead: take the book, read it', 'Tujen (Omniphobia ölünce): kitabı al, oku', { need: 'G4_2_2', p: 'tujen' }),
     act('Kaimana, once she is here: give her the Shark Fin', "Kaimana buraya gelince: Shark Fin'i ver", { need: 'G4_11_1b', b: 'shark' }),

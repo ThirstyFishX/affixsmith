@@ -44,7 +44,7 @@ export interface Card {
   route: { stops: Stop[]; at: number; of: number; /** The player is at that stop, not in an area off the way. */ on: boolean } | null
 }
 /** must: something lasting waits there, why says what. skip: the way passes, nothing there is needed. */
-export interface Stop { id: string; n: string; tag: 'must' | 'town' | 'skip' | null; why: string }
+export interface Stop { id: string; n: string; tag: 'must' | 'town' | 'skip' | null; why: string; /** Left out: the player went past it without going there. */ back?: true }
 
 /**
  * Where on the way (Guide.order) the player is: the stop they came to last. An area off the way doesn't move it, and the first area the player enters
@@ -85,9 +85,12 @@ export function cardOf(g: Guide, trail: Trail, ticks: ReadonlySet<string>, fresh
   let route: Card['route'] = null
   if (at >= 0) {
     const act = (i: number) => byId.get(order[i]!)?.act ?? 0, mine = order.flatMap((_, i) => (act(i) === act(at) ? [i] : []))
-    const stops = order.slice(at + 1, at + 4).map((id): Stop => {
+    // Stops of this act the player went past without entering come first, so nothing that is needed drops out of sight. Before the first area of the log nothing counts as left out.
+    const from = order.indexOf(trail.path.find((id) => order.includes(id)) ?? ''), been = new Set([...trail.path, ...trail.seen]), later = new Set(mine.filter((i) => i > at).map((i) => order[i]!))
+    const missed = [...new Set(mine.filter((i) => i > from && i < at).map((i) => order[i]!))].filter((id) => { const a = byId.get(id)!; return !been.has(id) && !later.has(id) && !a.town && !a.skip && !a.s.every((s) => s.a) })
+    const stops = [...missed, ...order.slice(at + 1)].slice(0, 3).map((id, i): Stop => {
       const a = byId.get(id)!, j = judge(g, { ...trail, now: a }, a, ticks, new Set(), past)
-      return { id, n: a.n, tag: j.verdict === 'must' ? 'must' : a.town ? 'town' : j.verdict === 'skip' || j.verdict === 'once' ? 'skip' : null, why: j.verdict === 'must' ? whyOf(j.open)[0]! : '' }
+      return { id, n: a.n, tag: j.verdict === 'must' ? 'must' : a.town ? 'town' : j.verdict === 'skip' || j.verdict === 'once' ? 'skip' : null, why: j.verdict === 'must' ? whyOf(j.open)[0]! : '', ...(i < missed.length ? { back: true as const } : {}) }
     })
     route = { stops, at: mine.indexOf(at) + 1, of: mine.length, on: order[at] === area.id }
   }

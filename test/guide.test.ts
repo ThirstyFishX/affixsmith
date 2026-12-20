@@ -60,6 +60,13 @@ test('rota: kartta sıradaki üç durak, önemli olanı ve act içindeki yer; ro
   const sell = card(...['G1_1', 'G1_town', 'G1_2', 'G1_4', 'G1_5', 'G1_town', 'G1_4', 'G1_6', 'G1_7', 'G1_9'], 'G1_town')!; assert.equal(sell.route!.on, false); assert.equal(sell.next, 'Cemetery of the Eternals')
   const old: Guide = { ...g, order: undefined }, o = cardOf(old, follow(old, events('G1_1', 'G1_town', 'G1_2')), none, none)!; assert.equal(o.route, null); assert.equal(o.next, 'The Grelwood')
   assert.deepEqual(card(...ORDER)!.route!.stops, [], 'son durakta sıradaki yok')
+  // Sırayı bozan oyuncu: gidilmeden geçilen durak, sıradakilerin başında kalır
+  const upto = (id: string, n = 1) => { let k = 0; return ORDER.slice(0, ORDER.findIndex((x) => x === id && ++k === n)) }, next = (...path: string[]) => card(...path)!.route!.stops
+  assert.deepEqual(next(...upto('G1_9'), 'G1_8', 'G1_7').map((s) => [s.id, !!s.back]), [['G1_9', true], ['G1_11', false], ['G1_13_1', false]])
+  const venom = next(...upto('G3_3'), 'G3_3', 'G3_2_1'); assert.deepEqual([venom[0]!.id, venom[0]!.tag, venom[1]!.id], ['G3_4', 'must', 'G3_5'])
+  assert.deepEqual(next(...upto('G4_town'), 'G4_town', 'G4_5_1').map((s) => s.id), ['G4_1_1', 'G4_1_2', 'G4_2_1']); assert.deepEqual(next(...upto('G6_1'), 'G6_1', 'G6_3', 'G6_1')[0]!.id, 'G6_2')
+  assert.deepEqual(next('G1_6', 'G1_7').map((s) => [s.id, !!s.back]), [['G1_9', false], ['G1_7', false], ['G1_8', false]], 'günlüğün ortasından başlayan karakterde öncesi gidilmedi sayılmaz'); assert.ok(!next(...upto('G3_5'), 'G3_5', 'G3_6_1').some((s) => s.back), 'trial ve town gidilmedi sayılmaz')
+  for (let i = 1; i < ORDER.length; i++) assert.ok(!card(...ORDER.slice(0, i))?.route?.stops.some((s) => s.back), `sırayla gidince geride kalan yok: ${ORDER[i - 1]}`)
 })
 test('günlük: yalnızca bölge, passive puanı ve giriş satırı okunur; sohbete yazılan aynısı sayılmaz, ad okunmaz', () => {
   assert.deepEqual(readLine(`${HEAD}Generating level 2 area "G1_2" with seed 123\r`), ['2026/12/12 10:00:00', 'G1_2'])
