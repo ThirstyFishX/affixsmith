@@ -42,8 +42,9 @@ contextBridge.exposeInMainWorld('helper', {
   typing: (on: boolean): void => ipcRenderer.send('typing', on),
   onShoot: (f: (source: string, h: number, what: PictureKey) => void): void => { ipcRenderer.on('shoot', (_e, source: string, h: number, what: PictureKey) => f(source, h, what)) },
   pictureRead: (how: string): void => ipcRenderer.send('picture-read', how),
-  labelsAt: (box: { x: number; y: number; width: number; height: number }) => ipcRenderer.send('labels-at', box),
+  labelsAt: (box: { x: number; y: number; width: number; height: number }, places: { x: number; y: number; w: number; h: number }[]) => ipcRenderer.send('labels-at', box, places),
   onLabelsGone: (f: () => void): void => { ipcRenderer.on('labels-gone', () => f()) },
+  onLabelTaken: (f: (at: number) => void): void => { ipcRenderer.on('label-taken', (_e, at: number) => f(at)) },
   /** again: the same picture in the other language a game can run in. */
   readPicture: (picture: Picture | null, again = false) => ipcRenderer.invoke('read-picture', picture, again) as Promise<Reading & { game?: GameLang }>,
   gameNames: () => ipcRenderer.invoke('game-names') as Promise<GameNames>,

@@ -45,7 +45,7 @@ const guide = createGuide({
   game: () => { const id = gameWindow(), at = id && boundsOf(id); return at ? screen.screenToDipRect(null, at) : null },
   onEvents: (events) => { if (!quitting) win?.webContents.send('guide', events) }, onState: () => { if (!quitting) win?.webContents.send('keys-changed') },
 })
-const labels = createLabels({ quiet, onGone: () => { if (!quitting) win?.webContents.send('labels-gone') } })
+const labels = createLabels({ quiet, onGone: () => { if (!quitting) win?.webContents.send('labels-gone') }, onTaken: (at) => win?.webContents.send('label-taken', at) })
 let tray: Tray | null = null
 let quitting = false
 
@@ -413,7 +413,7 @@ else {
       return 'rows' in r ? { ...r, game } : r
     })
     ipcMain.on('picture-read', (_e, how: unknown) => { if (!shooting) return; shooting = 0; log(`stash: ${String(how).slice(0, 160)}`) }) // the stash is read in the window's own worker
-    ipcMain.on('labels-at', (_e, box: unknown) => labels.put(box))
+    ipcMain.on('labels-at', (_e, box: unknown, places: unknown) => labels.put(box, places))
     ipcMain.on('typing', (_e, on: unknown) => typing(on === true))
     ipcMain.handle('keys', shortcuts.state)
     ipcMain.handle('set-key', (_e, action: unknown, keys: unknown): Picked => {
@@ -432,7 +432,7 @@ else {
     const modifiers = new Set<number>([UiohookKey.Ctrl, UiohookKey.CtrlRight, UiohookKey.Alt, UiohookKey.AltRight, UiohookKey.Shift, UiohookKey.ShiftRight])
     // Just after the game came to the front the shortcuts may not be registered yet. Every one of them starts with Ctrl, Alt or Shift (or is an F key), so they are by the time its letter follows, and the letter doesn't reach the game
     uIOhook.on('keydown', (e) => { if (modifiers.has(e.keycode)) shortcuts.tick(); if (labels.shown() && !modifiers.has(e.keycode) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.hide(); if (!shortcuts.paused()) void listener.keydown(e) })
-    uIOhook.on('mousedown', () => { if (labels.shown()) labels.hide() })
+    uIOhook.on('mousedown', (e) => { if (labels.shown()) labels.click(e.x, e.y) })
     uIOhook.on('wheel', () => { if (labels.shown()) labels.hide() })
     uIOhook.on('keyup', (e) => listener.keyup(e))
     try {

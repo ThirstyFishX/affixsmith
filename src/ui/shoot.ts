@@ -4,7 +4,7 @@ import type { Picture } from '../core/plates.ts'
  * A single frame of the game window. Only called when the player presses the Runeshape or the stash key; the main process gives a permit for one use (main.ts).
  * Capture stops after the first frame. The picture is not written to disk and does not leave the computer. It is dropped from memory once its text is read.
  */
-export async function shoot(source: string, most = 1440): Promise<Picture> {
+export async function shoot(source: string, most = 1440, /** Leave out the inventory, which stands at the right edge and is about this wide in heights. */ right = 0): Promise<Picture> {
   const desktop = { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: source, maxWidth: 7680, maxHeight: 4320 } } as unknown as MediaTrackConstraints
   const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: desktop }), track = stream.getVideoTracks()[0]!, reader = new MediaStreamTrackProcessor({ track }).readable.getReader()
   try {
@@ -12,7 +12,7 @@ export async function shoot(source: string, most = 1440): Promise<Picture> {
     if (!frame) throw new Error('no frame arrived')
     // The list and the stash are on the left of the screen: a square as wide as the height is enough.
     // The pixels are copied, not drawn: a frame drawn on a canvas leaves about 14 MB behind every time
-    const all = frame.visibleRect!, even = (n: number) => n - (n % 2), h = even(all.height), w = even(Math.min(h, all.width)), data = new Uint8ClampedArray(w * h * 4)
+    const all = frame.visibleRect!, even = (n: number) => n - (n % 2), h = even(all.height), w = even(Math.min(h, Math.round(all.width - right * h))), data = new Uint8ClampedArray(w * h * 4)
     try { await frame.copyTo(data, { format: 'RGBA', colorSpace: 'srgb', rect: { x: all.x, y: all.y, width: w, height: h }, layout: [{ offset: 0, stride: w * 4 }] } as VideoFrameCopyToOptions) } finally { frame.close() }
     return h <= most ? { width: w, height: h, data } : smaller(data, w, h, 1440)
   } finally { track.stop(); void reader.cancel().catch(() => {}) } // without cancel, a frame that was waiting in line stays in memory
