@@ -114,7 +114,7 @@ Bunlar da var:
 | İtemin üstünde **Ctrl+G** | Fiyatına bakar: benzer itemlerin ilanlarını bulur |
 | İtemin üstünde **Ctrl+Alt+C** | İtemi pencerede açar. Oyunun kendi kopyalama tuşudur, oyuna hiçbir şey gönderilmez |
 | **Alt+H** | Pencereyi gizler, geri getirir |
-| Stash sekmesi açıkken *seçtiğin tuş* | Bütün sekmeyi fiyatlar, değerler itemlerin üstünde çıkar |
+| Stash sekmesi ya da Ritual'daki Favours açıkken *seçtiğin tuş* | İçindekileri fiyatlar, değerler itemlerin üstünde çıkar |
 | Runeshape listesi açıkken *seçtiğin tuş* | Ödülleri fiyatlar, satırlarının yanında |
 | *Seçtiğin tuş* | Sohbete `/hideout` yazıp seni hideout'una götürür |
 
@@ -141,7 +141,7 @@ Oyunun Ctrl'siz bir kopyalama tuşu yok. Bu yüzden Alt'lı bir fiyat tuşu seç
 |---|---|
 | Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar ya da bir kez `/hideout` gönderir. Zamanlayıcı, zincirleme, tekrar yok |
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
-| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash ya da Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır. Oyunun üstüne yazılan fiyatlar sonraki tıklaman ya da tuşunla kaybolur |
+| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash ya da Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır. Oyunun üstüne yazılan fiyatlar sonraki tıklaman ya da tuşunla kaybolur. Stash'te bir iteme tıklarsan yalnızca onun fiyatı gider |
 | Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca üç tür satıra bakar: girdiğin bölge, aldığın passive puanları ve oyunun giriş yaptığı an; karakter değiştirdiğini bundan anlar. Sohbet, adlar ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
 | Oyun ve dosyaları değiştirilmez | Değiştirmez. Yalnızca Windows'a pencere başlığı sorar: öndeki oyun mu, güncellemeden önce de oyun açık mı |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
@@ -154,7 +154,7 @@ Bu yüzden uygulama ilk aramadan önce bir kez sorar ve bu konuda katıdır:
 
 - İstek yalnızca **sen** isteyince gider: düğmeye veya bunun için ayarladığın tuşa basınca. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
 - **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz.
-- **Tek arama uzun süre yeter.** Seninki gibi bir item az bulunuyorsa arama bir modun eksik olmasına izin verir. Sonra daha fazlasını istersen yalnızca eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
+- **Tek arama uzun süre yeter.** Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
 - Site bir aramayı geri çevirirse uygulama en az 10 dakika hiç istek göndermez, her tekrarında daha uzun bekler.
 - Sitenin her yanıtta yazdığı sınırların epey öncesinde durur. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
 - Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.

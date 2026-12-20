@@ -114,7 +114,7 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 | **Ctrl+G** on an item | Price check: finds listings for items like it |
 | **Ctrl+Alt+C** on an item | Opens the item in the window. This is the game's own copy key, so nothing is sent to the game |
 | **Alt+H** | Hides the window, or brings it back |
-| *Your pick* with a stash tab open | Prices the whole tab, right on the items |
+| *Your pick* with a stash tab or the Favours of a Ritual open | Prices everything in it, right on the items |
 | *Your pick* with the Runeshape list open | Prices the rewards, next to their rows |
 | *Your pick* | Takes you to your hideout, by sending `/hideout` in the chat |
 
@@ -141,7 +141,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 |---|---|
 | Key presses sent to the game have to be started by hand, do one thing, and be one action in the game | One copy of the item under the mouse, or one `/hideout`, per press of your shortcut. No timers, no chains, no repeats |
 | The clipboard may be read once per key press | One read per press, and only while the game is in front |
-| The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash or the Runeshape key. It's read on your PC, then thrown away. Prices drawn over the game go away with your next click or key |
+| The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash or the Runeshape key. It's read on your PC, then thrown away. Prices drawn over the game go away with your next click or key. Click an item in the stash, and only its own price goes |
 | The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads three kinds of lines: the area you entered, the passive points you got, and that the game logged in, which is how it notices another character. Chat, names and everything else are ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
 | No changes to the game and its files | None. It only asks Windows for window titles: whether the one in front is the game, and before an update whether the game is open at all |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
@@ -154,7 +154,7 @@ That's why the app asks you once before the first search, and why it's strict ab
 
 - A request goes out only when **you** ask for it, with the button or the key you set for it. Nothing searches, refreshes or retries on its own.
 - You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter.
-- **One search goes a long way.** If an item like yours is rare, the search lets one mod be missing. Asking for more after that only sorts the listings you already have and sends nothing. The button says when it would use a search.
+- **One search goes a long way.** The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
 - If the site refuses a search, the app sends nothing for at least 10 minutes, and longer every time it happens again.
 - It stops well before the limits the site itself sends with every answer. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
 - No login, no cookies. The site sees your IP address, as it does with any visitor.
