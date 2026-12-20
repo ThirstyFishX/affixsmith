@@ -94,6 +94,16 @@ test('toplam resistance rünü ve implicit\'i de sayar, site gibi; ilanda sayı 
   assert.deepEqual(lacksOf({ ...l, props: [], mods: listing(w.rows, [[/maximum Life/, 100]]).mods }, robe, w.rows, askOf(w.rows, w.edits, FORM), none), [])
 })
 
+test('waystone: canavarları zorlaştıran modlar değil, tier ve en yüksek iki getirisi aranır', () => {
+  const it = read(['Item Class: Waystones', 'Rarity: Rare', 'Hex Route', 'Waystone (Tier 15)', '--------', 'Waystone Tier: 15', 'Waystone Drop Chance: +85% (augmented)', 'Item Rarity: +40% (augmented)', 'Pack Size: +12% (augmented)', '--------', 'Item Level: 80', '--------', '{ Prefix Modifier "Infernal" (Tier: 1) }', 'Monsters deal 17(15-19)% of Damage as Extra Fire'].join('\n')), rows = marketRows(ds, it), rank = ranking(ds, it, rateItem(ds, it))
+  const on = (p: 'wide' | 'quick') => { const e = presetEdits(rows, p, 10, rank); return rows.filter((r) => e[r.id]!.on).map((r) => `${r.id} ${e[r.id]!.min}-${e[r.id]!.max}`).sort() }
+  assert.deepEqual(on('wide'), ['map_bonus 77-', 'map_iir 36-', 'map_tier 15-15']); assert.deepEqual(on('quick'), ['ilvl 80-', 'map_bonus 85-', 'map_iir 40-', 'map_packsize 12-', 'map_tier 15-15'])
+})
+
+test('yalnızca değersiz modu olan itemde tek mod aranır: hepsi birden hiçbir şey bulmazdı', () => {
+  const { rows, edits } = wide(item('Belts', 'Wide Belt', ['2 to 4 Physical Thorns damage', '6 Life Regeneration per second', '14% reduced Charm Charges used'])); assert.equal(chosenRows(rows, edits).length, 1)
+})
+
 test('birebir: item level, socket ve quality de işaretli gelir, itemde olmayan gelmez; geniş aramadan sonra hak harcamaz', () => {
   const make = (sockets: string) => read(['Item Class: Body Armours', 'Rarity: Rare', 'Test Item', 'Vile Robe', '--------', 'Quality: +20% (augmented)', 'Energy Shield: 600 (augmented)', ...(sockets ? ['--------', `Sockets: ${sockets}`] : []), '--------', 'Item Level: 79', '--------', '{ Prefix Modifier "x" (Tier: 2) }', '+100 to maximum Life', '{ Suffix Modifier "x" (Tier: 2) }', '+40% to Cold Resistance'].join('\n'))
   const body = (it: ReturnType<typeof read>, p: 'quick' | 'wide') => { const rows = marketRows(ds, it), e = presetEdits(rows, p, 10, () => 2); return ['ilvl', 'rune_sockets', 'quality'].map((id) => (e[id]?.on ? e[id]!.min : '')) }

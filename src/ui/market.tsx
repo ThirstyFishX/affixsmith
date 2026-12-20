@@ -5,7 +5,7 @@ import { paperOf, type Paper } from '../core/compare.ts'
 import { tiersOf } from '../core/engine.ts'
 import { T, locale, percent, s as plural } from '../core/lang.ts'
 import type { Answer, Found, Listing, Problem } from '../core/listings.ts'
-import { WAYSTONE_FILTERS, buildQuery, canSpare, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, presetEdits, targetRows, totalsOf, type Edit, type Form, type Preset, type Row } from '../core/market.ts'
+import { WAYSTONE_FILTERS, asIs, buildQuery, canSpare, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, presetEdits, targetRows, totalsOf, type Edit, type Form, type Preset, type Row } from '../core/market.ts'
 import type { On } from '../core/origin.ts'
 import { atLeast, isSkill, skillOf } from '../core/skill.ts'
 import { askOf, covers, lacksOf, ranking, rarely, type Ask } from '../core/sift.ts'
@@ -181,7 +181,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const fact = (id: string, text: string, name: string) => { const r = facts.has(id) && rows.find((x) => x.id === id), x = r && pick(r); return r && x ? <Pill key={id} on={!!x.on} press={x.press!} field={field(r, 'min')}>{x.on ? `${name} ≥` : text}</Pill> : null }
   const ways: Preset[] = [...(unique ? [] : ['base' as const]), 'quick', 'wide', ...(goals.length ? ['goal' as const] : [])]
   const low = item.rarity.toLowerCase() as Form['rarity'], rarities = [...new Set<Form['rarity']>(['any', low, local.rarity])]
-  const widen = (t: number) => { save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && r.kind !== 'base') set(r.id, fieldsOf(r, t)) }
+  const widen = (t: number) => { save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && !asIs(r)) set(r.id, fieldsOf(r, t)) }
   const affixed = own.some((r) => r.mod?.affix), base = !unique && hasCategory(item), kinds = affixed && !unique
   /** What is set under “More” and would otherwise go unnoticed. */
   const hidden = others.filter((r) => edits[r.id]?.on).length + (!unique && local.rarity !== 'any' ? 1 : 0) + (kinds && saved.anyKind ? 1 : 0), toggle = (p: 'how' | 'more') => setPanel(panel === p ? null : p)

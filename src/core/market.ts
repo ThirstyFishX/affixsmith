@@ -181,6 +181,8 @@ export function dpsLines(props: string[]): string[] {
 
 /** Properties of a Waystone and their filters on the site. */
 const WAYSTONE: Record<string, string> = { map_bonus: 'Waystone Drop Chance', map_iir: 'Item Rarity', map_packsize: 'Pack Size', map_magic_monsters: 'Magic Monsters', map_rare_monsters: 'Rare Monsters' }
+/** A filter that asks for the number as it is. The bonuses of a Waystone are rolled, so they may be lower like a mod. */
+export const asIs = (r: Row): boolean => r.kind === 'base' && !(r.id in WAYSTONE)
 export const WAYSTONE_FILTERS: readonly string[] = ['map_tier', 'map_revives', ...Object.keys(WAYSTONE)]
 
 /** All search rows an item gives. */
@@ -327,10 +329,13 @@ const BODY = ['ilvl', 'rune_sockets', 'quality']
 
 /** Which rows start switched on for each preset. worth: 2 and up for a mod that's good here, the best ones highest; 1 for a weak one, 0 for one that isn't worth searching. */
 export function presetEdits(rows: Row[], preset: Preset, tolerance: number, worth: (r: Row) => number): Record<string, Edit> {
-  // Similar items: the good mods, filled up to three with weak ones; a useless mod isn't searched because it would skew the price.
+  // Similar items: the good mods, filled up to three with weak ones; a useless mod isn't searched because it would skew the price. An item
+  // with nothing but useless mods gets a single one: all of them at once would find nothing. The mods of a Waystone only make it harder,
+  // it's bought for its tier and what it yields.
   const loose = (r: Row) => r.mark === 'rune' || r.mark === 'implicit' || r.mark === 'skill', rolls = rows.filter((r) => r.mod?.kind === 'unique' && !r.fixed && r.value !== null)
   const mods = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t') && !loose(r) && r.mod?.kind !== 'unique'), best = [...mods].sort((a, b) => worth(b) - worth(a)), top = best.filter((r) => worth(r) >= 2), rest = best.filter((r) => worth(r) > 0 && worth(r) < 2)
-  const some = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], picked = some.length ? some : mods.slice(0, 3)
+  const some = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], tier = rows.find((r) => r.id === 'map_tier'), yields = rows.filter((r) => r.id in WAYSTONE).sort((a, b) => b.value! - a.value!)
+  const picked = tier ? yields.slice(0, preset === 'wide' ? 2 : undefined) : some.length ? some : mods.slice(0, 1)
   // Each total takes one place, however many mods are in it; the more good ones, the higher it stands
   const places = new Map<string, { list: Row[]; w: number }>()
   for (const r of picked) { const t = totalsOf(rows, r, picked), list = t.length ? t : [r]; const key = list.map((x) => `${x.mark ?? ''}${x.ids.join() || x.id}`).join(' '); const was = places.get(key); places.set(key, { list: [...new Set([...(was?.list ?? []), ...list])], w: was ? was.w + (worth(r) >= 2 ? 0.25 : 0) : worth(r) }) }
@@ -340,13 +345,12 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   // Several of the same Legacy are what a Mageblood is bought for
   for (const r of rows) if (r.copies && r.copies.length > 1) keep.add(r)
   // A Waystone is worth what its tier is worth: only the same tier is a comparison
-  const tier = rows.find((r) => r.id === 'map_tier')
   if (tier && preset !== 'base' && preset !== 'goal') keep.add(tier)
   const pay = preset === 'quick' ? 0 : tolerance
   return Object.fromEntries(rows.map((r) => {
     const goal = r.id.startsWith('t')
     const on = preset === 'goal' ? goal : preset === 'base' ? ['ilvl', 'rune_sockets'].includes(r.id) && (r.id !== 'rune_sockets' || (r.value ?? 0) > 1) : keep.has(r) || (preset === 'quick' && BODY.includes(r.id) && !r.absent)
-    return [r.id, { on, ...(r.value !== null && (goal || r.kind === 'base') ? { min: String(r.value), max: r === tier ? String(r.value) : '' } : fieldsOf(r, pay)) }]
+    return [r.id, { on, ...(r.value !== null && (goal || asIs(r)) ? { min: String(r.value), max: r === tier ? String(r.value) : '' } : fieldsOf(r, pay)) }]
   }))
 }
 
