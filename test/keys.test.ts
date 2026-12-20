@@ -57,7 +57,7 @@ test('eski sürümün Ctrl\'siz tuşları: Ctrl\'lisine geçer, olmuyorsa hazır
   assert.deepEqual(upgradeKeys({ search: 'Alt+E', how: 'Ctrl+G', mods: 'Alt+1', ways: 'Ctrl+2', market: 'F7', advice: 'F6' }), { keys: { search: 'Ctrl+G' }, moved: [['search', 'Alt+E', 'Ctrl+G']] }, '0.20.1\'e kadarki sekme tuşları kalkar, yerini başka tuşa bırakır')
   assert.deepEqual(upgradeKeys({ search: 'F9' }), { keys: { search: 'Ctrl+F9' }, moved: [['search', 'F9', 'Ctrl+F9']] }); assert.deepEqual(upgradeKeys({ search: 'Alt+E', runes: 'Ctrl+G' }), { keys: { runes: 'Ctrl+G' }, moved: [['search', 'Alt+E', null]] })
   for (const k of [{}, { search: 'Ctrl+E', toggle: 'Alt+H' }, { toggle: 'F9' }]) assert.deepEqual(upgradeKeys(k), { keys: k, moved: [] }, 'çalışan tuşa dokunulmaz'); assert.deepEqual(upgradeKeys(undefined), { keys: DEFAULT_KEYS, moved: [] })
-  // 0.21.2'den sonra seçilen Alt'lı tuşa dokunulmaz; seçilmemişse uygulama kendiliğinden Ctrl'ye basmaya başlamaz
+  // 0.22.0'dan sonra seçilen Alt'lı tuşa dokunulmaz; seçilmemişse uygulama kendiliğinden Ctrl'ye basmaya başlamaz
   assert.deepEqual(upgradeKeys({ search: 'Alt+E' }, true), { keys: { search: 'Alt+E' }, moved: [] }); assert.equal(holdsOf(upgradeKeys({ search: 'Alt+E' }).keys.search!), 'ctrl'); assert.deepEqual(upgradeKeys({ search: 'F9' }, true).keys, { search: 'Ctrl+F9' })
   const once = upgradeKeys({ search: 'Alt+E', prices: 'F7' }); assert.deepEqual(upgradeKeys(once.keys), { keys: once.keys, moved: [] }, 'ikinci açılışta yeniden söylemez')
   assert.deepEqual(readMoved([['search', 'Alt+E', 'Ctrl+G'], ['search', 'Alt+Q', null], ['how', 'Alt+Q', null], ['search', 'x', null], 5, ['search']]), [['search', 'Alt+E', 'Ctrl+G'], ['search', 'Alt+Q', null]]); assert.deepEqual(readMoved(true), [])

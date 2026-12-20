@@ -13,7 +13,7 @@ import { Art, Holes, Legend, Level, Stars, Tip, aura, clean, flat, isLeague, sid
  */
 
 /** What can be added to a line. press makes the whole line a button; with `on` given it's a checkbox. */
-export interface Extra { on?: boolean; /** The line has a panel below it, and whether that's open. */ open?: boolean; press?: () => void; title?: string | undefined; /** Min and max fields on the right. */ range?: ComponentChildren; /** Right after the text: the difference to the other item. */ after?: ComponentChildren }
+export interface Extra { on?: boolean; /** Not picked itself, but counted in a total that is. */ part?: boolean; /** The line has a panel below it, and whether that's open. */ open?: boolean; press?: () => void; title?: string | undefined; /** Min and max fields on the right. */ range?: ComponentChildren; /** Right after the text: the difference to the other item. */ after?: ComponentChildren }
 
 const Say = ({ x, children }: { x: Extra; children: ComponentChildren }) => x.press
   ? <button class="ic-text" title={x.title} {...(x.on === undefined ? {} : { role: 'checkbox', 'aria-checked': x.on })} {...(x.open === undefined ? {} : { 'aria-expanded': x.open })}><span>{children}</span>{x.after}</button>

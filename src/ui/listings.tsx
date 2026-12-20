@@ -7,6 +7,7 @@ import { RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
 import { headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
+import type { Ask, Lack } from '../core/sift.ts'
 import type { Dataset } from '../core/types.ts'
 import { skillOf } from '../core/skill.ts'
 import { Figure, named, tagOf, tierTip } from './card.tsx'
@@ -14,7 +15,7 @@ import { Art, Came, Links, Money, PriceContext, since } from './parts.tsx'
 import { Side } from './side.tsx'
 
 /** Result of the last search. Kept here, in memory only, so it survives a change of tab. */
-export interface Shown { /** What the listings are for: the item or the thing asked about. */ of: object; league: string; query: string; found: Found | Bulk }
+export interface Shown { /** What the listings are for: the item or the thing asked about. */ of: object; league: string; query: string; /** The filters it was sent with, to tell which new ones it answers too. */ ask?: Ask | undefined; found: Found | Bulk }
 let kept: Shown | null = null
 export const keptFor = (of: object): Shown | null => (kept?.of === of ? kept : null)
 export const keep = (s: Shown | null) => { kept = s }
@@ -31,12 +32,14 @@ export function useRate(): (code: string) => number | null {
 
 interface Col<T> { id: string; name: string; title?: string; /** Value to sort by. */ of: (x: T) => number | string; cell: (x: T) => ComponentChildren }
 /** A table you can sort. Sorting only uses the rows at hand and asks the site nothing. */
-function Table<T extends { id: string }>({ cls, cols, list, top, press, under, tone }: { cls: string; cols: Col<T>[]; list: T[]; /** A row that always stays first. */ top?: ComponentChildren; press?: (x: T) => void; /** The part that opens below the row. */ under?: (x: T) => ComponentChildren; tone?: (x: T) => string }) {
+function Table<T extends { id: string }>({ cls, cols, list, top, press, under, tone, last }: { /** Rows that always come after the others, below a line that says why. */ last?: { of: (x: T) => boolean; head: ComponentChildren } | undefined; cls: string; cols: Col<T>[]; list: T[]; /** A row that always stays first. */ top?: ComponentChildren; press?: (x: T) => void; /** The part that opens below the row. */ under?: (x: T) => ComponentChildren; tone?: (x: T) => string }) {
   const [by, setBy] = useState({ id: cols[0]!.id, up: true }), col = cols.find((c) => c.id === by.id) ?? cols[0]!
   const rows = [...list].sort((a, b) => { const x = col.of(a), y = col.of(b); return (typeof x === 'string' || typeof y === 'string' ? String(x).localeCompare(String(y), T('en', 'tr')) : x - y) * (by.up ? 1 : -1) })
+  const late = last ? rows.filter(last.of) : [], first = late.length ? rows.filter((x) => !late.includes(x)) : rows
+  const draw = (x: T) => { const more = under?.(x); return <><tr key={x.id} class={`${tone?.(x) ?? ''} ${more ? 'open' : ''}`} onClick={press && (() => press(x))}>{cols.map((c) => <td class={`c-${c.id}`}>{c.cell(x)}</td>)}</tr>{more && <tr key={`${x.id}+`} class="under"><td colSpan={cols.length}>{more}</td></tr>}</> }
   return <table class={`deals ${cls}`}>
     <thead><tr>{cols.map((c) => <th class={`c-${c.id}`} aria-sort={col.id === c.id ? (by.up ? 'ascending' : 'descending') : 'none'}><button title={c.title ?? T('Sort', 'Sırala')} onClick={() => setBy({ id: c.id, up: by.id === c.id ? !by.up : true })}>{col.id === c.id && <i class={`arrow ${by.up ? '' : 'down'}`} />}{c.name}</button></th>)}</tr></thead>
-    <tbody>{top}{rows.map((x) => { const more = under?.(x); return <><tr key={x.id} class={`${tone?.(x) ?? ''} ${more ? 'open' : ''}`} onClick={press && (() => press(x))}>{cols.map((c) => <td class={`c-${c.id}`}>{c.cell(x)}</td>)}</tr>{more && <tr key={`${x.id}+`} class="under"><td colSpan={cols.length}>{more}</td></tr>}</> })}</tbody>
+    <tbody>{top}{first.map(draw)}{late.length > 0 && <tr class="split"><td colSpan={cols.length}>{last!.head}</td></tr>}{late.map(draw)}</tbody>
   </table>
 }
 /** Prefixes come first, then suffixes, then what has no such place (mods of a Unique). */
@@ -51,6 +54,13 @@ function Mini({ ds, l }: { ds: Dataset; l: Listing }) {
   const a = rowArt(ds, l)
   return a ? <span class="mini"><Art class="art" a={a} />{l.sockets > 0 && <span>{Array.from({ length: l.sockets }, (_, i) => l.runes[i] ? <Art class="hole" a={ds.augments.find((x) => x.n === l.runes[i])?.a} /> : <i class="hole" />)}</span>}</span> : null
 }
+/** What each listing lacks of the chosen filters, by its id. */
+export type Lacks = ReadonlyMap<string, Lack[]>
+/** The listings a price can be read from: those that have everything. If none of them does, your own item should be worth more than these. */
+export const pricedBy = (list: Listing[], lacks: Lacks | undefined): { list: Listing[]; over: boolean } => { const full = lacks ? list.filter((l) => !lacks.get(l.id)?.length) : list; return full.length ? { list: full, over: false } : { list, over: list.length > 0 } }
+/** "no Movement Speed, low Life", instead of the time it was listed. What's wrong comes first, so a long name can't hide it. */
+const Missing = ({ of }: { of: Lack[] }) => <small class="miss" title={of.map((x) => (x.low ? T(`${x.name}: lower than you asked for`, `${x.name}: istediğinden düşük`) : T(`${x.name}: not on it`, `${x.name}: üzerinde yok`))).join('\n')}>{of.slice(0, 2).map((x, i) => <>{i > 0 && ', '}{x.low ? T('low ', 'düşük: ') : T('no ', 'yok: ')}<span lang="en">{x.name.replace(/ found$/, '')}</span></>)}{of.length > 2 && ` +${of.length - 2}`}</small>
+
 /** How many chosen mods fit into the table as columns. */
 function useRoom(): number {
   const fit = () => (innerWidth < 450 ? 2 : innerWidth < 560 ? 3 : 4), [n, setN] = useState(fit)
@@ -63,10 +73,10 @@ const unit = (r: Row) => (/\d%/.test(r.label) || /%/.test(r.label) && r.kind !==
  * Item listings. The table shows what each one has of the mods you searched for, with your own item on top. A click on a row opens the
  * listed item below it; your own item can stand next to the window meanwhile.
  */
-export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside, same, onSame, busy, onMore, onSite }: { /** Lines that all listings share are spread out. */ same: boolean; onSame: () => void; ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; onBeside: () => void; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
+export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside, same, onSame, busy, onMore, onSite, lacks }: { /** Set if some of them may lack a filter. */ lacks?: Lacks | undefined; /** Lines that all listings share are spread out. */ same: boolean; onSame: () => void; ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; onBeside: () => void; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
   const [open, setOpen] = useState<string | null>(null), [/** The side window could not be opened: your item comes below the listing. */ inline, setInline] = useState(false), rate = useRate()
   const ex = (l: Listing) => (l.amount === null || !l.currency ? Infinity : l.amount * (rate(l.currency) ?? 1e9)), next = Math.min(10, found.left)
-  const room = useRoom(), cols = useMemo(() => rows.filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room]), plain = !cols.length, guess = estimate(found.list, rate)
+  const room = useRoom(), cols = useMemo(() => rows.filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room]), plain = !cols.length, from = pricedBy(found.list, lacks), guess = estimate(from.list, rate), late = found.list.filter((l) => lacks?.get(l.id)?.length).length
   const seen = beside && mine ? found.list.find((l) => l.id === open) : undefined, cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> <Coin ds={ds} code={l.currency} /></span>)
   const common = useMemo(() => commonLines(found.list, mine), [found, mine])
   const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} pic={!who} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
@@ -74,12 +84,12 @@ export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside,
   /** Better than yours is green, worse is red; a tie and a line where less is better stay plain. */
   const tone = (v: number, r: Row) => (v === r.value || r.flip || lowerIsBetter(r) || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
   return <>
-    <Table cls="t-item" list={found.list} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
-      top={!!mine && (!!guess || !plain) && <tr class="own"><td class="c-price" colSpan={2}>{T('Yours', 'Seninki')}{guess && <span class="sum" title={basis(guess, found.total)}>≈ <Money ex={guess.value} /></span>}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{num(signed(r, r.value!))}{unit(r)}</td>)}{plain && qs && <td class="c-q" />}</tr>}
+    <Table cls="t-item" list={found.list} last={late ? { of: (l) => !!lacks!.get(l.id)?.length, head: late === found.list.length ? T('Each of these lacks something', 'Bunların hepsinde eksik var') : T('These lack something and don\'t count in the estimate', 'Bunlarda eksik var, fiyat tahminine katılmadılar') } : undefined} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
+      top={!!mine && (!!guess || !plain) && <tr class="own"><td class="c-price" colSpan={2}>{T('Yours', 'Seninki')}{guess && <span class="sum" title={from.over ? OVER() : basis(guess, found.total, late > 0)}>{from.over ? '≥' : '≈'} <Money ex={guess.value} /></span>}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{num(signed(r, r.value!))}{unit(r)}</td>)}{plain && qs && <td class="c-q" />}</tr>}
       under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><Opened ds={ds} l={l} wanted={wanted} fold={{ lines: common, open: same, toggle: onSame }} mine={cols.length ? mine : undefined} onSite={() => onSite(l)} {...(mine ? { beside: !!beside, onBeside } : {})} />{beside && inline && own(l, T('Your item', 'Senin itemin'))}</div>}
       cols={[
         { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: (l) => <button class="row-at" aria-expanded={open === l.id} aria-label={T(`Open ${l.name}`, `${l.name} ilanını aç`)}><Mini ds={ds} l={l} />{cost(l)}</button> },
-        { id: 'at', name: T(`${found.total.toLocaleString(locale())} listing${plural(found.total)}`, `${found.total.toLocaleString(locale())} ilan`), title: T(`From the official site, ${clock(found.at)}. Click to sort by how long they have been listed.`, `Resmi siteden, saat ${clock(found.at)}. İlan süresine göre sıralamak için tıkla.`), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => <><Who {...l} /><small>{l.at && T(`${since(l.at)} ago`, `${since(l.at)} önce`)}</small></> },
+        { id: 'at', name: T(`${found.total.toLocaleString(locale())} listing${plural(found.total)}`, `${found.total.toLocaleString(locale())} ilan`), title: T(`From the official site, ${clock(found.at)}. Click to sort by how long they have been listed.`, `Resmi siteden, saat ${clock(found.at)}. İlan süresine göre sıralamak için tıkla.`), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => <><Who {...l} />{lacks?.get(l.id)?.length ? <Missing of={lacks.get(l.id)!} /> : <small>{l.at && T(`${since(l.at)} ago`, `${since(l.at)} önce`)}</small>}</> },
         ...cols.map((r, i): Col<Listing> => ({ id: `v${i}`, name: headOf(r), title: r.label, of: (l) => { const v = valueIn(l, r); return v === null ? -1e9 : signed(r, v) }, cell: (l) => { const v = valueIn(l, r); return v === null ? '–' : <b class={tone(v, r)}>{num(signed(r, v))}{unit(r)}</b> } })),
         ...(plain && qs ? [{ id: 'q', name: 'Q%', title: T('Quality', 'Quality'), of: (l: Listing) => l.quality, cell: (l: Listing) => `${l.quality}%` }] : []),
       ]} />
@@ -139,7 +149,9 @@ export function Offers({ ds, list, fair }: { ds: Dataset; list: Offer[]; /** Tra
 }
 
 /** What the estimate is based on, and how sure it is. */
-const basis = (e: Guess, total: number) => `${total > e.n ? T(`Based on the ${e.n} cheapest seller${plural(e.n)} of ${total.toLocaleString(locale())} listings`, `${total.toLocaleString(locale())} ilanın en ucuz ${e.n} satıcısına göre`) : T(`Based on ${e.n} seller${plural(e.n)}`, `${e.n} satıcıya göre`)}${T('. These are asking prices, not sale prices.', '; istenen fiyattır, satılan değil.')}`
+const basis = (e: Guess, total: number, full = false) => `${full ? T(`Based on the ${e.n} seller${plural(e.n)} here whose item has everything you picked`, `Buradaki ilanlardan seçtiklerinin hepsi olan ${e.n} satıcıya göre`) : total > e.n ? T(`Based on the ${e.n} cheapest seller${plural(e.n)} of ${total.toLocaleString(locale())} listings`, `${total.toLocaleString(locale())} ilanın en ucuz ${e.n} satıcısına göre`) : T(`Based on ${e.n} seller${plural(e.n)}`, `${e.n} satıcıya göre`)}${T('. These are asking prices, not sale prices.', '; istenen fiyattır, satılan değil.')}`
+/** Said when every listing at hand lacks something. */
+const OVER = () => T('Each listing here lacks something your item has. Yours is most likely worth more than that.', 'Buradaki ilanların hepsinde, senin iteminde olan bir şey eksik. Seninki büyük ihtimalle bundan değerli.')
 const trust = (e: Guess) => T(`${SURE()[e.sure]} confidence`, `Güven: ${SURE()[e.sure].toLocaleLowerCase(locale())}`)
 /** The estimated value from the listings, in one line. What it is based on is in the tooltip. */
 export function Value({ list, total, trend }: { list: Asked[]; total: number; /** The last days, drawn small. */ trend?: ComponentChildren }) {
@@ -152,10 +164,10 @@ export function Value({ list, total, trend }: { list: Asked[]; total: number; /*
 /** A price in a small box, next to the name of the item. */
 export const Tag = ({ title, sure, old, children, under }: { title: string; /** The filters have changed since. */ old?: boolean; /** How sure it is, as a colored dot. */ sure?: 0 | 1 | 2; children: ComponentChildren; under?: ComponentChildren }) => <div class={`tagged ${old ? 'stale' : ''}`} title={title}><b>{sure !== undefined && <i class={`sure-${sure}`} />}{children}</b>{under}</div>
 /** The same estimate in such a box, with the lowest and highest price right below it. */
-export function Worth({ list, total, old, trend }: { list: Asked[]; total: number; old: boolean; trend?: ComponentChildren }) {
-  const rate = useRate(), e = estimate(list, rate)
+export function Worth({ list: all, lacks, total, old, trend }: { list: Listing[]; lacks?: Lacks | undefined; total: number; old: boolean; trend?: ComponentChildren }) {
+  const rate = useRate(), { list, over } = pricedBy(all, lacks), e = estimate(list, rate)
   if (!e) return <Tag old={old} title={T("Couldn't convert the listing prices to Exalted.", "İlanların fiyatı Exalted'a çevrilemedi.")}>?</Tag>
-  return <Tag old={old} sure={e.sure} title={`${old ? T('From your last search, before you changed the filters.\n', 'Filtreleri değiştirmeden önceki aramadan.\n') : ''}${trust(e)}\n${basis(e, total)}`} under={<>{e.high > e.low * 1.05 && <small><Money ex={e.low} /> – <Money ex={e.high} /></small>}{trend}</>}>≈ <Money ex={e.value} /></Tag>
+  return <Tag old={old} sure={over ? 0 : e.sure} title={`${old ? T('From your last search, before you changed the filters.\n', 'Filtreleri değiştirmeden önceki aramadan.\n') : ''}${over ? OVER() : `${trust(e)}\n${basis(e, total, list.length < all.length)}`}`} under={<>{!over && e.high > e.low * 1.05 && <small><Money ex={e.low} /> – <Money ex={e.high} /></small>}{trend}</>}>{over ? '≥' : '≈'} <Money ex={e.value} /></Tag>
 }
 
 /** State of the search: running, or done without a listing. In a box so it isn't missed. */

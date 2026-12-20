@@ -1,0 +1,83 @@
+import './tr.ts'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { test } from 'node:test'
+import { rateItem } from '../src/core/advice.ts'
+import type { Listing } from '../src/core/listings.ts'
+import { buildQuery, chosenRows, marketRows, presetEdits, type Edit, type Form, type Row } from '../src/core/market.ts'
+import { parseItem } from '../src/core/parse.ts'
+import { askOf, covers, lacksOf, ranking, rarely } from '../src/core/sift.ts'
+import type { Dataset } from '../src/core/types.ts'
+
+const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
+const read = (t: string) => { const p = parseItem(ds, t); assert.ok(p.ok); return p.item }
+const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false, anyKind: false, loose: true }
+const item = (cls: string, base: string, mods: string[], props: string[] = []) => read([`Item Class: ${cls}`, 'Rarity: Rare', 'Test Item', base, ...(props.length ? ['--------', ...props] : []), '--------', 'Item Level: 82', '--------', ...mods.map((m) => `{ ${/Movement|Life|Mana|Energy|Physical|^17/.test(m) ? 'Prefix' : 'Suffix'} Modifier "x" (Tier: 2) }\n${m}`)].join('\n'))
+const BOOTS = () => item('Boots', 'Rawhide Boots', ['30% increased Movement Speed', '+110 to maximum Life', '17% increased Rarity of Items found', '+23% to Chaos Resistance', '+30% to Fire Resistance'])
+const wide = (it: ReturnType<typeof read>) => { const rows = marketRows(ds, it); return { rows, edits: presetEdits(rows, 'wide', 10, ranking(ds, it, rateItem(ds, it))) } }
+const by = (rows: Row[], re: RegExp) => { const r = rows.find((x) => re.test(x.label)); assert.ok(r, String(re)); return r }
+const turn = (e: Record<string, Edit>, r: Row, x: Partial<Edit>): Record<string, Edit> => ({ ...e, [r.id]: { ...e[r.id]!, ...x } })
+/** A listing with these lines; the filters come from the item's own rows. */
+const listing = (rows: Row[], lines: [RegExp, number][], more: Partial<Listing> = {}): Listing => ({ id: 'a', amount: 1, currency: 'exalted', at: null, seller: 'x', state: 'online', instant: true, gone: false, name: 'N', base: 'Rawhide Boots', rarity: 'Rare', ilvl: 80, quality: 0, sockets: 0, runes: [], props: ['Evasion Rating: 100'], flags: [],
+  mods: lines.map(([re, n]) => { const r = by(rows, re); return { text: r.label.replace(/\d+/, String(n)), kind: 'explicit' as const, tier: null, stat: r.ids[0]! } }), ...more })
+
+test('benzer arama en değerli dört özellikle başlar; değersizi ve toplamda sayılanı ayrıca istemez', () => {
+  const { rows, edits } = wide(BOOTS()), on = chosenRows(rows, edits).map((x) => x.row.label)
+  assert.equal(on.length, 4); assert.ok(on.some((l) => /Movement Speed/.test(l)), on.join()); assert.equal(edits[by(rows, /Fire Resistance/).id]!.on, false)
+  // İki iyi resistance, tek bir iyi moddan öndedir: toplamları aranır
+  const two = wide(item('Boots', 'Rawhide Boots', ['30% increased Movement Speed', '+110 to maximum Life', '17% increased Rarity of Items found', '+23% to Chaos Resistance', '+33% to Fire Resistance', '+33% to Cold Resistance'])); assert.deepEqual([two.edits.res!.on, chosenRows(two.rows, two.edits).length, two.edits.res!.min], [true, 4, '60'])
+  // Silahta tek tek hasar modları değil toplam DPS; Accuracy istenmez
+  const bow = wide(item('Bows', 'Gemini Bow', ['155% increased Physical Damage', 'Adds 20 to 35 Physical Damage', '+3 to Level of all Projectile Skills', '15% increased Attack Speed'], ['Physical Damage: 120-260 (augmented)', 'Attacks per Second: 1.30 (augmented)'])), picks = chosenRows(bow.rows, bow.edits)
+  assert.deepEqual(picks.map((x) => x.row.id).filter((id) => !id.startsWith('m')), ['pdps']); assert.ok(!picks.some((x) => /Physical Damage|Attack Speed/.test(x.row.label))); assert.equal(picks.length, 2)
+  // Zırhta toplam savunma
+  const robe = wide(item('Body Armours', 'Vile Robe', ['+90 to maximum Energy Shield', '100% increased Energy Shield', '+100 to maximum Life'], ['Energy Shield: 600 (augmented)']))
+  assert.deepEqual(chosenRows(robe.rows, robe.edits).map((x) => x.row.id).filter((id) => !id.startsWith('m')), ['es']); assert.equal(chosenRows(robe.rows, robe.edits).length, 2)
+})
+
+test('aynı satırı iki mod veriyorsa toplamı bir kez aranır, biri kapatılınca kalanı', () => {
+  const it = item('Rings', 'Gold Ring', ['17% increased Rarity of Items found', '+100 to maximum Life', '+50 to maximum Mana', '18% increased Rarity of Items found']), rows = marketRows(ds, it), two = rows.filter((r) => /Rarity/.test(r.label) && r.kind === 'mod'); assert.equal(two.length, 2)
+  let e: Record<string, Edit> = Object.fromEntries(rows.map((r) => [r.id, { on: two.includes(r), min: String(r.value), max: '' }]))
+  const ask = () => (buildQuery(it, rows, e, FORM) as { query: { stats: { filters: { value: object }[] }[] } }).query.stats[0]!.filters.map((f) => f.value)
+  assert.deepEqual(ask(), [{ min: 35 }]); e = turn(e, two[0]!, { on: false }); assert.deepEqual(ask(), [{ min: 18 }])
+})
+
+test('"1 mod eksik olabilir": dört özellikten üçü istenir; ikiden az kalınca, Unique\'te ve kapalıyken hepsi', () => {
+  const it = BOOTS(), { rows, edits } = wide(it), stats = (e: Record<string, Edit>, f: Partial<Form> = {}) => { const q = buildQuery(it, rows, e, { ...FORM, ...f }) as { query: { stats: { type: string; value?: { min: number }; filters: object[] }[] } }; assert.equal(q.query.stats.length, 1, 'site birden çok grubu girişsiz kabul etmiyor'); return q.query.stats[0]! }
+  assert.deepEqual([stats(edits).type, stats(edits).value, stats(edits).filters.length], ['count', { min: 3 }, 4]); assert.equal(stats(edits, { loose: false }).type, 'and')
+  let e = edits; for (const x of chosenRows(rows, edits).slice(0, 2)) e = turn(e, x.row, { on: false })
+  assert.deepEqual([stats(e).type, askOf(rows, e, FORM).need], ['and', 2], 'iki özellikte hepsi şart, yoksa bütün sınıf gelirdi')
+})
+
+test('yeni soru eldeki ilanlarda cevaplanıyorsa arama gerekmez, genişliyorsa gerekir', () => {
+  const it = BOOTS(), { rows, edits } = wide(it), sent = askOf(rows, edits, FORM), ask = (e: Record<string, Edit>, f: Partial<Form> = {}) => covers(sent, askOf(rows, e, { ...FORM, ...f }), rows)
+  const [a, b] = chosenRows(rows, edits).map((x) => x.row) as [Row, Row], extra = rows.find((r) => r.kind === 'mod' && !edits[r.id]!.on)!, off = turn(edits, a, { on: false })
+  assert.equal(ask(edits), true); assert.equal(ask(edits, { loose: false }), true, 'hepsi şart olunca')
+  assert.equal(ask(off, { loose: false }), true, 'biri kapatılınca eksik olabilecek olan odur'); assert.equal(ask(off), false, 'bir de eksik istenirse genişler'); assert.equal(ask(turn(off, b, { on: false }), { loose: false }), false, 'ikisi kapatılınca')
+  assert.equal(ask(turn(edits, extra, { on: true })), true, 'özellik eklemek'); assert.equal(ask(turn(edits, a, { min: String(Number(edits[a.id]!.min) + 1) })), true, 'değeri yükseltmek'); assert.equal(ask(turn(edits, a, { min: '1' })), false, 'değeri düşürmek'); assert.equal(ask(turn(edits, a, { min: '' })), false)
+  assert.equal(ask(edits, { scope: 'type' }), true); assert.equal(ask(edits, { rarity: 'rare' }), true)
+  for (const f of [{ corrupted: true }, { league: 'Hardcore' }, { anyKind: true }] as Partial<Form>[]) assert.equal(ask(edits, f), false, JSON.stringify(f))
+  const narrow = askOf(rows, edits, { ...FORM, scope: 'type', rarity: 'rare' }); assert.equal(covers(narrow, askOf(rows, edits, FORM), rows), false)
+  const empty = rows.find((r) => r.id.startsWith('empty_')); if (empty) assert.equal(ask(turn(edits, empty, { on: true })), false, 'ilanda görünmeyen bir şey yalnızca sitede sorulabilir')
+})
+
+test('kural deneyle: kapsandığı söylenen her sorunun bütün cevapları eski aramanın içindedir', () => {
+  const it = BOOTS(), { rows, edits } = wide(it), mods = rows.filter((r) => !r.path && r.kind === 'mod'); let n = 7, yes = 0, no = 0; const rnd = () => (n = (n * 48271) % 2147483647) / 2147483647
+  const some = (): [Record<string, Edit>, Form] => [Object.fromEntries(rows.map((r) => { const v = edits[r.id]!; return [r.id, { on: mods.includes(r) && rnd() < 0.6, min: rnd() < 0.15 ? '' : String(Math.round(Number(v.min || 1) * (0.8 + Math.floor(rnd() * 3) * 0.2))), max: '' }] })), { ...FORM, loose: rnd() < 0.5 }]
+  const all = Array.from({ length: 400 }, () => new Map(mods.filter(() => rnd() < 0.75).map((r) => [r.id, r.value! * (0.6 + rnd() * 0.8)])))
+  const passes = (l: Map<string, number>, a: ReturnType<typeof askOf>) => a.wants.filter((w) => { const v = l.get(w.id); return v !== undefined && (w.min === undefined || v >= w.min) }).length >= a.need
+  for (let i = 0; i < 3000; i++) { const a = askOf(rows, ...some()), b = askOf(rows, ...some()); if (!a.wants.length) continue; if (!covers(a, b, rows)) { no++; continue } yes++; for (const l of all) if (passes(l, b)) assert.ok(passes(l, a), JSON.stringify([a, b])) }
+  assert.ok(yes > 100 && no > 100, `${yes} evet, ${no} hayır`)
+})
+
+test('ilanda neyin eksik ya da düşük olduğu söylenir; bilinemeyen eksik sayılmaz, sitenin baktığına yeniden bakılmaz', () => {
+  const it = BOOTS(), { rows, edits } = wide(it), sent = askOf(rows, edits, FORM), full: [RegExp, number][] = [[/Movement Speed/, 30], [/maximum Life/, 110], [/Rarity/, 17], [/Chaos Resistance/, 23], [/Fire Resistance/, 30]], lacks = (l: Listing, e = edits, f: Partial<Form> = {}, from = sent) => lacksOf(l, it, rows, askOf(rows, e, { ...FORM, ...f }), from)
+  assert.deepEqual(lacks(listing(rows, full)), [])
+  assert.deepEqual(lacks(listing(rows, full.slice(1))), [{ name: 'Movement Speed', low: false }]); assert.deepEqual(lacks(listing(rows, [[/Movement Speed/, 10], ...full.slice(1)])), [{ name: 'Movement Speed', low: true }])
+  assert.deepEqual(lacks(listing(rows, full, { base: 'Other Boots' }), edits, { scope: 'type' }).map((x) => x.name), ['Rawhide Boots'])
+  const strict = askOf(rows, edits, { ...FORM, loose: false }); assert.deepEqual(lacks(listing(rows, full.slice(1)), edits, { loose: false }, strict), [], 'hepsi şartken site zaten baktı'); assert.equal(lacks(listing(rows, full.slice(1)), turn(edits, by(rows, /Movement Speed/), { min: '30' }), { loose: false }, strict).length, 1, 'yükseltilen değere burada bakılır')
+})
+
+test('yaygın özelliklerde hepsi, az bulunanlarda biri eksik aranır', () => {
+  const pick = (it: ReturnType<typeof read>) => { const { rows, edits } = wide(it); return rarely(ds, it, rows, edits) }
+  assert.equal(pick(BOOTS()), true); assert.equal(pick(item('Rings', 'Gold Ring', ['+20 to maximum Life', '+20 to maximum Mana', '+10% to Fire Resistance'])), false)
+})

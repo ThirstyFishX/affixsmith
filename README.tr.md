@@ -39,7 +39,7 @@
 <td width="50%" valign="top">
 <h3>Fiyat kontrolü</h3>
 <img src="docs/price.png" alt="Fiyat ekranı: item ve değeri, aranacak modlar, arama düğmesi">
-<p>Itemin üstünde <b>Ctrl+G</b>'ye bas, arama başlasın. Önemli modları işaretle, ne kadar yakın eşleşme istediğini seç, <b>Fiyatına bak</b>'a bas. Tahmini değer itemin adının yanında çıkar, altına en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar.</p>
+<p>Itemin üstünde <b>Ctrl+G</b>'ye bas, arama başlasın. Alıcıların para verdiği modları uygulama seçer. Tahmini değer itemin adının yanında çıkar, altına en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir değeri yükseltirsen eldeki ilanlar ayıklanır, arama hakkın gitmez.</p>
 </td>
 <td width="50%" valign="top">
 <h3>Bu nasıl yapılmış?</h3>
@@ -154,6 +154,7 @@ Bu yüzden uygulama ilk aramadan önce bir kez sorar ve bu konuda katıdır:
 
 - İstek yalnızca **sen** isteyince gider: düğmeye veya bunun için ayarladığın tuşa basınca. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
 - **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz.
+- **Tek arama uzun süre yeter.** Seninki gibi bir item az bulunuyorsa arama bir modun eksik olmasına izin verir. Sonra daha fazlasını istersen yalnızca eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
 - Site bir aramayı geri çevirirse uygulama en az 10 dakika hiç istek göndermez, her tekrarında daha uzun bekler.
 - Sitenin her yanıtta yazdığı sınırların epey öncesinde durur. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
 - Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.

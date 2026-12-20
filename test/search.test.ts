@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { gaps, paperOf } from '../src/core/compare.ts'
 import { readListing, type Listing } from '../src/core/listings.ts'
-import { buildQuery, headOf, listingQuery, loosened, marketRows, numberIn, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
+import { buildQuery, chosenRows, headOf, listingQuery, loosened, marketRows, numberIn, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
 import { parseItem, template } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { choiceStats, siteIds, withChoice } from '../src/data/trade-choices.ts'
@@ -27,7 +27,7 @@ test('arama: seçilen her satır siteye giden aramada vardır; sayılan grup en 
     for (const r of rows.filter((x) => !x.path)) assert.ok((anyKind ? r.any : r.ids).some((id) => seen.has(id)) || [...seen].some((id) => id.startsWith('pseudo.pseudo_total_')), `${name}: "${r.label}" aranmıyor`)
     for (const r of rows.filter((x) => x.path)) assert.ok(q.filters[r.path![0]]?.filters[r.path![1]], `${name}: ${r.id}`)
     const single = q.stats.filter((s) => s.type === 'and').flatMap((s) => s.filters).length
-    assert.equal(single + (groups[0]?.value?.min ?? 0), rows.filter((r) => !r.path).length, `${name}: satır sayısı`); assert.ok(groups.length <= 1)
+    assert.equal(single + (groups[0]?.value?.min ?? 0), chosenRows(rows, on()(rows)).filter((x) => !x.row.path).length, `${name}: satır sayısı (aynı satır iki moddaysa toplamı bir kez)`); assert.ok(groups.length <= 1)
   }
 })
 test("arama: Screamcatcher'ın her satırı tek filtreyle aranır; rün ve yetenek de seçilebilir", () => {

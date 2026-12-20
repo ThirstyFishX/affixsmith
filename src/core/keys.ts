@@ -125,7 +125,7 @@ export type Moved = [action: KeyAction, from: string, to: string | null]
 /**
  * Reads the keys on disk. Up to 0.20.1 a key for an item could do without Ctrl, and then it copied nothing. Such a key gets Ctrl instead of
  * Alt if that's free, otherwise the default. The window says what changed. alt: the player has picked a price key with Alt since it copies
- * (0.21.2) and was told what the app does for it; without that it doesn't start pressing Ctrl for anyone.
+ * (0.22.0) and was told what the app does for it; without that it doesn't start pressing Ctrl for anyone.
  */
 export function upgradeKeys(raw: unknown, alt = false): { keys: Keys; moved: Moved[] } {
   const keys = readKeys(raw), moved: Moved[] = [], was = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>

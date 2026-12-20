@@ -16,7 +16,7 @@ export const Pill = ({ on, press, title, field, open, children }: { on: boolean;
 /** A line: the box to tick, the tier or range with the picture of what added it, the text, and the fields once it's picked. Without `x` it can't be searched for. */
 export const MineRow = ({ kind, side, affix, tip, came, lines, after, x }: { kind?: string; side?: string | undefined; affix?: 'p' | 's' | null | undefined; tip?: string | undefined; came?: ComponentChildren; lines: string[]; /** Right after the text. */ after?: ComponentChildren; x?: Extra | undefined }) => {
   const text = lines.map((l, i) => <span class="ln">{clean(l)}{i === lines.length - 1 && after}</span>)
-  return <div class={`mine-row k-${kind ?? 'explicit'} ${x ? `can ${x.on ? 'on' : ''}` : ''}`} onClick={x?.press}>
+  return <div class={`mine-row k-${kind ?? 'explicit'} ${x ? `can ${x.on ? 'on' : x.part ? 'part' : ''}` : ''}`} onClick={x?.press}>
     <i class={x ? 'tickbox' : ''} /><small class={affix ?? ''}>{side && <span title={tip || undefined}>{side}</span>}{came}</small>
     {x ? <button role="checkbox" aria-checked={!!x.on} title={x.title}>{text}</button> : <span>{text}</span>}{x?.on && x.range}
   </div>

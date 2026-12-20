@@ -135,6 +135,8 @@ const OTHER: Worth = { stars: 1, theme: 'any', why: T('only some builds want it'
 const RADIUS = /(^| \/ )(?:Small|Notable) Passive Skills in Radius also grant /g
 
 const cache = new WeakMap<ModDef, Map<string, Worth>>()
+/** The stars of one line of a mod by itself: of "increased Armour / + to Stun Threshold" buyers only want the first. */
+export const starsOf = (k: string, line: string): Worth['stars'] => { const x = plainText({ x: line } as ModDef); return (RULES.find((r) => (!r.k || r.k.includes(k)) && !r.t && r.re.test(x)) ?? OTHER).stars }
 export function worthOf(k: string, m: ModDef): Worth {
   let by = cache.get(m)
   if (!by) cache.set(m, (by = new Map()))

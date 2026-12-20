@@ -269,7 +269,14 @@ export interface Form {
   corrupted: boolean
   /** A mod counts in every kind: explicit, fractured or desecrated. */
   anyKind: boolean
+  /** One of the chosen mods may be missing, so one search finds every combination with one less. */
+  loose?: boolean
 }
+/**
+ * How many of the chosen mods a listing may lack. With one or two there is nothing to spare: the search would find the whole class. Two
+ * are enough if the DPS or the defences are asked for too, because those are never spared.
+ */
+export const canSpare = (chosen: { row: Pick<Row, 'path' | 'kind'> }[]): boolean => { const n = chosen.filter((x) => !x.row.path).length; return n >= 3 || (n === 2 && chosen.some((x) => x.row.path && x.row.kind === 'stat')) }
 
 /** Whole numbers are rounded up: +3 levels stays 3 with a tolerance of 10%. */
 export const lowered = (v: number, tolerance: number): string => { const x = v - Math.abs(v) * tolerance / 100; return String(Number.isInteger(v) ? Math.ceil(x - 1e-9) || 0 : round(x)) }
@@ -294,19 +301,38 @@ export function fieldsOf(r: Row, tolerance: number): Pick<Edit, 'min' | 'max'> {
   return { min: '', max: String(r.fixed ? r.value : Number.isInteger(r.value) ? Math.floor(top + 1e-9) : round(top)) }
 }
 
-/** Which rows start switched on for each preset. worth: 2 for a mod that's good here, 1 for a weak one, 0 for one that isn't worth searching. */
-export function presetEdits(rows: Row[], preset: Preset, tolerance: number, worth: (r: Row) => 0 | 1 | 2): Record<string, Edit> {
-  // Similar items: all good mods, filled up to three with weak ones; a useless mod isn't searched because it would skew the price.
+/** Lines that end up in the damage and the defences of the item itself. */
+export const HITS = /^(?:[\d.]+% increased Physical Damage|Adds [\d.]+ to [\d.]+ (?:Physical|Fire|Cold|Lightning|Chaos) Damage)$/
+const SPEED = /^[\d.]+% increased Attack Speed$/
+export const DEFENCE = /^(?:\+[\d.]+ to (?:maximum )?|[\d.]+% increased )(?:(?:, | and )?(?:Armour|Evasion Rating|Evasion|Energy Shield))+$/
+const DEFENCES: [id: string, name: string][] = [['ar', 'Armour'], ['ev', 'Evasion'], ['es', 'Energy Shield']]
+/**
+ * Buyers look at totals, not at the mods that make them up: at the DPS of a weapon, the defences of an armour piece and the resistances
+ * together. Returns the totals a mod goes into; none: it is searched for itself. all: the chosen mods.
+ */
+export function totalsOf(rows: Row[], r: Row, all: Row[]): Row[] {
+  const at = (id: string) => rows.find((x) => x.id === id), dps = at('dps')
+  if (RESIST.test(r.label) && !r.mark) return [at('res')].filter((x) => !!x)
+  if (dps && all.some((x) => HITS.test(x.label)) && (HITS.test(r.label) || SPEED.test(r.label))) return [[at('pdps'), at('edps')].find((x) => x && x.value! >= dps.value! * 0.7) ?? dps]
+  return DEFENCE.test(r.label) ? DEFENCES.flatMap(([id, name]) => (r.label.includes(name) ? at(id) ?? [] : [])) : []
+}
+/** How many filters a search for similar items starts with. Adding one later costs no search, taking one away does. */
+const START = 4
+
+/** Which rows start switched on for each preset. worth: 2 and up for a mod that's good here, the best ones highest; 1 for a weak one, 0 for one that isn't worth searching. */
+export function presetEdits(rows: Row[], preset: Preset, tolerance: number, worth: (r: Row) => number): Record<string, Edit> {
+  // Similar items: the good mods, filled up to three with weak ones; a useless mod isn't searched because it would skew the price.
   const loose = (r: Row) => r.mark === 'rune' || r.mark === 'implicit' || r.mark === 'skill', rolls = rows.filter((r) => r.mod?.kind === 'unique' && !r.fixed && r.value !== null)
-  const mods = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t') && !loose(r) && r.mod?.kind !== 'unique'), top = mods.filter((r) => worth(r) === 2), rest = mods.filter((r) => worth(r) === 1)
-  const picked = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], keep = new Set(picked.length ? picked : mods.slice(0, 3))
+  const mods = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t') && !loose(r) && r.mod?.kind !== 'unique'), best = [...mods].sort((a, b) => worth(b) - worth(a)), top = best.filter((r) => worth(r) >= 2), rest = best.filter((r) => worth(r) > 0 && worth(r) < 2)
+  const some = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], picked = some.length ? some : mods.slice(0, 3)
+  // Each total takes one place, however many mods are in it; the more good ones, the higher it stands
+  const places = new Map<string, { list: Row[]; w: number }>()
+  for (const r of picked) { const t = totalsOf(rows, r, picked), list = t.length ? t : [r]; const key = list.map((x) => `${x.mark ?? ''}${x.ids.join() || x.id}`).join(' '); const was = places.get(key); places.set(key, { list: [...new Set([...(was?.list ?? []), ...list])], w: was ? was.w + (worth(r) >= 2 ? 0.25 : 0) : worth(r) }) }
+  const keep = new Set([...places.values()].sort((a, b) => b.w - a.w).slice(0, preset === 'wide' ? START : undefined).flatMap((x) => x.list))
   // A Unique: its name says enough. If only a few of its values can roll, those too; with more, you pick the ones that matter.
   if (rolls.length <= 3 || !rolls.some((r) => r.span)) for (const r of rolls.slice(0, 3)) keep.add(r)
   // Several of the same Legacy are what a Mageblood is bought for
   for (const r of rows) if (r.copies && r.copies.length > 1) keep.add(r)
-  // Buyers look at the total resistance, not at each one: a listing with Fire is as good a comparison as one with Cold
-  const sum = rows.find((r) => r.id === 'res'), resist = [...keep].filter((r) => RESIST.test(r.label) && !r.mark)
-  if (sum && resist.length) { for (const r of resist) keep.delete(r); keep.add(sum) }
   // A Waystone is worth what its tier is worth: only the same tier is a comparison
   const tier = rows.find((r) => r.id === 'map_tier')
   if (tier && preset !== 'base' && preset !== 'goal') keep.add(tier)
@@ -319,6 +345,8 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
 }
 
 const parse = (s: string): number | undefined => { const n = Number(s.replace(',', '.')); return s.trim() && Number.isFinite(n) ? n : undefined }
+/** The numbers in the fields of a row, the way they stand on the card. */
+export const rangeIn = (e: Edit): { min?: number; max?: number } => range(e, false)
 const range = (e: Edit, flip: boolean): { min?: number; max?: number } => {
   let min = parse(e.min), max = parse(e.max)
   if (flip) [min, max] = [max === undefined ? undefined : -max, min === undefined ? undefined : -min]
@@ -336,28 +364,51 @@ function totalOf(item: Item, r: Row): string | null {
   const t = r.kind === 'mod' && r.mod ? TOTALS.find(([, stat]) => r.ids[0]!.endsWith(`.stat_${stat}`)) : undefined
   return t && [...item.mods.flatMap((m) => m.lines), ...item.runes, ...item.extras].filter((l) => t[2].test(shown(l))).length === 1 ? `pseudo.pseudo_total_${t[0]}` : null
 }
+/** The same total on a listing, from every kind of line; null: this row isn't searched as a total. */
+export function anyTotalIn(item: Item, r: Row, mods: ListingMod[]): number | null {
+  const add = (of: (t: string) => number) => mods.reduce((s, m) => s + of(shown(m.text)), 0) || null
+  if (r.id === 'res') return add((t) => resistIn(t) || num(/^([+-]?\d+)% to (?:Fire|Cold|Lightning) and Chaos Resistances$/.exec(t)?.[1]))
+  const t = totalOf(item, r) && TOTALS.find(([, stat]) => r.ids[0]!.endsWith(`.stat_${stat}`))
+  return t ? add((x) => (t[2].test(x) ? numberIn(x) ?? 0 : 0)) : null
+}
+
+/**
+ * The rows that are switched on, as the site counts them. Two mods with the same line (Rarity as a prefix and as a suffix) are one line
+ * with both numbers added up on every listing, so they are one filter for the sum. Asked one by one, an item with only one of them would do.
+ */
+export function chosenRows(rows: Row[], edits: Record<string, Edit>): { row: Row; edit: Edit }[] {
+  const out: { row: Row; edit: Edit }[] = [], sum = (a: string, b: string): string => { const x = parse(a), y = parse(b); return x === undefined ? b : y === undefined ? a : String(round(x + y)) }
+  for (const r of rows) {
+    const e = edits[r.id]
+    if (!e?.on) continue
+    const twin = r.kind === 'mod' && !r.id.startsWith('t') && !r.copies && r.mod?.kind !== 'unique' && r.value !== null ? out.find(({ row: x }) => x.kind === 'mod' && !x.id.startsWith('t') && x.value !== null && x.mark === r.mark && x.flip === r.flip && x.minus === r.minus && x.ids.join() === r.ids.join()) : undefined
+    if (!twin) { out.push({ row: r, edit: e }); continue }
+    twin.row = { ...twin.row, value: round(twin.row.value! + r.value!) }
+    twin.edit = { on: true, min: sum(twin.edit.min, e.min), max: twin.edit.max && e.max ? sum(twin.edit.max, e.max) : '' }
+  }
+  return out
+}
 
 /**
  * The search body the site accepts in ?q=. Every row that is switched on ends up in it. guest: the app's own search without a login.
  * The usual way to accept several kinds of a mod is one "any of these" group for each mod, but the site refuses that many groups from
  * guests as "too complex", even one next to a group of plain filters. So as soon as one row needs it, all of it goes into a single group:
  * every kind of every chosen mod, and at least as many hits as there are rows. An item has a mod in one kind only, so that many hits
- * means all of them are there.
+ * means all of them are there. The same group also finds the items that lack one of the mods (Form.loose).
  */
 export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>, f: Form): { query: object; sort: object } {
   const lists: object[][] = []
   const filters: Record<string, { filters: Record<string, unknown> }> = {}
   const put = (group: string, key: string, v: unknown) => { (filters[group] ??= { filters: {} }).filters[key] = v }
-  for (const r of rows) {
-    const e = edits[r.id]
-    if (!e?.on) continue
+  const chosen = chosenRows(rows, edits)
+  for (const { row: r, edit: e } of chosen) {
     const value = range(e, r.flip)
     if (r.path) { if (Object.keys(value).length) put(r.path[0], r.path[1], value); continue }
     const total = r.any.length > 1 ? totalOf(item, r) : null, ids = total ? [total] : f.anyKind ? r.any : r.ids
     const list = ids.map((id) => ({ id, ...(Object.keys(value).length ? { value } : {}) }))
     lists.push(list)
   }
-  const unique = item.rarity === 'Unique'
+  const unique = item.rarity === 'Unique', spare = f.loose && canSpare(chosen) ? 1 : 0
   if (f.scope === 'class' && !unique && hasCategory(item)) put('type_filters', 'category', { option: CATEGORY[item.baseDef!.k] })
   if (!unique && f.rarity !== 'any') put('type_filters', 'rarity', { option: f.rarity })
   else if (!unique) put('type_filters', 'rarity', { option: 'nonunique' })
@@ -367,7 +418,7 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   return {
     query: {
       status: { option: SALE }, ...(unique && !item.unidentified ? { name: item.name } : {}), ...(unique || f.scope === 'type' || !hasCategory(item) ? { type: item.base } : {}),
-      stats: [{ ...(lists.some((l) => l.length > 1) ? { type: 'count', value: { min: lists.length } } : { type: 'and' }), filters: lists.flat() }], ...(Object.keys(filters).length ? { filters } : {}),
+      stats: [{ ...(spare || lists.some((l) => l.length > 1) ? { type: 'count', value: { min: lists.length - spare } } : { type: 'and' }), filters: lists.flat() }], ...(Object.keys(filters).length ? { filters } : {}),
     },
     sort: { price: 'asc' },
   }

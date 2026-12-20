@@ -25,7 +25,7 @@
 <td width="50%" valign="top">
 <h3>Price check</h3>
 <img src="docs/price.png" alt="An item on the price screen, with a box to tick for every mod">
-<p>Press <b>Ctrl+G</b> on an item and the search starts. Tick the mods that matter, choose how close the match should be, and press <b>Check price</b>. You get an estimate next to the item's name and the cheapest listings, with their values next to your own.</p>
+<p>Press <b>Ctrl+G</b> on an item and the search starts. The app picks the mods buyers pay for. You get an estimate next to the item's name and the cheapest listings, with their values next to your own. Tick another mod or raise a number, and it sorts the listings it already has without using a search.</p>
 </td>
 <td width="50%" valign="top">
 <h3>How was this made?</h3>
@@ -154,6 +154,7 @@ That's why the app asks you once before the first search, and why it's strict ab
 
 - A request goes out only when **you** ask for it, with the button or the key you set for it. Nothing searches, refreshes or retries on its own.
 - You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter.
+- **One search goes a long way.** If an item like yours is rare, the search lets one mod be missing. Asking for more after that only sorts the listings you already have and sends nothing. The button says when it would use a search.
 - If the site refuses a search, the app sends nothing for at least 10 minutes, and longer every time it happens again.
 - It stops well before the limits the site itself sends with every answer. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
 - No login, no cookies. The site sees your IP address, as it does with any visitor.
