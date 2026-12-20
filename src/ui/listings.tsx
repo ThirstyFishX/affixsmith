@@ -15,7 +15,7 @@ import { Art, Came, Links, Money, PriceContext, since } from './parts.tsx'
 import { Side } from './side.tsx'
 
 /** Result of the last search. Kept here, in memory only, so it survives a change of tab. */
-export interface Shown { /** What the listings are for: the item or the thing asked about. */ of: object; league: string; query: string; /** The filters it was sent with, to tell which new ones it answers too. */ ask?: Ask | undefined; /** Asked for in the window, not by the key that opened it. */ pressed?: boolean; found: Found | Bulk }
+export interface Shown { /** What the listings are for: the item or the thing asked about. */ of: object; league: string; query: string; /** The filters it was sent with, to tell which new ones it answers too. */ ask?: Ask | undefined; found: Found | Bulk }
 let kept: Shown | null = null
 export const keptFor = (of: object): Shown | null => (kept?.of === of ? kept : null)
 export const keep = (s: Shown | null) => { kept = s }
@@ -70,10 +70,10 @@ const unit = (r: Row) => (/\d%/.test(r.label) || /%/.test(r.label) && r.kind !==
  * Item listings. The table shows what each one has of the mods you searched for, with your own item on top. A click on a row opens the
  * listed item below it; your own item can stand next to the window meanwhile.
  */
-export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside, same, onSame, busy, onMore, onSite, quiet = false }: { /** Don't say what your item is worth. */ quiet?: boolean; /** Lines that all listings share are spread out. */ same: boolean; onSame: () => void; ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; onBeside: () => void; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
+export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside, same, onSame, busy, onMore, onSite }: { /** Lines that all listings share are spread out. */ same: boolean; onSame: () => void; ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; onBeside: () => void; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
   const [open, setOpen] = useState<string | null>(null), [/** The side window could not be opened: your item comes below the listing. */ inline, setInline] = useState(false), rate = useRate()
   const ex = (l: Listing) => (l.amount === null || !l.currency ? Infinity : l.amount * (rate(l.currency) ?? 1e9)), next = Math.min(10, found.left)
-  const room = useRoom(), cols = useMemo(() => rows.filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room]), plain = !cols.length, guess = quiet ? null : estimate(found.list, rate)
+  const room = useRoom(), cols = useMemo(() => rows.filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room]), plain = !cols.length, guess = estimate(found.list, rate)
   const seen = beside && mine ? found.list.find((l) => l.id === open) : undefined, cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> <Coin ds={ds} code={l.currency} /></span>)
   const common = useMemo(() => commonLines(found.list, mine), [found, mine])
   const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} pic={!who} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
