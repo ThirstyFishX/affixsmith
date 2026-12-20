@@ -36,10 +36,12 @@ const isGoal = (r: Row) => r.id.startsWith('t'), OFF: Edit = { on: false, min: '
 const MAIN = new Set(['res', 'dps', 'pdps', 'edps', 'ar', 'ev', 'es', 'spirit', 'block', ...WAYSTONE_FILTERS])
 /** Plain names for the filters that look at the whole item instead of one mod. */
 const WHOLE: Record<string, string> = { res: T('Total Elemental Resistance', 'Toplam elemental resistance'), empty_p: T('Free prefix slots', 'Boş prefix yeri'), empty_s: T('Free suffix slots', 'Boş suffix yeri'), rune_sockets: T('Sockets', 'Socket sayısı'), dps: T('Total DPS', 'Toplam DPS'), pdps: T('Physical DPS', 'Fiziksel DPS'), edps: T('Elemental DPS', 'Elemental DPS') }
+/** Which filters get a column in the table first: DPS and defences, then the mods, then what the item is. */
+const COLUMN: Record<Row['kind'], number> = { stat: 0, mod: 1, sum: 1, base: 2 }
 /** The ways to search, with what each one does. */
 const PRESETS: Record<Preset, [name: string, what: (tolerance: number, unique: boolean) => string]> = {
   base: [T('Crafting base', 'Üretim tabanı'), () => T('Ignores the mods: a white item on the same base, with the same item level', 'Modlar sayılmaz: aynı taban, aynı item level, beyaz item')],
-  quick: [T('Exact', 'Birebir'), () => T('At least the values on your item', 'En az itemindeki değerler')],
+  quick: [T('Exact', 'Birebir'), (_, unique) => (unique ? T('At least the values, item level, sockets and quality of your item', 'Değerler, item level, socket ve quality en az itemindeki kadar') : T('The same base, with at least the values, item level, sockets and quality of your item', 'Aynı taban; değerler, item level, socket ve quality en az itemindeki kadar'))],
   wide: [T('Similar', 'Benzer'), (t, unique) => (unique ? T(`Values may be lower by up to ${t}% of the range they roll in`, `Değerler, gelebileceği aralığın en çok %${t}'i kadar düşük olabilir`) : T(`Values may be up to ${t}% lower, which finds more listings`, `Değerler en çok %${t} düşük olabilir, daha çok ilan bulunur`))],
   goal: [T('My picks', 'Seçtiklerim'), () => T('The mods you picked yourself', 'Kendi seçtiğin modlar')],
 }
@@ -103,7 +105,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     if (sockets && p === 'base' && e.rune_sockets) e.rune_sockets = { on: true, min: String(sockets), max: '' }
     setEdits(e)
     setLoose(p === 'wide' && !unique && !looseRefused && canSpare(chosenRows(rows, e)) && rarely(ds, item, rows, e))
-    setLocal(({ scope: p === 'base' || !hasCategory(item) ? 'type' : 'class', rarity: p === 'base' ? 'normal' : 'any', corrupted: (p === 'quick' || p === 'wide') && item.corrupted }))
+    setLocal(({ scope: p === 'base' || (p === 'quick' && !only) || !hasCategory(item) ? 'type' : 'class', rarity: p === 'base' ? 'normal' : 'any', corrupted: (p === 'quick' || p === 'wide') && item.corrupted }))
   }
   /** Switches to the wide search first, then one mod may be missing, then the margin gets wider. */
   const ease = () => {
@@ -229,7 +231,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
         {!rest.length && <p class="hint" lang={T('en', 'tr')}>{T('No mods on it yet.', 'Üzerinde henüz mod yok.')}</p>}
       </div></div></div>
     {unknown > 0 && <p class="hint">{T(`${unknown} mod${plural(unknown)} couldn't be matched to the market, so ${unknown === 1 ? 'it' : 'they'} can't be added to the search.`, `${unknown} modun pazar karşılığı bulunamadı; aramaya eklenemiyor.`)}</p>}
-    <Results anchor={box} gated ease={ease} ds={ds} s={s} text={text} count={count ? T(`${count} filter${plural(count)}`, `${count} filtre`) : T('no filters', 'filtresiz')} wanted={wanted} free={free} lacks={lacks} rows={[...chosen.filter((r) => r.kind === 'stat'), ...chosen.filter((r) => r.kind !== 'stat')]} mine={mine} onSearch={() => search()} note={note} saved={saved} save={save} before={null} />
+    <Results anchor={box} gated ease={ease} ds={ds} s={s} text={text} count={count ? T(`${count} filter${plural(count)}`, `${count} filtre`) : T('no filters', 'filtresiz')} wanted={wanted} free={free} lacks={lacks} rows={[...chosen].sort((a, b) => COLUMN[a.kind] - COLUMN[b.kind])} mine={mine} onSearch={() => search()} note={note} saved={saved} save={save} before={null} />
 
     {again.length > 0 && <details class="more"><summary>{T('Recent searches', 'Son aramalar')} ({again.length})</summary>{again.map((r) => <button class="line again" title={T(`Run the same search again (${r.league})`, `Aynı aramayı yeniden aç (${r.league})`)} disabled={s.busy || s.left > 0} onClick={() => search(r.query, r.label, r.league, r.of === item ? r.ask : undefined)}><span class="text" lang="en">{r.label}</span><span class="why">{new Date(r.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span></button>)}</details>}
   </div>

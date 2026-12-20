@@ -94,6 +94,15 @@ test('toplam resistance rünü ve implicit\'i de sayar, site gibi; ilanda sayı 
   assert.deepEqual(lacksOf({ ...l, props: [], mods: listing(w.rows, [[/maximum Life/, 100]]).mods }, robe, w.rows, askOf(w.rows, w.edits, FORM), none), [])
 })
 
+test('birebir: item level, socket ve quality de işaretli gelir, itemde olmayan gelmez; geniş aramadan sonra hak harcamaz', () => {
+  const make = (sockets: string) => read(['Item Class: Body Armours', 'Rarity: Rare', 'Test Item', 'Vile Robe', '--------', 'Quality: +20% (augmented)', 'Energy Shield: 600 (augmented)', ...(sockets ? ['--------', `Sockets: ${sockets}`] : []), '--------', 'Item Level: 79', '--------', '{ Prefix Modifier "x" (Tier: 2) }', '+100 to maximum Life', '{ Suffix Modifier "x" (Tier: 2) }', '+40% to Cold Resistance'].join('\n'))
+  const body = (it: ReturnType<typeof read>, p: 'quick' | 'wide') => { const rows = marketRows(ds, it), e = presetEdits(rows, p, 10, () => 2); return ['ilvl', 'rune_sockets', 'quality'].map((id) => (e[id]?.on ? e[id]!.min : '')) }
+  assert.deepEqual([body(make('S S'), 'quick'), body(make(''), 'quick'), body(make('S S'), 'wide')], [['79', '2', '20'], ['79', '', '20'], ['', '', '']])
+  const it = make('S S'), rows = marketRows(ds, it), ask = (p: 'quick' | 'wide', f: Partial<Form>) => askOf(rows, presetEdits(rows, p, 10, () => 2), { ...FORM, ...f }), wider = ask('wide', { scope: 'class' }), exact = ask('quick', { scope: 'type', loose: false }); assert.equal(covers(wider, exact, rows), true)
+  const l: Listing = { ...listing(rows, [[/maximum Life/, 100], [/Cold Resistance/, 40]]), base: 'Vile Robe', ilvl: 79, sockets: 2, quality: 20, props: ['Quality: +20%', 'Energy Shield: 600'] }
+  assert.deepEqual(lacksOf(l, it, rows, exact, wider), []); assert.deepEqual(lacksOf({ ...l, ilvl: 70, sockets: 1, props: ['Energy Shield: 600'] }, it, rows, exact, wider).map((x) => [x.name, x.low]), [['Item Level', true], ['Quality', false], ['Sockets', true]])
+})
+
 test('yaygın özelliklerde hepsi, az bulunanlarda biri eksik aranır', () => {
   const pick = (it: ReturnType<typeof read>) => { const { rows, edits } = wide(it); return rarely(ds, it, rows, edits) }
   assert.equal(pick(BOOTS()), true); assert.equal(pick(item('Rings', 'Gold Ring', ['+20 to maximum Life', '+20 to maximum Mana', '+10% to Fire Resistance'])), false)

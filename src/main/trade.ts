@@ -48,6 +48,8 @@ interface Offers extends Omit<Run, 'ids' | 'list'> { list: Offer[] }
 type Place = Kind | 'exchange'
 const kindOf = (p: Place): Kind => (p === 'exchange' ? 'search' : p)
 
+/** For the log: how many filters a search has, not which ones. A refusal can be understood that way without knowing the item. */
+const shape = (body: string): string => { const s = (JSON.parse(body) as { query?: { stats?: { type?: string; value?: { min?: number }; filters?: unknown[] }[] } }).query?.stats; return Array.isArray(s) && s.length ? s.map((g) => `${g?.type === 'count' ? `${Number(g.value?.min)} of ` : 'all '}${Array.isArray(g?.filters) ? g.filters.length : 0} mods`).join(' + ') : 'no mods' }
 export function createTrade(d: TradeDeps) {
   let book: Record<Place, Limits> = { search: SEARCH_SEED(), fetch: FETCH_SEED(), exchange: BULK_SEED() }, busy = false, no = 0
   /** The last searches, in memory only; asking for the same one again sends nothing to the site. */
@@ -97,7 +99,7 @@ export function createTrade(d: TradeDeps) {
     last = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')
       : closed ? T("The trade site isn't taking searches from apps at this address right now. It's not about you: there was no account in the request, and the site didn't mention a limit.", 'Pazar sitesi şu anda bu adresten uygulama araması kabul etmiyor. Seninle ilgili değil: istekte hesap bilgisi yoktu, site bir sınırdan da söz etmedi.') : ''
     keep()
-    d.log(`market: ${kind} ${r.status} in ${Math.round(now - asked)} ms, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? (json ? /"message"\s*:\s*"([^"]{0,90})/.exec(text)?.[1] : '') ?? '').trim()}”`}`)
+    d.log(`market: ${kind} ${r.status} in ${Math.round(now - asked)} ms, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${kind === 'search' && body ? `, asked for ${shape(body)}` : ''}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? (json ? /"message"\s*:\s*"([^"]{0,90})/.exec(text)?.[1] : '') ?? '').trim()}”`}`)
     if (check || closed) return { why: 'check', text: last }
     if (r.status === 429) return wait(ready(kind, d.now()))
     let data: any

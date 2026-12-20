@@ -203,7 +203,7 @@ test('ilk yanıt gelince ilan sayısı hemen bildirilir, bunun için fazladan is
     fetch: async (u) => { const search = u.includes('/search/'); order.push(search ? 'arama' : 'ilanlar'); clock.now += search ? 3400 : 3600; return { status: 200, headers: { get: (n) => (n.toLowerCase() === 'content-type' ? 'application/json' : null) }, text: async () => JSON.stringify(search ? { id: 'Abc_123', total, result: total ? IDS : [] } : { result: [raw('a')] }) } } })
   const t = make(214), q = JSON.stringify({ query: { status: { option: 'any' } } })
   assert.ok((await t.search('Standard', q)).ok); assert.deepEqual(order, ['arama', 'sayı 214', 'ilanlar'])
-  assert.match(lines[0]!, /^market: search 200 in 3400 ms, limit /); assert.match(lines[1]!, /^market: fetch 200 in 3600 ms, limit /) // ne kadar beklendiği günlükte, ne arandığı değil
+  assert.match(lines[0]!, /^market: search 200 in 3400 ms, limit .*, asked for (all \d+ mods|\d+ of \d+ mods|no mods)$/); assert.match(lines[1]!, /^market: fetch 200 in 3600 ms, limit /) // ne kadar beklendiği günlükte, ne arandığı değil
   assert.ok((await t.search('Standard', q)).ok); assert.equal(order.length, 3) // eldekiler gösterilir
   order.length = 0; clock.now += 60_000; assert.ok((await make(0).search('Standard', q)).ok); assert.deepEqual(order, ['arama'])
 })

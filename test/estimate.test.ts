@@ -31,7 +31,7 @@ test('hazır filtre: tek tek dirençler yerine toplamı aranır; hızlı tam de�
   const rows = marketRows(ds, item()), res = rows.find((r) => r.id === 'res')!, on = (e: ReturnType<typeof presetEdits>) => rows.filter((r) => e[r.id]!.on).map((r) => r.id)
   assert.equal(res.value, 45); assert.equal(res.parts!.length, 2)
   const quick = presetEdits(rows, 'quick', 10, () => 2), wide = presetEdits(rows, 'wide', 10, () => 2), base = presetEdits(rows, 'base', 10, () => 2)
-  assert.deepEqual(on(quick), on(wide)); assert.ok(on(wide).includes('res')); assert.ok(rows.every((r) => !/% to (Fire|Lightning) Resistance/.test(r.label) || !wide[r.id]!.on))
+  assert.deepEqual(on(quick), [...on(wide), 'ilvl'], 'birebir aramada item level de işaretli, ring\'de socket ve quality yok'); assert.ok(on(wide).includes('res')); assert.ok(rows.every((r) => !/% to (Fire|Lightning) Resistance/.test(r.label) || !wide[r.id]!.on))
   assert.deepEqual([quick.res!.min, wide.res!.min], ['45', '41']); assert.deepEqual(on(base), ['ilvl'])
 })
 test('arama, mod türü "itemdeki gibi": çift anlamlı satır varsa hepsi tek grupta, satır sayısı kadar eşleşmeyle; hiçbiri düşmez', () => {

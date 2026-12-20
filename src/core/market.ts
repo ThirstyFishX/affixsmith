@@ -37,6 +37,8 @@ export interface Row {
   any: string[]
   /** Filters that are not stats: [group, field]. */
   path?: [string, string]
+  /** The item doesn't have this itself; the value is only where a search for it would start. */
+  absent?: true
   /** The value on the item; null means it only has to be there. */
   value: number | null
   /** The site keeps the value with the opposite sign ("35% reduced" = -35). */
@@ -223,6 +225,7 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
   if (item.baseDef!.k === 'Map') { stat('map_tier', 'Waystone Tier', prop('Waystone Tier') || num(/\(Tier (\d+)\)/.exec(item.base)?.[1]), 'map_filters'); stat('map_revives', 'Revives Available', prop('Revives Available'), 'map_filters') }
   for (const [id, name] of Object.entries(WAYSTONE)) stat(id, `${name} (%)`, prop(name), 'map_filters')
   stat('ilvl', 'Item Level', item.ilvl, 'type_filters'); stat('quality', 'Quality (%)', item.quality?.value ?? 0, 'type_filters'); stat('rune_sockets', 'Sockets', WEAPONS.has(item.baseDef!.k) || ARMOURS.has(item.baseDef!.k) ? Math.max(1, item.sockets) : 0)
+  if (!item.sockets) for (const r of rows) if (r.id === 'rune_sockets') r.absent = true
   if (item.rarity !== 'Unique') {
     const s = slots(item)
     for (const [a, name] of [['p', 'prefix'], ['s', 'suffix']] as const) if (s[a].max) rows.push({ id: `empty_${a}`, kind: 'base', label: `Empty ${name === 'prefix' ? 'Prefix' : 'Suffix'} Modifiers`, side: a, ids: [`pseudo.pseudo_number_of_empty_${name}_mods`], any: [`pseudo.pseudo_number_of_empty_${name}_mods`], value: Math.max(1, s[a].open), flip: false })
@@ -319,6 +322,9 @@ export function totalsOf(rows: Row[], r: Row, all: Row[]): Row[] {
 /** How many filters a search for similar items starts with. Adding one later costs no search, taking one away does. */
 const START = 4
 
+/** What an exact search asks for besides the mods. */
+const BODY = ['ilvl', 'rune_sockets', 'quality']
+
 /** Which rows start switched on for each preset. worth: 2 and up for a mod that's good here, the best ones highest; 1 for a weak one, 0 for one that isn't worth searching. */
 export function presetEdits(rows: Row[], preset: Preset, tolerance: number, worth: (r: Row) => number): Record<string, Edit> {
   // Similar items: the good mods, filled up to three with weak ones; a useless mod isn't searched because it would skew the price.
@@ -339,7 +345,7 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   const pay = preset === 'quick' ? 0 : tolerance
   return Object.fromEntries(rows.map((r) => {
     const goal = r.id.startsWith('t')
-    const on = preset === 'goal' ? goal : preset === 'base' ? ['ilvl', 'rune_sockets'].includes(r.id) && (r.id !== 'rune_sockets' || (r.value ?? 0) > 1) : keep.has(r)
+    const on = preset === 'goal' ? goal : preset === 'base' ? ['ilvl', 'rune_sockets'].includes(r.id) && (r.id !== 'rune_sockets' || (r.value ?? 0) > 1) : keep.has(r) || (preset === 'quick' && BODY.includes(r.id) && !r.absent)
     return [r.id, { on, ...(r.value !== null && (goal || r.kind === 'base') ? { min: String(r.value), max: r === tier ? String(r.value) : '' } : fieldsOf(r, pay)) }]
   }))
 }
