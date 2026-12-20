@@ -274,15 +274,7 @@ export interface Form {
   corrupted: boolean
   /** A mod counts in every kind: explicit, fractured or desecrated. */
   anyKind: boolean
-  /** One of the chosen mods may be missing, so one search finds every combination with one less. */
-  loose?: boolean
 }
-/**
- * How many of the chosen mods a listing may lack. With one or two there is nothing to spare: the search would find the whole class. Two
- * are enough if the DPS or the defences are asked for too, because those are never spared.
- */
-export const canSpare = (chosen: { row: Pick<Row, 'path' | 'kind'> }[]): boolean => { const n = chosen.filter((x) => !x.row.path).length; return n >= 3 || (n === 2 && chosen.some((x) => x.row.path && x.row.kind === 'stat')) }
-
 /** Whole numbers are rounded up: +3 levels stays 3 with a tolerance of 10%. */
 export const lowered = (v: number, tolerance: number): string => { const x = v - Math.abs(v) * tolerance / 100; return String(Number.isInteger(v) ? Math.ceil(x - 1e-9) || 0 : round(x)) }
 
@@ -404,7 +396,7 @@ export function chosenRows(rows: Row[], edits: Record<string, Edit>): { row: Row
  * The usual way to accept several kinds of a mod is one "any of these" group for each mod, but the site refuses that many groups from
  * guests as "too complex", even one next to a group of plain filters. So as soon as one row needs it, all of it goes into a single group:
  * every kind of every chosen mod, and at least as many hits as there are rows. An item has a mod in one kind only, so that many hits
- * means all of them are there. The same group also finds the items that lack one of the mods (Form.loose).
+ * means all of them are there.
  */
 export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>, f: Form): { query: object; sort: object } {
   const lists: object[][] = []
@@ -418,7 +410,7 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
     const list = ids.map((id) => ({ id, ...(Object.keys(value).length ? { value } : {}) }))
     lists.push(list)
   }
-  const unique = item.rarity === 'Unique', spare = f.loose && canSpare(chosen) ? 1 : 0
+  const unique = item.rarity === 'Unique'
   if (f.scope === 'class' && !unique && hasCategory(item)) put('type_filters', 'category', { option: CATEGORY[item.baseDef!.k] })
   if (!unique && f.rarity !== 'any') put('type_filters', 'rarity', { option: f.rarity })
   else if (!unique) put('type_filters', 'rarity', { option: 'nonunique' })
@@ -428,7 +420,7 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   return {
     query: {
       status: { option: SALE }, ...(unique && !item.unidentified ? { name: item.name } : {}), ...(unique || f.scope === 'type' || !hasCategory(item) ? { type: item.base } : {}),
-      stats: [{ ...(spare || lists.some((l) => l.length > 1) ? { type: 'count', value: { min: lists.length - spare } } : { type: 'and' }), filters: lists.flat() }], ...(Object.keys(filters).length ? { filters } : {}),
+      stats: [{ ...(lists.some((l) => l.length > 1) ? { type: 'count', value: { min: lists.length } } : { type: 'and' }), filters: lists.flat() }], ...(Object.keys(filters).length ? { filters } : {}),
     },
     sort: { price: 'asc' },
   }

@@ -1,5 +1,5 @@
 import './turkish.ts'
-import { render, type ComponentChildren } from 'preact'
+import { render } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { NAME, newer } from '../core/brand.ts'
 import { language, T, locale, type Lang } from '../core/lang.ts'
@@ -31,12 +31,11 @@ import { isGone, leagueFor, type PriceBook } from '../core/price.ts'
 import { AdviceTab, type Choice } from './advice.tsx'
 import { GuideWindow } from './guide.tsx'
 import { HowTo } from './howto.tsx'
-import { Tag } from './listings.tsx'
 import { MakeTab } from './make.tsx'
 import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
 import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, Stale, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
-import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, Skill, makePrices, since, clean, flat, setNames } from './parts.tsx'
+import { Back, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, Skill, makePrices, clean, flat, setNames } from './parts.tsx'
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
 import { ReachTab } from './reach.tsx'
@@ -246,7 +245,7 @@ function App() {
           {tab === 'ways' && <MethodsTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} view={jump.view ?? 'ways'} setView={(view, group) => setJump((j) => ({ tab: 'ways', n: j.n, view, ...(group ? { group } : {}) }))} group={jump.group} toMarket={(sockets) => go('market', { preset: 'base', sockets })} />}
           {tab === 'make' && <MakeTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} trial={trials.length > 0} edit={edit} setEdit={setEdit} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} toSockets={() => go('ways', { view: 'socket' })} toItems={(group) => go('ways', { view: 'items', group })} />}
           {tab === 'market' && unknown && <Which of={item} ds={ds} scout={scout} base={item.base} auto={jump.search ? jump.n + 0.5 : 0 /* never the number of another press */} league={where} />}
-          {tab === 'market' && !unknown && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.n : 0} league={where} before={<Known ds={ds} scout={scout} item={item} trend={<Weekly scout={scout} item={item} league={where.name} />} />} trend={<Weekly scout={scout} item={item} league={where.name} />} />}
+          {tab === 'market' && !unknown && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.n : 0} league={where} trend={<Weekly scout={scout} item={item} league={where.name} />} />}
         </main>
       </div>}
       {trials.length > 0 && <div class="trial"><span class="text"><b>{T(`Trial, step ${trials.length}`, `Deneme, ${trials.length}. adım`)} <Price names={trials.flatMap((t) => t.used)} /></b><small>{trials.at(-1)!.text}</small></span><button class="chip" onClick={() => { setMessage(null); setTrials((l) => l.slice(0, -1)) }}>{T('Undo', 'Geri al')}</button><button class="chip" onClick={() => { setMessage(null); setTrials([]) }}>{T('Reset', 'Sıfırla')}</button></div>}
@@ -275,12 +274,6 @@ const MISSED = {
   empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
 }
 const Listed = (p: { ds: Dataset; scout: ScoutBook | null; league: League; back: () => void; toRunes: () => void; open: (r: Row) => void }) => <PricesPanel {...p} rows={usePriceList(p.ds, p.scout)} />
-const uniqueRow = (rows: Row[], item: Item) => (item.rarity === 'Unique' ? rows.find((r) => r.k === 'Unique' && r.n === item.name) : undefined)
-/** Before a search: the cheapest known listing of a unique. The price of a crafted item is only known after a search, so nothing is said about it. */
-function Known({ ds, scout, item, trend }: { ds: Dataset; scout: ScoutBook | null; item: Item; trend: ComponentChildren }) {
-  const row = uniqueRow(usePriceList(ds, scout), item)
-  return row ? <Tag title={T('Cheapest known listing, from poe2scout. One that has good rolls or is corrupted sells for a different price.', 'Bilinen en ucuz ilan, poe2scout ölçümü. Zarı iyi veya corrupted olanı farklı fiyata satılır.')} under={<>{row.t ? <small>{T(`cheapest, ${since(row.t)} ago`, `en ucuz, ${since(row.t)} önce`)}</small> : null}{trend}</>}><Money ex={row.p} /></Tag> : null
-}
 /** The last seven days of a unique. */
 function Weekly({ scout, item, league }: { scout: ScoutBook | null; item: Item; league: string }) {
   const days = useDays(league, item.rarity === 'Unique' ? scout?.refs[item.name]?.[0] : undefined)

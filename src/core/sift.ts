@@ -1,7 +1,7 @@
 import type { Rating } from './advice.ts'
 import { normalPool, poolOf, slots, tiersOf } from './engine.ts'
 import type { Listing } from './listings.ts'
-import { DEFENCE, HITS, anyTotalIn, canSpare, chosenRows, headOf, rangeIn, valueIn, wants, type Edit, type Form, type Row } from './market.ts'
+import { DEFENCE, HITS, anyTotalIn, chosenRows, rangeIn, valueIn, wants, type Edit, type Form, type Row } from './market.ts'
 import type { Dataset, Item, ModDef } from './types.ts'
 import { starsOf } from './value.ts'
 
@@ -10,60 +10,36 @@ import { starsOf } from './value.ts'
  * filters and is cheaper than the last of them is already there. That costs no search. Only a wider question has to go to the site.
  */
 
-/** One filter the way it was asked. hard: a listing without it doesn't come up; the others are counted, and some of them may be missing. */
-export interface Want { id: string; label: string; hard: boolean; min?: number; max?: number }
-/** A search as it was sent. need: how many of the counted filters a listing must have. */
-export interface Ask { place: string; scope: Form['scope']; rarity: Form['rarity']; wants: Want[]; need: number }
+/** One filter the way it was asked. whole: about the item itself, not one of its mods. */
+export interface Want { id: string; label: string; whole: boolean; min?: number; max?: number }
+/** A search as it was sent. Every listing it finds has all of `wants`. */
+export interface Ask { place: string; scope: Form['scope']; rarity: Form['rarity']; wants: Want[] }
 
 /** Filters a listing can't be checked for: the site doesn't send the number. */
 const blind = (r: Row): boolean => r.kind === 'base' && !r.path
 
-export function askOf(rows: Row[], edits: Record<string, Edit>, f: Form): Ask {
-  const list = chosenRows(rows, edits), n = list.filter((x) => !x.row.path).length
-  return { place: JSON.stringify([f.league, f.corrupted, f.anyKind]), scope: f.scope, rarity: f.rarity, need: n - (f.loose && canSpare(list) ? 1 : 0), wants: list.map(({ row: r, edit }) => ({ id: r.id, label: r.label, hard: !!r.path, ...rangeIn(edit) })) }
-}
+export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, f.anyKind]), scope: f.scope, rarity: f.rarity, wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
 
-const same = (a: Want, b: Want): boolean => a.id === b.id && a.label === b.label
 /** Everything that passes a passes b too. */
-const inside = (a: Want, b: Want): boolean => same(a, b) && (b.min === undefined || (a.min !== undefined && a.min >= b.min)) && (b.max === undefined || (a.max !== undefined && a.max <= b.max))
+const inside = (a: Want, b: Want): boolean => a.id === b.id && a.label === b.label && a.whole === b.whole && (b.min === undefined || (a.min !== undefined && a.min >= b.min)) && (b.max === undefined || (a.max !== undefined && a.max <= b.max))
 
-/**
- * Is every listing that fits `next` among those `sent` asked for? Then nothing has to be asked again. A listing with next.need of its
- * filters may have all the new or looser ones among them, so the rest must still be as many as `sent` wanted.
- */
+/** Is every listing that fits `next` among those `sent` asked for? Then nothing has to be asked again. */
 export function covers(sent: Ask, next: Ask, rows: Row[]): boolean {
   if (sent.place !== next.place || (sent.scope === 'type' && next.scope !== 'type') || (sent.rarity !== 'any' && sent.rarity !== next.rarity)) return false
   if (next.wants.some((w) => blind(rows.find((r) => r.id === w.id)!) && !sent.wants.some((o) => inside(w, o) && inside(o, w)))) return false
-  const soft = next.wants.filter((w) => !w.hard), kept = soft.filter((w) => sent.wants.some((o) => !o.hard && inside(w, o))).length
-  return sent.wants.every((o) => !o.hard || next.wants.some((w) => w.hard && inside(w, o))) && next.need - (soft.length - kept) >= sent.need
+  return sent.wants.every((o) => next.wants.some((w) => inside(w, o)))
 }
 
-/** What a listing doesn't have of the filters. low: it has the mod, with a worse value. */
-export interface Lack { name: string; low: boolean }
-/**
- * What the site has already made sure of isn't checked again, and what can't be told is never held against a listing. That includes the
- * case where more seems to be missing than the search allowed: then the site counts something in that the listing's lines don't show.
- */
-export function lacksOf(l: Listing, item: Item, rows: Row[], now: Ask, sent: Ask): Lack[] {
-  const asked = sent.wants.filter((w) => !w.hard), lost = asked.filter((w) => lackOf(l, item, rows, w)).length, sure = asked.length - sent.need < Math.max(1, lost), out: Lack[] = []
-  if (now.scope === 'type' && sent.scope !== 'type' && l.base !== item.base) out.push({ name: item.base, low: false })
-  if (now.rarity !== 'any' && sent.rarity !== now.rarity && l.rarity.toLowerCase() !== now.rarity) out.push({ name: now.rarity[0]!.toUpperCase() + now.rarity.slice(1), low: false })
-  for (const w of now.wants) {
-    const lack = sent.wants.some((o) => o.hard === w.hard && (w.hard || sure) && inside(o, w)) ? null : lackOf(l, item, rows, w)
-    if (lack) out.push(lack)
-  }
-  return out
-}
-function lackOf(l: Listing, item: Item, rows: Row[], w: Want): Lack | null {
+/** Does a listing that was found with `sent` fit `now` too? What the site has already made sure of isn't checked again, and what can't be told is never held against a listing. */
+export const passes = (l: Listing, item: Item, rows: Row[], now: Ask, sent: Ask): boolean => (now.scope !== 'type' || sent.scope === 'type' || l.base === item.base) && (now.rarity === 'any' || sent.rarity === now.rarity || l.rarity.toLowerCase() === now.rarity)
+  && now.wants.every((w) => sent.wants.some((o) => inside(o, w)) || has(l, item, rows, w))
+function has(l: Listing, item: Item, rows: Row[], w: Want): boolean {
   const r = rows.find((x) => x.id === w.id)
-  if (!r || blind(r)) return null
-  const has = !r.path && l.mods.some((m) => wants(new Set(r.any), m)), v = valueIn(l, r), total = r.path ? null : anyTotalIn(item, r, l.mods)
-  const fits = (n: number | null): boolean => n !== null && (w.min === undefined || n >= w.min - 1e-6) && (w.max === undefined || n <= w.max + 1e-6)
-  if (fits(v) || fits(total)) return null
-  if (v !== null || total !== null) return { name: headOf(r), low: true }
+  if (!r || blind(r)) return true
+  const v = valueIn(l, r), total = r.path ? null : anyTotalIn(item, r, l.mods), fits = (n: number | null): boolean => n !== null && (w.min === undefined || n >= w.min - 1e-6) && (w.max === undefined || n <= w.max + 1e-6)
+  if (fits(v) || fits(total)) return true
   // Can't be told: the listing came without its numbers, or the line is there and has none
-  if (r.path ? !l.props.length || w.min === undefined : has) return null
-  return { name: headOf(r), low: false }
+  return v === null && total === null && (r.path ? !l.props.length || w.min === undefined : l.mods.some((m) => wants(new Set(r.any), m)))
 }
 
 /** How much a mod adds to the price, to choose which ones to search for: 2 and up is good here, 1 weak, 0 not worth a filter. Within that, the most wanted and the best tiers first. */
@@ -91,7 +67,20 @@ function modChance(ds: Dataset, item: Item, d: ModDef): number {
   const better = pool.filter(([m]) => m === d || (m.l >= d.l && m.g.join() === d.g.join() && m.s.map((s) => s[0]).join() === d.s.map((s) => s[0]).join())), all = weigh(pool)
   return better.length && all ? 1 - (1 - weigh(better) / all) ** Math.max(1, slots(item, 'Rare').p.max) : 0.02 // not from the normal pool: rare
 }
-/** Are these filters so rarely together that a search for all of them would find next to nothing? Then one may be missing. */
+/** Are these filters so rarely together that a search for all of them would find next to nothing? */
 export function rarely(ds: Dataset, item: Item, rows: Row[], edits: Record<string, Edit>): boolean {
   return MARKET * chosenRows(rows, edits).map((x) => x.row).filter((r) => !blind(r) && !(r.path && r.kind === 'base')).reduce((p, r) => p * chance(ds, item, r, rows), 1) < ENOUGH
 }
+/** The filter that adds the least to the price, and may go when all of them together find nothing. The DPS and the defences stay, and so do the last two. */
+export function weakest(rows: Row[], edits: Record<string, Edit>, worth: (r: Row) => number): Row | null {
+  const all = chosenRows(rows, edits).map((x) => x.row), free = all.filter((r) => !r.path), of = (r: Row) => { const parts = rows.filter((x) => x.mod && r.parts?.includes(x.mod)).map(worth); return parts.length ? Math.max(...parts) + 0.25 * (parts.filter((w) => w >= 2).length - 1) : worth(r) }
+  return all.length > 2 && free.length ? free.reduce((a, b) => (of(b) <= of(a) ? b : a)) : null
+}
+/** Asks for as many mods as are still found together, the best ones. A search for all of them would come back empty, and cost one for nothing. */
+export function findable(ds: Dataset, item: Item, rows: Row[], edits: Record<string, Edit>, worth: (r: Row) => number): Record<string, Edit> {
+  let e = edits
+  for (let w = weakest(rows, e, worth); w && rarely(ds, item, rows, e); w = weakest(rows, e, worth)) e = off(rows, e, w)
+  return e
+}
+/** Without this filter. Two mods with the same line are one filter, so both go. */
+export const off = (rows: Row[], edits: Record<string, Edit>, r: Row): Record<string, Edit> => ({ ...edits, ...Object.fromEntries(rows.filter((x) => x.id === r.id || (x.kind === 'mod' && r.kind === 'mod' && x.mark === r.mark && x.ids.join() === r.ids.join())).map((x) => [x.id, { ...edits[x.id]!, on: false }])) })
