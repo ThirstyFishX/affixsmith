@@ -130,7 +130,9 @@ export function createCopyListener(d: Deps) {
     for (let t = 0; t < FRONT_MS && !d.isGameFront(); t += STEP_MS) await d.wait(STEP_MS)
     return d.isGameFront()
   }
-  /** Copies the item under the mouse and shows it. If nothing was copied it says so; the old item is never searched instead. false: nothing was sent. */
+  /** The price key only opens the item on the price screen. What to search for, and when, is up to the player. */
+  const goal = (a: KeyAction): Go => (a === 'search' ? 'market' : a)
+  /** Copies the item under the mouse and shows it. If nothing was copied it says so; the old item is never shown as if it were the new one. false: nothing was sent. */
   async function fromGame(a: KeyAction): Promise<boolean> {
     const holds = d.copies(a)
     if (!holds || d.mouseOnSelf()) return false
@@ -161,7 +163,7 @@ export function createCopyListener(d: Deps) {
     // If the game was stuck for a moment, it got all of it at once and may have missed that Ctrl was let go
     if (holds === 'alt') d.letGo(true)
     if (copied) {
-      const ms = Math.round(d.now() - ownAt), again = await take(true, a)
+      const ms = Math.round(d.now() - ownAt), again = await take(true, goal(a))
       d.log(`key ${a}: ${keys} sent once, clipboard read once, ${ms} ms${again ? ', the same item as before' : ''}`)
     } else {
       d.onAction('market')
@@ -214,7 +216,7 @@ export function createCopyListener(d: Deps) {
     try {
       if (a === 'toggle' && d.isVisible()) { d.hide(); d.log(`key ${a}: hidden`); return }
       if (a === 'toggle' || a === 'prices') d.log(`key ${a}: clipboard not read`)
-      else if (!(await fromGame(a))) d.log(`key ${a}: ${await readOnce(true, a)}`)
+      else if (!(await fromGame(a))) d.log(`key ${a}: ${await readOnce(true, goal(a))}`)
       if (a === 'prices') d.onAction(a)
       d.open()
     } finally { busy = false }

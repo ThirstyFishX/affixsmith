@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.23.0', date: T('20 December 2026', '20 Aralık 2026'), items: [
+    T("The price key no longer searches on its own. It opens the item with the mods that matter ticked; you change what you like and press Check price. So no search is wasted on filters you didn't want.", 'Fiyat tuşu artık kendiliğinden aramaz. İtemi önemli modları işaretli halde açar; istediğini değiştirip “Fiyatına bak”a basarsın. Böylece istemediğin filtrelere hak gitmez.'),
+    T('Press the price key again on the same item, and your filters and the listings stay.', 'Aynı itemde fiyat tuşuna yeniden basınca filtrelerin ve ilanlar kalır.'),
+  ] },
   { version: '0.22.1', date: T('20 December 2026', '20 Aralık 2026'), items: [
     T("A search that finds nothing doesn't use up one of your searches anymore. The trade site still counts it, so it counts toward the limit of 22 in five minutes, 150 in an hour and 450 in six hours.", 'İlan bulamayan arama artık haktan düşmez. Pazar sitesi onu yine sayar; bu yüzden beş dakikada 22, bir saatte 150, altı saatte 450 sınırına sayılır.'),
     T('The estimate next to your item is back with the first search. On a unique you see its known price before the search is done, too.', 'İtemin yanındaki fiyat tahmini ilk aramada yeniden görünür. Uniquelerde bilinen fiyat, arama bitmeden de yazar.'),

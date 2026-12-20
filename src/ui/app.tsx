@@ -110,14 +110,20 @@ function App() {
     const show = (text: string, asked: boolean, then: Go | null = null) => {
       const r = parseItem(ds, text)
       if (r.ok) {
+        /** The same item again: what was picked and found for it stays. */
+        const same = text === last.current && !!current.current
         last.current = text
         const other = current.current?.baseDef?.p !== r.item.baseDef?.p
-        setItem(r.item); setAsked(null); setPanel(null); setMessage(null); setEdit((e) => (e && isSame(e, r.item) ? e : null))
+        if (same) setTrials([]); else setItem(r.item)
+        setAsked(null); setPanel(null); setMessage(null); setEdit((e) => (e && isSame(e, r.item) ? e : null))
         if (other) { setTargets([]); setChoice('start'); setTheme(null); craft.current = HOME; setJump((j) => ({ tab: j.tab === 'market' || j.tab === 'make' ? j.tab : HOME, n: j.n + 1 })) }
-        if (then) doAction(then)
+        if (then) doAction(then, same)
       } else if (r.why === 'not-item') { if (asked) setMessage(T('No item found. Hover an item in the game and press again.', 'Item bulunamadı. Oyunda bir itemin üstüne gelip yeniden bas.')); return }
       else if (r.why === 'language') setMessage(T('This language of the game can\'t be read yet. It works with the game in English or Turkish.', 'Oyunun bu dili henüz okunamıyor. Oyun İngilizce ya da Türkçeyken çalışıyor.'))
-      else { setPanel(null); setAsked({ names: r.names ?? [], stack: r.stack ?? 1, level: r.level ?? null, gem: r.gem, unknown: r.unknown, auto: then === 'search' ? ++nth.current : 0 }); setMessage(null); return } // gem, currency and so on: only the price is shown, the window doesn't open on its own
+      else {
+        const t: Thing = { names: r.names ?? [], stack: r.stack ?? 1, level: r.level ?? null, gem: r.gem, unknown: r.unknown, auto: then === 'search' ? ++nth.current : 0 }, old = thing.current
+        setPanel(null); setAsked(!t.auto && old && JSON.stringify({ ...old, auto: 0 }) === JSON.stringify(t) ? old : t); setMessage(null); return
+      } // gem, currency and so on: only the price is shown, the window doesn't open on its own
       window.helper.itemShown()
     }
     showText = show
@@ -185,14 +191,15 @@ function App() {
   }
 
   /** A shortcut was pressed (if an item was read, it is on screen already). */
-  doAction = (a) => {
+  doAction = (a, same = true) => {
     if (a === 'toggle' || a === 'home' || (a !== 'settings' && takesPicture(a))) return
     if (a === 'settings' || a === 'prices') { setPanel(a); return }
     if (a === 'guide') { setPage('general'); setPanel('settings'); return } // the key of the guide while it is off: this is where it is turned on
     setPanel(null)
-    if (a === 'search' && thing.current) { setAsked({ ...thing.current, auto: ++nth.current }); return } // sellers of the orb or other item on screen
+    if ((a === 'search' || a === 'market') && thing.current) { if (a === 'search') setAsked({ ...thing.current, auto: ++nth.current }); return } // the orb or other item on screen
     setAsked(null)
     if (!current.current) { setMessage(T('Hover an item in the game, then press the key again.', 'Oyunda fareyi bir itemin üstüne getir, sonra tuşa yeniden bas.')); return }
+    if (a === 'market' && same && tab === 'market' && !jump.preset && !jump.mod && !jump.mods) return // already there, with the filters the player has set
     if (a === 'search') go('market', { search: true }); else go(a)
   }
 
@@ -264,7 +271,8 @@ function App() {
 }
 let manualRead: () => void = () => {}
 let showText: (text: string, asked: boolean, then?: Go | null) => void = () => {}
-let doAction: (a: Go | 'settings') => void = () => {}
+/** same: the item on screen is the one from before. */
+let doAction: (a: Go | 'settings', same?: boolean) => void = () => {}
 let shootNow: (source: string, h: number, what: PictureKey) => void = () => {}
 const MISSED = {
   self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
