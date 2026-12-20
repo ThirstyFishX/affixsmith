@@ -40,24 +40,30 @@ export function covers(sent: Ask, next: Ask, rows: Row[]): boolean {
 
 /** What a listing doesn't have of the filters. low: it has the mod, with a worse value. */
 export interface Lack { name: string; low: boolean }
-/** What the site has already made sure of isn't checked again, and what can't be told is never held against a listing. */
+/**
+ * What the site has already made sure of isn't checked again, and what can't be told is never held against a listing. That includes the
+ * case where more seems to be missing than the search allowed: then the site counts something in that the listing's lines don't show.
+ */
 export function lacksOf(l: Listing, item: Item, rows: Row[], now: Ask, sent: Ask): Lack[] {
-  const strict = sent.need === sent.wants.filter((w) => !w.hard).length, out: Lack[] = []
+  const asked = sent.wants.filter((w) => !w.hard), lost = asked.filter((w) => lackOf(l, item, rows, w)).length, sure = asked.length - sent.need < Math.max(1, lost), out: Lack[] = []
   if (now.scope === 'type' && sent.scope !== 'type' && l.base !== item.base) out.push({ name: item.base, low: false })
   if (now.rarity !== 'any' && sent.rarity !== now.rarity && l.rarity.toLowerCase() !== now.rarity) out.push({ name: now.rarity[0]!.toUpperCase() + now.rarity.slice(1), low: false })
   for (const w of now.wants) {
-    const r = rows.find((x) => x.id === w.id)
-    if (!r || blind(r) || sent.wants.some((o) => o.hard === w.hard && (w.hard || strict) && inside(o, w))) continue
-    const has = !r.path && l.mods.some((m) => wants(new Set(r.any), m)), v = valueIn(l, r), total = r.path ? null : anyTotalIn(item, r, l.mods)
-    const fits = (n: number | null): boolean => n !== null && (w.min === undefined || n >= w.min - 1e-6) && (w.max === undefined || n <= w.max + 1e-6)
-    if (fits(v) || fits(total)) continue
-    if (v === null && total === null) {
-      if (r.path ? !l.props.length : has) continue // can't be told
-      if (r.path && w.min === undefined) continue
-      out.push({ name: headOf(r), low: false })
-    } else out.push({ name: headOf(r), low: true })
+    const lack = sent.wants.some((o) => o.hard === w.hard && (w.hard || sure) && inside(o, w)) ? null : lackOf(l, item, rows, w)
+    if (lack) out.push(lack)
   }
   return out
+}
+function lackOf(l: Listing, item: Item, rows: Row[], w: Want): Lack | null {
+  const r = rows.find((x) => x.id === w.id)
+  if (!r || blind(r)) return null
+  const has = !r.path && l.mods.some((m) => wants(new Set(r.any), m)), v = valueIn(l, r), total = r.path ? null : anyTotalIn(item, r, l.mods)
+  const fits = (n: number | null): boolean => n !== null && (w.min === undefined || n >= w.min - 1e-6) && (w.max === undefined || n <= w.max + 1e-6)
+  if (fits(v) || fits(total)) return null
+  if (v !== null || total !== null) return { name: headOf(r), low: true }
+  // Can't be told: the listing came without its numbers, or the line is there and has none
+  if (r.path ? !l.props.length || w.min === undefined : has) return null
+  return { name: headOf(r), low: false }
 }
 
 /** How much a mod adds to the price, to choose which ones to search for: 2 and up is good here, 1 weak, 0 not worth a filter. Within that, the most wanted and the best tiers first. */
