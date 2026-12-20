@@ -22,7 +22,7 @@ export function createGuide(d: {
   /** Where the game is on the screen. */ game: () => Rectangle | null
   onEvents: (events: Event[]) => void; onState: () => void; log: (s: string) => void
 }) {
-  let w: BrowserWindow | null = null, height = 0, state: GuideState = 'off', tick = 0
+  let w: BrowserWindow | null = null, height = 0, state: GuideState = 'off'
   const book = createGameLog({ log: d.log, onEvents: d.onEvents })
   /** The place from the settings if it is still on a screen, otherwise the left edge of the game. It grows downwards and never leaves the screen. */
   function put(): void {
@@ -58,10 +58,10 @@ export function createGuide(d: {
     },
     /** The player picked a file. false: it isn't the game's log. */
     pick(file: string): boolean { if (!isGameLog(file) || !fs.existsSync(file)) return false; follow(file); return true },
-    /** Twice a second. The log is only looked at while the game is in front, once a second. */
+    /** Twice a second. The log is only looked at while the game or the app is in front, so a new area shows within half a second. */
     tick(game: boolean, self: boolean): void {
       if (state === 'off') return
-      if (game && ++tick % 2) void book.read()
+      if (game || self) void book.read()
       if (!w || w.isDestroyed()) return
       const show = height > 0 && (game || self)
       if (show && !w.isVisible()) { put(); w.showInactive() } else if (!show && w.isVisible()) w.hide()

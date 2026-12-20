@@ -1,7 +1,7 @@
 import type { Guide, GuideArea } from '../core/types.ts'
 import { P2DB, html, type Get } from './build.ts'
 import { SIGHTS } from './guide-sights.ts'
-import { ASIDE, BONUSES, POINTS, ROUTE, SAME } from './guide-text.ts'
+import { ASIDE, BONUSES, ORDER, POINTS, ROUTE, SAME } from './guide-text.ts'
 
 /** What is used of an area in RePoE's world_areas. */
 interface WorldArea { name: string; act: number; area_level: number; is_town: boolean }
@@ -83,5 +83,6 @@ export async function buildGuide(world: Record<string, WorldArea>, get: Get, log
   for (let n = 1; n <= acts; n++) for (const name of readMarks((await page(`Act_${n}`)) ?? '')) if (!paid.has(name)) gaps.push(`${areas.find((a) => a.n === name)?.id ?? `act ${n}`}: ${name} has a lasting reward the guide doesn't know`)
   log(`guide: ${areas.length} areas, ${areas.reduce((k, a) => k + a.s.length, 0)} steps, ${gaps.length} gaps`)
   for (const g of gaps) log(`  ! guide: ${g}`)
-  return { areas, same: SAME, points: POINTS, bonuses, gaps }
+  const have = new Set(areas.map((a) => a.id)), order = ORDER.filter((id) => have.has(id)).filter((id, i, all) => id !== all[i - 1])
+  return { areas, same: SAME, points: POINTS, bonuses, gaps, order }
 }

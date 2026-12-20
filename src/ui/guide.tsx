@@ -1,6 +1,6 @@
 import { render, type ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { cardOf, mates, type Card, type CardStep, type Event, type Verdict } from '../core/guide.ts'
+import { cardOf, mates, type Card, type CardStep, type Event, type Stop, type Verdict } from '../core/guide.ts'
 import { EMPTY, change, players, record, restart, swap, trailOf, type Book, type Hero } from '../core/heroes.ts'
 import { T } from '../core/lang.ts'
 import type { Guide } from '../core/types.ts'
@@ -17,7 +17,7 @@ const texts = (x: unknown): string[] => (Array.isArray(x) ? x.filter((t) => type
 function load(): Saved {
   let s: any
   try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {} } catch { s = {} }
-  const b = s.book, heroes = (Array.isArray(b?.heroes) ? b.heroes : []).filter((h: any) => typeof h?.id === 'string').map((h: any): Hero => ({ id: h.id, whole: h.whole === true, seen: texts(h.seen), got: texts(h.got), sum: Number(h.sum) || 0, at: String(h.at ?? ''), ticks: texts(h.ticks), past: texts(h.past), left: texts(h.left) }))
+  const b = s.book, heroes = (Array.isArray(b?.heroes) ? b.heroes : []).filter((h: any) => typeof h?.id === 'string').map((h: any): Hero => ({ id: h.id, whole: h.whole === true, seen: texts(h.seen), ...(Array.isArray(h.trail) ? { trail: texts(h.trail) } : {}), got: texts(h.got), sum: Number(h.sum) || 0, at: String(h.at ?? ''), ticks: texts(h.ticks), past: texts(h.past), left: texts(h.left) }))
   // If the clock was set back, what was written down under a later time would keep everything new out
   const book: Book = heroes.length && String(b.last) < stamp(Date.now() + 86_400_000) ? { heroes, login: b.login === true, visit: String(b.visit ?? ''), last: String(b.last), same: texts(b.same) } : EMPTY
   return { book, ...(book === EMPTY && s.ticks ? { old: texts(s.ticks) } : {}), pin: s.pin !== false, fold: s.fold === true, brief: s.brief === true }
@@ -45,6 +45,10 @@ const Step = ({ s, tick }: { s: CardStep; tick: (key: string) => void }) => <li 
     <i>{s.done && <svg viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" /></svg>}</i>
     <span>{s.text} {s.kind === 'once' && <em class="first">{T('first character', 'ilk karakter')}</em>}{s.loot?.split(', ').map((g) => <em class="gem">{g}</em>)}{s.perm.map((p) => <em class="perm">{p.replace(/ Skill Points?$/, '')}</em>)}</span></button></li>
 
+const Tag = ({ s }: { s: Stop }) => (s.tag === 'must' ? <em class="perm">{s.why.replace(/ Skill Points?$/, '')}</em> : s.tag === 'town' ? <em class="first">Town</em> : s.tag === 'skip' ? <em class="first">{T('can skip', 'atlanabilir')}</em> : null)
+/** The next stops on the way, the first one marked; folded only that one. */
+const Route = ({ stops, one }: { stops: Stop[]; one: boolean }) => <footer class="route"><small>{T('Next', 'Sıradaki')}</small><ol>{stops.slice(0, one ? 1 : 3).map((s, i) => <li key={i} class={i ? '' : 'up'}><b>{s.n}</b><Tag s={s} /></li>)}</ol></footer>
+
 const Cross = ({ on }: { on: () => void }) => <button class="icon" title={T('Close', 'Kapat')} aria-label={T('Close', 'Kapat')} onClick={on}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
 
 /** How long (ms) the window stays open in a new area when it isn't pinned. */
@@ -66,7 +70,7 @@ export function GuideCard({ card, count, saved, visit, tick, set, who, onWho }: 
     <header><b>{card.area.n}</b><span class="gtools">
       <button class="icon" title={short ? T('Show the steps', 'Adımları göster') : T('Hide the steps', 'Adımları gizle')} aria-expanded={!short} aria-label={T('Steps', 'Adımlar')} onClick={flip}><svg viewBox="0 0 16 16"><path d={short ? 'M4 6.5 8 10.5 12 6.5' : 'M4 9.5 8 5.5 12 9.5'} /></svg></button>
       <button class="icon pin" aria-pressed={saved.pin} title={saved.pin ? T('Pinned: stays open. Click to let it fold by itself after 20 seconds', 'Sabit: hep açık kalır. Tıklarsan 20 saniye sonra kendi küçülür') : T('Pin: keep it open', 'Sabitle: hep açık kalsın')} aria-label={T('Pin', 'Sabitle')} onClick={() => set({ pin: !saved.pin, fold: false })}><svg viewBox="0 0 16 16"><path d="M5.5 2.5h5M6.5 2.5v4L4.5 9h7l-2-2.5v-4M8 9v4.5" /></svg></button></span></header>
-    <div class={`say ${TONE[card.verdict]}`}><strong>{strong}</strong><span>{say}</span><small>Act {card.area.act}</small></div>
+    <div class={`say ${TONE[card.verdict]}`}><strong>{strong}</strong><span>{say}</span><small title={card.route?.on ? T(`Stop ${card.route.at} of ${card.route.of} in this act`, `Bu act'in ${card.route.of} durağından ${card.route.at}.`) : undefined}>Act {card.area.act}{card.route?.on ? ` · ${card.route.at}/${card.route.of}` : ''}</small></div>
     {!short && <>
       {(steps.length > 0 || extra > 0 || card.old || guessed) && <ul>
         {guessed && <li class="guess">{T('You came through here while the guide was off, so this counts as done. Click what you haven\'t done.', 'Buradan rehber kapalıyken geçtin, o yüzden yapılmış sayıldı. Yapmadığın varsa üstüne tıkla.')}</li>}
@@ -75,14 +79,16 @@ export function GuideCard({ card, count, saved, visit, tick, set, who, onWho }: 
         {card.old && <li class="old">{T('The last patch changed this area. Some steps may be out of date.', 'Son yama bu bölgeyi değiştirdi. Bazı adımlar eski olabilir.')}</li>}
       </ul>}
       {who !== null && <button class="who" title={T('Every character has its own ticks. If this is the wrong one, click for the next', 'Her karakterin işaretleri ayrı tutulur. Yanlış karakterse tıkla, sıradakine geçer')} onClick={onWho}>{T(`Character ${who}`, `Karakter ${who}`)}<svg viewBox="0 0 16 16"><path d="M3 6h9l-2.5-2.5M13 10H4l2.5 2.5" /></svg></button>}
-      {card.next && <footer><small>{T('Next', 'Sıradaki')}</small><b>{card.next}</b></footer>}</>}
+      {!card.route && card.next && <footer><small>{T('Next', 'Sıradaki')}</small><b>{card.next}</b></footer>}</>}
+    {card.route && card.route.stops.length > 0 && <Route stops={card.route.stops} one={short} />}
   </section>
 }
 
 /** The small window itself. It only exists while there is something to show, so it costs nothing outside the campaign. */
 function Panel({ children }: { children: ComponentChildren }) {
   const root = useRef<HTMLElement | null>(null), [ready, setReady] = useState(false)
-  useEffect(() => {
+  // Opened at once: a passive effect waits for a frame, and the main window, often hidden while playing, draws none
+  useLayoutEffect(() => {
     const w = open('about:blank', 'guide', 'width=300,height=120')
     if (!w) return
     const d = w.document, css = d.createElement('link'), box = d.createElement('div')

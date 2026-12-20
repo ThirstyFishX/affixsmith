@@ -14,6 +14,12 @@ const card = (b: Book) => { const h = b.heroes.at(-1)!; return cardOf(g, trailOf
 /** Bütün campaign: her bölgeden sonra o act'in kasabasına dönülür. */
 const town = (act: number) => g.areas.find((a) => a.town && a.act === act)?.id, all = g.areas.flatMap((a) => (a.town || !town(a.act) ? [a.id] : [a.id, town(a.act)!])), open = (b: Book) => card(b)!.steps.filter((s) => !s.done)
 
+test('karakterin izi: girdiği her bölge sırayla, art arda aynısı bir kez; eski kayıtta görülenler yerine geçer', () => {
+  const b = record(g, EMPTY, log(['G1_1', 'G1_town', 'G1_2', '', 'G1_2', 'G1_town', '!', 'G1_town', 'G1_2']), LATE), h = b.heroes.at(-1)!
+  assert.deepEqual(h.trail, ['G1_1', 'G1_town', 'G1_2', 'G1_town', 'G1_2']); assert.deepEqual(trailOf(g, h).path, h.trail)
+  const old = { ...h, trail: undefined }; assert.deepEqual(trailOf(g, old).path, old.seen); assert.deepEqual(record(g, { ...b, heroes: [old] }, log(['G1_4'], 30), LATE).heroes.at(-1)!.trail, ['G1_1', 'G1_town', 'G1_2', 'G1_4'])
+  assert.deepEqual(restart(b).heroes.at(-1)!.trail, ['G1_2']); const two = record(g, b, log(['!', 'G1_1'], 40), LATE); assert.deepEqual(swap(two, h.id).heroes.at(-1)!.trail, [...h.trail!, 'G1_1'])
+})
 test('programdan önce: geçilen her bölgede her şey yapılmış görünür, elle kaldırılabilir', () => {
   for (const a of g.areas) { if (a.id === 'G_Endgame_Town' || a.id === 'G1_1') continue; const b = record(g, EMPTY, log(['G1_1', ...all.slice(1), a.id]), LATE), c = card(b)!; assert.deepEqual(c.steps.filter((s) => !s.done).map((s) => s.key), [], a.id); assert.notEqual(c.verdict, 'must') }
   const b = record(g, EMPTY, log(['G1_1', 'G1_town', 'G1_2', 'G1_4', 'G1_town', 'G1_2']), LATE), c = card(b)!, s = c.steps.find((x) => x.perm.length)!; assert.equal(c.verdict, 'done'); assert.ok(s.guess && !s.sure)

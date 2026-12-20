@@ -74,8 +74,8 @@
 <tr>
 <td colspan="2" valign="top">
 <h3>Campaign rehberi</h3>
-<img src="docs/guide.png" alt="Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'ten bir bölge">
-<p>Act 1'den 6'ya kadar bir bölgeye girdiğinde küçük bir pencere orada ne yapacağını ve sırada neresi olduğunu gösterir. Bölgede passive puanı, Spirit ya da başka bir kalıcı bonus varsa <b>Önemli</b> yazar, yoksa atlayabileceğini söyler. Her karakterin ilerlemesi ayrı tutulur. Sen <b>Ayarlar &gt; Genel</b>'den açana kadar kapalıdır.</p>
+<img src="docs/guide.png" alt="Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar">
+<p>Act 1'den 6'ya kadar bir bölgeye girdiğinde küçük bir pencere orada sırayla ne yapacağını ve yoldaki sıradaki üç durağı gösterir; Town'a dönüşler de buna dahil. Bölgede passive puanı, Spirit ya da başka bir kalıcı bonus varsa <b>Önemli</b> yazar, yoksa atlayabileceğini söyler. Her karakterin ilerlemesi ayrı tutulur. Sen <b>Ayarlar &gt; Genel</b>'den açana kadar kapalıdır.</p>
 </td>
 </tr>
 </table>

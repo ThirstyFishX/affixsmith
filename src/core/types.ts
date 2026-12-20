@@ -79,6 +79,8 @@ export interface Guide {
   bonuses: Record<string, string[]>
   /** Where the game and the guide no longer match ("G1_2: ..."). */
   gaps: string[]
+  /** The way through the campaign, area by area, with the areas the player comes back to. Missing in data made before 0.25. */
+  order?: string[]
 }
 
 export interface Dataset {

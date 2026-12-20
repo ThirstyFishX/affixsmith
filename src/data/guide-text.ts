@@ -135,6 +135,7 @@ export const ROUTE: { id: string; skip?: 1; s: GuideStep[] }[] = [
   { id: 'G2_10_1', s: [go('G2_10_2'), opt('Faridun War Cache at the edge', 'Kenardaki Faridun War Cache', SOCKET)] },
   { id: 'G2_10_2', s: [act('Follow the rails, kill Rudja', "Rayları izle, Rudja'yı öldür"), act('Free Risu from the cage', "Kafesteki Risu'yu kurtar"), PORTAL] },
   { id: 'G2_2', s: [
+    act('Sound the horn at the front, talk to Asala', 'Önde boruyu çal, Asala ile konuş', { need: 'G2_7', till: 'G2_8' }),
     go('G2_3', ['At the fork take the side without parchment: The Halani Gates', 'Yol ayrımında parşömensiz taraf: The Halani Gates']),
     opt('The side with parchment: kill Balbala for the trial key', "Parşömenli taraf: trial anahtarı için Balbala'yı öldür", "Balbala's Barya"),
     opt('Bell Chest', 'Bell Chest', GEM),
@@ -212,7 +213,7 @@ export const ROUTE: { id: string; skip?: 1; s: GuideStep[] }[] = [
   // --- Act 4
   { id: 'G4_town', s: [
     act('Doryani, then Alva and Rog: take the Boat Charter', "Doryani, sonra Alva ve Rog: Boat Charter'ı al", { till: 'G4_1_1' }),
-    act('Makoru sails to the islands. The order is up to you', 'Makoru adalara götürür. Sıra sana kalmış', { till: 'G4_8b' }),
+    act('Makoru sails you to the islands, in the order shown below', 'Makoru seni adalara götürür, aşağıdaki sırayla', { till: 'G4_8b' }),
     act("Dannig: have the Verisium Spikes made, back to Journey's End", "Dannig: Verisium Spikes yaptır, Journey's End'e dön", { need: 'G4_2_2', till: 'G4_8b' }),
     act('Tujen, once Omniphobia is dead: take the book, read it', 'Tujen (Omniphobia ölünce): kitabı al, oku', { need: 'G4_2_2', p: 'tujen' }),
     act('Kaimana, once she is here: give her the Shark Fin', "Kaimana buraya gelince: Shark Fin'i ver", { need: 'G4_11_1b', b: 'shark' }),
@@ -292,6 +293,20 @@ export const ROUTE: { id: string; skip?: 1; s: GuideStep[] }[] = [
   { id: 'G6_6_1', s: [go('G6_6_2'), opt('2 essences', '2 essence', 'Essences')] },
   { id: 'G6_6_2', s: [act('Kill The Beast', "The Beast'i öldür"), go('G_Endgame_Town', ['Doryani: The Ziggurat Refuge', 'Doryani: The Ziggurat Refuge']), opt('2 strongboxes', '2 strongbox', 'Loot')] },
   { id: 'G_Endgame_Town', s: [act('Doryani: talk until the quest is done, read the book', 'Doryani: görev bitene kadar konuş, kitabı oku', { p: 'doryani' })] },
+]
+
+/**
+ * The way through the campaign, one area after the other, with the areas you come back to and the trips to town. The guide follows the player along it
+ * and shows the next stops. Areas left out here (trials, side places) are fine to visit: the guide waits until the player is back on the way.
+ * A short visit only to touch a waypoint is on the list too, so that the guide doesn't think the player has gone further.
+ */
+export const ORDER: string[] = [
+  'G1_1', 'G1_town', 'G1_2', 'G1_4', 'G1_5', 'G1_town', 'G1_4', 'G1_6', 'G1_7', 'G1_9', 'G1_7', 'G1_8', 'G1_7', 'G1_11', 'G1_13_1', 'G1_13_2', 'G1_town', 'G1_12', 'G1_13_2', 'G1_14', 'G1_15', 'G1_town',
+  'G2_1', 'G2_town', 'G2_10_1', 'G2_10_2', 'G2_town', 'G2_2', 'G2_3', 'G2_town', 'G2_5_1', 'G2_5_2', 'G2_town', 'G2_4_1', 'G2_4_2', 'G2_4_3', 'G2_town', 'G2_6', 'G2_7', 'G2_town', 'G2_2', 'G2_8', 'G2_9_1', 'G2_9_2', 'G2_town', 'G2_12', 'G2_town',
+  'G3_1', 'G3_town', 'G3_3', 'G3_4', 'G3_3', 'G3_2_1', 'G3_5', 'G3_10_Airlock', 'G3_5', 'G3_6_1', 'G3_6_2', 'G3_3', 'G3_2_2', 'G3_7', 'G3_town', 'G3_8', 'G3_11', 'G3_town', 'G3_12', 'G3_town', 'G3_14', 'G3_16', 'G3_17', 'G3_town',
+  'G4_town', 'G4_1_1', 'G4_1_2', 'G4_2_1', 'G4_2_2', 'G4_town', 'G4_2_2', 'G4_3_1', 'G4_town', 'G4_3_1', 'G4_3_2', 'G4_11_1a', 'G4_5_1', 'G4_5_2', 'G4_7', 'G4_4_1', 'G4_4_2', 'G4_4_3', 'G4_town', 'G4_8b', 'G4_10', 'G4_town', 'G4_11_1b', 'G4_11_2', 'G4_town',
+  'G5_1', 'G5_town', 'G5_2', 'G5_3_1', 'G5_5', 'G5_6', 'G5_5', 'G5_7', 'G5_8_1', 'G5_8_2', 'G5_8_1', 'G5_9', 'G5_6', 'G5_town', 'G5_9', 'G5_10', 'G5_11', 'G5_8_2', 'G5_town', 'G5_11', 'G5_12', 'G5_4', 'G5_12', 'G5_13', 'G5_14', 'G5_15', 'G5_16',
+  'G6_town', 'G6_1', 'G6_2', 'G6_1', 'G6_3', 'G6_1', 'G6_4', 'G6_1', 'G6_5', 'G6_6_1', 'G6_6_2', 'G_Endgame_Town',
 ]
 
 /** Areas of the campaign that aren't on the route: side places of other quests and unused ones. A new area that is on neither list is reported. */

@@ -5,13 +5,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { adoptNames } from '../src/core/coverage.ts'
-import { addEvent, cardOf, readLine, type Event } from '../src/core/guide.ts'
+import { addEvent, cardOf, placeOf, readLine, type Event } from '../src/core/guide.ts'
 import { EMPTY, record, trailOf } from '../src/core/heroes.ts'
 import type { Dataset, Guide } from '../src/core/types.ts'
 import { changesOf, rejectReason, summaryOf } from '../src/data/compare.ts'
 import { buildGuide, readBonuses, readMarks, readSights } from '../src/data/guide.ts'
 import { SIGHTS } from '../src/data/guide-sights.ts'
-import { BONUSES, POINTS, ROUTE, SAME } from '../src/data/guide-text.ts'
+import { ASIDE, BONUSES, ORDER, POINTS, ROUTE, SAME } from '../src/data/guide-text.ts'
 import { createGameLog, findGameLog, isGameLog } from '../src/main/game-log.ts'
 
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset, g = ds.guide!, none = new Set<string>()
@@ -32,6 +32,34 @@ test('rehber metni: her adımın gittiği yer, ödülü ve iki dili var; bölge 
   }
   for (const p of Object.keys(POINTS)) assert.ok(g.areas.some((a) => a.s.some((s) => s.p === p)), p); for (const b of Object.keys(BONUSES)) assert.ok(g.areas.some((a) => a.s.some((s) => s.b === b)), b)
   for (const id of [...Object.values(SAME), ...Object.values(POINTS).flatMap((p) => p.at)]) assert.ok(ids.has(id), id); assert.ok(Object.keys(SIGHTS).length > 80)
+})
+test('rota: bütün campaign tek sırada; her bölge ve her adımın gittiği yer rotada, o bölgeden sonra', () => {
+  const ids = new Set(ROUTE.map((r) => r.id)), first = (id: string) => ORDER.indexOf(id), trial = (id: string) => ROUTE.find((r) => r.id === id)!.s.every((s) => s.a)
+  assert.equal(ORDER[0], 'G1_1'); assert.equal(ORDER.at(-1), 'G_Endgame_Town'); assert.deepEqual(g.order, ORDER)
+  for (const [i, id] of ORDER.entries()) { assert.ok(ids.has(id) && !ASIDE.test(id), id); assert.notEqual(id, ORDER[i - 1], `${id} üst üste`) }
+  for (const r of ROUTE) if (!r.skip && !trial(r.id)) assert.ok(ORDER.includes(r.id), `${r.id} rotada yok`)
+  for (const r of ROUTE) if (ORDER.includes(r.id)) for (const s of r.s) if (s.to && !s.o && !s.a) assert.ok(ORDER.indexOf(s.to, first(r.id)) > first(r.id) || ORDER.lastIndexOf(s.to) > first(r.id), `${r.id} -> ${s.to}`)
+  // Act'ler sırayla, geri dönülmez
+  const act = (id: string) => g.areas.find((a) => a.id === id)!.act; for (let i = 1; i < ORDER.length; i++) assert.ok(act(ORDER[i]!) >= act(ORDER[i - 1]!), `${ORDER[i - 1]} -> ${ORDER[i]}`)
+})
+test('rota: oyuncunun yeri; satmak için Town, sıra dışı bölge ve atlanan durak onu şaşırtmaz', () => {
+  const at = (...path: string[]) => placeOf(g, path), idx = (id: string, n = 1) => ORDER.reduce((f, x, i) => (f.n < n && x === id ? { i, n: f.n + 1 } : f), { i: -1, n: 0 }).i
+  assert.equal(at(), -1); assert.equal(at('G1_1', 'G1_town', 'G1_2'), 2); assert.equal(at('HideoutFelled'), -1)
+  const cem = ['G1_1', 'G1_town', 'G1_2', 'G1_4', 'G1_5', 'G1_town', 'G1_4', 'G1_6', 'G1_7', 'G1_9']
+  assert.equal(at(...cem, 'G1_town'), idx('G1_9'), 'yarıda satmaya gitmek ileri atlatmaz'); assert.equal(at(...cem, 'G1_town', 'G1_9'), idx('G1_9'))
+  assert.equal(at(...cem.slice(0, 5), 'G1_4'), idx('G1_4', 2), "Town'a uğramadan dönmek"); assert.equal(at(...cem.slice(0, 9), 'G1_8', 'G1_7', 'G1_9'), idx('G1_7', 3), 'sırayı değiştirip G1_9 sona kalınca')
+  assert.equal(at(...cem.slice(0, 3), 'G1_3'), 2, 'rotada olmayan bölge yeri değiştirmez'); assert.equal(at('G1_7', 'G1_8'), idx('G1_8'), 'günlüğün ortasından başlayan karakter')
+  const five = ORDER.slice(0, idx('G5_8_1') + 1); assert.equal(at(...five, 'G5_8_2'), idx('G5_8_2'), 'waypoint için kısa uğrama sonrakine atlatmaz'); assert.equal(at(...five, 'G5_8_2', 'G5_8_1', 'G5_9', 'G5_6'), idx('G5_6', 2))
+  assert.equal(at(...ORDER), ORDER.length - 1)
+})
+test('rota: kartta sıradaki üç durak, önemli olanı ve act içindeki yer; rotası olmayan eski veride eskisi gibi', () => {
+  const c = card('G1_1', 'G1_town', 'G1_2')!; assert.deepEqual([c.route!.at, c.route!.of, c.route!.on], [3, ORDER.indexOf('G2_1'), true]); assert.deepEqual(c.route!.stops.map((s) => s.id), ['G1_4', 'G1_5', 'G1_town'])
+  assert.deepEqual(c.route!.stops.map((s) => s.tag), [null, null, 'town']); assert.equal(c.next, c.route!.stops[0]!.n)
+  const start = card('G1_1')!; assert.deepEqual(start.route!.stops.map((s) => [s.id, s.tag]), [['G1_town', 'town'], ['G1_2', 'must'], ['G1_4', null]]); assert.match(start.route!.stops[1]!.why, /Cold Resistance/)
+  const off = card('G1_1', 'G1_town', 'G1_2', 'G1_3')!; assert.equal(off.route!.on, false); assert.equal(off.route!.stops[0]!.id, 'G1_4', 'rota dışındayken sıradaki rotadaki yer')
+  const sell = card(...['G1_1', 'G1_town', 'G1_2', 'G1_4', 'G1_5', 'G1_town', 'G1_4', 'G1_6', 'G1_7', 'G1_9'], 'G1_town')!; assert.equal(sell.route!.on, false); assert.equal(sell.next, 'Cemetery of the Eternals')
+  const old: Guide = { ...g, order: undefined }, o = cardOf(old, follow(old, events('G1_1', 'G1_town', 'G1_2')), none, none)!; assert.equal(o.route, null); assert.equal(o.next, 'The Grelwood')
+  assert.deepEqual(card(...ORDER)!.route!.stops, [], 'son durakta sıradaki yok')
 })
 test('günlük: yalnızca bölge, passive puanı ve giriş satırı okunur; sohbete yazılan aynısı sayılmaz, ad okunmaz', () => {
   assert.deepEqual(readLine(`${HEAD}Generating level 2 area "G1_2" with seed 123\r`), ['2026/12/12 10:00:00', 'G1_2'])

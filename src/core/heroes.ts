@@ -10,6 +10,7 @@ export interface Hero {
   /** When it was first seen. */ id: string
   /** The log had its first area, so nothing about it is missing. */ whole: boolean
   /** Areas it has been to, the latest one last. */ seen: string[]
+  /** Every area it entered, in order, as long as the guide was running (Guide.order). Missing before 0.25: then seen stands in. */ trail?: string[]
   /** Passive points that arrived (Guide.points), and how many in all. */ got: string[]; sum: number
   /** Where it is, or was last; "" is any place outside the campaign. */ at: string
   /** Steps ticked by hand. */ ticks: string[]
@@ -25,6 +26,8 @@ export interface Book {
 export const EMPTY: Book = { heroes: [], login: false, visit: '', last: '', same: [] }
 /** Enough for anybody; the one that wasn't played for longest goes first. */
 const MOST = 24
+/** Areas kept in a character's trail: the whole campaign takes some 150, with trips to sell some more. */
+const TRAIL = 800
 
 /** Writes down what is new in the log. start: when the guide was turned on; what happened before that happened without it. */
 export function record(g: Guide, book: Book, events: readonly Event[], start: string): Book {
@@ -43,7 +46,7 @@ export function record(g: Guide, book: Book, events: readonly Event[], start: st
     // Two acts further from one area to the next: that's somebody else, and there was no sign of it
     return now && id && act(id) > reach(now) + 1 && reach(now) ? others.find((h) => h.seen.includes(id)) ?? now : now
   }
-  const meet = (id: string, at: string): Hero => { const h: Hero = { id: at, whole: id === FIRST, seen: [], got: [], sum: 0, at: '', ticks: [], past: [], left: [] }; b.heroes = [...b.heroes, h].slice(-MOST); return h }
+  const meet = (id: string, at: string): Hero => { const h: Hero = { id: at, whole: id === FIRST, seen: [], trail: [], got: [], sum: 0, at: '', ticks: [], past: [], left: [] }; b.heroes = [...b.heroes, h].slice(-MOST); return h }
   /**
    * The log doesn't say which boss died, which bonus was taken or which chest was opened. What was done while the guide wasn't running can't be known,
    * so it counts as done once the player is past the area. These ticks can be taken away by hand. Passive points are in the log: those that are missing stay open.
@@ -62,6 +65,8 @@ export function record(g: Guide, book: Book, events: readonly Event[], start: st
     // Somebody the log starts in the middle of: all areas before this one are from before the guide, too
     if (id && !h.seen.length && !h.whole) for (const a of g.areas.slice(0, index.get(id) ?? 0)) h.past.push(...a.s.filter((s) => !s.to).map((s) => keyOf(a, s)))
     if (id) h.seen = [...h.seen.filter((x) => x !== id), id]
+    const trail = h.trail ?? h.seen.slice(0, -1)
+    if (id && trail.at(-1) !== id) h.trail = [...trail, id].slice(-TRAIL)
     h.at = id; b.login = false; b.visit = at
   }
   for (const h of b.heroes) {
@@ -86,7 +91,7 @@ function points(g: Guide, h: Hero, n: number): void {
 /** What the guide needs to know about a character. */
 export function trailOf(g: Guide, h: Hero | undefined): Trail {
   const seen = new Set(h?.seen), total = Object.values(g.points).reduce((n, p) => n + p.n, 0)
-  return { now: g.areas.find((a) => a.id === h?.at) ?? null, seen, reach: Math.max(0, ...g.areas.filter((a) => seen.has(a.id)).map((a) => a.act)), got: new Set(h?.got), count: h?.whole && h.sum ? [Math.min(h.sum, total), total] : null }
+  return { now: g.areas.find((a) => a.id === h?.at) ?? null, seen, path: h?.trail?.length ? h.trail : h?.seen ?? [], reach: Math.max(0, ...g.areas.filter((a) => seen.has(a.id)).map((a) => a.act)), got: new Set(h?.got), count: h?.whole && h.sum ? [Math.min(h.sum, total), total] : null }
 }
 /** Those who are in the campaign, in the order they were first seen. */
 export const players = (b: Book): Hero[] => b.heroes.filter((h) => h.seen.length).sort((x, y) => (x.id < y.id ? -1 : 1))
@@ -95,7 +100,7 @@ export const change = (b: Book, f: (h: Hero) => Hero): Book => ({ ...b, heroes: 
 /** It's this one that is being played, not the one it was taken for. */
 export function swap(b: Book, id: string): Book {
   const at = b.heroes.at(-1)?.at ?? '', h = b.heroes.find((x) => x.id === id)
-  return h ? { ...b, heroes: [...b.heroes.filter((x) => x !== h), { ...h, at, seen: at ? [...h.seen.filter((x) => x !== at), at] : h.seen }] } : b
+  return h ? { ...b, heroes: [...b.heroes.filter((x) => x !== h), { ...h, at, seen: at ? [...h.seen.filter((x) => x !== at), at] : h.seen, trail: at && (h.trail ?? h.seen).at(-1) !== at ? [...(h.trail ?? h.seen), at].slice(-TRAIL) : h.trail }] } : b
 }
 /** What was done and visited so far no longer counts. The area the player is in stays. */
-export const restart = (b: Book): Book => change(b, (h) => ({ ...h, whole: false, seen: h.at ? [h.at] : [], got: [], sum: 0, ticks: [], past: [], left: [] }))
+export const restart = (b: Book): Book => change(b, (h) => ({ ...h, whole: false, seen: h.at ? [h.at] : [], trail: h.at ? [h.at] : [], got: [], sum: 0, ticks: [], past: [], left: [] }))

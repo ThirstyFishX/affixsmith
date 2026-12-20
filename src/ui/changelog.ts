@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.25.0', date: T('21 December 2026', '21 Aralık 2026'), items: [
+    T('The campaign guide follows the way through the campaign, in order: under every area it shows the next three stops, trips to town included, and which ones matter. A trip to sell no longer sends you somewhere else.', 'Campaign rehberi artık yolu sırayla izler: her bölgede yoldaki sıradaki üç durağı ve hangisinin önemli olduğunu gösterir, Town\'a dönüşler de dahil. Satmak için Town\'a gitmek seni başka yere yollamaz.'),
+    T('A new area shows in the guide within half a second.', 'Yeni bölge rehbere yarım saniyede gelir.'),
+  ] },
   { version: '0.24.0', date: T('20 December 2026', '20 Aralık 2026'), items: [
     T('New buttons next to Corrupted on the price screen: Mirrored, Fractured and Sanctified. Search only for such items, leave them out, or ignore it. Leaving them out only sorts the listings you have, so it uses no search.', 'Fiyat ekranında Corrupted’ın yanında yeni düğmeler: Mirrored, Fractured ve Sanctified. Yalnızca öyle olanları arayabilir, onları çıkarabilir ya da boş bırakabilirsin. Çıkarmak eldeki ilanları ayıklar, hak harcamaz.'),
     T("Don't know an item? The Wiki and PoE2DB buttons under its name open its page in your browser.", 'Itemi tanımıyor musun? Adının altındaki Wiki ve PoE2DB düğmeleri sayfasını tarayıcında açar.'),
