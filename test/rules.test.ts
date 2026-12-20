@@ -32,7 +32,7 @@ test('kural: gizlilik sayfaları uygulamanın gidebildiği her adresi sayar ve h
 })
 test('kural: yalnızca bilinen adreslere gidilir', () => {
   const hosts = new Set(code.flatMap(([, s]) => [...s.matchAll(/https?:\/\/([\w.-]+)/g)].map((m) => m[1])))
-  assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'pathofexile2.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com']) // poe.ninja ve pathofexile2.com yalnızca tarayıcıda açılır; github.com'dan yalnızca bu projenin kurulum dosyası iner
+  assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'pathofexile2.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com', 'www.poe2wiki.net']) // poe.ninja, pathofexile2.com, poe2db.tw ve wiki yalnızca tarayıcıda açılır; github.com'dan yalnızca bu projenin kurulum dosyası iner
   // poe2db'ye uygulama değil, yalnızca depodaki veri betiği gider: sayfaları her kullanıcı için ayrı ayrı istenmez
   assert.deepEqual(code.filter(([, s]) => /data\/source|createSource|buildDataset/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')).sort(), ['data/build.ts', 'data/solo-worker.ts', 'data/source.ts'])
   // solo-worker yalnızca depo gizliyken kendim için yaptığım pakete girer; GitHub'ın ürettiği sürümlere hiçbir zaman

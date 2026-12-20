@@ -266,7 +266,13 @@ const SALE = 'securable'
 /** quick: with the values on the item; wide: with the tolerance taken off; base: without the mods on it; goal: the targeted mods. */
 export type Preset = 'quick' | 'wide' | 'base' | 'goal'
 export interface Edit { on: boolean; min: string; max: string }
-export interface Form {
+/** What an item can be besides Corrupted, with the site's name for it. */
+const MARKS = { mirrored: 'mirrored', fractured: 'fractured_item', sanctified: 'sanctified' } as const
+export type Mark = keyof typeof MARKS
+export const marks = Object.keys(MARKS) as Mark[]
+/** true: only such items, false: none of them, null or missing: it doesn't matter. */
+export type Marks = { [K in Mark]?: boolean | null }
+export interface Form extends Marks {
   league: string
   /** type: only this base; class: every base of this item class. */
   scope: 'type' | 'class'
@@ -275,6 +281,13 @@ export interface Form {
   /** A mod counts in every kind: explicit, fractured or desecrated. */
   anyKind: boolean
 }
+const isFractured = (item: Item): boolean => item.mods.some((m) => m.fractured)
+/** Where a search starts: a copy of an item nobody can change sells for less, so Mirrored ones stay out. same: the search wants the same as the item is. */
+export const marksOf = (item: Item, same: boolean): Required<Marks> => ({
+  mirrored: item.mirrored ? same || null : item.rarity === 'Normal' || item.rarity === 'Unique' ? null : false, fractured: (same && isFractured(item)) || null, sanctified: (same && item.sanctified) || null,
+})
+/** The player wants a Fractured item and theirs isn't: then the locked mod may be any of the chosen ones. */
+export const anyFractured = (rows: Row[], f: Form): boolean => f.fractured === true && !rows.some((r) => r.mod?.fractured)
 /** Whole numbers are rounded up: +3 levels stays 3 with a tolerance of 10%. */
 export const lowered = (v: number, tolerance: number): string => { const x = v - Math.abs(v) * tolerance / 100; return String(Number.isInteger(v) ? Math.ceil(x - 1e-9) || 0 : round(x)) }
 
@@ -402,11 +415,11 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   const lists: object[][] = []
   const filters: Record<string, { filters: Record<string, unknown> }> = {}
   const put = (group: string, key: string, v: unknown) => { (filters[group] ??= { filters: {} }).filters[key] = v }
-  const chosen = chosenRows(rows, edits)
+  const chosen = chosenRows(rows, edits), loose = anyFractured(rows, f)
   for (const { row: r, edit: e } of chosen) {
     const value = range(e, r.flip)
     if (r.path) { if (Object.keys(value).length) put(r.path[0], r.path[1], value); continue }
-    const total = r.any.length > 1 ? totalOf(item, r) : null, ids = total ? [total] : f.anyKind ? r.any : r.ids
+    const total = r.any.length > 1 ? totalOf(item, r) : null, ids = total ? [total] : f.anyKind ? r.any : loose ? r.any.filter((id) => r.ids.includes(id) || id.startsWith('fractured.')) : r.ids
     const list = ids.map((id) => ({ id, ...(Object.keys(value).length ? { value } : {}) }))
     lists.push(list)
   }
@@ -415,8 +428,9 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   if (!unique && f.rarity !== 'any') put('type_filters', 'rarity', { option: f.rarity })
   else if (!unique) put('type_filters', 'rarity', { option: 'nonunique' })
   else if (item.unidentified) put('type_filters', 'rarity', { option: 'unique' }) // its name isn't known, and the site refuses a name it doesn't have
-  if (!unique && item.rarity !== 'Normal' && !item.mirrored) put('misc_filters', 'mirrored', { option: 'false' })
-  put('misc_filters', 'corrupted', { option: String(f.corrupted) })
+  for (const m of marks) if (typeof f[m] === 'boolean') put('misc_filters', MARKS[m], { option: String(f[m]) })
+  // Nothing can be corrupted once it's Sanctified, and it isn't known what the site answers here for such an item
+  if (f.corrupted || f.sanctified !== true) put('misc_filters', 'corrupted', { option: String(f.corrupted) })
   return {
     query: {
       status: { option: SALE }, ...(unique && !item.unidentified ? { name: item.name } : {}), ...(unique || f.scope === 'type' || !hasCategory(item) ? { type: item.base } : {}),

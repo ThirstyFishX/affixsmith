@@ -61,6 +61,17 @@ test('yeni soru eldeki ilanlarda cevaplanıyorsa arama gerekmez, genişliyorsa g
   const empty = rows.find((r) => r.id.startsWith('empty_')); if (empty) assert.equal(ask(turn(edits, empty, { on: true })), false, 'ilanda görünmeyen bir şey yalnızca sitede sorulabilir')
 })
 
+test('Mirrored, Fractured ve Sanctified: çıkarmak eldeki ilanlardan ayıklanır, "yalnızca" demek yeni arama ister', () => {
+  const it = BOOTS(), { rows, edits } = wide(it), q = (f: Partial<Form>) => askOf(rows, edits, { ...FORM, ...f }), full: [RegExp, number][] = [[/Movement Speed/, 30], [/maximum Life/, 110], [/Rarity/, 17], [/Chaos Resistance/, 23], [/Fire Resistance/, 30]]
+  for (const m of ['mirrored', 'fractured', 'sanctified'] as const) {
+    const can = (a: Partial<Form>, b: Partial<Form>) => covers(q(a), q(b), rows)
+    assert.deepEqual([can({}, { [m]: false }), can({ [m]: null }, { [m]: false }), can({ [m]: false }, { [m]: false }), can({ [m]: true }, { [m]: true })], [true, true, true, true], m)
+    assert.deepEqual([can({}, { [m]: true }), can({ [m]: false }, {}), can({ [m]: true }, {}), can({ [m]: false }, { [m]: true }), can({ [m]: true }, { [m]: false })], [false, false, false, false, false], m)
+    const l = listing(rows, full), is: Listing = m === 'fractured' ? { ...l, mods: l.mods.map((x, i) => (i ? x : { ...x, kind: 'fractured' as const })) } : { ...l, flags: [m === 'mirrored' ? 'Mirrored' : 'Sanctified'] }, left = (x: Listing, f: Partial<Form>) => passes(x, it, rows, q(f), q({}))
+    assert.deepEqual([left(l, { [m]: false }), left(is, { [m]: false }), left(is, {})], [true, false, true], m)
+  }
+})
+
 test('kural deneyle: kapsandığı söylenen her sorunun bütün cevapları eski aramanın içindedir', () => {
   const it = BOOTS(), { rows, edits } = wide(it), mods = rows.filter((r) => !r.path && r.kind === 'mod'); let n = 7, yes = 0, no = 0; const rnd = () => (n = (n * 48271) % 2147483647) / 2147483647
   const some = (share: number): Record<string, Edit> => Object.fromEntries(rows.map((r) => { const v = edits[r.id]!; return [r.id, { on: mods.includes(r) && rnd() < share, min: rnd() < 0.15 ? '' : String(Math.round(Number(v.min || 1) * (0.8 + Math.floor(rnd() * 3) * 0.2))), max: '' }] }))

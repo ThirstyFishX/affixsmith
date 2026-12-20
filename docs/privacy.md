@@ -67,4 +67,4 @@ A login would let the app use your account, and the key for that would have to b
 
 - Every address on the list sees your IP address, as with any website you open.
 - GitHub shows me how often a release was downloaded. Not by whom.
-- If you press **Open on the site**, your own browser opens the page, with whatever you're logged in to there.
+- If you press **Open on the site**, your own browser opens the page, with whatever you're logged in to there. The same goes for the **Wiki** and **PoE2DB** buttons: the app itself asks those two sites for nothing.

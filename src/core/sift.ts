@@ -1,7 +1,7 @@
 import type { Rating } from './advice.ts'
 import { normalPool, poolOf, slots, tiersOf } from './engine.ts'
 import type { Listing } from './listings.ts'
-import { DEFENCE, HITS, anyTotalIn, chosenRows, rangeIn, valueIn, wants, type Edit, type Form, type Row } from './market.ts'
+import { DEFENCE, HITS, anyTotalIn, chosenRows, marks, rangeIn, valueIn, wants, type Edit, type Form, type Mark, type Row } from './market.ts'
 import type { Dataset, Item, ModDef } from './types.ts'
 import { starsOf } from './value.ts'
 
@@ -13,26 +13,27 @@ import { starsOf } from './value.ts'
 /** One filter the way it was asked. whole: about the item itself, not one of its mods. */
 export interface Want { id: string; label: string; whole: boolean; min?: number; max?: number }
 /** A search as it was sent. Every listing it finds has all of `wants`. */
-export interface Ask { place: string; scope: Form['scope']; rarity: Form['rarity']; wants: Want[] }
+export interface Ask { place: string; scope: Form['scope']; rarity: Form['rarity']; /** What the items must not be. */ not: Mark[]; wants: Want[] }
 
 /** Filters a listing can't be checked for: the site doesn't send the number. */
 const blind = (r: Row): boolean => r.kind === 'base' && !r.path
 
-export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, f.anyKind]), scope: f.scope, rarity: f.rarity, wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
+export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, f.anyKind, marks.filter((m) => f[m] === true)]), scope: f.scope, rarity: f.rarity, not: marks.filter((m) => f[m] === false), wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
 
 /** Everything that passes a passes b too. */
 const inside = (a: Want, b: Want): boolean => a.id === b.id && a.label === b.label && a.whole === b.whole && (b.min === undefined || (a.min !== undefined && a.min >= b.min)) && (b.max === undefined || (a.max !== undefined && a.max <= b.max))
 
 /** Is every listing that fits `next` among those `sent` asked for? Then nothing has to be asked again. */
 export function covers(sent: Ask, next: Ask, rows: Row[]): boolean {
-  if (sent.place !== next.place || (sent.scope === 'type' && next.scope !== 'type') || (sent.rarity !== 'any' && sent.rarity !== next.rarity)) return false
+  if (sent.place !== next.place || (sent.scope === 'type' && next.scope !== 'type') || (sent.rarity !== 'any' && sent.rarity !== next.rarity) || sent.not.some((m) => !next.not.includes(m))) return false
   if (next.wants.some((w) => blind(rows.find((r) => r.id === w.id)!) && !sent.wants.some((o) => inside(w, o) && inside(o, w)))) return false
   return sent.wants.every((o) => next.wants.some((w) => inside(w, o)))
 }
 
 /** Does a listing that was found with `sent` fit `now` too? What the site has already made sure of isn't checked again, and what can't be told is never held against a listing. */
 export const passes = (l: Listing, item: Item, rows: Row[], now: Ask, sent: Ask): boolean => (now.scope !== 'type' || sent.scope === 'type' || l.base === item.base) && (now.rarity === 'any' || sent.rarity === now.rarity || l.rarity.toLowerCase() === now.rarity)
-  && now.wants.every((w) => sent.wants.some((o) => inside(o, w)) || has(l, item, rows, w))
+  && !now.not.some((m) => !sent.not.includes(m) && marked(l, m)) && now.wants.every((w) => sent.wants.some((o) => inside(o, w)) || has(l, item, rows, w))
+const marked = (l: Listing, m: Mark): boolean => (m === 'fractured' ? l.mods.some((x) => x.kind === 'fractured') : l.flags.includes(m === 'mirrored' ? 'Mirrored' : 'Sanctified'))
 function has(l: Listing, item: Item, rows: Row[], w: Want): boolean {
   const r = rows.find((x) => x.id === w.id)
   if (!r || blind(r)) return true

@@ -1,13 +1,17 @@
 import type { ComponentChildren } from 'preact'
 import { named, type About, type Extra } from './card.tsx'
+import { T } from '../core/lang.ts'
 import { clean } from './parts.tsx'
+
+/** Where to read up on an item: its page on the wiki and on PoE2DB, in the user's browser. of: its English name. */
+export const Pages = ({ of }: { of: string }) => <span class="lookup">{([['wiki', 'Wiki'], ['db', 'PoE2DB']] as const).map(([site, name]) => <button key={site} title={T(`Opens ${of} on ${name} in your browser`, `${of} için ${name} sayfasını tarayıcında açar`)} onClick={() => window.helper.openPage(site, of)}>{name}</button>)}</span>
 
 /**
  * Your own item on the price screen: its name with the price next to it, small buttons for what it is, and one line per mod. Whatever
  * you pick becomes part of the search. The craft tabs use the fuller card of card.tsx.
  */
-export const Head = ({ a, flags, figure, children }: { a: About; flags: string[]; figure: ComponentChildren; /** What it's worth, on the right. */ children?: ComponentChildren }) => <header class={`mine-head k-${a.rarity}`}>
-  {figure}<h4 lang="en">{named(a.name || a.base, a.name && a.name !== a.base ? a.rarity : '')}<small>{a.name && a.name !== a.base && a.base}{flags.map((f) => <em class={f}>{f}</em>)}</small></h4>{children}</header>
+export const Head = ({ a, flags, figure, page, children }: { a: About; flags: string[]; figure: ComponentChildren; /** The English name to look it up by. */ page: string; /** What it's worth, on the right. */ children?: ComponentChildren }) => <header class={`mine-head k-${a.rarity}`}>
+  {figure}<div><h4 lang="en">{named(a.name || a.base, a.name && a.name !== a.base ? a.rarity : '')}<small>{a.name && a.name !== a.base && a.base}{flags.map((f) => <em class={f}>{f}</em>)}</small></h4><Pages of={page} /></div>{children}</header>
 
 /** A choice that takes as little room as its words. A picked one can have a field. */
 export const Pill = ({ on, press, title, field, open, children }: { on: boolean; press: () => void; title?: string | undefined; field?: ComponentChildren; /** It opens a panel, and whether that's open. */ open?: boolean; children: ComponentChildren }) => <span class={`pill ${on ? 'on' : ''}`}>

@@ -9,6 +9,7 @@ import { createUpdater, readData } from './data.ts'
 import { createReader, isTurkishCopy, type GameTurkish } from '../core/from-turkish.ts'
 import type { GameNames } from '../core/game-names.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
+import { pageOf } from '../core/pages.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
 import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, holdsOf, isAction, isCopyThen, needsItem, pickKey, readMoved, split, upgradeKeys, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
@@ -312,6 +313,7 @@ else {
     ipcMain.on('open-repo', (_e, page: unknown) => void shell.openExternal(page === 'releases' ? `${REPO_URL}/releases/latest` : REPO_URL).catch(() => {}))
     ipcMain.on('lang', (e) => { e.returnValue = language() })
     ipcMain.on('turkish', (e) => { e.returnValue = (config.terms ?? language()) === 'tr' })
+    ipcMain.on('open-page', (_e, site: unknown, name: unknown) => { if ((site === 'wiki' || site === 'db') && typeof name === 'string' && name) void shell.openExternal(pageOf(site, name.slice(0, 80), config.terms ?? language())).catch(() => {}) })
     ipcMain.on('open-builds', (_e, league: unknown) => void shell.openExternal(buildsUrl(String(league).slice(0, 60))).catch(() => {}))
     ipcMain.on('hide', conceal)
     ipcMain.handle('guide', guide.events)

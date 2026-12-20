@@ -67,4 +67,4 @@ Giriş olsaydı uygulama hesabını kullanabilirdi ve bunun anahtarı bilgisayar
 
 - Listedeki her adres IP adresini görür, açtığın her sitede olduğu gibi.
 - GitHub bana bir sürümün kaç kez indirildiğini gösterir. Kimin indirdiğini değil.
-- **Sitede aç**'a basarsan sayfayı kendi tarayıcın açar, orada hangi hesaba girdiysen onunla.
+- **Sitede aç**'a basarsan sayfayı kendi tarayıcın açar, orada hangi hesaba girdiysen onunla. **Wiki** ve **PoE2DB** düğmeleri de öyledir: uygulamanın kendisi bu iki siteye istek göndermez.

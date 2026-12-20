@@ -12,7 +12,7 @@ import { LeagueGone, type League } from './league.tsx'
 import { LockCard, Notice, Offers, Searching, Strip, Total, isLocked, TradeNote, clockLeft, keep, keptFor, nextAsk, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
 import { StuffCrafts } from './methods.tsx'
-import { Pill } from './mine.tsx'
+import { Pages, Pill } from './mine.tsx'
 import { Art, Menu, Money, PriceContext, shown, since } from './parts.tsx'
 import { artOf, baseArt, usePriceList } from './prices.tsx'
 
@@ -35,6 +35,7 @@ export function ThingView({ ds, scout, thing, league, note }: { /** Said under t
   const kind = stuffOf(ds, thing.names, thing.gem ?? null)
   return <div class="pricing">
     <h1 class="thing"><Art class="ico" or={baseArt(ds, row?.b)} a={row ? artOf(ds, row) : thing.base ? ds.uniqueArt[name] : null} /><span lang="en">{shown(thing.gem ? thing.names.at(-1)! : name)}{(thing.gem && thing.level) || n > 1 ? <small>{thing.gem && thing.level ? `Level ${thing.level}` : `Stack Size: ${many}`}</small> : null}</span></h1>
+    <Pages of={(thing.gem ? thing.names.at(-1)! : name).replace(/ \(Level \d+\)$/, '')} />
     {note && <p class="hint mid">{note}</p>}
     <LeagueGone league={league} />
     {ref?.[1] ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} />

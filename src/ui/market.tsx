@@ -5,7 +5,7 @@ import { paperOf, type Paper } from '../core/compare.ts'
 import { tiersOf } from '../core/engine.ts'
 import { T, locale, percent, s as plural } from '../core/lang.ts'
 import type { Answer, Found, Listing, Problem } from '../core/listings.ts'
-import { WAYSTONE_FILTERS, asIs, buildQuery, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, presetEdits, targetRows, totalsOf, type Edit, type Form, type Preset, type Row } from '../core/market.ts'
+import { WAYSTONE_FILTERS, asIs, buildQuery, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, targetRows, totalsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
 import type { On } from '../core/origin.ts'
 import { atLeast, isSkill, skillOf } from '../core/skill.ts'
 import { askOf, covers, findable, off as without, passes, ranking, weakest, type Ask } from '../core/sift.ts'
@@ -88,7 +88,7 @@ export function Results({ free = false, found: some, none, ds, s, text, count, w
 export function MarketTab({ ds, item, rating, targets, start, only, sockets, auto, league, before, trend }: { /** Search asked for by shortcut: if not 0 and not done before, it runs once, with the filters on screen. */ auto: number; ds: Dataset; item: Item; rating: Rating | null; targets: ModDef[]; start: Preset | null; /** The mod picked on the card: only that one starts switched on. */ only: ItemMod | null; /** Fewest sockets wanted on the crafting base; 0 means as many as the item has. */ sockets: number; league: League; /** What is known about the price before a search. */ before?: ComponentChildren; trend?: ComponentChildren }) {
   const [saved, setSaved] = useState<Saved>(readSaved), save = (x: Partial<Saved>) => setSaved(writeSaved(x))
   const [preset, setPreset] = useState<Preset>(start ?? saved.way)
-  const [local, setLocal] = useState<Pick<Form, 'scope' | 'rarity' | 'corrupted'>>({ scope: 'class', rarity: 'any', corrupted: item.corrupted })
+  const [local, setLocal] = useState<Pick<Form, 'scope' | 'rarity' | 'corrupted' | Mark>>({ scope: 'class', rarity: 'any', corrupted: item.corrupted, ...marksOf(item, false) })
   const [panel, setPanel] = useState<'how' | 'more' | null>(null), [recent, setRecent] = useState<Recent[]>(recentSearches), s = useSearch(ds, item, league)
   const [edits, setEdits] = useState<Record<string, Edit>>({})
   const rows = useMemo(() => [...targetRows(targets), ...marketRows(ds, item)], [ds, item, targets])
@@ -102,11 +102,12 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     if (only && (p === 'quick' || p === 'wide')) for (const r of rows) e[r.id]!.on = r.mod === only
     if (sockets && p === 'base' && e.rune_sockets) e.rune_sockets = { on: true, min: String(sockets), max: '' }
     setEdits(e)
-    setLocal(({ scope: p === 'base' || (p === 'quick' && !only) || !hasCategory(item) ? 'type' : 'class', rarity: p === 'base' ? 'normal' : 'any', corrupted: (p === 'quick' || p === 'wide') && item.corrupted }))
+    setLocal(({ scope: p === 'base' || (p === 'quick' && !only) || !hasCategory(item) ? 'type' : 'class', rarity: p === 'base' ? 'normal' : 'any', corrupted: (p === 'quick' || p === 'wide') && item.corrupted, ...marksOf(item, p === 'quick' && !only) }))
   }
   /** Switches to the wide search first, then the mod that matters least goes, then the margin gets wider. */
   const ease = () => {
     if (preset !== 'wide') { choose('wide'); return }
+    if (marks.some((m) => local[m])) { setLocal({ ...local, ...marksOf(item, false) }); return }
     const least = unique ? null : weakest(rows, edits, worth)
     if (least) { setEdits(without(rows, edits, least)); return }
     widen(Math.min(50, saved.tolerance + 15))
@@ -123,9 +124,9 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const sent = s.shown?.ask, now = askOf(rows, edits, form), same = s.shown?.query === text, had = s.shown?.found, everything = !!had && had.total <= had.list.length
   const fit = useMemo(() => (had && sent && !same && covers(sent, now, rows) ? had.list.filter((l) => passes(l, item, rows, now, sent)) : null), [had, sent, text]), sifted = !!fit && (fit.length > 0 || everything), free = same || sifted
   const found = useMemo<Found | undefined>(() => (sifted ? { ...had!, list: fit!, total: fit!.length } : had), [had, fit, sifted])
-  /** The search with every kind of mod that the site refused without a login. It isn't sent again: the choice goes back, and the next press searches the plain way. */
-  const [refused, setRefused] = useState<string | null>(null)
-  useEffect(() => { if (s.problem?.complex && form.anyKind) { setRefused(text); save({ anyKind: false }); s.setProblem(null) } }, [s.problem])
+  /** The search with every kind of mod that the site refused without a login. It isn't sent again: the choice goes back, and the next press searches the plain way. mark: it was the Fractured button. */
+  const [refused, setRefused] = useState<{ query: string; mark: boolean } | null>(null)
+  useEffect(() => { if (s.problem?.complex && (form.anyKind || form.fractured)) { setRefused({ query: text, mark: !form.anyKind }); if (form.anyKind) save({ anyKind: false }); else setLocal({ ...local, fractured: null }); s.setProblem(null) } }, [s.problem])
   useEffect(() => setRefused(null), [item])
   const label = `${unique ? item.name : local.scope === 'type' ? item.base : item.cls} · ${T(`${count} filter${plural(count)}`, `${count} filtre`)}`, box = useRef<HTMLDivElement>(null)
   /** One press, one search. */
@@ -170,6 +171,8 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const other = (r: Row) => { const x = pick(r); return <div class={`opt ${x.on ? 'on' : ''}`} key={r.id}><button class="check" role="checkbox" aria-checked={!!x.on} onClick={x.press}><i />{WHOLE[r.id] ?? r.label}</button>{x.range}</div> }
   /** A small button for something the item is; picked, it says from which value on. */
   const fact = (id: string, text: string, name: string) => { const r = facts.has(id) && rows.find((x) => x.id === id), x = r && pick(r); return r && x ? <Pill key={id} on={!!x.on} press={x.press!} field={field(r, 'min')}>{x.on ? `${name} ≥` : text}</Pill> : null }
+  /** A small button for what an item can be besides Corrupted. A click goes on to the next choice: only such items, none of them, doesn't matter. */
+  const mark = (m: Mark, name: string) => { const v = local[m]; return <Pill key={m} on={v !== null} press={() => setLocal({ ...local, [m]: v === null ? true : v ? false : null })} title={v === null ? T(`Doesn't matter. Click to search only for ${name} items`, `Fark etmez. Yalnızca ${name} olanları aramak için tıkla`) : v ? T(`Only ${name} items. Click to leave them out`, `Yalnızca ${name} olanlar. Onları çıkarmak için tıkla`) : T(`No ${name} items. Click if it doesn't matter`, `${name} olanlar çıkmaz. Fark etmiyorsa tıkla`)}>{v === false ? T(`Not ${name.toLowerCase()}`, `${name} değil`) : v ? <span class={name}>{name}</span> : name}</Pill> }
   const ways: Preset[] = [...(unique ? [] : ['base' as const]), 'quick', 'wide', ...(goals.length ? ['goal' as const] : [])]
   const low = item.rarity.toLowerCase() as Form['rarity'], rarities = [...new Set<Form['rarity']>(['any', low, local.rarity])]
   const widen = (t: number) => { save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && !asIs(r)) set(r.id, fieldsOf(r, t)) }
@@ -182,6 +185,9 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     {fact('rune_sockets', T(`${holes} socket${plural(holes)}`, `${holes} socket`), T('Sockets', 'Socket'))}
     {fact('quality', `Quality ${percent(about.quality?.value ?? 0)}`, 'Quality')}
     <Pill on title={local.corrupted ? T('Click to search for items that are not corrupted', 'Corrupted olmayanları aramak için tıkla') : T('Click to search for corrupted items', 'Corrupted olanları aramak için tıkla')} press={() => setLocal({ ...local, corrupted: !local.corrupted })}>{local.corrupted ? <span class="Corrupted">Corrupted</span> : T('Not corrupted', 'Corrupted değil')}</Pill>
+    {item.rarity !== 'Normal' && mark('mirrored', 'Mirrored')}
+    {!unique && (item.rarity === 'Rare' || item.mods.some((m) => m.fractured)) && mark('fractured', 'Fractured')}
+    {!unique && (item.rarity === 'Rare' || item.sanctified) && mark('sanctified', 'Sanctified')}
     <Pill on open={panel === 'how'} title={PRESETS[preset][1](saved.tolerance, unique)} press={() => toggle('how')}>{preset === 'wide' ? T(`Up to ${saved.tolerance}% lower`, `%${saved.tolerance} düşük olabilir`) : PRESETS[preset][0]}</Pill>
     {(!unique || others.length > 0) && <Pill on={hidden > 0} open={panel === 'more'} press={() => toggle('more')}>{T('More', 'Diğer')}{hidden > 0 && ` (${hidden})`}</Pill>}
   </div>
@@ -194,8 +200,8 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     {others.map(other)}
   </>}</div>
 
-  const note = refused ? <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{T('It didn\'t accept fractured and desecrated mods in a search without a login. “Mods may be” is back on “The same kind”. The app waits a moment now, then you can search again.', 'Fractured ve desecrated modları girişsiz aramada kabul etmedi. “Mod türü” yeniden “Itemdeki gibi” oldu. Uygulama şimdi biraz bekler, sonra yeniden arayabilirsin.')}</p>
-    <button class="chip" onClick={() => s.onSite(refused)}>{T('Open the wide search on the site', 'Geniş aramayı sitede aç')}</button></Notice>
+  const note = refused ? <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{refused.mark ? T('It didn\'t accept Fractured items with these mods in a search without a login. The Fractured button is off again. The app waits a moment now, then you can search again.', 'Bu modlarla Fractured item aramasını girişsiz kabul etmedi. Fractured düğmesi kapandı. Uygulama şimdi biraz bekler, sonra yeniden arayabilirsin.') : T('It didn\'t accept fractured and desecrated mods in a search without a login. “Mods may be” is back on “The same kind”. The app waits a moment now, then you can search again.', 'Fractured ve desecrated modları girişsiz aramada kabul etmedi. “Mod türü” yeniden “Itemdeki gibi” oldu. Uygulama şimdi biraz bekler, sonra yeniden arayabilirsin.')}</p>
+    <button class="chip" onClick={() => s.onSite(refused.query)}>{T('Open the wide search on the site', 'Geniş aramayı sitede aç')}</button></Notice>
     : sifted && fit.length > 0 && !s.busy && <p class="sifted"><span>{T(`${fit.length} of the ${had!.list.length} listings you have fit. No search used.`, `Eldeki ${had!.list.length} ilandan ${fit.length} tanesi uyuyor. Hak harcanmadı.`)}</span>
       {!everything && <button class="chip" disabled={s.left > 0} onClick={() => search()}>{T('Search again', 'Yeniden ara')} <small>{T('1 search', '1 hak')}</small></button>}</p>
 
@@ -204,7 +210,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     <Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(text)} again={s.shown?.query === text ? () => search() : undefined} />
     <LeagueGone league={league} />
     <div class={`gate ${locked ? 'locked' : ''}`}><LockCard state={s.state} onSite={() => s.onSite(text)} /><div inert={locked}>
-      <Head a={about} flags={flagsOf(item)} figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={holes} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} />}>
+      <Head a={about} flags={flagsOf(item)} page={unique && item.name ? item.name : item.base} figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={holes} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} />}>
         {found?.total ? <Worth list={found.list} total={found.total} old={!free} trend={trend} /> : before}</Head>
       {pills}{drawer}
       <div class="mine" lang="en">

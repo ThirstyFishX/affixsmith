@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.24.0', date: T('20 December 2026', '20 Aralık 2026'), items: [
+    T('New buttons next to Corrupted on the price screen: Mirrored, Fractured and Sanctified. Search only for such items, leave them out, or ignore it. Leaving them out only sorts the listings you have, so it uses no search.', 'Fiyat ekranında Corrupted’ın yanında yeni düğmeler: Mirrored, Fractured ve Sanctified. Yalnızca öyle olanları arayabilir, onları çıkarabilir ya da boş bırakabilirsin. Çıkarmak eldeki ilanları ayıklar, hak harcamaz.'),
+    T("Don't know an item? The Wiki and PoE2DB buttons under its name open its page in your browser.", 'Itemi tanımıyor musun? Adının altındaki Wiki ve PoE2DB düğmeleri sayfasını tarayıcında açar.'),
+  ] },
   { version: '0.23.0', date: T('20 December 2026', '20 Aralık 2026'), items: [
     T('You can pick the mods before you search. Turn off “The price key searches right away” under Settings > Shortcuts, and the key only opens the item. Change what you like, then press Check price.', 'Aramadan önce modları seçebilirsin. Ayarlar > Tuşlar’dan “Fiyat tuşu hemen arasın”ı kapat, tuş yalnızca itemi açsın. İstediğini değiştir, sonra “Fiyatına bak”a bas.'),
     T('Press the price key again on the same item: its listings and your filters stay, and no second search is used.', 'Aynı itemde fiyat tuşuna yeniden basınca ilanlar ve filtrelerin kalır, ikinci hak gitmez.'),

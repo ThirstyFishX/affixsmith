@@ -4,9 +4,10 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { gaps, paperOf } from '../src/core/compare.ts'
 import { readListing, type Listing } from '../src/core/listings.ts'
-import { buildQuery, chosenRows, headOf, listingQuery, loosened, marketRows, numberIn, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
+import { buildQuery, chosenRows, headOf, listingQuery, loosened, marketRows, marks, marksOf, numberIn, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
 import { parseItem, template } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
+import { pageOf } from '../src/core/pages.ts'
 import { choiceStats, siteIds, withChoice } from '../src/data/trade-choices.ts'
 import { lineStats, skillStat } from '../src/data/trade-lines.ts'
 import { MAX_URL, tradeUrl } from '../src/main/site.ts'
@@ -46,9 +47,28 @@ test('arama: unique\'te yalnızca değeri değişen satırlar açık gelir, pay 
   const plain = marketRows(ds, read(S.SCREAM.replace(/\(\d+-\d+\)/g, '').replace(/^\{.*\r?\n/gm, ''))), p = wide(plain)
   assert.ok(plain.some((r) => r.mod?.kind === 'unique' && p[r.id]!.on), 'aralıksız kopyada da boş başlamaz'); assert.ok(!plain.some((r) => r.fixed), 'aralık yazmıyorsa hiçbir satıra sabit denmez')
 })
-test('arama: rünler, implicit ve yetenek kendiliğinden açılmaz; craft edilen itemde mirrored istenmez', () => {
+test('arama: rünler, implicit ve yetenek kendiliğinden açılmaz', () => {
   for (const [name, text] of ALL) { const rows = marketRows(ds, read(text)), e = wide(rows); assert.ok(!rows.some((r) => ['rune', 'implicit', 'skill'].includes(r.mark ?? '') && e[r.id]!.on), name) }
-  assert.deepEqual(ask(S.WAND_REAL, wide).q.filters.misc_filters, { filters: { mirrored: { option: 'false' }, corrupted: { option: 'false' } } })
+})
+test('arama: Mirrored, Fractured ve Sanctified düğmeleri; craft edilen itemde Mirrored baştan istenmez', () => {
+  const misc = (f: Partial<Form>) => ask(S.WAND_REAL, wide, f).q.filters.misc_filters!.filters, no = { option: 'false' }, yes = { option: 'true' }, wand = read(S.WAND_REAL)
+  assert.deepEqual(misc(marksOf(wand, false)), { mirrored: no, corrupted: no }); assert.deepEqual(misc({}), { corrupted: no }); assert.deepEqual(misc({ mirrored: null, fractured: false, sanctified: false }), { fractured_item: no, sanctified: no, corrupted: no })
+  assert.deepEqual(misc({ mirrored: true, fractured: true }), { mirrored: yes, fractured_item: yes, corrupted: no })
+  assert.deepEqual([misc({ sanctified: true }), misc({ sanctified: true, corrupted: true })], [{ sanctified: yes }, { sanctified: yes, corrupted: yes }], 'Sanctified aranırken "Corrupted değil" ayrıca gönderilmez')
+  // Birebir: item neyse o; benzer arama bunları şart koşmaz
+  const is = { ...wand, mirrored: true, sanctified: true, mods: wand.mods.map((m, i) => ({ ...m, fractured: i === 0 })) }
+  assert.deepEqual([marksOf(is, true), marksOf(is, false)], [{ mirrored: true, fractured: true, sanctified: true }, { mirrored: null, fractured: null, sanctified: null }])
+  assert.deepEqual([marksOf(read(S.UNIQUE), true), marksOf(read(S.RING_NORMAL), true)].map((x) => marks.map((m) => x[m])), [[null, null, null], [null, null, null]])
+  // Fractured istenince kilitli mod seçilenlerden biri olabilir: her modun fractured hali de kabul edilir, desecrated hali edilmez
+  const loose = ask(S.WAND_REAL, on(), { fractured: true }), plain = ask(S.WAND_REAL, on()), kinds = (a: typeof loose) => new Set(a.ids.map((x) => x.id.split('.')[0]))
+  assert.ok(kinds(loose).has('fractured') && !kinds(loose).has('desecrated') && !kinds(plain).has('fractured')); assert.equal(loose.q.stats.length, 1); assert.equal(loose.q.stats[0]!.type, 'count')
+  const own = read(S.RING_RARE), rows = marketRows(ds, own), text = (f: Partial<Form>) => JSON.stringify((buildQuery(own, rows, on()(rows), { ...FORM, ...f }) as Q).query.stats)
+  assert.ok(own.mods.some((m) => m.fractured)); assert.equal(text({ fractured: true }), text({}), 'kendi modu zaten fractured: o mod aranır')
+})
+test('Wiki ve PoE2DB sayfaları: adres itemin İngilizce adından, başka bir yere çıkamaz', () => {
+  assert.deepEqual([pageOf('wiki', "Alpha's Howl", 'en'), pageOf('db', "Alpha's Howl", 'en'), pageOf('db', "Alpha's Howl", 'tr')], ["https://www.poe2wiki.net/wiki/Alpha's_Howl", 'https://poe2db.tw/us/Alphas_Howl', 'https://poe2db.tw/tr/Alphas_Howl'])
+  assert.deepEqual([pageOf('db', 'Mjölner', 'en'), pageOf('db', 'Waystone (Tier 15)', 'en'), pageOf('wiki', 'Two-Stone Ring', 'tr')], ['https://poe2db.tw/us/Mj%C3%B6lner', 'https://poe2db.tw/us/Waystone_(Tier_15)', 'https://www.poe2wiki.net/wiki/Two-Stone_Ring'])
+  for (const bad of ['../../x', '//evil.example', '@evil.example/x', 'a?b#c', '\\\\evil', 'x\ny']) for (const s of ['wiki', 'db'] as const) { const u = new URL(pageOf(s, bad, 'en')); assert.deepEqual([u.protocol, u.host, u.search, u.hash, u.username, u.pathname.split('/').length], ['https:', s === 'wiki' ? 'www.poe2wiki.net' : 'poe2db.tw', '', '', '', 3], bad) }
 })
 test('arama: aynı yazılı satırda sitenin o item türü için tuttuğu filtre seçilir, hiçbir satır karşılıksız kalmaz', () => {
   const uniq = (cls: string, base: string, line: string) => marketRows(ds, read(['Item Class: ' + cls, 'Rarity: Unique', 'Deneme', base, '--------', 'Item Level: 80', '--------', '{ Unique Modifier }', line].join('\r\n'))).find((r) => r.mod?.kind === 'unique')?.ids

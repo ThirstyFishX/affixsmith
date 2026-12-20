@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('helper', {
   onMissed: (f: (why: Missed) => void): void => { ipcRenderer.on('missed', (_e, why) => f(why)) },
   openRepo: (page?: 'releases') => ipcRenderer.send('open-repo', page),
   openBuilds: (league: string) => ipcRenderer.send('open-builds', league),
+  openPage: (site: 'wiki' | 'db', name: string) => ipcRenderer.send('open-page', site, name),
   planner: (how: string) => ipcRenderer.send('planner', how),
   prices: (league: string) => ipcRenderer.invoke('prices', league) as Promise<unknown>,
   onPrices: (f: () => void) => { ipcRenderer.on('prices-changed', () => f()) },
