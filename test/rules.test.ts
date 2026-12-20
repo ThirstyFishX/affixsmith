@@ -24,6 +24,12 @@ test('kural: giriş, çerez ve hesap kodda yok; pazar adresine yalnızca trade.t
   assert.deepEqual(code.filter(([, s]) => /(?<![.\w])fetch\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon/.test(s)).map(([f]) => f.replace(/^.*src./, '').replace('\\', '/')), ['data/source.ts'])
   const own = code.flatMap(([, s]) => s.split('\n').filter((l) => /stayInactive\(/.test(l) && !/function/.test(l))); assert.equal(own.length, 1); assert.match(own[0]!, /w\.getNativeWindowHandle\(\)/); const quiet = code.flatMap(([, s]) => [...s.matchAll(/\bquiet\((\w+)\)/g)].map((m) => m[1])); assert.deepEqual(quiet.sort(), ['n', 'n', 'w', 'win']) // pencere ayarı yalnızca kendi dört penceremize
 })
+test('kural: gizlilik sayfaları uygulamanın gidebildiği her adresi sayar ve hiç çerez istemediğimizi doğru söyler', () => {
+  const wire = fs.readFileSync('src/main/wire.ts', 'utf8'), hosts = [...wire.matchAll(/^ {2}'([\w.-]+)': \[\[/gm)].map((m) => m[1]!); assert.equal(hosts.length, 7); assert.match(wire, /credentials: 'omit', redirect: 'error'/)
+  // Resimdeki liste elle yazıldı: adres eklenirse resimler (docs/privacy*.png) de yenilenmeli
+  for (const f of ['README.md', 'README.tr.md']) { const t = fs.readFileSync(f, 'utf8'); for (const h of hosts) assert.ok(t.includes(`\`${h}\``), `${f}: ${h}`) }
+  assert.match(fs.readFileSync('.github/workflows/privacy.yml', 'utf8'), /watch-network\.mjs release\/win-unpacked\/Affixsmith\.exe/)
+})
 test('kural: yalnızca bilinen adreslere gidilir', () => {
   const hosts = new Set(code.flatMap(([, s]) => [...s.matchAll(/https?:\/\/([\w.-]+)/g)].map((m) => m[1])))
   assert.deepEqual([...hosts].sort(), ['api.poe2scout.com', 'github.com', 'pathofexile2.com', 'poe.ninja', 'poe2db.tw', 'raw.githubusercontent.com', 'repoe-fork.github.io', 'web.poecdn.com', 'www.pathofexile.com']) // poe.ninja ve pathofexile2.com yalnızca tarayıcıda açılır; github.com'dan yalnızca bu projenin kurulum dosyası iner

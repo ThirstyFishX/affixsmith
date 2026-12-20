@@ -1,0 +1,26 @@
+# Opens the app on a clean computer of GitHub and writes down every address it connects to. The result is public, on the page of each
+# run. It fails if the app goes anywhere that isn't on its list, or sends a cookie or a login.
+name: Privacy check
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx electron-builder --win dir --publish never
+      - run: node scripts/watch-network.mjs release/win-unpacked/Affixsmith.exe 75

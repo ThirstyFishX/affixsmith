@@ -17,7 +17,7 @@ if (wanted !== version || wanted !== latest.version) throw new Error(`versions d
 
 const own = file(`docs/releases/${version}.md`)
 // Pictures point to the tag, so an old release keeps its own pictures.
-const text = fs.existsSync(own) ? `${fs.readFileSync(own, 'utf8').trim().replaceAll('/raw/TAG/', `/raw/${tag}/`)}\n\n` : ''
+const text = fs.existsSync(own) ? `${fs.readFileSync(own, 'utf8').trim().replace(/\/(raw|blob)\/TAG\//g, `/$1/${tag}/`)}\n\n` : ''
 const fixed = latest.items.filter((t) => /^Fixed: /.test(t)), list = (items) => items.map((t) => `- ${t}`).join('\n')
 // The release before this one; the first one shows its whole history.
 const before = CHANGELOG.map((x) => `v${x.version}`).slice(1).find((v) => { try { execFileSync('git', ['rev-parse', '-q', '--verify', `refs/tags/${v}`], { stdio: 'ignore' }); return true } catch { return false } })

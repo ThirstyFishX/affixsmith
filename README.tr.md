@@ -166,6 +166,10 @@ Bunları istemiyorsan **Sitede aç**'ı seç. Yalnızca [resmi pazar sitesini](h
 
 Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini hiçbir zaman istemez; isteyen hiçbir programa da verme.
 
+<p align="center"><a href="docs/privacy.tr.md"><img src="docs/privacy.tr.png" alt="Uygulamanın gidebildiği altı adres, her birine ne sorduğu ve ne zaman sorduğu, bir de hiç gönderilmeyen ve kaydedilmeyenler" width="720"></a></p>
+
+**[Kendin kontrol et](docs/privacy.tr.md):** fiyata bakınca ne gönderildiği, diskinde ne durduğu, bir de uygulamayı açıp bağlandığı bütün adresleri yazan [GitHub'daki herkese açık kontrol](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml).
+
 **Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde her karakterinin nerede kaldığı (adı olmadan), bir de her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
 
 <details>

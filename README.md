@@ -166,6 +166,10 @@ If you don't want any of this, choose **Open on the site**. It only opens the [o
 
 There's no account, no tracking and no server of ours. The app never asks for your Path of Exile login, and you shouldn't give it to any program that does.
 
+<p align="center"><a href="docs/privacy.md"><img src="docs/privacy.png" alt="The six addresses the app can reach, what it asks each of them for and when, and what is never sent or saved" width="720"></a></p>
+
+**[Check it yourself](docs/privacy.md):** what a price check sends, what's on your disk, and a [public check on GitHub](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml) that opens the app and writes down every address it connects to.
+
 **What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
 
 <details>

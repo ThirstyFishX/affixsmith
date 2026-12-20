@@ -1,0 +1,70 @@
+# Does Affixsmith collect anything about you?
+
+No. There's no login, no account and no server of ours. You don't have to take my word for it, this page shows how to check. [Türkçe](privacy.tr.md)
+
+<p align="center"><img src="privacy.png" alt="The six addresses the app can reach, what it asks each of them for and when, and what is never sent or saved" width="820"></p>
+
+## Check it yourself
+
+**On GitHub.** With every change to the code, GitHub opens the app on a clean computer and writes down every address it connects to. The run fails if there's one that isn't on the list, or if the app sends a cookie or a login. [See the results](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml): open a run and look at its summary.
+
+**On your PC.** Open Windows' own Resource Monitor (`resmon`), go to **Network** and tick `Affixsmith.exe`. You see every address it talks to. For the full record, close the app and start it like this. It writes every request into the file, and you can open it in the [NetLog viewer](https://netlog-viewer.appspot.com/):
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Affixsmith\Affixsmith.exe" --log-net-log="$env:USERPROFILE\Desktop\net.json"
+```
+
+That file also has your network settings in it. Don't share it.
+
+**In the code.** Every request goes through [src/main/wire.ts](../src/main/wire.ts). The list of addresses is at the top, and anything else is refused there. No request carries cookies. [Tests](../test/rules.test.ts) make sure that no other file opens a connection.
+
+**Is the download really made from this code?** GitHub builds every release itself and signs it. With [GitHub's command line tool](https://cli.github.com/) you can check your file:
+
+```powershell
+gh attestation verify Affixsmith-Setup.exe -R ThirstyFishX/affixsmith
+```
+
+## What a price check sends
+
+This is everything the trade site gets for a pair of Rare boots, together with the league and the version of the app. The long numbers are the site's own names for movement speed, life, rarity and resistance.
+
+```json
+{ "query": {
+    "status": { "option": "securable" },
+    "stats": [ { "type": "count", "value": { "min": 3 }, "filters": [
+      { "id": "explicit.stat_2250533757", "value": { "min": 32 } },
+      { "id": "explicit.stat_3299347043", "value": { "min": 99 } },
+      { "id": "explicit.stat_3917489142", "value": { "min": 16 } },
+      { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 55 } } ] } ],
+    "filters": {
+      "type_filters": { "filters": { "category": { "option": "armour.boots" }, "rarity": { "option": "nonunique" } } },
+      "misc_filters": { "filters": { "mirrored": { "option": "false" }, "corrupted": { "option": "false" } } } } },
+  "sort": { "price": "asc" } }
+```
+
+It's sent only when you check a price. Your account and your character aren't in it, because the app doesn't know them.
+
+## What is on your PC
+
+Press <kbd>Win</kbd>+<kbd>R</kbd> and open `%APPDATA%\affixsmith`. The files with words in them open in Notepad:
+
+| File | What's in it |
+|---|---|
+| `config.json` | your settings, your shortcuts and where the windows stand |
+| `trade-limit.json` | the times of your searches, so that the limit still counts after a restart. Not what you searched for |
+| `log.txt` | what the app did since you started it, like "key search: Alt+C sent once". No item texts, no names |
+| `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | game data, public prices and pictures of items |
+| `update` | a new version of the app, until it's installed |
+| `Local Storage` and the other folders | the app's window is a small browser, and this is where it keeps things: your search settings, prices you typed in, and how far your characters are in the campaign guide, without their names |
+
+Delete the folder and all of it is gone. What you searched for, the listings and the names of sellers are only in memory until you close the app.
+
+## Why there's no login
+
+A login would let the app use your account, and the key for that would have to be on your PC. GGG says such a key gives [almost complete access to your account on the website](https://www.pathofexile.com/forum/view-thread/3328601). A price checker doesn't need that. Don't give your login to any program that asks for it.
+
+## What I can't promise
+
+- Every address on the list sees your IP address, as with any website you open.
+- GitHub shows me how often a release was downloaded. Not by whom.
+- If you press **Open on the site**, your own browser opens the page, with whatever you're logged in to there.

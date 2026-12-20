@@ -1,0 +1,70 @@
+# Affixsmith hakkında bir şey topluyor mu?
+
+Hayır. Giriş yok, hesap yok, bize ait bir sunucu yok. Sözüme güvenmek zorunda değilsin, bu sayfa nasıl kontrol edeceğini gösteriyor. [English](privacy.md)
+
+<p align="center"><img src="privacy.tr.png" alt="Uygulamanın gidebildiği altı adres, her birine ne sorduğu ve ne zaman sorduğu, bir de hiç gönderilmeyen ve kaydedilmeyenler" width="820"></p>
+
+## Kendin kontrol et
+
+**GitHub'da.** Kod her değiştiğinde GitHub uygulamayı temiz bir bilgisayarda açar ve bağlandığı bütün adresleri yazar. Listede olmayan bir adres varsa ya da uygulama çerez veya giriş bilgisi gönderirse kontrol başarısız olur. [Sonuçlara bak](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml): bir çalıştırmayı aç, özetini oku.
+
+**Bilgisayarında.** Windows'un kendi Kaynak İzleyicisi'ni aç (`resmon`), **Ağ** sekmesinde `Affixsmith.exe`'yi işaretle. Konuştuğu bütün adresleri görürsün. Tam kayıt için uygulamayı kapat ve şöyle başlat. Her isteği dosyaya yazar, dosyayı [NetLog görüntüleyicide](https://netlog-viewer.appspot.com/) açabilirsin:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Affixsmith\Affixsmith.exe" --log-net-log="$env:USERPROFILE\Desktop\net.json"
+```
+
+Bu dosyada ağ ayarların da olur. Kimseyle paylaşma.
+
+**Kodda.** Bütün istekler [src/main/wire.ts](../src/main/wire.ts) dosyasından geçer. Adres listesi en üstte durur, başka her adres orada geri çevrilir. Hiçbir istekte çerez yoktur. [Testler](../test/rules.test.ts) başka hiçbir dosyanın bağlantı açmadığını denetler.
+
+**İndirdiğin dosya gerçekten bu koddan mı yapıldı?** Her sürümü GitHub kendisi üretir ve imzalar. [GitHub'ın komut satırı aracıyla](https://cli.github.com/) dosyanı denetleyebilirsin:
+
+```powershell
+gh attestation verify Affixsmith-Setup.exe -R ThirstyFishX/affixsmith
+```
+
+## Fiyata bakınca ne gönderilir
+
+Rare bir bot için pazar sitesine giden her şey bu, yanında bir de lig ve uygulamanın sürümü. Uzun numaralar sitenin movement speed, life, rarity ve resistance için kullandığı adlar.
+
+```json
+{ "query": {
+    "status": { "option": "securable" },
+    "stats": [ { "type": "count", "value": { "min": 3 }, "filters": [
+      { "id": "explicit.stat_2250533757", "value": { "min": 32 } },
+      { "id": "explicit.stat_3299347043", "value": { "min": 99 } },
+      { "id": "explicit.stat_3917489142", "value": { "min": 16 } },
+      { "id": "pseudo.pseudo_total_elemental_resistance", "value": { "min": 55 } } ] } ],
+    "filters": {
+      "type_filters": { "filters": { "category": { "option": "armour.boots" }, "rarity": { "option": "nonunique" } } },
+      "misc_filters": { "filters": { "mirrored": { "option": "false" }, "corrupted": { "option": "false" } } } } },
+  "sort": { "price": "asc" } }
+```
+
+Yalnızca sen fiyata bakınca gider. İçinde hesabın ya da karakterin yok, çünkü uygulama onları bilmez.
+
+## Bilgisayarında ne durur
+
+<kbd>Win</kbd>+<kbd>R</kbd>'ye bas, `%APPDATA%\affixsmith` klasörünü aç. İçinde yazı olan dosyalar Not Defteri'yle açılır:
+
+| Dosya | İçinde ne var |
+|---|---|
+| `config.json` | ayarların, kısayolların ve pencerelerin yeri |
+| `trade-limit.json` | aramalarının saatleri; sınır, uygulama yeniden açılınca da saymaya devam etsin diye. Ne aradığın yazmaz |
+| `log.txt` | açtığından beri uygulamanın ne yaptığı, "key search: Alt+C sent once" gibi. Item yazısı ve ad yoktur |
+| `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | oyun verisi, herkese açık fiyatlar ve item resimleri |
+| `update` | uygulamanın yeni sürümü, kurulana kadar |
+| `Local Storage` ve öbür klasörler | uygulamanın penceresi küçük bir tarayıcıdır, bunları burada tutar: arama ayarların, kendi yazdığın fiyatlar ve karakterlerinin campaign rehberinde nerede kaldığı, adları olmadan |
+
+Klasörü silersen hepsi gider. Ne aradığın, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca kaybolur.
+
+## Neden giriş yok
+
+Giriş olsaydı uygulama hesabını kullanabilirdi ve bunun anahtarı bilgisayarında dururdu. GGG böyle bir anahtarın [sitedeki hesabına neredeyse tam erişim](https://www.pathofexile.com/forum/view-thread/3328601) verdiğini söylüyor. Fiyata bakan bir programın buna ihtiyacı yok. Girişini isteyen hiçbir programa verme.
+
+## Söz veremediklerim
+
+- Listedeki her adres IP adresini görür, açtığın her sitede olduğu gibi.
+- GitHub bana bir sürümün kaç kez indirildiğini gösterir. Kimin indirdiğini değil.
+- **Sitede aç**'a basarsan sayfayı kendi tarayıcın açar, orada hangi hesaba girdiysen onunla.
