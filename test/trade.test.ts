@@ -140,6 +140,25 @@ test('pazar: 429 gelince yeniden denemez, yazılan süreyi bekler; yeniden açma
   const again = createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: async () => { throw new Error('istek atılmamalıydı') } })
   assert.equal(again.state().until, clock.now + 1_800_000); assert.equal((await again.search('Standard', Q)).ok, false)
 })
+test('iki arama yoldayken site birini geri çevirirse öbürünün ilanları bile istenmez; süre ve neden, geç gelen yanıtla değişmez', async () => {
+  const good = { status: 200, headers: {}, text: JSON.stringify({ id: 'Abc_1', total: 23, result: IDS }) }, limit = { status: 429, headers: { 'retry-after': '1800', 'x-rate-limit-rules': 'Ip' }, text: '{}' }, human = { status: 403, headers: { 'content-type': 'text/html' }, text: '<html>' }, down = null
+  const filter = { status: 400, headers: {}, text: '{"error":{"message":"x"}}' }, broken = { status: 500, headers: {}, text: '{}' }
+  type R = { status: number; headers: Record<string, string>; text: string } | null
+  // İlk gelen yanıt, ikinci gelen, susma (sn), kilidin nedeni, kilitteki yazı, günlük ret sayısı
+  const cases: [string, R, R, number, string | undefined, RegExp | null, number][] = [
+    ['sınır, sonra iyi', limit, good, 1800, 'site', null, 1], ['doğrulama, sonra iyi', human, good, 600, 'site', /insan/, 1], ['doğrulama, sonra kopma', human, down, 600, 'site', /insan/, 1], ['doğrulama, sonra 500', human, broken, 600, 'site', /insan/, 1], ['doğrulama, sonra filtre hatası', human, filter, 600, 'site', /insan/, 2],
+    ['iki kez sınır', limit, limit, 1800, 'site', null, 2], ['iki kez doğrulama', human, human, 600, 'site', /insan/, 2], ['kopma, sonra iyi', down, good, 5, undefined, null, 0], ['iki kez kopma', down, down, 5, undefined, null, 0], ['kopma, sonra sınır', down, limit, 1800, 'site', null, 1],
+  ]
+  for (const swap of [false, true]) for (const [what, one, two, secs, why, text, faults] of cases) { // swap: geri çevrilen, bırakılan arama ya da ekrandaki arama
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trade-')), 'limit.json'), gates: ((r: R) => void)[] = [], clock = { now: 1e12 }; let sent = 0
+    const t = createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: async () => { sent++; const r = await new Promise<R>((go) => gates.push(go)); if (!r) throw new TypeError('ağ yok'); const h: Record<string, string> = { 'content-type': 'application/json', ...r.headers }; return { status: r.status, headers: { get: (n) => h[n.toLowerCase()] ?? null }, text: async () => r.text } } })
+    const a = t.search('Standard', other()), b = t.search('Standard', other()), tick = async () => { for (let i = 0; i < 20; i++) await Promise.resolve() }; await tick(); assert.equal(sent, 2, what)
+    const order = swap ? [1, 0] as const : [0, 1] as const; gates[order[0]]!(one); await tick(); clock.now += 2000; gates[order[1]]!(two); await Promise.all([a, b])
+    assert.equal(sent, 2, `${what}: ardından hiçbir istek çıkmaz`); const s = t.state(), first = 1e12 + secs * 1000; assert.ok(s.until >= first && s.until <= first + 2000, `${what}: ${(s.until - 1e12) / 1000}`)
+    assert.equal(s.lock?.why, why, what); if (text) assert.match(s.lock?.text ?? '', text, what); assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).guard.faults.length, faults, what)
+    await t.search('Standard', other()); await t.bulk('Standard', 'orb'); await t.more(1); assert.equal(sent, 2, `${what}: susma sürerken basış da gitmez`)
+  }
+})
 test('pazar: tarayıcı doğrulaması geçilmeye çalışılmaz', async () => {
   for (const r of [{ status: 403, headers: { 'content-type': 'text/html' }, text: '<html>' }, { status: 429, headers: { 'cf-mitigated': 'challenge' } }, { status: 429, text: 'x' }, { status: 200, headers: { 'content-type': 'text/html' }, text: '<html>' }] as Reply[]) {
     const { trade, calls } = site(() => r), a = await trade.search('Standard', Q)

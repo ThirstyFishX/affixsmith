@@ -98,14 +98,16 @@ export function createTrade(d: TradeDeps) {
     /** The address itself is gone or closed. Seen on 18 December 2026, a week after PoE2 got its own trade site: 405 and no limit headers. */
     const closed = !json && !ours && !get('cf-mitigated') && [404, 405, 410].includes(r.status)
     const check = !closed && (!!get('cf-mitigated') || (r.status === 429 ? !ours && !after : !json && r.status < 500))
+    const silent = guard.resting(now)
     if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status) ? Math.max(REFUSED, r.status === 429 ? askedWait(after, now) : 0) : 0)
     else if (r.status !== 200) guard.noAnswer(now)
-    else guard.fine()
-    last = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')
+    else guard.fine(now)
+    const said = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')
       : closed ? T("The trade site isn't taking searches from apps at this address right now. It's not about you: there was no account in the request, and the site didn't mention a limit.", 'Pazar sitesi şu anda bu adresten uygulama araması kabul etmiyor. Seninle ilgili değil: istekte hesap bilgisi yoktu, site bir sınırdan da söz etmedi.') : ''
+    if (said || !silent) last = said // the answer to another search, sent before the refusal, doesn't wipe the reason
     keep()
     d.log(`market: ${kind} ${r.status} in ${Math.round(now - asked)} ms, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${kind === 'search' && body ? `, asked for ${shape(body)}` : ''}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? (json ? /"message"\s*:\s*"([^"]{0,90})/.exec(text)?.[1] : '') ?? '').trim()}”`}`)
-    if (check || closed) return { why: 'check', text: last }
+    if (check || closed) return { why: 'check', text: said }
     if (r.status === 429) return wait(ready(kind, d.now()))
     let data: any
     try { data = JSON.parse(text) } catch { return { why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') } }

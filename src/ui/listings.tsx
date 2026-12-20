@@ -22,8 +22,8 @@ export const keep = (s: Shown | null) => { kept = s }
 /** Searches asked for so far. An answer that comes after the player went on to another item doesn't belong on the screen. */
 let asks = 0
 export const nextAsk = (): (() => boolean) => { const n = ++asks; return () => n === asks }
-/** How long the site took for its last answer, in ms. */
-let took = 0
+/** How long the site took for its last answer, in ms. Told for ten minutes, then it may have changed. */
+let took = { ms: 0, at: 0 }
 
 const clock = (t: number) => new Date(t).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 const STATE = { online: T('online', 'çevrimiçi'), afk: 'AFK', offline: T('offline', 'çevrimdışı') }
@@ -170,11 +170,11 @@ export const Notice = ({ busy, locked, title, children }: { busy?: boolean; lock
   {busy ? <i class="spin" /> : locked ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21M8 8l5 5M13 8l-5 5" /></svg>}
   <div><b>{title}</b>{children}</div></div>
 /** The site is asked twice, for the search and for its first listings, and each answer can take seconds. What the first one says is shown right away. */
-export function Searching() {
-  const [total, setTotal] = useState(0), [slow, setSlow] = useState(false)
-  useEffect(() => { const at = performance.now(), t = setTimeout(() => setSlow(true), 2500), off = window.helper.onTradeTotal((n) => { took = performance.now() - at; setTotal(n) }); return () => { clearTimeout(t); off() } }, [])
+export function Searching({ once = false }: { /** A bulk listing comes in one answer. */ once?: boolean }) {
+  const [total, setTotal] = useState(0), [slow, setSlow] = useState(false), secs = !once && took.ms > 2500 && Date.now() - took.at < 600_000 ? Math.round(took.ms / 1000) : 0
+  useEffect(() => { const at = performance.now(), t = setTimeout(() => setSlow(true), 2500), off = window.helper.onTradeTotal((n) => { took = { ms: performance.now() - at, at: Date.now() }; setTotal(n) }); return () => { clearTimeout(t); off() } }, [])
   return <Notice busy title={total ? T(`${total.toLocaleString(locale())} listing${plural(total)} found`, `${total.toLocaleString(locale())} ilan bulundu`) : T('Searching the market…', 'Pazarda aranıyor…')}>
-    <p>{total ? T('Getting the cheapest ones.', 'En ucuzları geliyor.') : T('The listings come from the official trade site.', 'İlanlar resmi pazardan geliyor.')}{slow && <> {took > 2500 ? T(`The site is slow right now, each of its two answers takes about ${Math.round(took / 1000)} seconds.`, `Site şu an yavaş, iki yanıtının her biri yaklaşık ${Math.round(took / 1000)} saniye sürüyor.`) : T('The site is slow to answer right now, the app is waiting for it.', 'Site şu an yavaş yanıt veriyor, program onu bekliyor.')}</>}</p></Notice>
+    <p>{total ? T('Getting the cheapest ones.', 'En ucuzları geliyor.') : T('The listings come from the official trade site.', 'İlanlar resmi pazardan geliyor.')}{slow && <> {secs ? T(`The site is slow right now, each of its two answers takes about ${secs} seconds.`, `Site şu an yavaş, iki yanıtının her biri yaklaşık ${secs} saniye sürüyor.`) : T('The site is slow to answer right now, the app is waiting for it.', 'Site şu an yavaş yanıt veriyor, program onu bekliyor.')}</>}</p></Notice>
 }
 /** At the top of every price page, and in sight while scrolling: where the listings come from, the refresh button and the searches left. */
 export function Strip({ state, onSite, again, off = false }: { state: TradeState | null; /** Opens the same search on the official site. */ onSite: () => void; /** Only there while a list is shown. */ again?: (() => void) | undefined; /** Can't refresh right now. */ off?: boolean }) {

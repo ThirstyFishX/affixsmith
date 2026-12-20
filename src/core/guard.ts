@@ -61,11 +61,12 @@ export function createGuard(saved: unknown, start: number) {
     },
     /** Called before the request, so it counts even if no answer ever comes. */
     spend(kind: Kind, now: number): void { state = { ...state, sent: { ...state.sent, [kind]: [...times(state.sent[kind], now), now] } } },
-    /** The site refused. atLeast: the wait the site asked for. */
-    fault(now: number, atLeast = 0): void { state.faults = [...times(state.faults, now, DAY), now]; state.silent = 0; pause(now, Math.max(step(LADDER, state.faults.length), atLeast)) },
-    /** No answer came, or the site is down. */
-    noAnswer(now: number): void { state.silent++; pause(now, step(SILENT, state.silent)) },
-    fine(): void { state.silent = 0 },
+    /** The site refused. atLeast: the wait the site asked for. During a silence it counts as well, but as part of the refusal that started it. */
+    fault(now: number, atLeast = 0): void { state.faults = [...times(state.faults, now, DAY), state.until > now && !state.silent ? state.faults.at(-1) ?? now : now]; state.silent = 0; pause(now, Math.max(step(LADDER, state.faults.length), atLeast)) },
+    /** No answer came, or the site is down. During a silence this can only be a request sent before it: it changes nothing, and it doesn't hide that the site refused. */
+    noAnswer(now: number): void { if (state.until > now) return; state.silent++; pause(now, step(SILENT, state.silent)) },
+    /** A good answer. During a silence it doesn't end it, see above. */
+    fine(now: number): void { if (state.until <= now) state.silent = 0 },
     /** Lock of the search screen; short waits (like three searches in ten seconds) are not a lock. */
     lock(now: number): Lock | null {
       if (state.until > now && !state.silent && state.until - (state.faults.at(-1) ?? now) >= REFUSED) return { until: state.until, why: 'site' } // small refusals, like a filter error, mean a short wait, not a lock

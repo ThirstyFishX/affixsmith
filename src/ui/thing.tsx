@@ -61,7 +61,7 @@ function Sellers({ ds, thing, code, league, fair, price, chart }: { ds: Dataset;
     {isLocked(state) && <LockCard state={state} onSite={null} />}
     {consent.card}
     {!got && !isLocked(state) && !consent.card && <div class="go"><button class="primary" disabled={off} onClick={search}>{busy ? T('Searching…', 'Aranıyor…') : left > 0 ? T(`Wait ${clockLeft(left)}`, `${clockLeft(left)} bekle`) : T('Show sellers', 'Satıcıları göster')}</button></div>}
-    {busy ? <Searching /> : got && !got.list.length && <Notice title={T('No sellers found', 'Satıcı bulunamadı')}><p>{T('The search is done: nobody online is selling this right now. You can check the Currency Exchange in the game.', 'Arama bitti: şu an çevrimiçi satan yok. Oyundaki takas penceresinden bakabilirsin.')}</p></Notice>}
+    {busy ? <Searching once /> : got && !got.list.length && <Notice title={T('No sellers found', 'Satıcı bulunamadı')}><p>{T('The search is done: nobody online is selling this right now. You can check the Currency Exchange in the game.', 'Arama bitti: şu an çevrimiçi satan yok. Oyundaki takas penceresinden bakabilirsin.')}</p></Notice>}
     <TradeNote state={state} problem={problem} left={left} />
     {got && <><Total total={got.total} at={got.at} />
       <div class="where"><Menu name={T('Currency you pay with', 'Ödenen para birimi')} value={pay} list={[['', T('Any currency', 'Her para birimi')], ...PAY.filter(([c]) => c !== code)]} on={setPay} /></div>
