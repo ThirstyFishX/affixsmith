@@ -47,12 +47,22 @@ test('pazar: bir tıklama bir arama ve ilk on ilan; devamı yalnızca istenince 
   const d = await trade.more(a.no); assert.ok(d.ok && !d.list.length); assert.equal(calls.length, 4) // bitince boş istek atılmaz
   assert.equal((await trade.more(99)).ok, false); assert.equal(trade.page(a.no), 'https://pathofexile2.com/trade/search/poe2/Standard/Abc_123'); assert.equal(trade.page(99), null)
 })
-test('pazar: geçersiz lig veya arama siteye hiç gitmez; aynı anda tek arama', async () => {
+test('pazar: geçersiz lig veya arama siteye hiç gitmez; aynı arama yoldayken yeniden gönderilmez', async () => {
   const { trade, calls } = site()
   for (const [l, q] of [['../account', Q], ['', Q], [5, Q], ['Standard', 'bozuk'], ['Standard', '{}']]) assert.equal((await trade.search(l, q)).ok, false)
   assert.equal(calls.length, 0)
   const both = await Promise.all([trade.search('Standard', Q), trade.search('Standard', Q)])
-  assert.deepEqual(both.map((x) => x.ok), [true, false]); assert.equal(calls.length, 2)
+  assert.deepEqual(both.map((x) => x.ok && x.list.length), [10, 10]); assert.equal(calls.length, 2)
+})
+test('arama sürerken başka iteme basınca yenisi hemen başlar; bırakılanın ilanları istenmez, dönülürse yalnızca onlar istenir', async () => {
+  const s = site(), gates: (() => void)[] = [], slow = createTrade({ file: path.join(path.dirname(s.file), 'iki.json'), now: () => s.clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, onTotal: (n) => totals.push(n),
+    fetch: async (url, init) => { sent.push(url.includes('/search/') ? `ara ${JSON.parse(init.body!).query.n}` : 'ilan'); await new Promise<void>((r) => gates.push(r)); const h: Record<string, string> = { 'content-type': 'application/json' }; return { status: 200, headers: { get: (n) => h[n] ?? null }, text: async () => JSON.stringify(url.includes('/search/') ? { id: 'Abc_1', total: 23, result: IDS } : { result: [raw('x')] }) } } })
+  const totals: number[] = [], sent: string[] = [], q = (n: number) => JSON.stringify({ query: { n } }), tick = async () => { for (let i = 0; i < 12; i++) await Promise.resolve() }
+  const a = slow.search('Standard', q(1)); await tick(); const b = slow.search('Standard', q(2)); await tick(); assert.deepEqual(sent, ['ara 1', 'ara 2'])
+  const c = await slow.search('Standard', q(3)); assert.ok(!c.ok && /sürüyor/.test(c.text)); assert.equal(sent.length, 2, 'yolda en çok iki arama olur')
+  gates[0]!(); assert.equal((await a).ok, false); await tick(); assert.deepEqual([sent.length, totals.length], [2, 0], 'bırakılan aramanın ilanları istenmez, sayısı yazılmaz')
+  gates[1]!(); await tick(); assert.deepEqual([sent.at(-1), sent.length, totals], ['ilan', 3, [23]]); gates[2]!(); const got = await b; assert.ok(got.ok && got.list.length === 1)
+  const back = slow.search('Standard', q(1)); await tick(); assert.deepEqual(sent, ['ara 1', 'ara 2', 'ilan', 'ilan'], 'geri dönünce arama yinelenmez'); gates[3]!(); assert.ok((await back).ok)
 })
 test('pazar: on saniyede en çok üç arama; süre dolunca yeniden açılır', async () => {
   const { trade, calls, clock } = site()
@@ -99,6 +109,11 @@ test('pazar: başka programın aramaları da sayılır, sitenin sayacı esas al�
   assert.equal(readyAt(l, now), now + 300_000); assert.equal(readyAt(l, now + 300_001), 0)
   l = learn(l, head('1:10:0,2:300:0'), now + 1000); assert.equal(readyAt(l, now + 1000), 0) // site daha az sayıyorsa açılır
   assert.equal(readyAt(learn(l, head('6:10:60,7:300:0'), now), now), now + 60_000) // süren ceza
+})
+test('pazar: yoldaki aramamız sitenin sayısında henüz yoksa unutulmaz, sonra başkasının sanılmaz', () => {
+  const says = (used: number) => (n: string) => ({ 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '30:300:1800', 'x-rate-limit-ip-state': `${used}:300:0` })[n.toLowerCase()] ?? null, t0 = 1e12
+  const two = spend(spend(SEARCH_SEED(), t0), t0 + 3000), first = learn(two, says(1), t0 + 5000, 1), second = learn(first, says(2), t0 + 8000)
+  assert.deepEqual([first, second].map((l) => [l.tiers[0]!.hits.length, l.tiers[0]!.theirs?.length ?? 0]), [[2, 0], [2, 0]]); assert.equal(learn(two, says(1), t0 + 5000).tiers[0]!.hits.length, 1, 'yolda bir şey yoksa sitenin sayısı geçerlidir')
 })
 test('pazar: aynı internetten başkası da ararken yer bırakılır; kendi isteklerimiz başkası sanılmaz', () => {
   const t0 = 5_000_000_000, rules = [[5, 10], [15, 60], [30, 300], [600, 21_600]] as const

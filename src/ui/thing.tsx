@@ -9,7 +9,7 @@ import type { ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
 import { Trend, Week, useDays } from './chart.tsx'
 import { LeagueGone, type League } from './league.tsx'
-import { LockCard, Notice, Offers, Searching, Strip, Total, isLocked, TradeNote, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
+import { LockCard, Notice, Offers, Searching, Strip, Total, isLocked, TradeNote, clockLeft, keep, keptFor, nextAsk, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
 import { StuffCrafts } from './methods.tsx'
 import { Pill } from './mine.tsx'
@@ -48,8 +48,9 @@ function Sellers({ ds, thing, code, league, fair, price, chart }: { ds: Dataset;
   const [last, setLast] = useState<Shown | null>(() => keptFor(thing)), [busy, setBusy] = useState(false), [problem, setProblem] = useState<Problem | null>(null), [pay, setPay] = useState('')
   const state = useTrade(), left = useLeft(state?.bulk ?? 0), off = busy || left > 0, consent = useConsent(thing), got = last?.of === thing && last.league === league.name && !('left' in last.found) ? (last.found as Bulk) : null
   const ask = () => {
+    const mine = nextAsk()
     setBusy(true); setProblem(null)
-    void window.helper.tradeBulk(league.name, code).then((a) => { if (!a.ok) { setProblem(a); return } const s: Shown = { of: thing, league: league.name, query: code, found: a }; keep(s); setLast(s) }).finally(() => setBusy(false))
+    void window.helper.tradeBulk(league.name, code).then((a) => { if (!mine()) return; if (!a.ok) { setProblem(a); return } const s: Shown = { of: thing, league: league.name, query: code, found: a }; keep(s); setLast(s) }).finally(() => { if (mine()) setBusy(false) })
   }
   const search = () => { if (!off) consent.first(ask, null) }
   useEffect(() => { if (fresh(thing)) search() }, [thing])

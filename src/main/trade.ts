@@ -15,6 +15,7 @@ import { T } from '../core/lang.ts'
  *  - Listings of stackable items like orbs come in one request (exchange). Its body is made by core/bulk.ts, not by the window, and this
  *    request counts as a search too: it uses up the same ceiling and doesn't get its own allowance.
  *  - No timer, no refreshing on its own, no retries, no live watching.
+ *  - A press on another item doesn't wait for the search before it: that one's listings aren't asked for anymore. No more than two are on their way.
  *  - It stops at three quarters of the limit the site reports, earlier if others on the same connection are searching (core/limits.ts); it also has a ceiling of its own that
  *    doesn't depend on that limit (core/guard.ts).
  *  - Each time the site refuses, the silence gets longer; a search that was refused is not sent again.
@@ -25,7 +26,7 @@ import { T } from '../core/lang.ts'
  *  - Only the search counter (times of the requests) is written to disk; no searches, listings or sellers.
  */
 export const API = 'https://www.pathofexile.com/api/trade2/'
-const PAGE = 10, SAME_MS = 60_000, RUNS = 12
+const PAGE = 10, SAME_MS = 60_000, RUNS = 12, AT_ONCE = 2
 
 export interface TradeDeps {
   fetch: (url: string, init: { method: 'GET' | 'POST'; body?: string }) => Promise<{ status: number; headers: { get(name: string): string | null }; text(): Promise<string> }>
@@ -51,7 +52,10 @@ const kindOf = (p: Place): Kind => (p === 'exchange' ? 'search' : p)
 /** For the log: how many filters a search has, not which ones. A refusal can be understood that way without knowing the item. */
 const shape = (body: string): string => { const s = (JSON.parse(body) as { query?: { stats?: { type?: string; value?: { min?: number }; filters?: unknown[] }[] } }).query?.stats; return Array.isArray(s) && s.length ? s.map((g) => `${g?.type === 'count' ? `${Number(g.value?.min)} of ` : 'all '}${Array.isArray(g?.filters) ? g.filters.length : 0} mods`).join(' + ') : 'no mods' }
 export function createTrade(d: TradeDeps) {
-  let book: Record<Place, Limits> = { search: SEARCH_SEED(), fetch: FETCH_SEED(), exchange: BULK_SEED() }, busy = false, no = 0
+  let book: Record<Place, Limits> = { search: SEARCH_SEED(), fetch: FETCH_SEED(), exchange: BULK_SEED() }, no = 0
+  /** Searches on their way, by what they ask for, and the one the player pressed last. */
+  const flights = new Map<string, Promise<unknown>>(), open: Record<Place, number> = { search: 0, fetch: 0, exchange: 0 }
+  let latest = ''
   /** The last searches, in memory only; asking for the same one again sends nothing to the site. */
   let runs: Run[] = [], offers: Offers[] = []
   /** If the site doesn't give bulk listings without a login, it isn't asked again in this session. */
@@ -80,13 +84,14 @@ export function createTrade(d: TradeDeps) {
     book = { ...book, [kind]: spend(book[kind], d.now()) }; guard.spend(kindOf(kind), d.now()); keep()
     const asked = d.now()
     let r: Awaited<ReturnType<TradeDeps['fetch']>>, text: string
+    open[kind]++
     try { r = await d.fetch(url, body === undefined ? { method: 'GET' } : { method: 'POST', body }); text = await r.text() } catch (e) {
       guard.noAnswer(d.now()); keep()
       d.log(`market: no answer in ${Math.round(d.now() - asked)} ms (${e instanceof Error ? e.name : 'error'})`)
       return { why: 'error', text: T("The site didn't answer. Check your internet connection.", 'Siteden yanıt gelmedi. İnternetini denetle.') }
-    }
+    } finally { open[kind]-- }
     const get = (n: string) => r.headers.get(n), now = d.now()
-    book = { ...book, [kind]: learn(book[kind], get, now) }
+    book = { ...book, [kind]: learn(book[kind], get, now, open[kind]) }
     // A 429 comes in three kinds: GGG's limit (x-rate-limit headers), a timed block by Cloudflare (retry-after only), a browser check
     // (neither of them)
     const json = /json/i.test(get('content-type') ?? ''), ours = !!get('x-rate-limit-rules'), after = get('retry-after')
@@ -124,72 +129,89 @@ export function createTrade(d: TradeDeps) {
   const found = (s: Run, p: { list: Listing[]; problem?: Problem }): Found => ({ ok: true, at: s.at, no: s.no, total: s.total, left: s.ids.length, ...p })
 
   type No = { ok: false } & Problem
-  async function alone<T>(work: () => Promise<T>): Promise<T | No> {
-    if (busy) return { ok: false, why: 'error', text: T('The last search is still running.', 'Önceki arama sürüyor.') }
-    busy = true
-    try { return await work() } finally { busy = false }
+  const running = (): No => ({ ok: false, why: 'error', text: T('The last search is still running.', 'Önceki arama sürüyor.') })
+  /** Starts a search. Until it's answered the same one isn't sent again, see there(). */
+  function fly<A>(key: string, work: () => Promise<A>): Promise<A> {
+    latest = key
+    const p = work().finally(() => flights.delete(key))
+    flights.set(key, p)
+    return p
   }
+  /** The same search, if it's on its way: the player gets its answer. */
+  const there = (key: string): Promise<unknown> | undefined => { const p = flights.get(key); if (p) latest = key; return p }
   const off = (): No => ({ ok: false, why: 'error', text: T('Listings inside the app are turned off. You can turn them on in the settings.', 'Uygulamanın içinde ilan listesi kapalı. Ayarlardan açabilirsin.') })
   const noClick = (): No => { d.log('market: search without a click, not sent'); return { ok: false, why: 'error', text: T('A search only starts when you click or press a key yourself. Try again.', 'Arama yalnızca senin basmanla başlar. Yeniden bas.') } }
   return {
     state,
-    search: (league: unknown, query: unknown): Promise<Answer> => alone(async (): Promise<Answer> => {
+    search: async (league: unknown, query: unknown): Promise<Answer> => {
       if (!d.allowed()) return off()
       if (!goodLeague(league)) return { ok: false, why: 'error', text: T("That league name isn't valid.", 'Lig adı geçersiz.') }
       let body: string
       try { const q = JSON.parse(String(query).slice(0, 20_000)); if (!q?.query) throw new Error(); body = JSON.stringify({ query: q.query, sort: { price: 'asc' } }) } catch { return { ok: false, why: 'error', text: T("Couldn't prepare the search.", 'Arama hazırlanamadı.') } }
-      const key = `${league.trim()}\n${body}`, same = runs.find((r) => r.key === key && d.now() - r.at < SAME_MS), no4 = refused.get(key)
+      const key = `${league.trim()}\n${body}`, flying = there(key) as Promise<Answer> | undefined
+      if (flying) return flying
+      const same = runs.find((r) => r.key === key && d.now() - r.at < SAME_MS), no4 = refused.get(key)
       if (same) { // if its listings didn't come, only those are asked for, the search isn't repeated
-        if (same.list.length || !same.ids.length) return found(same, { list: same.list })
+        if (same.list.length || !same.ids.length) { latest = key; return found(same, { list: same.list }) }
         const at = ready('fetch', d.now())
-        return at ? { ok: false, ...wait(at) } : d.gesture() ? found(same, await page(same)) : noClick()
+        return at ? { ok: false, ...wait(at) } : flights.size >= AT_ONCE ? running() : d.gesture() ? fly(key, async () => found(same, await page(same))) : noClick()
       }
       if (no4) return { ok: false, why: 'error', ...no4 }
       const at = ready('search', d.now())
       if (at) return { ok: false, ...wait(at) }
+      if (flights.size >= AT_ONCE) return running()
       if (!d.gesture()) return noClick()
-      const a = await ask('search', `${API}search/poe2/${encodeURIComponent(league.trim())}`, body)
-      if ('why' in a) { if (a.status && a.status < 500 && a.status !== 401 && a.status !== 403) refused.set(key, { text: a.text, ...(a.complex ? { complex: true } : {}) }); return { ok: false, why: a.why, text: a.text, ...(a.complex ? { complex: true } : {}), ...(a.until ? { until: a.until } : {}) } }
-      const id = a.data?.id, ids = (Array.isArray(a.data?.result) ? a.data.result : []).filter((x: unknown) => typeof x === 'string' && /^[\w-]{8,128}$/.test(x))
-      if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id)) return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
-      const run: Run = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Number(a.data?.total) || ids.length, ids, list: [] }
-      runs = [run, ...runs.filter((r) => r.key !== key)].slice(0, RUNS)
-      if (ids.length) d.onTotal?.(run.total)
-      return found(run, await page(run))
-    }),
+      return fly(key, async (): Promise<Answer> => {
+        const a = await ask('search', `${API}search/poe2/${encodeURIComponent(league.trim())}`, body)
+        if ('why' in a) { if (a.status && a.status < 500 && a.status !== 401 && a.status !== 403) refused.set(key, { text: a.text, ...(a.complex ? { complex: true } : {}) }); return { ok: false, why: a.why, text: a.text, ...(a.complex ? { complex: true } : {}), ...(a.until ? { until: a.until } : {}) } }
+        const id = a.data?.id, ids = (Array.isArray(a.data?.result) ? a.data.result : []).filter((x: unknown) => typeof x === 'string' && /^[\w-]{8,128}$/.test(x))
+        if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id)) return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
+        const run: Run = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Number(a.data?.total) || ids.length, ids, list: [] }
+        runs = [run, ...runs.filter((r) => r.key !== key)].slice(0, RUNS)
+        if (latest !== key) return { ok: false, why: 'error', text: T('You went on to another item.', 'Başka bir iteme geçtin.') } // coming back to it within a minute only asks for its listings
+        if (ids.length) d.onTotal?.(run.total)
+        return found(run, await page(run))
+      })
+    },
     /** Sellers of a stackable item; code is its code on the site. One request, nothing after it. */
-    bulk: (league: unknown, code: unknown): Promise<BulkAnswer> => alone(async (): Promise<BulkAnswer> => {
+    bulk: async (league: unknown, code: unknown): Promise<BulkAnswer> => {
       if (!d.allowed()) return off()
       if (!goodLeague(league)) return { ok: false, why: 'error', text: T("That league name isn't valid.", 'Lig adı geçersiz.') }
       if (!goodCode(code)) return { ok: false, why: 'error', text: T("This item isn't sold in bulk.", 'Bu eşya toplu satılmıyor.') }
-      const key = `${league.trim()}\n${code}`, same = offers.find((r) => r.key === key && d.now() - r.at < SAME_MS), no4 = refused.get(key)
-      if (same) return { ok: true, at: same.at, no: same.no, total: same.total, list: same.list }
+      const key = `${league.trim()}\n${code}`, flying = there(key) as Promise<BulkAnswer> | undefined
+      if (flying) return flying
+      const same = offers.find((r) => r.key === key && d.now() - r.at < SAME_MS), no4 = refused.get(key)
+      if (same) { latest = key; return { ok: true, at: same.at, no: same.no, total: same.total, list: same.list } }
       if (closed) return { ok: false, why: 'error', text: T("The site doesn't give the seller list without a login. You can open it on the site.", 'Site satıcı listesini girişsiz vermiyor. Sitede açabilirsin.') }
       if (no4) return { ok: false, why: 'error', ...no4 }
       const at = ready('exchange', d.now())
       if (at) return { ok: false, ...wait(at) }
+      if (flights.size >= AT_ONCE) return running()
       if (!d.gesture()) return noClick()
-      const a = await ask('exchange', `${API}exchange/poe2/${encodeURIComponent(league.trim())}`, JSON.stringify(bulkBody(code)))
-      if ('why' in a) {
-        if (a.status === 401 || a.status === 403) closed = true
-        else if (a.status && a.status < 500) refused.set(key, { text: a.text })
-        return { ok: false, why: a.why, text: a.text, ...(a.until ? { until: a.until } : {}) }
-      }
-      const id = a.data?.id, rows = a.data?.result
-      if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id) || !rows || typeof rows !== 'object') return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
-      const list = Object.values(rows).slice(0, 200).map(readOffer).filter((x): x is Offer => !!x)
-      const run: Offers = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Math.max(Number(a.data?.total) || 0, list.length), list }
-      offers = [run, ...offers.filter((r) => r.key !== key)].slice(0, RUNS)
-      return { ok: true, at: run.at, no: run.no, total: run.total, list }
-    }),
-    more: (n: unknown): Promise<Answer> => alone(async (): Promise<Answer> => {
+      return fly(key, async (): Promise<BulkAnswer> => {
+        const a = await ask('exchange', `${API}exchange/poe2/${encodeURIComponent(league.trim())}`, JSON.stringify(bulkBody(code)))
+        if ('why' in a) {
+          if (a.status === 401 || a.status === 403) closed = true
+          else if (a.status && a.status < 500) refused.set(key, { text: a.text })
+          return { ok: false, why: a.why, text: a.text, ...(a.until ? { until: a.until } : {}) }
+        }
+        const id = a.data?.id, rows = a.data?.result
+        if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id) || !rows || typeof rows !== 'object') return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
+        const list = Object.values(rows).slice(0, 200).map(readOffer).filter((x): x is Offer => !!x)
+        const run: Offers = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Math.max(Number(a.data?.total) || 0, list.length), list }
+        offers = [run, ...offers.filter((r) => r.key !== key)].slice(0, RUNS)
+        return { ok: true, at: run.at, no: run.no, total: run.total, list }
+      })
+    },
+    more: async (n: unknown): Promise<Answer> => {
       if (!d.allowed()) return off()
       const run = runs.find((r) => r.no === n)
       if (!run) return { ok: false, why: 'error', text: T('This search is too old, search again.', 'Bu arama eskidi, yeniden ara.') }
       const at = run.ids.length ? ready('fetch', d.now()) : 0
       if (at) return { ok: false, ...wait(at) }
-      return run.ids.length && !d.gesture() ? noClick() : found(run, await page(run))
-    }),
+      if (!run.ids.length) return found(run, { list: [] })
+      return flights.size ? running() : d.gesture() ? fly(`more ${run.no}`, async () => found(run, await page(run))) : noClick()
+    },
     /** Address of the search on the official site. */
     page: (n: unknown): string | null => {
       const at = (base: string, r: { league: string; id: string }) => `${base}${encodeURIComponent(r.league)}/${encodeURIComponent(r.id)}`, r = runs.find((x) => x.no === n), o = offers.find((x) => x.no === n)

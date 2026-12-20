@@ -61,8 +61,8 @@ export const othersToo = (l: Limits, now: number): boolean => l.tiers.some((t) =
 /** When a request is sent, so it counts even if no answer ever comes. */
 export const spend = (l: Limits, now: number): Limits => ({ ...l, tiers: l.tiers.map((t) => ({ ...t, hits: [...live(t.hits, t.window + SLACK, now), now] })) })
 
-/** Corrects the counter from the headers of the answer. */
-export function learn(l: Limits, get: Get, now: number): Limits {
+/** Corrects the counter from the headers of the answer. open: requests of ours still on their way, which the site may not have counted yet. */
+export function learn(l: Limits, get: Get, now: number, open = 0): Limits {
   let until = l.until
   const tiers: Tier[] = []
   for (const rule of (get('x-rate-limit-rules') ?? '').split(',').map((r) => r.trim()).filter(Boolean)) {
@@ -71,9 +71,9 @@ export function learn(l: Limits, get: Get, now: number): Limits {
       const [max = 0, s = 0] = text.split(':').map(Number), [used = 0, , penalty = 0] = (state[i] ?? '').split(':').map(Number)
       if (!(max > 0) || !(s > 0)) return
       const window = s * 1000, old = l.tiers.find((t) => t.rule === rule && t.window === window), hits = live(old?.hits, window + SLACK, now), mine = live(hits, window, now), known = live(old?.theirs, window, now)
-      const more = used - hits.length - known.length, less = mine.length + known.length - used
+      const more = used - hits.length - known.length, less = mine.length - open + known.length - used, /** The fewest of ours it can be. */ least = used + open
       const theirs = more > 0 ? [...known, ...Array<number>(Math.min(more, max)).fill(now)] : known.slice(Math.max(0, Math.min(known.length, less)))
-      tiers.push({ rule, max, window, hits: used < mine.length ? mine.slice(mine.length - Math.max(0, used)) : hits, ...(theirs.length ? { theirs } : {}) })
+      tiers.push({ rule, max, window, hits: least < mine.length ? mine.slice(mine.length - Math.max(0, least)) : hits, ...(theirs.length ? { theirs } : {}) })
       if (penalty > 0) until = Math.max(until, now + penalty * 1000)
     })
   }

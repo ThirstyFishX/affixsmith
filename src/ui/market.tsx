@@ -12,7 +12,7 @@ import { askOf, covers, findable, off as without, passes, ranking, weakest, type
 import { resolveSockets } from '../core/sockets.ts'
 import type { Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import { LeagueGone, type League } from './league.tsx'
-import { Listings, LockCard, Notice, Searching, Strip, isLocked, TradeNote, Value, Worth, clockLeft, keep, keptFor, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
+import { Listings, LockCard, Notice, Searching, Strip, isLocked, TradeNote, Value, Worth, clockLeft, keep, keptFor, nextAsk, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Figure, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, tagOf, tipOf, type Extra } from './card.tsx'
 import { Head, MineRow, Pill } from './mine.tsx'
 import { Art, Came, Links, auraOf, isLeague, clean } from './parts.tsx'
@@ -49,9 +49,9 @@ const Choice = <V extends string>({ name, value, list, on }: { name: string; val
 /** Runs the search: one press, one search. Shared by the screens for items and for things you don't craft. */
 export function useSearch(ds: Dataset, of: object, league: League) {
   const [problem, setProblem] = useState<Problem | null>(null), [busy, setBusy] = useState(false), [last, setLast] = useState<Shown | null>(() => keptFor(of)), state = useTrade(), left = useLeft(state?.until ?? 0), consent = useConsent(of)
-  useEffect(() => { setLast(keptFor(of)); setProblem(null) }, [of])
+  useEffect(() => { setLast(keptFor(of)); setProblem(null); setBusy(false) }, [of])
   const shown = last?.of === of && last.league === league.name && 'left' in last.found ? (last as Shown & { found: Found }) : null // a listing from another league is not a price in this one
-  const run = (ask: Promise<Answer>, done: (f: Found) => void) => { setBusy(true); setProblem(null); void ask.then((a) => { if (!a.ok) { setProblem(a); return } done(a); setProblem(a.problem ?? null) }).finally(() => setBusy(false)) }
+  const run = (ask: Promise<Answer>, done: (f: Found) => void) => { const mine = nextAsk(); setBusy(true); setProblem(null); void ask.then((a) => { if (!mine()) return; if (!a.ok) { setProblem(a); return } done(a); setProblem(a.problem ?? null) }).finally(() => { if (mine()) setBusy(false) }) }
   const put = (s: Shown) => { keep(s); setLast(s) }
   const open = (query: string) => void window.helper.openTrade(league.name, query).then((bad) => setProblem(bad ? { why: 'error', text: bad } : null)), openSite = (query: string) => { if (shown?.query === query) window.helper.tradeOpen(shown.found.no); else open(query) }
   return {

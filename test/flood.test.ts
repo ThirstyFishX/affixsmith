@@ -63,6 +63,16 @@ test('sel: tıklama kilidi de bozulsa, aynı anda binlerce istek istense de tava
   check(g.ours, 'bozuk program'); assert.equal(g.ours.filter((x) => x.status !== 200).length, 0)
   assert.ok(g.ours.some((x) => x.kind === 'exchange')); const six = g.ours.filter((x) => x.kind !== 'fetch' && x.t < 1e12 + 21_600_000).length; assert.ok(six <= 450 && six > 250, String(six))
 })
+test('sel: site yavaşken itemden iteme geçilirse de tavan aşılmaz, 429 alınmaz, kendi aramamız başkasının sanılmaz', async () => {
+  const clock = { now: 1e12 }, g = ggg(clock), due: { t: number; go: () => void }[] = [], r = random(9), seen: (string | undefined)[] = []
+  const t = createTrade({ file: dir(), now: () => clock.now, gesture: () => true, log: () => {}, onState: (s) => seen.push(s.lock?.why), allowed: () => true, fetch: async (url, init) => { const a = await g.fetch(url, init), t = clock.now + 1500 + r() * 6000; await new Promise<void>((go) => due.push({ t, go })); return a } })
+  let most = 0
+  for (let i = 0; i < 6000; i++) {
+    for (const x of due.filter((x) => x.t <= clock.now)) { due.splice(due.indexOf(x), 1); x.go() } for (let k = 0; k < 14; k++) await Promise.resolve()
+    if (r() < 0.25) void (r() < 0.8 ? t.search('Standard', query()) : t.bulk('Standard', `orb-${i}`)); if (r() < 0.05) void t.more(1 + Math.floor(r() * 40)); most = Math.max(most, due.length); clock.now += 700
+  }
+  check(g.ours, 'yavaş site'); assert.equal(g.ours.filter((x) => x.status !== 200).length, 0); assert.ok(g.ours.length > 200, String(g.ours.length)); assert.equal(most, 2, 'yolda en çok iki istek'); assert.ok(!seen.includes('others'), 'kendi aramamız başkasının sanılmadı')
+})
 test('sel: aynı IP\'de tarayıcı ve başka bir program da ararken, site bozukken ve başlık yazmazken de kurallar tutar', async () => {
   for (let seed = 1; seed <= 12; seed++) {
     const r = random(seed), clock = { now: 1e12 }, g = ggg(clock, { headers: seed % 3 !== 0, ...(seed % 2 ? { flaky: () => { const x = r(); return x < 0.02 ? 500 : x < 0.04 ? 0 : x < 0.05 ? 400 : x < 0.055 ? 403 : 200 } } : {}) })
