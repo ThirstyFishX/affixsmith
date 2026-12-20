@@ -73,7 +73,7 @@ test('Favours: paran yetmeyen gri eşya tanınır, yan yana duranlar ayrılır, 
 test('stash\'ten bir item çekilince yalnızca onun fiyatı gider; başka sekmeye veya düğmeye basılınca hepsi', () => {
   const spots = [{ x: 0.1, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.15, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.3, y: 0.4, w: 0.1, h: 0.15 }], wide = 16 / 9, at = (x: number, y: number) => afterClick(x, y, wide, spots)
   assert.deepEqual([at(0.12, 0.22), at(0.1501, 0.249), at(0.39, 0.54)], [0, 1, 2]); assert.equal(at(0.12, 0.22), 0, 'boşalan yere yeniden basmak da ötekileri götürmez')
-  assert.equal(at(wide - 0.3, 0.65), 'keep', 'envanterdeki item'); for (const [x, y] of [[0.2, 0.1], [0.45, 0.5], [0.7, 0.3], [wide - 0.3, 0.2], [wide - 0.3, 0.95]] as const) assert.equal(at(x, y), 'gone', `${x} ${y}`)
+  assert.equal(at(wide - 0.3, 0.65), 'keep', 'envantere bırakmak'); assert.equal(afterClick(wide - 0.3, 0.65, wide, spots, true), 'gone', 'Ctrl ile envanterden stash\'e giden item bir yığını büyütebilir'); assert.equal(afterClick(0.12, 0.22, wide, spots, true), 0, 'Ctrl ile stash\'ten çekmek'); for (const [x, y] of [[0.2, 0.1], [0.45, 0.5], [0.7, 0.3], [wide - 0.3, 0.2], [wide - 0.3, 0.95]] as const) assert.equal(at(x, y), 'gone', `${x} ${y}`)
   assert.equal(afterClick(0.12, 0.22, wide, []), 'gone', 'Expedition listesi ve mesajlar eskisi gibi ilk tıklamada gider')
   for (const bad of [null, 5, 'x', { x: 1 }]) assert.deepEqual(spotsOf(bad), []); assert.equal(afterClick(0.5, 0.5, 1, spotsOf([{ x: 'a' }, null])), 'keep'); assert.equal(spotsOf(Array(5000).fill(spots[0])).length, 2000)
 })

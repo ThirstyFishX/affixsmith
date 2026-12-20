@@ -48,9 +48,9 @@ export function createLabels(d: { quiet: (w: BrowserWindow) => void; /** They ar
       if (!w.isVisible()) w.showInactive()
     },
     /** The player clicked in the game, at this place of the screen. The click was theirs and is over; nothing is done with it but this. */
-    click(x: number, y: number): void {
+    click(x: number, y: number, ctrl: boolean): void {
       if (!pixels) return
-      const h = pixels.height, what = afterClick((x - pixels.x) / h, (y - pixels.y) / h, pixels.width / h, spots)
+      const h = pixels.height, what = afterClick((x - pixels.x) / h, (y - pixels.y) / h, pixels.width / h, spots, ctrl)
       if (what === 'gone') { hide(); return }
       clearTimeout(timer)
       timer = setTimeout(hide, STAY_MS)

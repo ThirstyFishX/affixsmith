@@ -432,7 +432,7 @@ else {
     const modifiers = new Set<number>([UiohookKey.Ctrl, UiohookKey.CtrlRight, UiohookKey.Alt, UiohookKey.AltRight, UiohookKey.Shift, UiohookKey.ShiftRight])
     // Just after the game came to the front the shortcuts may not be registered yet. Every one of them starts with Ctrl, Alt or Shift (or is an F key), so they are by the time its letter follows, and the letter doesn't reach the game
     uIOhook.on('keydown', (e) => { if (modifiers.has(e.keycode)) shortcuts.tick(); if (labels.shown() && !modifiers.has(e.keycode) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.hide(); if (!shortcuts.paused()) void listener.keydown(e) })
-    uIOhook.on('mousedown', (e) => { if (labels.shown()) labels.click(e.x, e.y) })
+    uIOhook.on('mousedown', (e) => { if (labels.shown()) labels.click(e.x, e.y, e.ctrlKey) })
     uIOhook.on('wheel', () => { if (labels.shown()) labels.hide() })
     uIOhook.on('keyup', (e) => listener.keyup(e))
     try {
