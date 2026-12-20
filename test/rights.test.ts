@@ -4,16 +4,16 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { RIGHTS, createGuard, rightsLeft } from '../src/core/guard.ts'
+import { CEILING, RIGHTS, createGuard, rightsLeft } from '../src/core/guard.ts'
 import { createTrade } from '../src/main/trade.ts'
 import { createWire } from '../src/main/wire.ts'
 
 const IDS = Array.from({ length: 23 }, (_, i) => String(i).padStart(64, 'a'))
-function desk(status = () => 200) {
+function desk(status = () => 200, /** Aramanın bulduğu ilan sayısı. */ finds = () => 23) {
   const clock = { now: 1e12 }, sent: string[] = [], file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rights-')), 'limit.json'); let n = 0
   const make = () => createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: async (url) => {
     const kind = url.includes('/search/') ? 'search' : url.includes('/exchange/') ? 'exchange' : 'fetch', code = status(); sent.push(kind)
-    return { status: code, headers: { get: (h) => (h === 'content-type' ? 'application/json' : h === 'x-rate-limit-rules' ? 'Ip' : null) }, text: async () => JSON.stringify(kind === 'search' ? { id: 'Abc', total: 23, result: IDS } : kind === 'exchange' ? { id: 'B', total: 0, result: {} } : { result: [] }) }
+    return { status: code, headers: { get: (h) => (h === 'content-type' ? 'application/json' : h === 'x-rate-limit-rules' ? 'Ip' : null) }, text: async () => JSON.stringify(kind === 'search' ? { id: 'Abc', total: finds(), result: IDS.slice(0, finds()) } : kind === 'exchange' ? { id: 'B', total: 0, result: {} } : { result: [] }) }
   } })
   const t = { trade: make(), sent, clock, reopen() { t.trade = make() }, look: () => t.trade.search('Standard', JSON.stringify({ query: { status: { option: 'any' }, n: n++ } })) }
   return t
@@ -68,5 +68,20 @@ test('hak: en hızlı kullanımda bile sitenin sınırının dörtte üçü aş�
   const d = desk(), at: number[] = []
   for (let s = 0; s < 40_000; s++) { const n = d.sent.filter((x) => x !== 'fetch').length; if (!d.trade.state().until) await d.look(); if (d.sent.filter((x) => x !== 'fetch').length > n) at.push(d.clock.now); d.clock.now += 1000 }
   for (const [sec, site] of [[10, 5], [60, 15], [300, 30], [21_600, 600]] as const) for (const t of at) { const n = at.filter((x) => x <= t && x > t - sec * 1000).length; assert.ok(n <= Math.floor(site * 3 / 4), `${sec} sn: ${n}/${site}`) }
+})
+test('hak: ilan bulamayan arama haktan düşmez, kapatıp açınca da; ilan bulan düşer', async () => {
+  let many = 0; const d = desk(undefined, () => many), left = () => d.trade.state().rights.left
+  await d.look(); assert.equal(left(), 12); d.clock.now += 4000; d.reopen(); assert.equal(left(), 12); many = 23; await d.look(); assert.equal(left(), 11); d.clock.now += 4000
+  many = 0; await d.look(); assert.equal(left(), 11); d.clock.now += 4000; await d.trade.bulk('Standard', 'orb'); assert.equal(left(), 11, 'satıcısı olmayan eşya da düşmez'); d.reopen(); assert.equal(left(), 11); assert.deepEqual(d.sent, ['search', 'search', 'fetch', 'search', 'exchange'])
+  const old = createGuard({ sent: { search: [1e12 - 1000, 1e12 - 500], fetch: [] }, faults: [], silent: 0, until: 0 }, 1e12); assert.equal(old.rights(1e12).left, 10, 'eski sürümün kaydında hepsi sayılır')
+})
+test('hak: hep boş dönse de hiçbir sınır aşılmaz; ekranda sayılan geri geliş yine gerçekle aynıdır', async () => {
+  for (const find of [() => 0, (() => { let i = 0; return () => (i++ % 6 < 4 ? 0 : 23) })()]) {
+    const d = desk(undefined, find), at: number[] = []
+    for (let i = 0; i < 700; i++) { d.clock.now = Math.max(d.clock.now + 1, d.trade.state().until); at.push(d.clock.now); assert.ok((await d.look()).ok) } // açıldığı anda aranır
+    for (const [max, sec] of CEILING.search) for (let i = max; i < at.length; i++) assert.ok(at[i]! - at[i - max]! >= sec * 1000, `${max}/${sec} sn aşıldı`)
+    const r = d.trade.state().rights, t0 = d.clock.now
+    for (let s = 0; s < 400; s++) { d.clock.now = t0 + s * 1000; assert.equal(d.trade.state().rights.left, r.left + r.back.filter((t) => t <= d.clock.now).length, `${s}. saniye`) }
+  }
 })
 test('hak: kayıttaki bozuk zamanlar hesabı bozmaz', () => { assert.equal(rightsLeft([], 5), 12); assert.equal(rightsLeft([1000], 1000), 11); assert.ok(rightsLeft(Array<number>(50).fill(1000), 1000) === 0) })

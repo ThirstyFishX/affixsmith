@@ -153,7 +153,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 That's why the app asks you once before the first search, and why it's strict about it:
 
 - A request goes out only when **you** ask for it, with the button or the key you set for it. Nothing searches, refreshes or retries on its own.
-- You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter.
+- You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
 - **One search goes a long way.** The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
 - If the site refuses a search, the app sends nothing for at least 10 minutes, and longer every time it happens again.
 - It stops well before the limits the site itself sends with every answer. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.

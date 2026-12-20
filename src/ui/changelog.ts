@@ -3,6 +3,9 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.22.1', date: T('20 December 2026', '20 Aralık 2026'), items: [
+    T("A search that finds nothing doesn't use up one of your searches anymore. The trade site still counts it, so it counts toward the limit of 22 in five minutes, 150 in an hour and 450 in six hours.", 'İlan bulamayan arama artık haktan düşmez. Pazar sitesi onu yine sayar; bu yüzden beş dakikada 22, bir saatte 150, altı saatte 450 sınırına sayılır.'),
+  ] },
   { version: '0.22.0', date: T('20 December 2026', '20 Aralık 2026'), items: [
     T("A price check picks up to four things buyers pay for, best first, and fewer if hardly anyone sells them all on one item. So the first search of a good item doesn't come back empty as often.", 'Fiyat araması alıcıların para verdiği en çok dört şeyi seçer, en iyisinden başlar. Hepsi bir arada az bulunuyorsa daha azını işaretler; iyi itemlerin ilk araması daha seyrek boş döner.'),
     T('Ticking another mod or raising a number now sorts the listings you already have and uses no search. If none of them fits, the button offers a new search and says that it uses one.', 'Bir mod daha işaretlemek ya da değeri yükseltmek artık eldeki ilanları ayıklar, arama hakkı harcamaz. Hiçbiri uymuyorsa düğme yeni arama önerir, hak harcayacağını da yazar.'),

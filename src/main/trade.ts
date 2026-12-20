@@ -78,11 +78,11 @@ export function createTrade(d: TradeDeps) {
   /** The screen may have counted down to an earlier time, so it is told again. */
   const wait = (until: number): Problem => { d.onState(state()); return { why: 'wait', until, text: T('Search limit reached.', 'Arama sınırı doldu.') } }
 
-  async function ask(kind: Place, url: string, body?: string): Promise<{ data: any } | (Problem & { status?: number })> {
+  async function ask(kind: Place, url: string, body?: string): Promise<{ data: any; /** When it was sent. */ at: number } | (Problem & { status?: number })> {
     const at = ready(kind, d.now())
     if (at) return wait(at)
-    book = { ...book, [kind]: spend(book[kind], d.now()) }; guard.spend(kindOf(kind), d.now()); keep()
     const asked = d.now()
+    book = { ...book, [kind]: spend(book[kind], asked) }; guard.spend(kindOf(kind), asked); keep()
     let r: Awaited<ReturnType<TradeDeps['fetch']>>, text: string
     open[kind]++
     try { r = await d.fetch(url, body === undefined ? { method: 'GET' } : { method: 'POST', body }); text = await r.text() } catch (e) {
@@ -114,7 +114,7 @@ export function createTrade(d: TradeDeps) {
     if (r.status === 401 || r.status === 403) return { why: 'error', status: r.status, text: T("The site didn't accept this search. Open it on the site instead.", 'Site bu aramayı kabul etmedi. Aramayı sitede aç.') }
     if (/too complex/i.test(data?.error?.message ?? '')) return { why: 'error', status: r.status, complex: true, text: T("The site doesn't accept this many filters without a login. Turn off a few or open the search on the site.", 'Site bu kadar çok filtreyi girişsiz aramada kabul etmiyor. Birkaç filtreyi kapat ya da aramayı sitede aç.') }
     if (r.status !== 200 || data?.error) return { why: 'error', status: r.status, text: T(`The site didn't accept the search: ${String(data?.error?.message ?? r.status).slice(0, 160)}`, `Site aramayı kabul etmedi: ${String(data?.error?.message ?? r.status).slice(0, 160)}`) }
-    return { data }
+    return { data, at: asked }
   }
 
   /** The next ten listings of the search. */
@@ -129,6 +129,9 @@ export function createTrade(d: TradeDeps) {
     return { list }
   }
   const found = (s: Run, p: { list: Listing[]; problem?: Problem }): Found => ({ ok: true, at: s.at, no: s.no, total: s.total, left: s.ids.length, ...p })
+
+  /** Nothing found: the player doesn't lose a search over it. */
+  const free = (at: number): void => { guard.free(at, d.now()); keep() }
 
   type No = { ok: false } & Problem
   const running = (): No => ({ ok: false, why: 'error', text: T('The last search is still running.', 'Önceki arama sürüyor.') })
@@ -170,6 +173,7 @@ export function createTrade(d: TradeDeps) {
         if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id)) return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
         const run: Run = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Number(a.data?.total) || ids.length, ids, list: [] }
         runs = [run, ...runs.filter((r) => r.key !== key)].slice(0, RUNS)
+        if (!run.total) free(a.at)
         if (latest !== key) return { ok: false, why: 'error', text: T('You went on to another item.', 'Başka bir iteme geçtin.') } // coming back to it within a minute only asks for its listings
         if (ids.length) d.onTotal?.(run.total)
         return found(run, await page(run))
@@ -202,6 +206,7 @@ export function createTrade(d: TradeDeps) {
         const list = Object.values(rows).slice(0, 200).map(readOffer).filter((x): x is Offer => !!x)
         const run: Offers = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Math.max(Number(a.data?.total) || 0, list.length), list }
         offers = [run, ...offers.filter((r) => r.key !== key)].slice(0, RUNS)
+        if (!run.total) free(a.at)
         return { ok: true, at: run.at, no: run.no, total: run.total, list }
       })
     },
