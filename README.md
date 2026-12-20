@@ -118,10 +118,10 @@ Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/rel
 | *Your pick* with the Runeshape list open | Prices the rewards, next to their rows |
 | *Your pick* | Takes you to your hideout, by sending `/hideout` in the chat |
 
-You set the keys in **Settings > Shortcuts**. If you press one that is already taken, or one that couldn't copy an item, the app tries the same key with Ctrl instead of Alt, or the other way round. If that doesn't work either, it saves nothing and tells you why. The three marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch the app to Turkish, go to **Settings > General > Language**.
+You set the keys in **Settings > Shortcuts**. If you press one that is already taken, or one that belongs to the game, the app tries the same key with Ctrl instead of Alt, or the other way round. If that doesn't work either, it saves nothing and tells you why. The three marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch the app to Turkish, go to **Settings > General > Language**.
 
 > [!IMPORTANT]
-> In a shop or a reward window, the game takes **Ctrl+click** as buying. Both keys above have Ctrl in them, so don't click while you hold it there. Up to version 0.14.1 the app pressed Ctrl for you, and a click at that moment could buy or move an item. Please update if you still have one of those.
+> In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Both keys above have Ctrl in them, so let go of it before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy. What the app does for such a key is described below. Up to version 0.14.1, Ctrl could get stuck with Alt+E, and the next click bought or moved an item. Please update if you still have one of those.
 
 ## Is it allowed?
 
@@ -129,7 +129,9 @@ Read this part before you install any tool for the game, this one included.
 
 Affixsmith never plays for you. It doesn't read the game's memory, doesn't change its files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
 
-**There are two things it can press in the game.** The first is Alt+C, which completes the game's own copy key, Ctrl+Alt+C. You hold Ctrl for the price check, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. The app never presses Ctrl, because Ctrl+click buys and moves items. It never repeats the copy, never does it on a timer, and never clicks. That's also why the price check key always has Ctrl in it: without it the game would copy nothing. If you don't want even that, switch off **The price key copies the item itself** under Settings > Shortcuts. Then you copy with Ctrl+Alt+C yourself.
+**There are two things it can press in the game.** The first completes the game's own copy key, Ctrl+Alt+C. You hold Ctrl for the price check, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. It never repeats the copy, never does it on a timer, and never clicks. If you don't want even that, switch off **The price key copies the item itself** under Settings > Shortcuts. Then you copy with Ctrl+Alt+C yourself.
+
+The game has no copy key without Ctrl. So if you pick a price key with Alt, the app has to add Ctrl+C instead. It does that only while you hold Alt and no mouse button is down, and lets go of Ctrl as soon as the game has copied, after less than a tenth of a second. The default key has Ctrl in it, and then the app never presses Ctrl.
 
 The second is the hideout key, and it's empty until you pick one. It presses Enter, writes `/hideout` in the chat and presses Enter again, once per press of yours. It can't write anything else. GGG allows one chat command per key press, but says it doesn't encourage tools like that. Enter also sends what you have half typed in the chat and can say yes to a question on the screen, so finish those first.
 

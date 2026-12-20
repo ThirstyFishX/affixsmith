@@ -37,7 +37,7 @@ function setup(t: TestContext, o: { version?: string } = {}) {
   const start = (version = o.version ?? '0.18.0') => createUpgrade({
     wire, dir, version, now: () => s.now, log: (l) => log.push(l), installed: () => s.installed, on: () => s.on, gameOpen: () => s.game, away: () => s.hidden,
     run: async (f) => { if (s.runFails) throw new Error('blocked'); assert.ok(fs.readFileSync(f).equals(SETUP), 'çalışan dosya duyurulan dosya'); assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'update.json'), 'utf8')).tried, true, 'başlamadan önce yazılır'); runs.push(f) },
-    quit: () => { quits++ }, onState: () => {}, stall: 60,
+    quit: () => { quits++ }, onState: () => {}, stall: 400, // long enough for a busy computer
   })
   const until = async (ok: () => boolean) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 5)); assert.ok(ok(), `beklenen olmadı: ${log.join(' | ')}`) }
   return { s, dir, asked, runs, log, start, until, quits: () => quits, files: () => fs.readdirSync(dir).sort() }

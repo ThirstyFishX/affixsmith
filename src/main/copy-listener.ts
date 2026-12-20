@@ -1,4 +1,6 @@
+import type { Holds } from '../core/copy-presses.ts'
 import { takesPicture, type Go, type KeyAction, type PictureKey } from '../core/keys.ts'
+import type { Sent } from './game-keys.ts'
 
 export interface KeyEvent { keycode: number; ctrlKey: boolean; shiftKey: boolean; altKey: boolean }
 export interface Deps {
@@ -18,13 +20,15 @@ export interface Deps {
   onItemText: (text: string, asked: boolean, then: Go | null) => void
   /** Nothing new on the clipboard; use the item at hand. */
   onAction: (a: Go) => void
-  /** The key copies the item under the mouse itself: the setting is on and the key has Ctrl in it. */
-  copies: (a: KeyAction) => boolean
-  /** The first half of the game's copy key: adds Alt to the player's Ctrl. Returns what that did to the C key; 'ctrl': the player had let go of Ctrl already, so nothing was sent; null: it couldn't be sent. */
-  pressAlt: (a: KeyAction) => ('down' | 'up')[] | 'ctrl' | null
-  /** The second half: taps C once, for the item under the mouse. Returns the same. */
-  pressCopy: () => ('down' | 'up')[] | 'ctrl' | null
-  /** Lets go of the Alt that pressAlt added. */
+  /** The key copies the item under the mouse itself: the setting is on. Says what the player holds for it, Ctrl or Alt; null: it doesn't copy. */
+  copies: (a: KeyAction) => Holds | null
+  /** The first half of the game's copy key: makes the keyboard ready, and adds Alt if the player holds Ctrl. */
+  startCopy: (a: KeyAction) => Sent
+  /** The second half: taps C once, for the item under the mouse, and adds Ctrl if the player holds Alt. */
+  tapCopy: (a: KeyAction) => Sent
+  /** The player still holds their Ctrl or Alt. */
+  holding: (a: KeyAction) => boolean
+  /** Lets go of the Alt or Ctrl that was added. */
   letGo: () => void
   /** The mouse is on our own window: the item at hand is meant, not one in the game. */
   mouseOnSelf: () => boolean
@@ -51,8 +55,8 @@ export interface Deps {
   log: (what: string) => void
 }
 
-/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; none: the app pressed the copy key, but there was no item under the mouse; ctrl: Ctrl was let go before the app could copy. */
-export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl'
+/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; alt, click: no C was sent, because Alt was let go or a mouse button was down; none: the app pressed the copy key, but there was no item under the mouse; ctrl: Ctrl was let go before the app could copy. */
+export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl' | 'alt' | 'click'
 
 const STEP_MS = 15
 const MAX_WAIT_MS = 600
@@ -61,6 +65,11 @@ const MAX_WAIT_MS = 600
  * down: with both keys at the same instant it copied nothing or the item before it, and only the second press worked (19 December 2026).
  */
 const ALT_MS = 40
+/**
+ * With a price key with Alt the app's Ctrl stays down until the game has copied: then it has seen the key, and won't miss that it is let go. This is
+ * the longest it waits for that. If the player lets go of Alt before, Ctrl goes at once.
+ */
+const CTRL_MS = 60
 /** While a key is held down, the Windows shortcut repeats; the first time after one second at the latest. Until the key was let go, that isn't a new press. */
 const HOLD_MS = 1100
 /** After the key was let go, the next press counts almost at once: the player goes from item to item. */
@@ -79,8 +88,8 @@ const OWN_MS = 500
  *  - Ctrl+Alt+C: the game copies the item, the window opens with the same press,
  *  - Ctrl+C: updates the item if the window is already open (or the setting is on),
  *  - the keys the user picked (core/keys.ts): price check, price list, pictures, guide; only "toggle" hides the window.
- * With the setting on, the keys with Ctrl in them copy the item under the mouse first: the app adds Alt+C to the player's Ctrl, once (game-keys.ts).
- * A key without Ctrl uses the item that was copied last. The app never presses Ctrl itself: Ctrl+click buys and moves items.
+ * With the setting on, the price key copies the item under the mouse first: the app adds what is missing of Ctrl+Alt+C, once (game-keys.ts).
+ * Ctrl+click buys and moves items, so a Ctrl of the app is down as short as possible, and only together with the player's own Alt.
  * The hideout key sends the game's own chat command /hideout, once, after the player has let go of the shortcut.
  * GGG's rules: a key press sent to the game must come from a press made by hand and do one thing, and the clipboard may be read
  * at most once for every press made by hand. That's why
@@ -123,37 +132,38 @@ export function createCopyListener(d: Deps) {
   }
   /** Copies the item under the mouse and shows it. If nothing was copied it says so; the old item is never searched instead. false: nothing was sent. */
   async function fromGame(a: KeyAction): Promise<boolean> {
-    if (!d.copies(a) || d.mouseOnSelf()) return false
+    const holds = d.copies(a)
+    if (!holds || d.mouseOnSelf()) return false
     if (!(await gameInFront())) return false
-    let sent = d.pressAlt(a), before = d.counter()
+    let sent = d.startCopy(a), before = d.counter()
     if (!sent) return false
-    if (sent !== 'ctrl') {
-      own = [...sent]; ownAt = d.now()
+    if (typeof sent === 'object') {
+      own = [...sent.c]; ownAt = d.now()
       try {
-        await d.wait(ALT_MS)
-        before = d.counter(); sent = d.pressCopy()
-        if (sent && sent !== 'ctrl') { own.push(...sent); ownAt = d.now(); await d.wait(STEP_MS) }
+        if (sent.any) await d.wait(ALT_MS)
+        before = d.counter(); sent = d.tapCopy(a)
+        if (sent && typeof sent === 'object') {
+          own.push(...sent.c); ownAt = d.now()
+          await d.wait(STEP_MS)
+          if (holds === 'alt') while (d.counter() === before && d.holding(a) && d.now() - ownAt < CTRL_MS) await d.wait(STEP_MS)
+        }
       } finally { d.letGo() }
+      if (holds === 'alt') { await d.wait(STEP_MS); d.letGo() }
     }
-    if (!sent) {
+    if (!sent || typeof sent === 'string') {
       d.onAction('market')
-      d.onMissed('away')
-      d.log(`key ${a}: no C sent, the game wasn't in front anymore`)
+      d.onMissed(sent ?? 'away')
+      d.log(`key ${a}: no C sent, ${sent === 'click' ? 'a mouse button was down' : sent ? `${sent === 'ctrl' ? 'Ctrl' : 'Alt'} wasn't down anymore` : "the game wasn't in front anymore"}`)
       return true
     }
-    if (sent === 'ctrl') {
-      d.onAction('market')
-      d.onMissed('ctrl')
-      d.log(`key ${a}: no C sent, Ctrl wasn't down anymore`)
-      return true
-    }
+    const keys = holds === 'ctrl' ? 'Alt+C' : 'Ctrl+C'
     if (await written(before)) {
       const ms = Math.round(d.now() - ownAt), again = await take(true, a)
-      d.log(`key ${a}: Alt+C sent once, clipboard read once, ${ms} ms${again ? ', the same item as before' : ''}`)
+      d.log(`key ${a}: ${keys} sent once, clipboard read once, ${ms} ms${again ? ', the same item as before' : ''}`)
     } else {
       d.onAction('market')
       d.onMissed('none')
-      d.log(`key ${a}: Alt+C sent once, the game copied nothing`)
+      d.log(`key ${a}: ${keys} sent once, the game copied nothing`)
     }
     return true
   }

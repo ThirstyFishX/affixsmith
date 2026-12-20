@@ -10,12 +10,12 @@ import { createReader, isTurkishCopy, type GameTurkish } from '../core/from-turk
 import type { GameNames } from '../core/game-names.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
-import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, isAction, isCopyThen, pickKey, readMoved, split, upgradeKeys, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
+import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, holdsOf, isAction, isCopyThen, needsItem, pickKey, readMoved, split, upgradeKeys, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
 import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
 import { createGuide, type Spot } from './guide.ts'
-import { goHome, letAltGo, letGoOf, pressAlt, pressCopy } from './game-keys.ts'
+import { goHome, holding, letGo, letGoOf, startCopy, tapCopy } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels } from './labels.ts'
 import { createPrices } from './prices.ts'
@@ -56,9 +56,9 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
-let config: Config = { guide: false, openOnCopy: false, pressCopy: true, moved: [], copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
+let config: Config = { guide: false, openOnCopy: false, pressCopy: true, altCopy: false, moved: [], copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
 const installed = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), `Uninstall ${NAME}.exe`)) && canWrite(path.dirname(process.execPath))
 function canWrite(dir: string): boolean {
@@ -67,7 +67,7 @@ function canWrite(dir: string): boolean {
 }
 function loadConfig(): void {
   let upgraded = false
-  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); const up = upgradeKeys(c.keys); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: up.keys, moved: [...readMoved(c.moved).filter(([a]) => !up.moved.some(([x]) => x === a)), ...up.moved], pressCopy: c.pressCopy !== false, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish; delete (config as { keyset?: unknown }).keyset; upgraded = up.moved.length > 0 } catch { /* first run */ }
+  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); const up = upgradeKeys(c.keys, c.altCopy === true); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: up.keys, moved: [...readMoved(c.moved).filter(([a]) => !up.moved.some(([x]) => x === a)), ...up.moved], pressCopy: c.pressCopy !== false, altCopy: c.altCopy === true, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish; delete (config as { keyset?: unknown }).keyset; upgraded = up.moved.length > 0 } catch { /* first run */ }
   // In the older builds the open key also hid the window; now that takes a key of its own
   if (movedIn && !config.keys.toggle && !Object.values(config.keys).includes(DEFAULT_TOGGLE)) config.keys.toggle = DEFAULT_TOGGLE
   setLanguage(config.lang)
@@ -369,10 +369,11 @@ else {
       unlabel: labels.hide,
       onGuide: () => { if (config.guide) win?.webContents.send('guide-key'); else { win?.webContents.send('action', 'guide'); reveal() } },
       onMissed: (why) => win?.webContents.send('missed', why),
-      copies: (a) => config.pressCopy && canCopy(a, config.keys),
-      pressAlt: (a) => pressAlt(split(config.keys[a] ?? '')?.key === 'C'),
-      pressCopy,
-      letGo: letAltGo,
+      copies: (a) => { const holds = config.pressCopy && canCopy(a, config.keys) ? holdsOf(config.keys[a]!) : null; return holds === 'alt' && !config.altCopy ? null : holds },
+      startCopy: (a) => startCopy(holdsOf(config.keys[a] ?? ''), split(config.keys[a] ?? '')?.key === 'C'),
+      tapCopy: (a) => tapCopy(holdsOf(config.keys[a] ?? '')),
+      holding: (a) => holding(holdsOf(config.keys[a] ?? '')),
+      letGo,
       letGoOf: (a) => letGoOf(config.keys[a] ?? ''),
       goHome: (a) => goHome(config.keys[a] ?? ''),
       mouseOnSelf: () => { const p = screen.getCursorScreenPoint(), b = win?.isVisible() ? win.getBounds() : null; return !!b && p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height },
@@ -420,10 +421,10 @@ else {
       const { [action]: _old, ...rest } = config.keys, told = () => { config.moved = config.moved.filter(([a]) => a !== action) }
       if (keys === null) { told(); useKeys(rest); return { keys: null, note: null } }
       const got = pickKey(keys, action, rest, shortcuts.free)
-      if (got.keys) { told(); useKeys({ ...rest, [action]: got.keys }) }
+      if (got.keys) { told(); if (needsItem(action)) config.altCopy = holdsOf(got.keys) === 'alt'; useKeys({ ...rest, [action]: got.keys }) }
       return got
     })
-    ipcMain.on('reset-keys', () => { config.moved = []; useKeys({ ...DEFAULT_KEYS }) })
+    ipcMain.on('reset-keys', () => { config.moved = []; config.altCopy = false; useKeys({ ...DEFAULT_KEYS }) })
     ipcMain.on('pause-keys', (_e, on: unknown) => { shortcuts.pause(on === true); typing(on === true) })
     win!.on('blur', () => shortcuts.pause(false))
     win!.on('show', () => void scout.refresh()) // look for new prices when the window opens

@@ -1,18 +1,22 @@
-/**
- * Windows key codes of everything the app may press in the game. Ctrl isn't here on purpose: Ctrl+click buys in a shop and moves an item
- * in the stash, so a Ctrl of ours that the game sees for a moment too long could turn the player's next click into that.
- */
-export const VK = { shift: 0x10, alt: 0x12, c: 0x43 } as const
+/** Windows key codes of everything the app may press in the game, apart from the chat command (chat-presses.ts). */
+export const VK = { shift: 0x10, ctrl: 0x11, alt: 0x12, c: 0x43 } as const
 export type CopyVk = (typeof VK)[keyof typeof VK]
 export interface CopyPress { vk: CopyVk; up: boolean }
 
+/** What the player holds for the price key: Ctrl, then the app adds Alt; or Alt, then the app adds Ctrl. */
+export type Holds = 'ctrl' | 'alt'
 /**
- * Together these two complete the game's own copy key, Ctrl+Alt+C, once. The player holds Ctrl; the app adds Alt if it isn't down, and taps C.
- * Shift isn't part of the copy key, so it's let go first. If the shortcut itself uses C, that one is let go too, or the game would take
- * ours for a repeat. An Alt pressed here is let go by the caller right after.
+ * Together these two complete the game's own copy key, Ctrl+Alt+C, once. The caller lets go of the added key a moment later.
+ * First: Shift isn't part of the copy key, so it's let go. If the shortcut itself uses C, that one is let go too, or the game would take
+ * ours for a repeat. With Ctrl held by the player, Alt goes down here.
  */
-export function altPresses(held: ReadonlySet<CopyVk>): CopyPress[] {
+export function beforeTap(held: ReadonlySet<CopyVk>, holds: Holds): CopyPress[] {
   const letGo = [VK.shift, VK.c].filter((k) => held.has(k))
-  return [...letGo.map((vk) => ({ vk, up: true })), ...(held.has(VK.alt) ? [] : [{ vk: VK.alt, up: false }])]
+  return [...letGo.map((vk) => ({ vk, up: true })), ...(holds === 'ctrl' && !held.has(VK.alt) ? [{ vk: VK.alt, up: false }] : [])]
 }
-export const C_TAP: readonly CopyPress[] = [{ vk: VK.c, up: false }, { vk: VK.c, up: true }]
+/**
+ * Second: C. Ctrl+click buys in a shop and moves an item in the stash, so Ctrl goes down only here, at the last moment, and only for a price
+ * key with Alt that the player has picked. Their Alt is down then, which makes a click at that moment something else than Ctrl+click.
+ */
+export const tap = (held: ReadonlySet<CopyVk>, holds: Holds): CopyPress[] =>
+  [...(holds === 'alt' && !held.has(VK.ctrl) ? [{ vk: VK.ctrl, up: false }] : []), { vk: VK.c, up: false }, { vk: VK.c, up: true }]

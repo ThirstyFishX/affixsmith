@@ -3,8 +3,9 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
-  { version: '0.21.2', date: T('19 December 2026', '19 Aralık 2026'), items: [
+  { version: '0.21.2', date: T('20 December 2026', '20 Aralık 2026'), items: [
     T('The price key works on the first press for items linked in chat. Before, the first press found no item or showed the previous one.', 'Fiyat tuşu sohbette gösterilen itemlerde ilk basışta çalışıyor. Önceden ilk basış item bulamıyor ya da bir önceki itemi gösteriyordu.'),
+    T('The price key can have Alt in it again, like Alt+E. The game only copies with Ctrl, so with such a key the app presses Ctrl for a moment while you hold Alt. With Ctrl+G nothing changes: the app never presses Ctrl.', "Fiyat tuşu yeniden Alt'lı olabilir, Alt+E gibi. Oyun yalnızca Ctrl ile kopyaladığı için, sen Alt'ı tutarken uygulama bir anlığına Ctrl'ye basar. Ctrl+G'de bir şey değişmiyor: uygulama Ctrl'ye basmaz."),
   ] },
   { version: '0.21.1', date: T('19 December 2026', '19 Aralık 2026'), items: [
     T("Runeshape rewards that are skills or supports are read now, like “Skill Level 20: Grim Pillars” or “Support: Scouring Flame”. No price list has them, so the row says so instead of “couldn't read it”.", "Skill ve support veren Runeshape ödülleri artık okunuyor, “Skill Level 20: Grim Pillars” ya da “Support: Scouring Flame” gibi. Hiçbir fiyat listesinde yoklar; satırda “okunamadı” yerine “fiyatı yok” yazar."),

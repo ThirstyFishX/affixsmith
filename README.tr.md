@@ -118,10 +118,10 @@ Bunlar da var:
 | Runeshape listesi açıkken *seçtiğin tuş* | Ödülleri fiyatlar, satırlarının yanında |
 | *Seçtiğin tuş* | Sohbete `/hideout` yazıp seni hideout'una götürür |
 
-Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. Dolu olan ya da itemi kopyalayamayacak bir tuşa basarsan uygulama aynı tuşun Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener. O da olmuyorsa hiçbir şey kaydetmez ve nedenini yazar. *Seçtiğin tuş* yazan üçü, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
+Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. Dolu olan ya da oyunun kendi kullandığı bir tuşa basarsan uygulama aynı tuşun Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener. O da olmuyorsa hiçbir şey kaydetmez ve nedenini yazar. *Seçtiğin tuş* yazan üçü, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
 
 > [!IMPORTANT]
-> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar. Yukarıdaki iki tuşta da Ctrl var, o yüzden orada Ctrl basılıyken tıklama. 0.14.1 ve öncesinde Ctrl'ye senin yerine uygulama basıyordu ve tam o anda gelen bir tık itemi satın alabiliyor ya da taşıyabiliyordu. Bu sürümlerden birini kullanıyorsan güncelle.
+> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Yukarıdaki iki tuşta da Ctrl var, o yüzden tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz. Uygulamanın böyle bir tuşta ne yaptığı aşağıda yazıyor. 0.14.1 ve öncesinde Alt+E'de Ctrl takılı kalabiliyor, sonraki tık itemi satın alabiliyor ya da taşıyabiliyordu. Bu sürümlerden birini kullanıyorsan güncelle.
 
 ## İzin var mı?
 
@@ -129,7 +129,9 @@ Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
 Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, dosyalarını değiştirmez, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
 
-**Oyunda basabildiği iki şey var.** Birincisi Alt+C'dir; oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar. Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama Ctrl'ye hiç basmaz, çünkü Ctrl+tık satın alır ve item taşır. Kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz. Fiyat tuşunda bu yüzden hep Ctrl vardır: onsuz oyun hiçbir şey kopyalamazdı. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat. O zaman itemi Ctrl+Alt+C ile sen kopyalarsın.
+**Oyunda basabildiği iki şey var.** Birincisi oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar. Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat. O zaman itemi Ctrl+Alt+C ile sen kopyalarsın.
+
+Oyunun Ctrl'siz bir kopyalama tuşu yok. Bu yüzden Alt'lı bir fiyat tuşu seçersen uygulama Ctrl+C eklemek zorunda. Bunu yalnızca sen Alt'ı tutarken ve hiçbir fare tuşu basılı değilken yapar, oyun kopyaladığı anda Ctrl'yi bırakır; saniyenin onda birinden kısa sürer. Varsayılan tuşta Ctrl var, onda uygulama Ctrl'ye hiç basmaz.
 
 İkincisi hideout tuşudur, sen seçene kadar boştur. Enter'a basar, sohbete `/hideout` yazar ve yeniden Enter'a basar; senin her basışında bir kez. Başka hiçbir şey yazamaz. GGG tuş başına bir sohbet komutuna izin veriyor, ama böyle araçları teşvik etmediğini de yazıyor. Enter, sohbette yarım kalmış yazını da gönderir ve ekrandaki bir soruyu onaylayabilir; önce onları bitir.
 

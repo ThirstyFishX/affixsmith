@@ -1,7 +1,7 @@
 import './tr.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DEFAULT_KEYS, KEY_ACTIONS, canCopy, needsItem, pickKey, readMoved, swapped, upgradeKeys, caps, fromPress, keyProblem, readKeys, split } from '../src/core/keys.ts'
+import { DEFAULT_KEYS, KEY_ACTIONS, altNote, canCopy, holdsOf, needsItem, pickKey, readMoved, swapped, upgradeKeys, caps, fromPress, keyProblem, readKeys, split } from '../src/core/keys.ts'
 
 const press = (keyCode: number, m = '') => fromPress({ keyCode, ctrlKey: m.includes('c'), altKey: m.includes('a'), shiftKey: m.includes('s'), metaKey: m.includes('w') })
 test('tuş adı: basılan tuştan okunur, yalnızca Ctrl/Alt beklenir, bilinmeyen tuş reddedilir', () => {
@@ -15,11 +15,11 @@ test('tuş seçimi: oyunun kopyalama tuşu, yazmayı bozan, Windows\'un ve kulla
   for (const x of ['F9', 'Shift+F2', 'Alt+E', 'Ctrl+num8', 'Ctrl+Delete', 'Alt+Left', 'Alt+C']) assert.equal(keyProblem(x, 'toggle', {}), null, x)
   assert.match(keyProblem('Ctrl+H', 'stash', { search: 'Ctrl+H' })!, /zaten kullanılıyor: Farenin altındaki itemin fiyatına bak/); assert.equal(keyProblem('Ctrl+H', 'search', { search: 'Ctrl+H' }), null)
 })
-test('itemle çalışan kısayolda Ctrl şarttır, ötekilerde değil; hazır fiyat tuşu kopyalar ve oyunda skill tuşu değildir', () => {
+test('itemle çalışan kısayolda Ctrl ya da Alt şarttır, ötekilerde değil; hazır fiyat tuşu kopyalar ve oyunda skill tuşu değildir', () => {
   assert.equal(canCopy('search', DEFAULT_KEYS), true); assert.equal(keyProblem(DEFAULT_KEYS.search!, 'search', {}), null); assert.ok(!/\+[QWERTASDFVZX]$/.test(DEFAULT_KEYS.search!))
   for (const [a] of KEY_ACTIONS()) {
-    for (const k of ['Alt+E', 'Alt+C', 'F9', 'Alt+Shift+K', 'Shift+F2']) assert.equal(keyProblem(k, a, {}), needsItem(a) ? "Oyun itemi yalnızca sen Ctrl'yi tutarken kopyalar." : null, `${a} ${k}`)
-    for (const k of ['Ctrl+G', 'Ctrl+Shift+K', 'Ctrl+Alt+F9']) assert.equal(keyProblem(k, a, {}), null, `${a} ${k}`)
+    for (const k of ['F9', 'Shift+F2']) assert.equal(keyProblem(k, a, {}), needsItem(a) ? 'Bu tuş tek başına item kopyalayamaz. Ctrl veya Alt ile birlikte bas.' : null, `${a} ${k}`)
+    for (const k of ['Alt+E', 'Alt+Shift+K', 'Ctrl+G', 'Ctrl+Shift+K', 'Ctrl+Alt+F9']) assert.equal(keyProblem(k, a, {}), null, `${a} ${k}`)
     assert.equal(canCopy(a, { [a]: 'Ctrl+K' }), needsItem(a), a); assert.equal(canCopy(a, {}), false)
   }
   assert.deepEqual(KEY_ACTIONS().map(([a]) => a), ['toggle', 'search', 'prices', 'runes', 'stash', 'guide', 'home']); assert.deepEqual(KEY_ACTIONS().map(([a]) => a).filter(needsItem), ['search'])
@@ -32,12 +32,13 @@ test('tuş seçimi: uygunsa olduğu gibi; dolu, skill tuşu ya da işe yaramayac
   const free = () => true, not = (...k: string[]) => (x: string) => !k.includes(x)
   assert.deepEqual([pickKey('Ctrl+H', 'search', {}, free), pickKey('Alt+H', 'toggle', {}, free), pickKey('F9', 'stash', {}, free)], [{ keys: 'Ctrl+H', note: null }, { keys: 'Alt+H', note: null }, { keys: 'F9', note: null }])
   // Itemle çalışan: Alt'lı tuş kopyalayamaz
-  assert.deepEqual(pickKey('Alt+G', 'search', {}, free), { keys: 'Ctrl+G', note: "Oyun itemi yalnızca sen Ctrl'yi tutarken kopyalar. Alt+G yerine Ctrl+G kaydedildi." }); assert.equal(pickKey('F5', 'search', {}, free).keys, 'Ctrl+F5')
-  // Alt+E: Ctrl+E oyunda skill tuşu, o da olmaz
-  assert.deepEqual(pickKey('Alt+E', 'search', {}, free), { keys: null, note: "Oyun itemi yalnızca sen Ctrl'yi tutarken kopyalar. Ctrl+E oyunda skill tuşudur. Kaydedilmedi, Ctrl+G gibi başka bir tuş seç." })
-  assert.deepEqual(pickKey('Ctrl+E', 'search', { prices: 'Ctrl+G' }, free), { keys: null, note: 'Ctrl+E oyunda skill tuşudur. Kaydedilmedi, Ctrl+H gibi başka bir tuş seç.' })
+  // Alt'lı fiyat tuşu olur; uygulamanın Ctrl'ye basacağı o an söylenir. Öteki tuşlarda söylenmez
+  assert.deepEqual([pickKey('Alt+G', 'search', {}, free), pickKey('Alt+E', 'search', {}, free), pickKey('Alt+S', 'stash', {}, free)], [{ keys: 'Alt+G', note: altNote() }, { keys: 'Alt+E', note: altNote() }, { keys: 'Alt+S', note: null }]); assert.match(altNote(), /bir anlığına Ctrl basar/)
+  assert.deepEqual(['Alt+E', 'Alt+Shift+K', 'Ctrl+G', 'Ctrl+Alt+F9'].map(holdsOf), ['alt', 'alt', 'ctrl', 'ctrl']); assert.equal(pickKey('F5', 'search', {}, free).keys, 'Ctrl+F5')
+  // Ctrl+E oyunda skill tuşu: Alt+E kaydedilir, ikisi de söylenir
+  assert.deepEqual(pickKey('Ctrl+E', 'search', { prices: 'Ctrl+G' }, free), { keys: 'Alt+E', note: `Ctrl+E oyunda skill tuşudur. Ctrl+E yerine Alt+E kaydedildi. ${altNote()}` })
   // Başka programın ya da başka kısayolun tuşu
-  assert.deepEqual(pickKey('Ctrl+H', 'search', {}, not('Ctrl+H')), { keys: null, note: 'Ctrl+H tuşunu başka bir program kullanıyor. Kaydedilmedi, Ctrl+G gibi başka bir tuş seç.' })
+  assert.deepEqual(pickKey('Ctrl+H', 'search', {}, not('Ctrl+H', 'Alt+H')), { keys: null, note: 'Ctrl+H tuşunu başka bir program kullanıyor. Alt+H tuşunu başka bir program kullanıyor. Kaydedilmedi, Ctrl+G gibi başka bir tuş seç.' })
   assert.deepEqual(pickKey('Alt+H', 'stash', {}, not('Alt+H')), { keys: 'Ctrl+H', note: 'Alt+H tuşunu başka bir program kullanıyor. Alt+H yerine Ctrl+H kaydedildi.' })
   assert.deepEqual(pickKey('Alt+H', 'stash', { toggle: 'Alt+H' }, free), { keys: 'Ctrl+H', note: 'Bu tuş zaten kullanılıyor: Pencereyi göster / gizle. Alt+H yerine Ctrl+H kaydedildi.' })
   assert.deepEqual(pickKey('Ctrl+R', 'runes', {}, free), { keys: 'Alt+R', note: 'Ctrl+R oyunda skill tuşudur. Ctrl+R yerine Alt+R kaydedildi.' })
@@ -47,7 +48,7 @@ test('tuş seçimi: uygunsa olduğu gibi; dolu, skill tuşu ya da işe yaramayac
   let saved = 0
   for (const [a] of KEY_ACTIONS()) for (const k of all) for (const busy of [[], ['Ctrl+G', 'Alt+1']]) {
     const got = pickKey(k, a, { prices: 'Ctrl+1' }, not(...busy)); if (!got.keys) { assert.match(got.note!, /Kaydedilmedi/, `${a} ${k}`); continue }
-    saved++; assert.equal(keyProblem(got.keys, a, { prices: 'Ctrl+1' }), null); assert.ok(!busy.includes(got.keys) && !/^Ctrl\+[QWERTDF]$/.test(got.keys)); assert.equal(got.note === null, got.keys === k); if (needsItem(a)) assert.match(got.keys, /^Ctrl\+/)
+    saved++; assert.equal(keyProblem(got.keys, a, { prices: 'Ctrl+1' }), null); assert.ok(!busy.includes(got.keys) && !/^Ctrl\+[QWERTDF]$/.test(got.keys)); const alt = needsItem(a) && holdsOf(got.keys) === 'alt'; assert.equal(!!got.note?.includes(altNote()), alt, 'uygulamanın Ctrl\'ye basacağı her zaman söylenir'); assert.equal(got.note === null, got.keys === k && !alt); if (needsItem(a)) assert.match(got.keys, /^(Ctrl|Alt)\+/)
   }
   assert.ok(saved > 200)
 })
@@ -56,6 +57,8 @@ test('eski sürümün Ctrl\'siz tuşları: Ctrl\'lisine geçer, olmuyorsa hazır
   assert.deepEqual(upgradeKeys({ search: 'Alt+E', how: 'Ctrl+G', mods: 'Alt+1', ways: 'Ctrl+2', market: 'F7', advice: 'F6' }), { keys: { search: 'Ctrl+G' }, moved: [['search', 'Alt+E', 'Ctrl+G']] }, '0.20.1\'e kadarki sekme tuşları kalkar, yerini başka tuşa bırakır')
   assert.deepEqual(upgradeKeys({ search: 'F9' }), { keys: { search: 'Ctrl+F9' }, moved: [['search', 'F9', 'Ctrl+F9']] }); assert.deepEqual(upgradeKeys({ search: 'Alt+E', runes: 'Ctrl+G' }), { keys: { runes: 'Ctrl+G' }, moved: [['search', 'Alt+E', null]] })
   for (const k of [{}, { search: 'Ctrl+E', toggle: 'Alt+H' }, { toggle: 'F9' }]) assert.deepEqual(upgradeKeys(k), { keys: k, moved: [] }, 'çalışan tuşa dokunulmaz'); assert.deepEqual(upgradeKeys(undefined), { keys: DEFAULT_KEYS, moved: [] })
+  // 0.21.2'den sonra seçilen Alt'lı tuşa dokunulmaz; seçilmemişse uygulama kendiliğinden Ctrl'ye basmaya başlamaz
+  assert.deepEqual(upgradeKeys({ search: 'Alt+E' }, true), { keys: { search: 'Alt+E' }, moved: [] }); assert.equal(holdsOf(upgradeKeys({ search: 'Alt+E' }).keys.search!), 'ctrl'); assert.deepEqual(upgradeKeys({ search: 'F9' }, true).keys, { search: 'Ctrl+F9' })
   const once = upgradeKeys({ search: 'Alt+E', prices: 'F7' }); assert.deepEqual(upgradeKeys(once.keys), { keys: once.keys, moved: [] }, 'ikinci açılışta yeniden söylemez')
   assert.deepEqual(readMoved([['search', 'Alt+E', 'Ctrl+G'], ['search', 'Alt+Q', null], ['how', 'Alt+Q', null], ['search', 'x', null], 5, ['search']]), [['search', 'Alt+E', 'Ctrl+G'], ['search', 'Alt+Q', null]]); assert.deepEqual(readMoved(true), [])
 })

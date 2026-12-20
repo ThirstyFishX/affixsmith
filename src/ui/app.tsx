@@ -40,7 +40,7 @@ import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, S
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
 import { ReachTab } from './reach.tsx'
-import { DEFAULT_KEYS, KEY_ACTIONS, canCopy, takesPicture, type CopyThen, type Go, type KeyAction, type Keys, type Picked, type PictureKey } from '../core/keys.ts'
+import { DEFAULT_KEYS, KEY_ACTIONS, canCopy, holdsOf, takesPicture, type CopyThen, type Go, type KeyAction, type Keys, type Picked, type PictureKey } from '../core/keys.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Day, ScoutBook } from '../core/scout.ts'
 import { Caps, type KeyState } from './keys.tsx'
@@ -141,7 +141,7 @@ function App() {
     const keys = () => { void window.helper.keys().then(setKeyState); void window.helper.options().then(setOptions) }
     keys(); window.helper.onKeys(keys)
     let fade = 0
-    window.helper.onMissed((why) => { if (why === 'same' && !last.current) return; const text = MISSED[why]; setMessage(text); clearTimeout(fade); if (why === 'same' || why === 'none' || why === 'ctrl') fade = window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 8000) })
+    window.helper.onMissed((why) => { if (why === 'same' && !last.current) return; const text = MISSED[why]; setMessage(text); clearTimeout(fade); if (why === 'same' || why === 'none' || why === 'ctrl' || why === 'alt' || why === 'click') fade = window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 8000) })
     addEventListener('pointerdown', (e) => window.helper.typing(!!(e.target as Element).closest?.('select, textarea, input:not([type=checkbox], [type=range])')), true)
     window.helper.onDemo(() => setTimeout(() => showText(WAND_REAL, true), 400))
     manualRead = () => void window.helper.readClipboard().then((t) => showText(t, true))
@@ -228,7 +228,7 @@ function App() {
         <button class="icon close" title={T('Hide', 'Gizle')} aria-label={T('Hide', 'Gizle')} onClick={() => window.helper.hide()}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
       </header>
       {ds && data?.news && <News ds={ds} news={data.news} actions={actions} />}
-      {!!options?.moved.length && <div class="banner moved"><p>{T('The price check key now needs Ctrl in it, because the game only copies an item while you hold Ctrl. Yours changed:', 'Fiyat tuşunda artık Ctrl olmalı, çünkü oyun itemi yalnızca Ctrl basılıyken kopyalıyor. Senin tuşun değişti:')}</p>
+      {!!options?.moved.length && <div class="banner moved"><p>{T('Your price check key changed, because the game only copies an item with Ctrl. If you would rather have one with Alt, pick it under Settings > Shortcuts.', "Fiyat tuşun değişti, çünkü oyun itemi yalnızca Ctrl ile kopyalıyor. Alt'lı bir tuş istersen Ayarlar > Tuşlar'dan seçebilirsin.")}</p>
         {options.moved.map(([a, from, to]) => <p><span>{KEY_ACTIONS().find(([id]) => id === a)?.[1]}</span><Caps keys={from} /> → {to ? <Caps keys={to} /> : <b>{T('no key', 'tuş yok')}</b>}</p>)}
         <button class="chip" onClick={() => window.helper.setOption('moved', false)}>{T('Got it', 'Anladım')}</button></div>}
       {message && <p class="banner">{message}</p>}
@@ -269,6 +269,8 @@ const MISSED = {
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
   same: T('This is the last item you copied. For another one, hover it and press Ctrl+Alt+C. The price check key can copy it for you: Settings > Shortcuts.', 'Bu, son kopyaladığın item. Başka bir item için üstündeyken Ctrl+Alt+C bas. Fiyat tuşu itemi senin için kopyalayabilir: Ayarlar > Tuşlar.'),
   ctrl: T('Nothing was copied, because Ctrl was let go too early. Hover the item, hold Ctrl and press again.', 'Ctrl erken bırakıldığı için item kopyalanmadı. Itemin üstündeyken Ctrl basılı kalsın, öyle yeniden bas.'),
+  alt: T('Nothing was copied, because Alt was let go too early. Hover the item, hold Alt and press again.', 'Alt erken bırakıldığı için item kopyalanmadı. Itemin üstündeyken Alt basılı kalsın, öyle yeniden bas.'),
+  click: T('Nothing was copied, because a mouse button was down. Let go of it and press again.', 'Fare tuşu basılı olduğu için item kopyalanmadı. Bırakıp yeniden bas.'),
   none: T('No item under the mouse. Hover an item and press again.', 'Farenin altında item yok. Bir itemin üstüne gelip yeniden bas.'),
   empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
 }
@@ -336,7 +338,8 @@ const Empty = ({ keys, copies }: { keys: Keys; /** The price key copies the item
       {keys.toggle && <><dt><Caps keys={keys.toggle} /></dt><dd>{T('Hide the window', 'Pencereyi gizle')}</dd></>}
     </dl>
     <Rule />
-    <p class="dim">{copies ? T("While you hold Ctrl for the price check, the app adds Alt+C once, so that the game copies the item. It never presses Ctrl, never clicks and does nothing on its own.", "Fiyat tuşu için Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da itemi kopyalar. Ctrl'ye hiç basmaz, tıklamaz, kendiliğinden bir şey yapmaz.") : T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
+    <p class="dim">{copies && keys.search && holdsOf(keys.search) === 'alt' ? T("While you hold Alt for the price check, the app adds Ctrl+C once and lets go of it right away, so that the game copies the item. It never clicks and does nothing on its own.", "Fiyat tuşu için Alt'ı tutarken uygulama bir kez Ctrl+C ekler ve hemen bırakır, oyun da itemi kopyalar. Uygulama tıklamaz, kendiliğinden bir şey yapmaz.")
+      : copies ? T("While you hold Ctrl for the price check, the app adds Alt+C once, so that the game copies the item. It doesn't press Ctrl, never clicks and does nothing on its own.", "Fiyat tuşu için Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da itemi kopyalar. Ctrl'ye basmaz, tıklamaz, kendiliğinden bir şey yapmaz.") : T('The app sends no keys or clicks to the game. It only reads the text you copy.', 'Uygulama oyuna tuş veya tıklama göndermez; yalnızca senin kopyaladığın metni okur.')}</p>
     <button class="primary" onClick={() => manualRead()}>{T('Read the copied item', 'Panodaki itemi oku')}</button>
     <aside class="beta"><b>{T('About the crafting help', 'Craft yardımı hakkında')}</b><p>{T("It's for beginners, not a professional crafting tool. Something may be missing or wrong, and chances and costs are estimates. You use it at your own risk: check each step in the game before you spend anything valuable. For expensive or complicated crafts, ask players who know the game very well.", 'Başlangıç seviyesi için hazırlandı, profesyonel bir craft aracı değildir. Eksiği veya yanlışı olabilir; şanslar ve masraflar tahminidir. Sorumluluk sana ait: değerli bir şey harcamadan önce adımı oyunda kontrol et. Pahalı veya karmaşık craftlar için oyunu çok iyi bilen oyunculardan yardım al.')}</p></aside>
   </div>
