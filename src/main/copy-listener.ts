@@ -132,7 +132,7 @@ export function createCopyListener(d: Deps) {
     for (let t = 0; t < FRONT_MS && !d.isGameFront(); t += STEP_MS) await d.wait(STEP_MS)
     return d.isGameFront()
   }
-  /** The price key opens the item on the price screen. What to search for, and when, is up to the player, unless they turned on that the key searches too. */
+  /** The price key opens the item on the price screen and searches. With the setting off it only opens it: what to search for, and when, is up to the player. */
   const goal = (a: KeyAction): Go => (a === 'search' && !d.keySearch() ? 'market' : a)
   /** Copies the item under the mouse and shows it. If nothing was copied it says so; the old item is never shown as if it were the new one. false: nothing was sent. */
   async function fromGame(a: KeyAction): Promise<boolean> {
