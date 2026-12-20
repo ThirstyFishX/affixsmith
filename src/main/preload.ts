@@ -61,7 +61,7 @@ contextBridge.exposeInMainWorld('helper', {
   onItemText: (f: (text: string, asked: boolean, then: Go | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: Go | null) => f(t, asked, then ?? null)) },
   onAction: (f: (a: Go | 'settings') => void) => { ipcRenderer.on('action', (_e, a: Go | 'settings') => f(a)) },
   keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
-  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; moved: Moved[]; copyThen: CopyThen; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
+  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; keySearch: boolean; moved: Moved[]; copyThen: CopyThen; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
   setOption: (name: string, on: boolean | CopyThen | Lang) => ipcRenderer.send('set-option', name, on),
   setKey: (action: KeyAction, keys: string | null) => ipcRenderer.invoke('set-key', action, keys) as Promise<Picked>,
   resetKeys: () => ipcRenderer.send('reset-keys'),

@@ -85,7 +85,7 @@ export function Results({ free = false, found: some, none, ds, s, text, count, w
 }
 
 /** Price check: the item's card is also the filter; you click mods to choose what to search for. */
-export function MarketTab({ ds, item, rating, targets, start, only, sockets, auto, league, before, trend }: { /** Search asked for by shortcut: if not 0 and not done before, it runs once when the tab opens. */ auto: number; ds: Dataset; item: Item; rating: Rating | null; targets: ModDef[]; start: Preset | null; /** The mod picked on the card: only that one starts switched on. */ only: ItemMod | null; /** Fewest sockets wanted on the crafting base; 0 means as many as the item has. */ sockets: number; league: League; /** What is known about the price before a search. */ before?: ComponentChildren; trend?: ComponentChildren }) {
+export function MarketTab({ ds, item, rating, targets, start, only, sockets, auto, league, before, trend }: { /** Search asked for by shortcut: if not 0 and not done before, it runs once, with the filters on screen. */ auto: number; ds: Dataset; item: Item; rating: Rating | null; targets: ModDef[]; start: Preset | null; /** The mod picked on the card: only that one starts switched on. */ only: ItemMod | null; /** Fewest sockets wanted on the crafting base; 0 means as many as the item has. */ sockets: number; league: League; /** What is known about the price before a search. */ before?: ComponentChildren; trend?: ComponentChildren }) {
   const [saved, setSaved] = useState<Saved>(readSaved), save = (x: Partial<Saved>) => setSaved(writeSaved(x))
   const [preset, setPreset] = useState<Preset>(start ?? saved.way)
   const [local, setLocal] = useState<Pick<Form, 'scope' | 'rarity' | 'corrupted'>>({ scope: 'class', rarity: 'any', corrupted: item.corrupted })
@@ -114,7 +114,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const choose = (p: Preset) => { apply(p); if (p === 'quick' || p === 'wide') save({ way: p }) }
   const [ready, setReady] = useState(false)
   useEffect(() => { apply(start === 'goal' && !targets.length ? saved.way : start ?? saved.way); setReady(true) }, [rows])
-  useEffect(() => { if (auto && ready && auto !== lastAuto) { lastAuto = auto; if (!s.left) search() } }, [ready])
+  useEffect(() => { if (auto && ready && auto !== lastAuto) { lastAuto = auto; if (!s.left) search() } }, [ready, auto])
   const set = (id: string, x: Partial<Edit>) => setEdits((e) => ({ ...e, [id]: { ...(e[id] ?? OFF), ...x } }))
 
   const form: Form = { ...local, anyKind: saved.anyKind && !unique, league: league.name }, text = JSON.stringify(buildQuery(item, rows, edits, form))

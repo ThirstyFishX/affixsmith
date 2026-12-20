@@ -5,6 +5,7 @@ export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
   { version: '0.23.0', date: T('20 December 2026', '20 Aralık 2026'), items: [
     T("The price key no longer searches on its own. It opens the item with the mods that matter ticked; you change what you like and press Check price. So no search is wasted on filters you didn't want.", 'Fiyat tuşu artık kendiliğinden aramaz. İtemi önemli modları işaretli halde açar; istediğini değiştirip “Fiyatına bak”a basarsın. Böylece istemediğin filtrelere hak gitmez.'),
+    T('Want the listings in one press, as before? Turn on “The price key searches right away” under Settings > Shortcuts.', 'İlanlar eskisi gibi tek basışta gelsin istersen Ayarlar > Tuşlar’dan “Fiyat tuşu hemen arasın”ı aç.'),
     T('Press the price key again on the same item, and your filters and the listings stay.', 'Aynı itemde fiyat tuşuna yeniden basınca filtrelerin ve ilanlar kalır.'),
   ] },
   { version: '0.22.1', date: T('20 December 2026', '20 Aralık 2026'), items: [

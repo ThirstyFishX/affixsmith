@@ -25,7 +25,7 @@
 <td width="50%" valign="top">
 <h3>Price check</h3>
 <img src="docs/price.png" alt="An item on the price screen, with a box to tick for every mod">
-<p>Press <b>Ctrl+G</b> on an item and it opens with the mods buyers pay for already picked. Change them if you like, then press <b>Check price</b>. You get an estimate next to the item's name and the cheapest listings, with their values next to your own. Tick another mod or raise a number, and it sorts the listings it already has without using a search.</p>
+<p>Press <b>Ctrl+G</b> on an item and it opens with the mods buyers pay for already picked. Change them if you like, then press <b>Check price</b>. If you'd rather skip that step, a setting lets the key search right away. You get an estimate next to the item's name and the cheapest listings, with their values next to your own. Tick another mod or raise a number, and it sorts the listings it already has without using a search.</p>
 </td>
 <td width="50%" valign="top">
 <h3>How was this made?</h3>
@@ -152,7 +152,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 
 That's why the app asks you once before the first search, and why it's strict about it:
 
-- A request goes out only when **you** ask for it, with the button in the window. The price key alone searches nothing. If you want it in one press, set Ctrl+Alt+C to "search listings too" in the settings. Nothing searches, refreshes or retries on its own.
+- A request goes out only when **you** ask for it, with the button in the window. The price key searches only if you turn on "The price key searches right away" in the settings, and then once per item. Nothing searches, refreshes or retries on its own.
 - You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
 - **One search goes a long way.** The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
 - If the site refuses a search, the app sends nothing for at least 10 minutes, and longer every time it happens again.

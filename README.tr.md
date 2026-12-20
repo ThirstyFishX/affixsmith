@@ -39,7 +39,7 @@
 <td width="50%" valign="top">
 <h3>Fiyat kontrolü</h3>
 <img src="docs/price.png" alt="Fiyat ekranı: item ve değeri, aranacak modlar, arama düğmesi">
-<p>Itemin üstünde <b>Ctrl+G</b>'ye bas, item açılsın. Alıcıların para verdiği modlar işaretli gelir. İstersen değiştir, sonra <b>Fiyatına bak</b>'a bas. Tahmini değer itemin adının yanında çıkar, altına en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir değeri yükseltirsen eldeki ilanlar ayıklanır, arama hakkın gitmez.</p>
+<p>Itemin üstünde <b>Ctrl+G</b>'ye bas, item açılsın. Alıcıların para verdiği modlar işaretli gelir. İstersen değiştir, sonra <b>Fiyatına bak</b>'a bas. Tuşun hemen aramasını istersen ayarlardan açarsın. Tahmini değer itemin adının yanında çıkar, altına en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir değeri yükseltirsen eldeki ilanlar ayıklanır, arama hakkın gitmez.</p>
 </td>
 <td width="50%" valign="top">
 <h3>Bu nasıl yapılmış?</h3>
@@ -152,7 +152,7 @@ Oyunun Ctrl'siz bir kopyalama tuşu yok. Bu yüzden Alt'lı bir fiyat tuşu seç
 
 Bu yüzden uygulama ilk aramadan önce bir kez sorar ve bu konuda katıdır:
 
-- İstek yalnızca **sen** isteyince gider, penceredeki düğmeye basınca. Fiyat tuşu tek başına aramaz. Tek basışta aramak istersen ayarlardan Ctrl+Alt+C için “ilanları da ara”yı seç. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
+- İstek yalnızca **sen** isteyince gider, penceredeki düğmeye basınca. Fiyat tuşu yalnızca ayarlardan “Fiyat tuşu hemen arasın”ı açarsan arar, o zaman da her item için bir kez. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
 - **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
 - **Tek arama uzun süre yeter.** Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
 - Site bir aramayı geri çevirirse uygulama en az 10 dakika hiç istek göndermez, her tekrarında daha uzun bekler.

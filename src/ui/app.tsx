@@ -31,7 +31,7 @@ import { isGone, leagueFor, type PriceBook } from '../core/price.ts'
 import { AdviceTab, type Choice } from './advice.tsx'
 import { GuideWindow } from './guide.tsx'
 import { HowTo } from './howto.tsx'
-import { Tag } from './listings.tsx'
+import { Tag, keptFor } from './listings.tsx'
 import { MakeTab } from './make.tsx'
 import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
@@ -61,7 +61,7 @@ declare global {
 const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 type Tab = 'advice' | 'how' | 'mods' | 'ways' | 'make' | 'market'
 /** The tab to open after a click and how it starts. A new n builds the tab from scratch. */
-interface Jump { tab: Tab; n: number; only?: Affix; q?: string; group?: Group; view?: View; preset?: Preset; mod?: ItemMod; sockets?: number; mods?: ModDef[]; /** Search as soon as the market tab opens. */ search?: boolean }
+interface Jump { tab: Tab; n: number; only?: Affix; q?: string; group?: Group; view?: View; preset?: Preset; mod?: ItemMod; sockets?: number; mods?: ModDef[]; /** Search as soon as the market tab opens. */ search?: boolean; /** The key was pressed with the tab open already: the same, without building it again. */ press?: number }
 const TABS = ([['advice', T('Advice', 'Öneri')], ['how', T('How to', 'Nasıl yapılır?')], ['mods', T('Possible mods', 'Ne gelebilir?')], ['ways', T('Methods', 'Craft yolları')], ['make', T('Craft it yourself', 'Kendin craft et')]] as [Tab, string][]).filter(([t]) => ADVICE || t !== 'advice')
 /** The tab a new kind of item opens on. */
 const HOME: Tab = ADVICE ? 'advice' : 'mods'
@@ -122,7 +122,7 @@ function App() {
       else if (r.why === 'language') setMessage(T('This language of the game can\'t be read yet. It works with the game in English or Turkish.', 'Oyunun bu dili henüz okunamıyor. Oyun İngilizce ya da Türkçeyken çalışıyor.'))
       else {
         const t: Thing = { names: r.names ?? [], stack: r.stack ?? 1, level: r.level ?? null, gem: r.gem, unknown: r.unknown, auto: then === 'search' ? ++nth.current : 0 }, old = thing.current
-        setPanel(null); setAsked(!t.auto && old && JSON.stringify({ ...old, auto: 0 }) === JSON.stringify(t) ? old : t); setMessage(null); return
+        setPanel(null); setAsked(old && JSON.stringify({ ...old, auto: 0 }) === JSON.stringify({ ...t, auto: 0 }) && (!t.auto || found(old)) ? old : t); setMessage(null); return
       } // gem, currency and so on: only the price is shown, the window doesn't open on its own
       window.helper.itemShown()
     }
@@ -190,16 +190,22 @@ function App() {
     setJump((j) => ({ ...at, tab: t, n: j.n + 1 }))
   }
 
+  /** The listings found for this item are still here: pressing the key on it again shows them and uses no search. */
+  const found = (of: object): boolean => keptFor(of)?.league === league
   /** A shortcut was pressed (if an item was read, it is on screen already). */
   doAction = (a, same = true) => {
     if (a === 'toggle' || a === 'home' || (a !== 'settings' && takesPicture(a))) return
     if (a === 'settings' || a === 'prices') { setPanel(a); return }
     if (a === 'guide') { setPage('general'); setPanel('settings'); return } // the key of the guide while it is off: this is where it is turned on
     setPanel(null)
-    if ((a === 'search' || a === 'market') && thing.current) { if (a === 'search') setAsked({ ...thing.current, auto: ++nth.current }); return } // the orb or other item on screen
+    if ((a === 'search' || a === 'market') && thing.current) { if (a === 'search' && !found(thing.current)) setAsked({ ...thing.current, auto: ++nth.current }); return } // the orb or other item on screen
     setAsked(null)
     if (!current.current) { setMessage(T('Hover an item in the game, then press the key again.', 'Oyunda fareyi bir itemin üstüne getir, sonra tuşa yeniden bas.')); return }
-    if (a === 'market' && same && tab === 'market' && !jump.preset && !jump.mod && !jump.mods) return // already there, with the filters the player has set
+    if (a === 'search' && same && found(current.current)) a = 'market'
+    if ((a === 'market' || a === 'search') && same && tab === 'market' && !trials.length && !jump.preset && !jump.mod && !jump.mods) { // already there, with the filters the player has set
+      if (a === 'search' && !(unknown && jump.search)) setJump((j) => ({ ...j, search: true, press: -++nth.current }))
+      return
+    }
     if (a === 'search') go('market', { search: true }); else go(a)
   }
 
@@ -254,8 +260,8 @@ function App() {
           {tab === 'mods' && <ReachTab key={jump.n} ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} targets={targets} toggle={pickTarget} start={jump} lab={lab} toAdvice={ADVICE ? () => { setChoice('own'); go('advice') } : null} toMarket={() => go('market', { preset: 'goal' })} />}
           {tab === 'ways' && <MethodsTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} view={jump.view ?? 'ways'} setView={(view, group) => setJump((j) => ({ tab: 'ways', n: j.n, view, ...(group ? { group } : {}) }))} group={jump.group} toMarket={(sockets) => go('market', { preset: 'base', sockets })} />}
           {tab === 'make' && <MakeTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} trial={trials.length > 0} edit={edit} setEdit={setEdit} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} toSockets={() => go('ways', { view: 'socket' })} toItems={(group) => go('ways', { view: 'items', group })} />}
-          {tab === 'market' && unknown && <Which of={item} ds={ds} scout={scout} base={item.base} auto={jump.search ? jump.n + 0.5 : 0 /* never the number of another press */} league={where} />}
-          {tab === 'market' && !unknown && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.n : 0} league={where} before={<Known ds={ds} scout={scout} item={item} trend={<Weekly scout={scout} item={item} league={where.name} />} />} trend={<Weekly scout={scout} item={item} league={where.name} />} />}
+          {tab === 'market' && unknown && <Which of={item} ds={ds} scout={scout} base={item.base} auto={jump.search ? jump.press ?? jump.n + 0.5 : 0 /* never the number of another press */} league={where} />}
+          {tab === 'market' && !unknown && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.press ?? jump.n : 0} league={where} before={<Known ds={ds} scout={scout} item={item} trend={<Weekly scout={scout} item={item} league={where.name} />} />} trend={<Weekly scout={scout} item={item} league={where.name} />} />}
         </main>
       </div>}
       {trials.length > 0 && <div class="trial"><span class="text"><b>{T(`Trial, step ${trials.length}`, `Deneme, ${trials.length}. adım`)} <Price names={trials.flatMap((t) => t.used)} /></b><small>{trials.at(-1)!.text}</small></span><button class="chip" onClick={() => { setMessage(null); setTrials((l) => l.slice(0, -1)) }}>{T('Undo', 'Geri al')}</button><button class="chip" onClick={() => { setMessage(null); setTrials([]) }}>{T('Reset', 'Sıfırla')}</button></div>}
