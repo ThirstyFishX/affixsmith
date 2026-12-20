@@ -153,6 +153,11 @@ function fillIn(rows: Plate[], others: Plate[], H: number): Plate[] {
   const cut = (o: Plate) => kept.length > 0 && kept.every((r) => o.y0 < r.y0 && Math.abs(o.y1 - o.y0 - (r.y1 - r.y0)) > (r.y1 - r.y0) * 0.15) // a row cut in half at the top of the list
   return [...kept, ...same.filter((o) => kept.every((r) => o.y1 <= r.y0 || o.y0 >= r.y1) && !cut(o))].sort((a, b) => a.y0 - b.y0)
 }
+/**
+ * On a tall strip the icons are above the text, so nothing but the text is on its line. Thin letters can be too pale at the chosen brightness, and
+ * the title of the list can join the first strip: of all the looks at that strip, the one with the longest text is taken.
+ */
+const longest = (row: Plate, looks: Plate[], H: number): Plate => (row.y1 - row.y0 <= H * 0.05 ? row : looks.filter((o) => clear(o) && o.textX - o.x0 > H * 0.02 && o.y1 - o.y0 > H * 0.05 && Math.abs(o.x1 - row.x1) <= H * 0.025 && o.textY0 < row.textY1 && row.textY0 < o.textY1).reduce((a, o) => (o.x1 - o.textX > (a.x1 - a.textX) * 1.1 ? { ...o, x1: Math.max(o.x1, row.x1) } : a), row))
 /** The reward rows, top to bottom. Empty if the list isn't on the screen. */
 export function findPlates(img: Picture): Plate[] {
   const found = GAINS.map((gain) => ({ gain, rows: platesAt(img, gain) }))
@@ -162,7 +167,7 @@ export function findPlates(img: Picture): Plate[] {
     const same = f.rows.length === best.rows.length && f.rows.every((r, i) => r.y0 < best.rows[i]!.y1 && best.rows[i]!.y0 < r.y1)
     if (n > bestN || (n === bestN && (same || !best.rows.length) && h > bestH * 1.15)) { best = f; bestN = n; bestH = h }
   }
-  return found.filter((f) => f !== best && Math.max(f.gain / best.gain, best.gain / f.gain) <= NEAR).reduce((rows, f) => fillIn(rows, f.rows, img.height), best.rows)
+  return found.filter((f) => f !== best && Math.max(f.gain / best.gain, best.gain / f.gain) <= NEAR).reduce((rows, f) => fillIn(rows, f.rows, img.height), best.rows).map((r) => longest(r, found.flatMap((f) => f.rows), img.height))
 }
 
 /** The text of a row: black on white, about 64 pixels high, grayscale. again: a second look, larger and with softer edges, for a row that was hard to read. */

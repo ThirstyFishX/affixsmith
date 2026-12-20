@@ -75,6 +75,17 @@ function sheet(rows: number, gain = 1) {
   for (let i = 0; i < rows; i++) for (let y = 0; y < 46; y++) for (let x = 0; x < 580; x++) { const ink = (x < 40 && x > 6 && y > 6 && y < 40 && (x + y) % 9 < 3) || (x > 330 && x < 572 && y > 15 && y < 31 && x % 12 < 4); dot(60 + x, 180 + i * 56 + y, ...(ink ? [40, 34, 30] : [205, 190, 165]) as [number, number, number]) }
   return { width: W, height: H, data }
 }
+/** Yedi runelu ödül: simgeler üstte, yazı altta tek satır; hemen üstünde listenin aynı renkteki başlığı. Yazının ince çizgileri soluk. */
+function alone(H: number, light: number) {
+  const data = new Uint8Array(H * H * 4).fill(255), u = (n: number) => Math.round((n * H) / 1080), fill = (xa: number, ya: number, xb: number, yb: number, c: readonly number[]) => { for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) data.set(c.map((v) => Math.min(255, Math.round(v * light))), (y * H + x) * 4) }
+  fill(0, 0, H, H, [18, 18, 18]); fill(u(40), u(150), u(548), u(178), [172, 152, 128]); fill(u(40), u(178), u(548), u(182), [128, 112, 96]); fill(u(40), u(182), u(548), u(258), [226, 212, 190])
+  for (let i = 0; i < 7; i++) { const x = u(46 + i * 36); fill(x, u(186), x + u(32), u(218), [60, 45, 35]); fill(x + u(4), u(190), x + u(28), u(214), [215, 195, 165]) }
+  const text = u(348), end = u(540); for (let x = text, i = 0; x < end; x += u(9), i++) { if (i % 8 === 7) continue; const thin = i % 8 > 1 && x < end - u(12); fill(x, u(230), Math.min(end, x + u(5)), u(246), thin ? [112, 98, 84] : [40, 34, 30]) }
+  return { img: { width: H, height: H, data }, text }
+}
+test('yedi runelu ödül (Cadigan\'s Epiphany): başlık şeride yapışsa da yazının başı kesilmez', () => {
+  for (const H of [720, 900, 1080, 1440]) for (const light of [0.8, 1, 1.15]) { const { img, text } = alone(H, light), p = findPlates(img); assert.equal(p.length, 1, `${H} ${light}`); assert.ok(p[0]!.textX <= text + 1, `${H} ${light}: yazı ${text}, okunan ${p[0]!.textX}`); assert.ok(p[0]!.textY0 >= H * 0.2, 'yalnızca yazının satırı') }
+})
 test('ödül satırları: şeritler sayılır, yazının yeri bulunur; boş veya başka ekranda satır uydurulmaz', () => {
   for (const n of [1, 3, 6, 11]) { const p = findPlates(sheet(n)); assert.equal(p.length, n); assert.ok(p.every((r, i) => !i || r.y0 > p[i - 1]!.y1)); const t = textOf(sheet(n), p[0]!); assert.ok(t.height >= 30 && t.width > 150 && t.gray.length === t.width * t.height) }
   assert.equal(findPlates(sheet(4, 0.75)).length, 4, 'koyu ekran'); assert.equal(findPlates(sheet(0)).length, 0)
