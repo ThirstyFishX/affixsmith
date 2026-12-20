@@ -191,7 +191,7 @@ function App() {
   }
 
   /** The listings found for this item are still here: pressing the key on it again shows them and uses no search. */
-  const found = (of: object): boolean => keptFor(of)?.league === league
+  const found = (of: object): boolean => keptFor(of)?.league === readSaved().league
   /** A shortcut was pressed (if an item was read, it is on screen already). */
   doAction = (a, same = true) => {
     if (a === 'toggle' || a === 'home' || (a !== 'settings' && takesPicture(a))) return
@@ -203,7 +203,7 @@ function App() {
     if (!current.current) { setMessage(T('Hover an item in the game, then press the key again.', 'Oyunda fareyi bir itemin üstüne getir, sonra tuşa yeniden bas.')); return }
     if (a === 'search' && same && found(current.current)) a = 'market'
     if ((a === 'market' || a === 'search') && same && tab === 'market' && !trials.length && !jump.preset && !jump.mod && !jump.mods) { // already there, with the filters the player has set
-      if (a === 'search' && !(unknown && jump.search)) setJump((j) => ({ ...j, search: true, press: -++nth.current }))
+      if (a === 'search' && !(unknown && jump.search)) setJump((j) => ({ ...j, search: true, press: -++nth.current - 0.5 /* never the number of a click on a candidate (which.tsx) */ }))
       return
     }
     if (a === 'search') go('market', { search: true }); else go(a)
