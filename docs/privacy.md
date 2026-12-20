@@ -51,7 +51,7 @@ Press <kbd>Win</kbd>+<kbd>R</kbd> and open `%APPDATA%\affixsmith`. The files wit
 | File | What's in it |
 |---|---|
 | `config.json` | your settings, your shortcuts and where the windows stand |
-| `trade-limit.json` | the times of your searches, so that the limit still counts after a restart. Not what you searched for |
+| `trade-limit.json` | the times of your searches and which of them found nothing, so that the limit still counts after a restart. Not what you searched for |
 | `log.txt` | what the app did since you started it, like "key search: Alt+C sent once". No item texts, no names |
 | `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | game data, public prices and pictures of items |
 | `update` | a new version of the app, until it's installed |
