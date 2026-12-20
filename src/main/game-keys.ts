@@ -41,8 +41,8 @@ function send(list: readonly (CopyPress | ChatPress)[]): number {
 /** The key that is down because of us. */
 let ours: CopyVk | null = null
 
-/** What happened to the C key, so the listener doesn't take it for a press of the player, and whether anything was sent at all. Nothing was sent: 'ctrl' or 'alt' if the player isn't holding that key (anymore), 'click' if a mouse button is down, null if the game isn't in front. */
-export type Sent = { c: ('down' | 'up')[]; any: boolean } | 'ctrl' | 'alt' | 'click' | null
+/** What happened to the C key, so the listener doesn't take it for a press of the player. Nothing was sent: 'ctrl' or 'alt' if the player isn't holding that key (anymore), 'click' if a mouse button is down, null if the game isn't in front. */
+export type Sent = ('down' | 'up')[] | 'ctrl' | 'alt' | 'click' | null
 function sendCopy(make: typeof tap, holds: Holds, shortcutUsesC: boolean): Sent {
   if (foregroundTitle() !== GAME_TITLE) return null
   if (!down(holds === 'ctrl' ? VK.ctrl : VK.alt)) return holds
@@ -51,7 +51,7 @@ function sendCopy(make: typeof tap, holds: Holds, shortcutUsesC: boolean): Sent 
   if (shortcutUsesC) held.add(VK.c)
   const list = make(held, holds), sent = list.length && send(list), added = list.find((p) => !p.up && p.vk !== VK.c)
   if (sent && added) ours = added.vk
-  if (sent === list.length) return { c: list.filter((p) => p.vk === VK.c).map((p) => (p.up ? 'up' : 'down')), any: sent > 0 }
+  if (sent === list.length) return list.filter((p) => p.vk === VK.c).map((p) => (p.up ? 'up' : 'down'))
   letGo()
   return null
 }
@@ -60,10 +60,11 @@ export const startCopy = (holds: Holds, shortcutUsesC: boolean): Sent => { ours 
 export const tapCopy = (holds: Holds): Sent => sendCopy(tap, holds, false)
 /**
  * Lets go of the key added above. The listener calls it a moment later: the game can miss a key that goes down and up at the same instant,
- * and would think it is still held. With Ctrl that would turn the next click into buying, so the listener calls this twice; the second time changes nothing if the game saw the first.
+ * and would think it is still held. With Ctrl that would turn the next click into buying, so the listener calls this again a moment later and once
+ * more when the game has shown that it is done. That changes nothing if the game saw the first. If the key is down by then, it's the player's own.
  */
-export function letGo(): void {
-  if (ours) send([{ vk: ours, up: true }])
+export function letGo(again = false): void {
+  if (ours && !(again && down(ours))) send([{ vk: ours, up: true }])
 }
 /** Is the player still holding their part of the shortcut. */
 export const holding = (holds: Holds): boolean => down(holds === 'ctrl' ? VK.ctrl : VK.alt)

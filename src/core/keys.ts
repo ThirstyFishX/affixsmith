@@ -93,7 +93,7 @@ const name = (keys: string): string => caps(keys).join('+')
 /** The skills on the game's second bar, unless the player changed them. A shortcut on one of these would take the key away from the game, in the middle of a fight too. */
 const SKILLS = /^Ctrl\+[QWERTDF]$/
 /** Said when the price key gets Alt: what the app does for it. */
-export const altNote = (): string => T('With Alt, the app presses Ctrl in the game for a moment, because the game only copies with Ctrl. Your Alt is down then, so a click at that moment is not a Ctrl+click.', "Alt'lı tuşta uygulama oyuna bir anlığına Ctrl basar, çünkü oyun yalnızca Ctrl ile kopyalıyor. O anda senin Alt'ın basılı olduğu için tıklaman Ctrl+tık sayılmaz.")
+export const altNote = (): string => T('With Alt, the app presses Ctrl in the game for a moment, because the game only copies with Ctrl. It does that only while you hold Alt and no mouse button is down. Still, don\'t click in a shop at that very moment.', "Alt'lı tuşta uygulama oyuna bir anlığına Ctrl basar, çünkü oyun yalnızca Ctrl ile kopyalıyor. Bunu yalnızca sen Alt'ı tutarken ve fare tuşu basılı değilken yapar. Yine de dükkânda tam o anda tıklama.")
 /** The same key with Ctrl instead of Alt, or Alt instead of Ctrl. A single F key gets Ctrl, if it needs that. */
 export function swapped(keys: string, action: KeyAction): string | null {
   const s = split(keys)
@@ -113,10 +113,12 @@ export function pickKey(keys: string, action: KeyAction, all: Keys, free: (keys:
     ?? (SKILLS.test(k) ? T(`${name(k)} is a skill key in the game.`, `${name(k)} oyunda skill tuşudur.`) : free(k) ? null : T(`Another program is using ${name(k)}.`, `${name(k)} tuşunu başka bir program kullanıyor.`))
   const bad = why(keys), about = (k: string): string => (needsItem(action) && holdsOf(k) === 'alt' ? altNote() : '')
   if (!bad) return { keys, note: about(keys) || null }
-  const other = swapped(keys, action), worse = other && why(other)
-  if (other && !worse) return { keys: other, note: `${bad} ${T(`${name(other)} was saved instead of ${name(keys)}.`, `${name(keys)} yerine ${name(other)} kaydedildi.`)} ${about(other)}`.trim() }
+  const other = swapped(keys, action), worse = other && why(other), alt = other && !worse && about(other)
+  // Never Alt on its own for the price key: the app presses Ctrl for that, so the player has to pick it
+  if (other && !worse && !alt) return { keys: other, note: `${bad} ${T(`${name(other)} was saved instead of ${name(keys)}.`, `${name(keys)} yerine ${name(other)} kaydedildi.`)}` }
   const hint = ['Ctrl+G', 'Ctrl+H', 'Ctrl+B', 'Ctrl+N', 'Ctrl+J'].find((k) => !why(k)), also = worse && worse !== bad ? ` ${worse}` : ''
-  return { keys: null, note: `${bad}${also} ${hint ? T(`Nothing was saved. Pick another key, like ${name(hint)}.`, `Kaydedilmedi, ${name(hint)} gibi başka bir tuş seç.`) : T('Nothing was saved. Pick another key.', 'Kaydedilmedi, başka bir tuş seç.')}` }
+  const like = [hint, alt ? other : null].filter((k) => !!k).map((k) => name(k!)).join(T(' or ', ' ya da '))
+  return { keys: null, note: `${bad}${also} ${like ? T(`Nothing was saved. Pick another key, like ${like}.`, `Kaydedilmedi, ${like} gibi başka bir tuş seç.`) : T('Nothing was saved. Pick another key.', 'Kaydedilmedi, başka bir tuş seç.')}` }
 }
 /** A shortcut that changed with an update: what it was and what it is now; null: it has no key anymore. */
 export type Moved = [action: KeyAction, from: string, to: string | null]

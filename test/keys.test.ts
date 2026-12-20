@@ -35,8 +35,8 @@ test('tuş seçimi: uygunsa olduğu gibi; dolu, skill tuşu ya da işe yaramayac
   // Alt'lı fiyat tuşu olur; uygulamanın Ctrl'ye basacağı o an söylenir. Öteki tuşlarda söylenmez
   assert.deepEqual([pickKey('Alt+G', 'search', {}, free), pickKey('Alt+E', 'search', {}, free), pickKey('Alt+S', 'stash', {}, free)], [{ keys: 'Alt+G', note: altNote() }, { keys: 'Alt+E', note: altNote() }, { keys: 'Alt+S', note: null }]); assert.match(altNote(), /bir anlığına Ctrl basar/)
   assert.deepEqual(['Alt+E', 'Alt+Shift+K', 'Ctrl+G', 'Ctrl+Alt+F9'].map(holdsOf), ['alt', 'alt', 'ctrl', 'ctrl']); assert.equal(pickKey('F5', 'search', {}, free).keys, 'Ctrl+F5')
-  // Ctrl+E oyunda skill tuşu: Alt+E kaydedilir, ikisi de söylenir
-  assert.deepEqual(pickKey('Ctrl+E', 'search', { prices: 'Ctrl+G' }, free), { keys: 'Alt+E', note: `Ctrl+E oyunda skill tuşudur. Ctrl+E yerine Alt+E kaydedildi. ${altNote()}` })
+  // Ctrl+E oyunda skill tuşu. Alt+E olurdu ama uygulama onda Ctrl'ye basar: kendiliğinden kaydedilmez, önerilir
+  assert.deepEqual(pickKey('Ctrl+E', 'search', { prices: 'Ctrl+G' }, free), { keys: null, note: 'Ctrl+E oyunda skill tuşudur. Kaydedilmedi, Ctrl+H ya da Alt+E gibi başka bir tuş seç.' })
   // Başka programın ya da başka kısayolun tuşu
   assert.deepEqual(pickKey('Ctrl+H', 'search', {}, not('Ctrl+H', 'Alt+H')), { keys: null, note: 'Ctrl+H tuşunu başka bir program kullanıyor. Alt+H tuşunu başka bir program kullanıyor. Kaydedilmedi, Ctrl+G gibi başka bir tuş seç.' })
   assert.deepEqual(pickKey('Alt+H', 'stash', {}, not('Alt+H')), { keys: 'Ctrl+H', note: 'Alt+H tuşunu başka bir program kullanıyor. Alt+H yerine Ctrl+H kaydedildi.' })

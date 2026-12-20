@@ -16,7 +16,7 @@ export function beforeTap(held: ReadonlySet<CopyVk>, holds: Holds): CopyPress[] 
 }
 /**
  * Second: C. Ctrl+click buys in a shop and moves an item in the stash, so Ctrl goes down only here, at the last moment, and only for a price
- * key with Alt that the player has picked. Their Alt is down then, which makes a click at that moment something else than Ctrl+click.
+ * key with Alt that the player has picked. Their Alt is down then too. What Ctrl+Alt+click does in a shop isn't known for sure, so nothing is sent while a mouse button is down.
  */
 export const tap = (held: ReadonlySet<CopyVk>, holds: Holds): CopyPress[] =>
   [...(holds === 'alt' && !held.has(VK.ctrl) ? [{ vk: VK.ctrl, up: false }] : []), { vk: VK.c, up: false }, { vk: VK.c, up: true }]

@@ -28,8 +28,8 @@ export interface Deps {
   tapCopy: (a: KeyAction) => Sent
   /** The player still holds their Ctrl or Alt. */
   holding: (a: KeyAction) => boolean
-  /** Lets go of the Alt or Ctrl that was added. */
-  letGo: () => void
+  /** Lets go of the Alt or Ctrl that was added. again: only to be sure that the game has seen it. */
+  letGo: (again?: boolean) => void
   /** The mouse is on our own window: the item at hand is meant, not one in the game. */
   mouseOnSelf: () => boolean
   /** Code of the key that belongs to the shortcut (without Ctrl, Alt, Shift); null if it isn't known. */
@@ -61,7 +61,7 @@ export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl' | 'alt
 const STEP_MS = 15
 const MAX_WAIT_MS = 600
 /**
- * How long Alt is down before C. An item linked in chat only becomes the one that gets copied once the game has drawn a frame or two with Alt
+ * How long Alt is down before C, also when the player holds it: they may have pressed it just now. An item linked in chat only becomes the one that gets copied once the game has drawn a frame or two with Alt
  * down: with both keys at the same instant it copied nothing or the item before it, and only the second press worked (19 December 2026).
  */
 const ALT_MS = 40
@@ -137,27 +137,30 @@ export function createCopyListener(d: Deps) {
     if (!(await gameInFront())) return false
     let sent = d.startCopy(a), before = d.counter()
     if (!sent) return false
-    if (typeof sent === 'object') {
-      own = [...sent.c]; ownAt = d.now()
+    if (Array.isArray(sent)) {
+      own = [...sent]; ownAt = d.now()
       try {
-        if (sent.any) await d.wait(ALT_MS)
+        await d.wait(ALT_MS)
         before = d.counter(); sent = d.tapCopy(a)
-        if (sent && typeof sent === 'object') {
-          own.push(...sent.c); ownAt = d.now()
+        if (Array.isArray(sent)) {
+          own.push(...sent); ownAt = d.now()
           await d.wait(STEP_MS)
           if (holds === 'alt') while (d.counter() === before && d.holding(a) && d.now() - ownAt < CTRL_MS) await d.wait(STEP_MS)
         }
       } finally { d.letGo() }
-      if (holds === 'alt') { await d.wait(STEP_MS); d.letGo() }
+      if (holds === 'alt') { await d.wait(STEP_MS); d.letGo(true) }
     }
-    if (!sent || typeof sent === 'string') {
+    if (!Array.isArray(sent)) {
       d.onAction('market')
       d.onMissed(sent ?? 'away')
       d.log(`key ${a}: no C sent, ${sent === 'click' ? 'a mouse button was down' : sent ? `${sent === 'ctrl' ? 'Ctrl' : 'Alt'} wasn't down anymore` : "the game wasn't in front anymore"}`)
       return true
     }
     const keys = holds === 'ctrl' ? 'Alt+C' : 'Ctrl+C'
-    if (await written(before)) {
+    const copied = await written(before)
+    // If the game was stuck for a moment, it got all of it at once and may have missed that Ctrl was let go
+    if (holds === 'alt') d.letGo(true)
+    if (copied) {
       const ms = Math.round(d.now() - ownAt), again = await take(true, a)
       d.log(`key ${a}: ${keys} sent once, clipboard read once, ${ms} ms${again ? ', the same item as before' : ''}`)
     } else {

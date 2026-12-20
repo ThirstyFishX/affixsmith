@@ -165,7 +165,7 @@ function direct(o: { item?: string | null; /** Sohbetteki item: oyun ona ancak A
     tapCopy: () => { if (!g.front) return null; if (!g.ctrl) return 'ctrl'; assert.ok(g.alt, 'Alt basılı değilken C gönderildi'); g.sent.push('search'); if (!o.chat) g.under = g.item; g.writing = g.under !== null; return back(['down', 'up']) },
     wait: async (ms) => { r.s.time += ms; if (g.writing) { g.writing = false; g.clip = g.under!; r.s.counter++ } else if (g.alt && ms >= 2 * 1000 / 60) g.under = g.item }, readText: async () => { r.s.reads++; g.texts.push(g.clip); return g.clip }, ...o.over,
   })
-  const back = (c: ('down' | 'up')[]) => { for (const x of c) queueMicrotask(() => { const e = { keycode: 46, ctrlKey: true, shiftKey: false, altKey: true }; void (x === 'down' ? r.l.keydown(e) : r.l.keyup(e)) }); return { c, any: true } }
+  const back = (c: ('down' | 'up')[]) => { for (const x of c) queueMicrotask(() => { const e = { keycode: 46, ctrlKey: true, shiftKey: false, altKey: true }; void (x === 'down' ? r.l.keydown(e) : r.l.keyup(e)) }); return c }
   const tap = async (a: KeyAction, gap = 400) => { r.s.time += gap; await r.l.press(a); if (a === 'search') r.l.keyup({ keycode: key, ctrlKey: false, shiftKey: false, altKey: true }) }
   return { ...r, g, tap }
 }
@@ -249,22 +249,22 @@ test('gönderilen tuşlar, oyuncunun tuttuğuyla tam bir Ctrl+Alt+C eder; Ctrl y
  * Alt'lı fiyat tuşu için kare kare çalışan sahte oyun. Basıldığı karede bırakılan tuşu kaçırır ve basılı sanmayı sürdürür: 0.14.1'e kadarki
  * Alt+E'de Ctrl böyle takılıyor, sonraki tık dükkândan satın alıyordu.
  */
-function framed(frame: number, o: { item?: boolean; over?: Partial<Deps> } = {}) {
-  const g = { at: 0, next: frame * 0.7, alt: true, button: false, front: true, queue: [] as CopyPress[], sees: new Set<CopyVk>([VK.alt]), ctrlFrom: -1, longest: 0, real: false, copies: 0, presses: [] as string[] }
+function framed(frame: number, o: { item?: boolean; late?: number; over?: Partial<Deps> } = {}) {
+  const g = { at: 0, next: frame * (o.late ?? 0.7), alt: true, button: false, front: true, queue: [] as CopyPress[], sees: new Set<CopyVk>([VK.alt]), ctrlFrom: -1, longest: 0, real: false, copies: 0, presses: [] as string[] }
   const push = (list: CopyPress[]) => { for (const p of list) { g.queue.push(p); g.presses.push(`${p.vk === VK.ctrl ? 'Ctrl' : 'C'}${p.up ? '↑' : '↓'}`); if (p.vk === VK.ctrl) { g.real = !p.up; if (!p.up) g.ctrlFrom = g.at; else if (g.ctrlFrom >= 0) { g.longest = Math.max(g.longest, g.at - g.ctrlFrom); g.ctrlFrom = -1 } } } }
   const draw = () => { const fresh = new Set<CopyVk>(); for (const p of g.queue) { if (!p.up) { g.sees.add(p.vk); fresh.add(p.vk); if (p.vk === VK.c && g.sees.has(VK.ctrl) && o.item !== false) { g.copies++; r.s.counter++ } } else if (!fresh.has(p.vk) || p.vk === VK.c) g.sees.delete(p.vk) } g.queue = [] }
   const pass = (ms: number) => { const end = g.at + ms; while (g.next <= end) { g.at = g.next; draw(); g.next += frame } g.at = end; r.s.time += ms }
   const r = rig({ copies: () => 'alt', codeOf: () => 18, wait: async (ms) => pass(ms), holding: () => g.alt, isGameFront: () => g.front,
-    startCopy: () => (!g.front ? null : !g.alt ? 'alt' : g.button ? 'click' : { c: [], any: false }), tapCopy: () => { if (!g.front) return null; if (!g.alt) return 'alt'; if (g.button) return 'click'; push(tapPresses(new Set([VK.alt]), 'alt')); return { c: ['down', 'up'], any: true } },
+    startCopy: () => (!g.front ? null : !g.alt ? 'alt' : g.button ? 'click' : []), tapCopy: () => { if (!g.front) return null; if (!g.alt) return 'alt'; if (g.button) return 'click'; push(tapPresses(new Set([VK.alt]), 'alt')); return ['down', 'up'] },
     letGo: () => push([{ vk: VK.ctrl, up: true }]), ...o.over }); r.s.time = 5000
   return { ...r, g, pass, push }
 }
 test('Alt\'lı fiyat tuşu: oyun Ctrl\'nin bırakıldığını her kare hızında görür, takılı Ctrl kalmaz; eski sürümün gönderişi aynı oyunda takılır', async () => {
-  for (const frame of [4, 7, 11, 16.7, 25, 33.4, 50]) for (const item of [true, false]) {
-    const { l, s, g, pass } = framed(frame, { item }); await l.press('search'); pass(200)
-    assert.deepEqual([g.sees.has(VK.ctrl), g.real, g.copies, s.reads, s.missed], [false, false, item ? 1 : 0, item ? 1 : 0, item ? [] : ['none']], `${frame} ms, item ${item}`)
-    assert.deepEqual(g.presses, ['Ctrl↓', 'C↓', 'C↑', 'Ctrl↑', 'Ctrl↑']); assert.ok(g.longest <= 75, `Ctrl ${g.longest} ms basılı kaldı`)
-    const old = framed(frame, { item }); old.push([{ vk: VK.ctrl, up: false }, { vk: VK.c, up: false }, { vk: VK.c, up: true }, { vk: VK.ctrl, up: true }]); old.pass(200); assert.ok(old.g.sees.has(VK.ctrl), 'sahte oyun dükkândaki olayı tekrarlıyor')
+  for (const frame of [4, 7, 11, 16.7, 25, 33.4, 50, 100, 250, 500]) for (const late of [0.1, 0.4, 0.7, 0.95]) for (const item of [true, false]) {
+    const { l, s, g, pass } = framed(frame, { item, late }); await l.press('search'); pass(2 * frame + 200)
+    assert.deepEqual([g.sees.has(VK.ctrl), g.real, g.copies, s.reads, s.missed], [false, false, item ? 1 : 0, item ? 1 : 0, item ? [] : ['none']], `${frame} ms, ${late}, item ${item}`)
+    assert.deepEqual(g.presses, ['Ctrl↓', 'C↓', 'C↑', 'Ctrl↑', 'Ctrl↑', 'Ctrl↑']); assert.ok(g.longest <= 75, `Ctrl ${g.longest} ms basılı kaldı`)
+    const old = framed(frame, { item, late }); old.push([{ vk: VK.ctrl, up: false }, { vk: VK.c, up: false }, { vk: VK.c, up: true }, { vk: VK.ctrl, up: true }]); old.pass(2 * frame + 200); assert.ok(old.g.sees.has(VK.ctrl), 'sahte oyun dükkândaki olayı tekrarlıyor')
   }
 })
 test('Alt\'lı fiyat tuşu: Alt bırakılırsa Ctrl hemen bırakılır; Alt yoksa, fare tuşu basılıysa ya da oyun önde değilse Ctrl\'ye hiç basılmaz', async () => {
