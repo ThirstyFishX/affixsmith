@@ -76,6 +76,8 @@
 <h3>Campaign guide</h3>
 <img src="docs/guide.png" alt="The campaign guide in three areas: one with a permanent bonus, one to skip and a town in act 4, each with the next stops on the way">
 <p>Enter an area in acts 1 to 6 and a small window shows what to do there, in order, and the next three stops on the way, trips to town included. If the area has a passive point, Spirit or another permanent bonus, it says <b>Important</b>. If not, it tells you that you can skip it. Every character has its own progress. It's off until you turn it on in <b>Settings &gt; General</b>.</p>
+<img src="docs/guide-route.png" alt="Three more cards: a stop with a permanent bonus that was passed by stays first under Next, a trip to town to sell keeps pointing back to the cemetery, and a folded card shows only the next stop">
+<p>Walk past a stop that matters and it stays first under <b>Next</b> until you go there. Go to town to sell in the middle of an area and the guide waits for you to come back. Fold the window and only the next stop is left.</p>
 </td>
 </tr>
 </table>

@@ -74,8 +74,10 @@
 <tr>
 <td colspan="2" valign="top">
 <h3>Campaign rehberi</h3>
-<img src="docs/guide.png" alt="Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar">
+<img src="docs/guide.tr.png" alt="Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar">
 <p>Act 1'den 6'ya kadar bir bölgeye girdiğinde küçük bir pencere orada sırayla ne yapacağını ve yoldaki sıradaki üç durağı gösterir; Town'a dönüşler de buna dahil. Bölgede passive puanı, Spirit ya da başka bir kalıcı bonus varsa <b>Önemli</b> yazar, yoksa atlayabileceğini söyler. Her karakterin ilerlemesi ayrı tutulur. Sen <b>Ayarlar &gt; Genel</b>'den açana kadar kapalıdır.</p>
+<img src="docs/guide-route.tr.png" alt="Üç kart daha: gidilmeden geçilen kalıcı bonuslu durak Sıradaki'nin başında kalır, bölgenin ortasında satmak için Town'a gidince rehber mezarlığı göstermeye devam eder, küçültülen pencerede yalnızca sıradaki durak kalır">
+<p>Önemli bir durağı atlayıp ilerlersen, oraya gidene kadar <b>Sıradaki</b>'nin başında kalır. Bölgenin ortasında satmak için Town'a gidersen rehber dönmeni bekler. Pencereyi küçültünce yalnızca sıradaki durak kalır.</p>
 </td>
 </tr>
 </table>
