@@ -89,6 +89,7 @@ Also in there:
 
 - **Your own shortcuts** for all of this. The price check works on the item under your mouse, no copying first.
 - **The item card** shows the tier of each mod, how high it rolled, how sought after it is, and the rune, bone or orb it came from. Unique mods have no tier in the game, so they show the range they can roll in. Runes and granted skills can be picked for a price check too.
+- **A search of your own:** add any mod the item could have, drag a number left or right to change it, and pick free prefix or suffix slots. DPS and defences count with 20% quality, like on the trade site.
 - **Try it out** on a copy of your item, with undo. Nothing happens to the real one.
 - **Unidentified Uniques:** press the price key on one and you see every Unique it could be, with picture and price.
 - **Price list** for orbs, omens, runes and uniques, with a seven day chart.
@@ -157,7 +158,7 @@ That's why the app asks you once before the first search, and why it's strict ab
 - A request goes out only when **you** ask for it, with the button in the window or the price key. One press is one search at most. In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too. Nothing searches, refreshes or retries on its own.
 - You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
 - **One search goes a long way.** The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
-- If the site refuses a search, the app sends nothing for at least 10 minutes, and longer every time it happens again.
+- If the site refuses a search, the app sends nothing for at least 5 minutes, and longer if it happens again the same day: 10 minutes the second time, then up to 6 hours. If the site asks for a longer break, the app keeps to that.
 - It stops well before the limits the site itself sends with every answer. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
 - No login, no cookies. The site sees your IP address, as it does with any visitor.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.
@@ -247,7 +248,7 @@ Reading a Turkish game is new and was checked against the game's texts, not in l
 <details>
 <summary><b>The listings don't load</b></summary>
 
-In December 2026 the PoE2 trade site moved to its own address, pathofexile2.com. The app still asks the old one, and now and then that one turns searches down. The app then says so, waits 10 minutes and offers you the same search on the site. It's nothing you did, and your account isn't involved.
+In December 2026 the PoE2 trade site moved to its own address, pathofexile2.com. The app still asks the old one, and now and then that one turns searches down. The app then says so, waits 5 minutes and offers you the same search on the site. It's nothing you did, and your account isn't involved.
 </details>
 
 <details>
@@ -259,11 +260,11 @@ Listings show what sellers ask, not what they get. The age of each price is writ
 <details>
 <summary><b>How do I update or remove it?</b></summary>
 
-**If you used the setup, it updates itself** from version 0.18.0 on. It downloads a new version while the game is closed, and installs it when the app starts or when its window has been hidden for five minutes. That takes about 15 seconds and your settings stay. It never does this while the game is open, unless you press **Update** at the bottom of the window. You can switch it off under **Settings > General**. An older version needs the new setup once, by hand.
+**If you used the setup, it updates itself** from version 0.18.0 on. It downloads a new version while the game is closed, and installs it when the app starts or when its window has been hidden for five minutes. That takes about 15 seconds and your settings stay. It never does this while the game is open, unless you press the button. As long as a new version waits, the window shows only that button, so nobody stays on an old one by accident. You can switch off installing by itself under **Settings > General**, then you can also skip a version for now. An older version needs the new setup once, by hand.
 
 The app only starts a file that has exactly the size and checksum announced in this repository. Before they're announced, a workflow checks that the file was built by this repository's own release workflow.
 
-**If you use the zip**, the line at the bottom of the window tells you about a new version. Download it and unpack it over the old one.
+**If you use the zip**, the window tells you about a new version and opens the download page, or you go on with the one you have. Download it and unpack it over the old one.
 
 Uninstall it like any other program. If you want the settings gone too, delete `%APPDATA%\affixsmith`.
 </details>

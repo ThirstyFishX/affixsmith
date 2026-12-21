@@ -89,6 +89,7 @@ Bunlar da var:
 
 - **Kendi tuşların:** bunların hepsine tuş verebilirsin. Fiyat tuşu farenin altındaki itemde çalışır, önce kopyalamak gerekmez.
 - **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir. Oyunda unique modların kademesi yoktur; onlarda gelebilecekleri aralık yazar. Rünler ve itemin verdiği skiller de fiyat aramasına eklenebilir.
+- **Kendi araman:** iteme gelebilecek herhangi bir modu ekle, sayıları basılı tutup sağa sola kaydırarak değiştir, boş prefix ya da suffix yeri iste. DPS ve savunma pazar sitesindeki gibi %20 quality ile sayılır.
 - İtemin bir kopyası üstünde **deneme**, geri almalı. Gerçek iteme bir şey olmaz.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceği resmi ve fiyatıyla gelir.
 - Orb, omen, rün ve unique'ler için yedi günlük grafikli **fiyat listesi**.
@@ -157,7 +158,7 @@ Bu yüzden uygulama ilk aramadan önce bir kez sorar ve bu konuda katıdır:
 - İstek yalnızca **sen** isteyince gider: penceredeki düğmeye veya fiyat tuşuna basınca. Bir basış en çok bir aramadır. Ayarlardan fiyat tuşunun aramasını kapatabilir, Ctrl+Alt+C'nin de aramasını açabilirsin. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
 - **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
 - **Tek arama uzun süre yeter.** Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
-- Site bir aramayı geri çevirirse uygulama en az 10 dakika hiç istek göndermez, her tekrarında daha uzun bekler.
+- Site bir aramayı geri çevirirse uygulama en az 5 dakika hiç istek göndermez. Aynı gün yeniden olursa daha uzun bekler: ikincide 10 dakika, sonra 6 saate kadar. Site daha uzun bir ara isterse ona uyar.
 - Sitenin her yanıtta yazdığı sınırların epey öncesinde durur. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
 - Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.
 - Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.
@@ -247,7 +248,7 @@ Türkçe oyunu okumak yeni bir özellik; oyunun metinleriyle karşılaştırıld
 <details>
 <summary><b>İlanlar gelmiyor</b></summary>
 
-Aralık 2026'da PoE2 pazar sitesi kendi adresine, pathofexile2.com'a taşındı. Uygulama hâlâ eski adrese soruyor ve o adres bazen aramayı geri çeviriyor. Uygulama bunu yazar, 10 dakika bekler ve aynı aramayı sitede açmanı önerir. Senin yaptığın bir şeyden değildir, hesabınla da ilgisi yoktur.
+Aralık 2026'da PoE2 pazar sitesi kendi adresine, pathofexile2.com'a taşındı. Uygulama hâlâ eski adrese soruyor ve o adres bazen aramayı geri çeviriyor. Uygulama bunu yazar, 5 dakika bekler ve aynı aramayı sitede açmanı önerir. Senin yaptığın bir şeyden değildir, hesabınla da ilgisi yoktur.
 </details>
 
 <details>
@@ -259,11 +260,11 @@ Aralık 2026'da PoE2 pazar sitesi kendi adresine, pathofexile2.com'a taşındı.
 <details>
 <summary><b>Nasıl güncellerim, nasıl kaldırırım?</b></summary>
 
-**Kurulum dosyasını kullandıysan** 0.18.0'dan itibaren kendini günceller. Yeni sürümü oyun kapalıyken indirir; uygulama açılırken ya da penceresi beş dakikadır gizliyken kurar. Yaklaşık 15 saniye sürer, ayarların kalır. Oyun açıkken bunu yapmaz, pencerenin altındaki **güncelle** yazısına sen basarsan yapar. **Ayarlar > Genel**'den kapatabilirsin. Daha eski bir sürümden gelirken yeni kurulumu bir kez elle çalıştırman gerekir.
+**Kurulum dosyasını kullandıysan** 0.18.0'dan itibaren kendini günceller. Yeni sürümü oyun kapalıyken indirir; uygulama açılırken ya da penceresi beş dakikadır gizliyken kurar. Yaklaşık 15 saniye sürer, ayarların kalır. Oyun açıkken bunu yapmaz, düğmeye sen basarsan yapar. Yeni sürüm beklerken pencerede yalnızca bu düğme durur; böylece kimse bilmeden eski sürümde kalmaz. Kendiliğinden kurmayı **Ayarlar > Genel**'den kapatabilirsin, o zaman bir sürümü şimdilik geçebilirsin de. Daha eski bir sürümden gelirken yeni kurulumu bir kez elle çalıştırman gerekir.
 
 Uygulama yalnızca boyutu ve sağlaması bu depoda duyurulanla aynı olan dosyayı çalıştırır. Duyurulmadan önce bir iş, dosyanın gerçekten bu deponun kendi sürüm akışında derlendiğini denetler.
 
-**Zip kullanıyorsan** yeni sürümü pencerenin altındaki satır söyler. İndir, eskisinin üstüne çıkar.
+**Zip kullanıyorsan** yeni sürümü pencere söyler ve indirme sayfasını açar; istersen elindekiyle devam edersin. İndir, eskisinin üstüne çıkar.
 
 Her program gibi kaldırılır. Ayarlar da gitsin istersen `%APPDATA%\affixsmith` klasörünü sil.
 </details>
