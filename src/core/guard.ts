@@ -20,8 +20,8 @@ export const CEILING: Record<Kind, readonly (readonly [max: number, seconds: num
 export const LADDER = [30, 120, 900, 3600, 21_600] as const
 /** Searches left: at most `max` add up, one comes back every `every` ms. */
 export const RIGHTS = { max: 12, every: 15_000 } as const
-/** The shortest silence (ms) after the site said no or wants a break. This one stays, however many searches are left. */
-export const REFUSED = 600_000
+/** The shortest silence (ms) after the site said no or wants a break: the first time in a day, and every time after that. If the site itself asks for longer, that counts. */
+export const REFUSED = [300_000, 600_000] as const
 /** sent: the searches of the last day, oldest first. Returns what is left right now, with the fraction. */
 export function rightsLeft(sent: readonly number[], now: number): number {
   let n: number = RIGHTS.max, at = -Infinity
@@ -40,14 +40,14 @@ export interface Lock { until: number; why: 'hour' | 'long' | 'others' | 'site' 
 const SILENT = [5, 30, 120, 600] as const
 const step = (l: readonly number[], n: number) => l[Math.min(n, l.length) - 1]! * 1000
 
-export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; faults: number[]; silent: number; until: number }
+export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; silent: number; until: number }
 const times = (x: unknown, now: number, back = LONGEST): number[] => (Array.isArray(x) ? x : []).filter((t): t is number => Number.isFinite(t) && t > now - back).map((t) => Math.min(t, now)).sort((a, b) => a - b)
 
 /** saved: what is on disk. undefined means the first run; a record that can't be read counts as "just refused". */
 export function createGuard(saved: unknown, start: number) {
   const s = (saved ?? {}) as Partial<GuardState>, broken = saved !== undefined && (!saved || typeof saved !== 'object' || !s.sent || !Array.isArray(s.sent.search) || !Array.isArray(s.sent.fetch))
   let state: GuardState = {
-    sent: { search: times(s.sent?.search, start), fetch: times(s.sent?.fetch, start) }, empty: times(s.empty, start), faults: times(s.faults, start, DAY), silent: Number(s.silent) || 0,
+    sent: { search: times(s.sent?.search, start), fetch: times(s.sent?.fetch, start) }, empty: times(s.empty, start), faults: times(s.faults, start, DAY), firm: times(s.firm, start, DAY), silent: Number(s.silent) || 0,
     until: broken ? start + 60_000 : Math.min(Number(s.until) || 0, start + DAY), // so it doesn't stay closed forever if the clock was set back
   }
   /** The searches that used one up: all but the empty ones. */
@@ -66,15 +66,20 @@ export function createGuard(saved: unknown, start: number) {
     spend(kind: Kind, now: number): void { state = { ...state, sent: { ...state.sent, [kind]: [...times(state.sent[kind], now), now] } } },
     /** The search sent at this moment found nothing: the player gets it back. Every ceiling still counts it, because the site does. */
     free(at: number, now: number): void { state.empty = times([...(state.empty ?? []), at], now) },
-    /** The site refused. atLeast: the wait the site asked for. During a silence it counts as well, but as part of the refusal that started it. */
-    fault(now: number, atLeast = 0): void { state.faults = [...times(state.faults, now, DAY), state.until > now && !state.silent ? state.faults.at(-1) ?? now : now]; state.silent = 0; pause(now, Math.max(step(LADDER, state.faults.length), atLeast)) },
+    /** The site refused. firm: it said no or wants a break, it didn't just dislike a filter. asked: the wait it asked for. During a silence it counts as well, but as part of the refusal that started it. */
+    fault(now: number, firm = false, asked = 0): void {
+      const at = state.until > now && !state.silent ? state.faults.at(-1) ?? now : now, before = times(state.firm, now, DAY).filter((t) => t !== at)
+      state.faults = [...times(state.faults, now, DAY), at]; state.silent = 0
+      if (firm) state.firm = [...before, at]
+      pause(now, Math.max(step(LADDER, state.faults.length), firm ? REFUSED[before.length ? 1 : 0] : 0, asked))
+    },
     /** No answer came, or the site is down. During a silence this can only be a request sent before it: it changes nothing, and it doesn't hide that the site refused. */
     noAnswer(now: number): void { if (state.until > now) return; state.silent++; pause(now, step(SILENT, state.silent)) },
     /** A good answer. During a silence it doesn't end it, see above. */
     fine(now: number): void { if (state.until <= now) state.silent = 0 },
     /** Lock of the search screen; short waits (like three searches in ten seconds) are not a lock. */
     lock(now: number): Lock | null {
-      if (state.until > now && !state.silent && state.until - (state.faults.at(-1) ?? now) >= REFUSED) return { until: state.until, why: 'site' } // small refusals, like a filter error, mean a short wait, not a lock
+      if (state.until > now && !state.silent && state.until - (state.faults.at(-1) ?? now) >= REFUSED[0]) return { until: state.until, why: 'site' } // small refusals, like a filter error, mean a short wait, not a lock
       const sent = times(state.sent.search, now), full = ([why, i]: ['hour' | 'long', number]): Lock | null => { const [max, sec] = CEILING.search[i]!, live = sent.filter((t) => t > now - sec * 1000); return live.length >= max ? { why, until: live[live.length - max]! + sec * 1000 } : null }
       return [full(['hour', 3]), full(['long', 4])].filter((x): x is Lock => !!x).sort((a, b) => b.until - a.until)[0] ?? null
     },

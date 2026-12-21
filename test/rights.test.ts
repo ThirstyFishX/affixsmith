@@ -58,11 +58,22 @@ test('hak: 24 saat oynayan biri günlük sınıra takılmaz, uygulamanın intern
   while (clock.now < start + 86_400_000) { const a = await trade.search('Standard', JSON.stringify({ query: { n: n++ } })); if (a.ok) { longest = Math.max(longest, waited); waited = 0; assert.ok(!a.problem, 'ilanları da gelir') } else waited += 50; clock.now += 50_000 } // 50 saniyede bir item
   assert.equal(refused, 0); assert.ok(hits.search!.length > 1650, `${hits.search!.length} arama`); assert.ok(Math.max(longest, waited) <= 3600, `en uzun bekleme ${longest} sn`)
 })
-test('hak: site reddederse kilit en az 10 dakikadır, bağlantı kopması kilit sayılmaz', async () => {
+test('hak: site reddederse ilk kilit 5 dakikadır, bağlantı kopması kilit sayılmaz', async () => {
   let code = 200; const d = desk(() => code); await d.look(); d.clock.now += 4000; code = 429
-  assert.equal((await d.look()).ok, false); assert.equal(d.trade.state().lock?.why, 'site'); assert.ok(d.trade.state().lock!.until - d.clock.now >= 600_000)
+  assert.equal((await d.look()).ok, false); assert.equal(d.trade.state().lock?.why, 'site'); assert.equal(d.trade.state().lock!.until - d.clock.now, 300_000)
   code = 200; const f = desk(() => 400); await f.look(); assert.equal(f.trade.state().lock, null, 'filtre hatası kilitlemez'); assert.equal(f.trade.state().until, f.clock.now + 30_000)
   const e = desk(() => code); code = 503; await e.look(); assert.equal(e.trade.state().lock, null); assert.ok(e.trade.state().until > e.clock.now)
+})
+test('hak: yalnızca günün ilk kilidi 5 dakikadır, sonrakiler uzar; sitenin istediği süre hiç kısalmaz', () => {
+  const T0 = 1e12, wait = (g: ReturnType<typeof createGuard>, now: number) => (g.lock(now)!.until - now) / 60_000
+  let g = createGuard(undefined, T0), now = T0; const got: number[] = []
+  for (let i = 0; i < 6; i++) { g.fault(now, true); got.push(wait(g, now)); const until = g.lock(now)!.until; g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); assert.equal(g.lock(now)!.until, until, 'kapatıp açmak süreyi değiştirmez'); now = until + 1 }
+  assert.deepEqual(got, [5, 10, 15, 60, 360, 360])
+  g = createGuard(undefined, T0); g.fault(T0, true, 1_800_000); assert.equal(wait(g, T0), 30, 'site 30 dakika istediyse 30 dakikadır'); g.fault(T0 + 1000, true, 5000); assert.equal(wait(g, T0), 30)
+  g = createGuard(undefined, T0); g.fault(T0, true); g.fault(T0 + 2000, true); assert.ok(wait(g, T0 + 2000) === 5, 'aynı anda yoldaki iki arama tek kilittir'); g.fault(T0 + 400_000, true); assert.equal(wait(g, T0 + 400_000), 15)
+  g = createGuard(undefined, T0); g.fault(T0); assert.equal(g.lock(T0), null); g.fault(T0 + 60_000, true); assert.equal(wait(g, T0 + 60_000), 5, 'öncesindeki filtre hatası ilk kilidi uzatmaz')
+  g = createGuard({ sent: { search: [], fetch: [] }, faults: [T0 - 5000], silent: 0, until: T0 + 595_000 }, T0); assert.equal(g.readyAt('search', T0), T0 + 595_000, 'eski sürümün başlattığı susma sürer')
+  g = createGuard(undefined, T0); g.fault(T0, true); const day = T0 + 86_400_001; g.fault(day, true); assert.equal(wait(g, day), 5, 'ertesi gün baştan başlar')
 })
 test('hak: en hızlı kullanımda bile sitenin sınırının dörtte üçü aşılmaz', async () => {
   const d = desk(), at: number[] = []

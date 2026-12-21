@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { REFUSED, createGuard, type Kind, type Lock } from '../core/guard.ts'
+import { createGuard, type Kind, type Lock } from '../core/guard.ts'
 import { bulkBody, goodCode, readOffer, type Offer } from '../core/bulk.ts'
 import { BULK_SEED, FETCH_SEED, SEARCH_SEED, askedWait, learn, othersToo, readyAt, spend, type Limits } from '../core/limits.ts'
 import { readListing, type Answer, type BulkAnswer, type Found, type Listing, type Problem, type TradeState } from '../core/listings.ts'
@@ -99,7 +99,7 @@ export function createTrade(d: TradeDeps) {
     const closed = !json && !ours && !get('cf-mitigated') && [404, 405, 410].includes(r.status)
     const check = !closed && (!!get('cf-mitigated') || (r.status === 429 ? !ours && !after : !json && r.status < 500))
     const silent = guard.resting(now)
-    if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status) ? Math.max(REFUSED, r.status === 429 ? askedWait(after, now) : 0) : 0)
+    if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status), r.status === 429 ? askedWait(after, now) : 0)
     else if (r.status !== 200) guard.noAnswer(now)
     else guard.fine(now)
     const said = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')
