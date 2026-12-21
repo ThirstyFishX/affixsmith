@@ -23,6 +23,8 @@ import type { Affix, Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import type { Theme } from '../core/value.ts'
 import type { DataState } from '../main/data.ts'
 import type { UpgradeState } from '../main/upgrade.ts'
+import { updateGate } from '../core/update-gate.ts'
+import { UpdateScreen } from './update-screen.tsx'
 import { WAND_REAL } from '../../test/samples.ts'
 import type { Preset } from '../core/market.ts'
 import { rollOf, type On } from '../core/origin.ts'
@@ -55,7 +57,7 @@ import { ThingView, type Thing } from './thing.tsx'
 import { Which } from './which.tsx'
 
 declare global {
-  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; upgradeState(): Promise<UpgradeState>; onUpgradeState(f: (s: UpgradeState) => void): void; /** Downloads and installs the new version. */ upgrade(): Promise<'ok' | 'page' | 'failed'>; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** What the guide knows from the game's log, oldest first. */ guide(): Promise<GuideEvent[]>; onGuide(f: (events: GuideEvent[]) => void): () => void; onGuideKey(f: () => void): () => void; /** The guide is drawn, this high. */ guideSize(height: number): void; /** Lets the player pick the game's log; returns the reason if it isn't one. */ pickLog(): Promise<string | null>; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ /** The search is answered, the first listings are still on the way. */ onTradeTotal(f: (total: number) => void): () => void; onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; openPage(site: 'wiki' | 'db', name: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number, what: PictureKey) => void): void; /** The stash was read; how it went, for the log. */ pictureRead(how: string): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }, places: { x: number; y: number; w: number; h: number }[]): void; onLabelsGone(f: () => void): void; /** The item at this place of the list was clicked in the stash. */ onLabelTaken(f: (at: number) => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null, again?: boolean): Promise<Reading & { game?: GameLang }>; gameNames(): Promise<GameNames>; gameIs(game: GameLang): void; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(): void; onItemText(f: (t: string, asked: boolean, then: Go | null) => void): void; onAction(f: (a: Go | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the key that was saved, and what the player has to know about it. */ setKey(a: KeyAction, keys: string | null): Promise<Picked>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
+  interface Window { helper: { data(): Promise<string>; dataState(): Promise<DataState>; onDataState(f: (s: DataState) => void): void; onDataChanged(f: () => void): void; upgradeState(): Promise<UpgradeState>; onUpgradeState(f: (s: UpgradeState) => void): void; /** Downloads and installs the new version. */ upgrade(): Promise<'ok' | 'page' | 'failed'>; checkData(): void; /** Opens the project page in the browser. */ openRepo(page?: 'releases'): void; readClipboard(): Promise<string>; hide(): void; /** The side window has drawn its content; this is its height. */ sideSize(height: number): void; /** What the guide knows from the game's log, oldest first. */ guide(): Promise<GuideEvent[]>; onGuide(f: (events: GuideEvent[]) => void): () => void; onGuideKey(f: () => void): () => void; /** The guide is drawn, this high. */ guideSize(height: number): void; /** Lets the player pick the game's log; returns the reason if it isn't one. */ pickLog(): Promise<string | null>; /** Opens the official market page in the browser; returns the reason if it can't. */ openTrade(league: string, query: string | null): Promise<string | null>; tradeState(): Promise<TradeState>; /** Returns a function that stops listening. */ /** The search is answered, the first listings are still on the way. */ onTradeTotal(f: (total: number) => void): () => void; onTradeState(f: (s: TradeState) => void): () => void; tradeSearch(league: string, query: string): Promise<Answer>; tradeMore(no: number): Promise<Answer>; /** Sellers of a stackable item; code is its code on the site. */ tradeBulk(league: string, code: string): Promise<BulkAnswer>; tradeOpen(no: number): void; /** Seven days of an item's prices; id is its poe2scout number. */ priceDays(league: string, id: number): Promise<Day[] | null>; /** Hourly trade prices of the league; null if off or not downloaded yet. */ openBuilds(league: string): void; openPage(site: 'wiki' | 'db', name: string): void; planner(how: string): void; prices(league: string): Promise<PriceBook | null>; onPrices(f: () => void): void; /** Is a text box in use; the window only takes the keyboard then. */ typing(on: boolean): void; onShoot(f: (source: string, h: number, what: PictureKey) => void): void; /** The stash was read; how it went, for the log. */ pictureRead(how: string): void; /** The labels on top of the game are drawn and need this much of it. */ labelsAt(box: { x: number; y: number; width: number; height: number }, places: { x: number; y: number; w: number; h: number }[]): void; onLabelsGone(f: () => void): void; /** The item at this place of the list was clicked in the stash. */ onLabelTaken(f: (at: number) => void): void; /** null: no picture could be taken. */ readPicture(p: Picture | null, again?: boolean): Promise<Reading & { game?: GameLang }>; gameNames(): Promise<GameNames>; gameIs(game: GameLang): void; onMissed(f: (why: Missed) => void): void; marketPrices(league: string): Promise<ScoutBook | null>; itemShown(now?: boolean): void; onItemText(f: (t: string, asked: boolean, then: Go | null) => void): void; onAction(f: (a: Go | 'settings') => void): void; keys(): Promise<KeyState>; options(): Promise<Options>; setOption(name: keyof Options, on: boolean | CopyThen | Lang): void; /** Returns the key that was saved, and what the player has to know about it. */ setKey(a: KeyAction, keys: string | null): Promise<Picked>; resetKeys(): void; /** Keeps the old keys from firing while waiting for a new one. */ pauseKeys(on: boolean): void; onKeys(f: () => void): void; onDemo(f: () => void): void } }
 }
 
 const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -92,7 +94,7 @@ function App() {
   const [edit, setEdit] = useState<Edit | null>(null)
   const [wantTheme, setTheme] = useState<Theme | null>(null)
   const [data, setData] = useState<DataState | null>(null)
-  const [upgrade, setUpgrade] = useState<UpgradeState | null>(null)
+  const [upgrade, setUpgrade] = useState<UpgradeState | null>(null), [skipped, setSkipped] = useState<string | null>(null), /** The update button: pressed, and what came of it. */ [update, setUpdate] = useState<{ version: string; waiting: boolean; bad: boolean } | null>(null)
   /** The last item text: when the data is updated, the same item is read again with it. */
   const last = useRef<string | null>(null)
 
@@ -131,7 +133,11 @@ function App() {
     const again = last.current && parseItem(ds, last.current)
     if (again && again.ok) setItem(again.item)
   }, [ds])
+  /** Pressed, for this version. A download that was already running when it was pressed says by itself how it ended. */
+  const mine = !!update && update.version === upgrade?.version, failed = mine && !update.waiting && (update.bad || upgrade?.step === 'out')
+  const gate = updateGate(upgrade, { failed, skipped, auto: options?.selfUpdate !== false })
   shootNow = (source, h, what) => {
+    if (gate) { void window.helper.readPicture(null); window.helper.itemShown(true); return }
     if (!ds) { void window.helper.readPicture(null); return }
     setAbove({ h, what })
     if (what === 'runes') { setScan({ busy: true }); void scanRunes(ds, scout, source).then(setScan); return }
@@ -229,19 +235,27 @@ function App() {
     rerolled: (m) => well(m).used,
   }
 
+  const startUpdate = () => {
+    const version = gate!.version
+    setUpdate({ version, waiting: true, bad: false })
+    void window.helper.upgrade().then((r) => setUpdate({ version, waiting: false, bad: r !== 'ok' }), () => setUpdate({ version, waiting: false, bad: true }))
+  }
   /** An unidentified Unique: it could be any of its base. */
   const unknown = item?.rarity === 'Unique' && item.unidentified
   return (
     <PriceContext.Provider value={prices}><div class={`shell k-${item?.rarity ?? 'None'} ${item?.corrupted ? 'g-corrupted' : item?.mods.some((m) => m.desecrated) ? 'g-desecrated' : item?.mods.some((m) => m.fractured) ? 'g-fractured' : ''}`}>
       <header class="plate">
         <div class="title" lang="en"><Badge /></div>
+        {!gate && <>
         <button class="icon" title={T('Read the copied item', 'Panodaki itemi oku')} aria-label={T('Read the copied item', 'Panodaki itemi oku')} onClick={() => manualRead()}><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3" /></svg></button>
         <button class={`icon wide ${item && !panel && !asked && tab !== 'market' ? 'on' : ''}`} data-to="craft" title={T('Craft this item', 'Bu itemi craftla')} onClick={() => { setPanel(null); setAsked(null); if (tab === 'market') go(craft.current) }}><svg viewBox="0 0 16 16"><path d="M9.2 6.8 3.6 12.4a1.1 1.1 0 0 1-1.6-1.6l5.6-5.6M6.6 3.6 9 1.8l5.2 5.2-1.6 1.6z" /></svg><span>Craft</span></button>
         <button class={`icon wide ${!panel && (asked || (item && tab === 'market')) ? 'on' : ''}`} data-to="market" title={T('Check its price on the market', 'Pazardaki fiyatına bak')} onClick={() => { if (asked) setPanel(null); else doAction('market') }}><svg viewBox="0 0 16 16"><path d="M2 2.5h5.6L14 8.9 8.9 14 2.5 7.6z" /><circle cx="5.3" cy="5.4" r=".9" /></svg><span>{T('Price', 'Fiyat')}</span></button>
         <button class={`icon ${panel === 'prices' ? 'on' : ''}`} data-to="prices" title={T('All prices', 'Bütün fiyatlar')} aria-label={T('All prices', 'Bütün fiyatlar')} aria-pressed={panel === 'prices'} onClick={() => setPanel(panel === 'prices' ? null : 'prices')}><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4.5" rx="5" ry="2" /><path d="M3 4.5v7c0 1.1 2.2 2 5 2s5-.9 5-2v-7M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" /></svg></button>
         <button class={`icon gear ${panel === 'settings' ? 'on' : ''}`} title={T('Settings', 'Ayarlar')} aria-label={T('Settings', 'Ayarlar')} aria-pressed={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.1" /><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" /><circle cx="8" cy="8" r="4.6" /></svg>{hasNews() && <i class="dot" />}</button>
+        </>}
         <button class="icon close" title={T('Hide', 'Gizle')} aria-label={T('Hide', 'Gizle')} onClick={() => window.helper.hide()}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
       </header>
+      {gate ? <UpdateScreen gate={gate} own={LATEST} percent={upgrade!.percent} pressed={mine} failed={failed} go={startUpdate} page={() => window.helper.openRepo('releases')} skip={() => setSkipped(gate.version)} /> : <>
       {ds && data?.news && <News ds={ds} news={data.news} actions={actions} />}
       {!!options?.moved.length && <div class="banner moved"><p>{T('Your price check key changed, because the game only copies an item with Ctrl. If you would rather have one with Alt, pick it under Settings > Shortcuts.', "Fiyat tuşun değişti, çünkü oyun itemi yalnızca Ctrl ile kopyalıyor. Alt'lı bir tuş istersen Ayarlar > Tuşlar'dan seçebilirsin.")}</p>
         {options.moved.map(([a, from, to]) => <p><span>{KEY_ACTIONS().find(([id]) => id === a)?.[1]}</span><Caps keys={from} /> → {to ? <Caps keys={to} /> : <b>{T('no key', 'tuş yok')}</b>}</p>)}
@@ -265,8 +279,9 @@ function App() {
         </main>
       </div>}
       {trials.length > 0 && <div class="trial"><span class="text"><b>{T(`Trial, step ${trials.length}`, `Deneme, ${trials.length}. adım`)} <Price names={trials.flatMap((t) => t.used)} /></b><small>{trials.at(-1)!.text}</small></span><button class="chip" onClick={() => { setMessage(null); setTrials((l) => l.slice(0, -1)) }}>{T('Undo', 'Geri al')}</button><button class="chip" onClick={() => { setMessage(null); setTrials([]) }}>{T('Reset', 'Sıfırla')}</button></div>}
+      </>}
       <footer>
-        {ds && <DataLine ds={ds} state={data} upgrade={upgrade} />}
+        {ds && <DataLine ds={ds} state={data} upgrade={gate ? null : upgrade} latest={gate ? null : data?.latest ?? null} />}
         <button class="repo" title={`${NAME} ${LATEST}. ${T('Source code, downloads and bug reports', 'Kaynak kodu, indirme ve hata bildirimi')}`} onClick={() => window.helper.openRepo()}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .2a8 8 0 0 0-2.5 15.6c.4 0 .5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.8-3.7 4 .3.2.6.7.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 8 .2z" /></svg>GitHub <small>v{LATEST}</small></button>
         <span class="legal" lang="en">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</span>
       </footer>
@@ -309,13 +324,13 @@ function Worth({ ds, scout, name, onSite }: { ds: Dataset; scout: ScoutBook | nu
 }
 
 /** Is the craft data current: one light, one sentence, one button. */
-function DataLine({ ds, state, upgrade }: { ds: Dataset; state: DataState | null; upgrade: UpgradeState | null }) {
+function DataLine({ ds, state, upgrade, latest }: { ds: Dataset; state: DataState | null; upgrade: UpgradeState | null; latest: string | null }) {
   const busy = state?.checking, failed = !!state?.error && !busy
   return <span class="data" title={`${T('Game version', 'Oyun sürümü')} ${ds.gameVersion}${state?.news ? `. ${T('Last change', 'Son değişiklik')} ${clock(state.news.at)}: ${summaryOf(state.news)}` : ''}`}>
     <i class={`light ${busy ? 'busy' : failed ? 'bad' : ''}`} />
     {busy ? T('Checking game data…', 'Oyun verisi denetleniyor…') : failed ? T("Couldn't update, using saved data", 'Güncellenemedi, eldeki veri kullanılıyor') : state?.checkedAt ? <>{T('Game data checked', 'Oyun verisi denetlendi:')} <b>{clock(state.checkedAt)}</b></> : T('Game data ready', 'Oyun verisi hazır')}
     <button class="link" disabled={busy} title={T('Checked every hour on its own', 'Her saat kendiliğinden denetlenir')} onClick={() => window.helper.checkData()}>{T('Check now', 'Denetle')}</button>
-    <Upgrade state={upgrade} latest={state?.latest ?? null} />
+    <Upgrade state={upgrade} latest={latest} />
   </span>
 }
 

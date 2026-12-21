@@ -56,7 +56,7 @@ contextBridge.exposeInMainWorld('helper', {
   planner: (how: string) => ipcRenderer.send('planner', how),
   prices: (league: string) => ipcRenderer.invoke('prices', league) as Promise<unknown>,
   onPrices: (f: () => void) => { ipcRenderer.on('prices-changed', () => f()) },
-  itemShown: () => ipcRenderer.send('item-shown'),
+  itemShown: (now = false) => ipcRenderer.send('item-shown', now),
   marketPrices: (league: string) => ipcRenderer.invoke('market-prices', league) as Promise<unknown>,
   priceDays: (league: string, id: number) => ipcRenderer.invoke('price-days', league, id) as Promise<unknown>,
   onItemText: (f: (text: string, asked: boolean, then: Go | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: Go | null) => f(t, asked, then ?? null)) },

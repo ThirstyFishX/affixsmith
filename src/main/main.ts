@@ -326,7 +326,7 @@ else {
       return null
     })
     ipcMain.on('side-size', (_e, height: unknown) => side?.fit(height))
-    ipcMain.on('item-shown', () => { if (config.openOnCopy || drawing) reveal(); drawing = false })
+    ipcMain.on('item-shown', (_e, now: unknown) => { if (now === true || config.openOnCopy || drawing) reveal(); drawing = false })
     createWindow()
     win!.webContents.on('input-event', (_e, i) => { if (pressed(i)) ticket.give() })
     const redrawTray = createTray(() => { updater.check(); upgrade.check() })
@@ -349,7 +349,7 @@ else {
     }
     ipcMain.handle('options', options)
     ipcMain.on('set-option', (_e, name: unknown, on: unknown) => setOption(name, on))
-    if (!NO_UPDATE) { updater.start(); prices.start(config.prices); setTimeout(upgrade.check, 15_000); setInterval(upgrade.tick, 30_000) }
+    if (!NO_UPDATE) { updater.start(); prices.start(config.prices); setTimeout(upgrade.check, 2_000); setInterval(upgrade.tick, 30_000) }
 
     const listener = createCopyListener({
       keyC: UiohookKey.C,

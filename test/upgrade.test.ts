@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { APP_ID, REPO } from '../src/core/brand.ts'
+import { updateGate } from '../src/core/update-gate.ts'
 import { readRelease } from '../src/data/release.ts'
 import { QUIET, createUpgrade } from '../src/main/upgrade.ts'
 import { createWire } from '../src/main/wire.ts'
@@ -108,6 +109,13 @@ test('zip kopyası, kapalı ayar ve geri çekilen sürüm kendiliğinden kurulma
   assert.equal(v.state().self, true, 'düğme ayar kapalıyken de çalışır'); y.s.on = true; v.tick(); await y.until(() => v.state().step === 'ready')
   y.s.news = { version: '0.19.0', setup: null }; assert.deepEqual(await y.start().atStart(true), { updated: false, show: false }); assert.equal(y.runs.length, 0); assert.ok(!y.files().includes('Affixsmith-Setup.exe'))
   const z = setup(t), w = z.start(); w.changed(); w.check(); await z.until(() => w.state().step === 'out'); w.tick(); await z.until(() => w.state().step === 'ready'); z.s.online = false; assert.deepEqual(await z.start().atStart(true), { updated: false, show: false }, 'soramıyorsa bekler'); z.start().changed(); assert.ok(z.files().includes('Affixsmith-Setup.exe'))
+})
+test('güncelleme ekranı: yeni sürüm varken her şeyin yerine geçer, güncelleyemeyen dışarıda kalmaz', () => {
+  const o = { failed: false, skipped: null, auto: true }, s = (step: string, self = true) => ({ version: '0.27.0', step, self })
+  assert.equal(updateGate(null, o), null); assert.equal(updateGate({ version: null, step: 'none', self: false }, o), null, 'yeni sürüm yoksa ya da sorulamadıysa kilit yok')
+  assert.deepEqual(['out', 'ready', 'getting', 'starting'].map((x) => { const g = updateGate(s(x), o)!; return [g.view, g.skip] }), [['go', false], ['go', false], ['getting', false], ['starting', false]])
+  assert.deepEqual(updateGate(s('out', false), o), { version: '0.27.0', view: 'page', skip: true }, 'zip kopyası ya da kurulamayan sürüm'); assert.equal(updateGate(s('out'), { ...o, failed: true })!.skip, true); assert.equal(updateGate(s('out'), { ...o, auto: false })!.skip, true, 'kendiliğinden kurmayı kapatan geçebilir')
+  assert.equal(updateGate(s('out', false), { ...o, skipped: '0.27.0' }), null); assert.ok(updateGate(s('out', false), { ...o, skipped: '0.26.0' }), 'geçilen yalnızca o sürümdür')
 })
 test('sürüm duyurusu: beklenmeyen içerik kullanılmaz, eski sürüme dönülmez', async (t) => {
   assert.deepEqual(readRelease(JSON.stringify(good())), good())
