@@ -23,7 +23,7 @@ test('tahmin: baştaki yem ilan fiyatı düşürmez; güven ilan sayısı ve yak
 })
 
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
-const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false, anyKind: true }
+const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false }
 const ring = ['Item Class: Rings', 'Rarity: Rare', 'Dusk Loop', 'Gold Ring', '--------', 'Item Level: 80', '--------', '{ Prefix Modifier "Robust" (Tier: 5) — Life }', '+52(40-59) to maximum Life', '{ Suffix Modifier "of the Drake" (Tier: 3) — Elemental, Fire, Resistance }', '+33(31-35)% to Fire Resistance', '{ Suffix Modifier "of the Cloud" (Tier: 7) — Elemental, Lightning, Resistance }', '+12(11-15)% to Lightning Resistance'].join('\n')
 const item = () => { const p = parseItem(ds, ring); assert.ok(p.ok); return p.item }
 const groups = (q: object) => (q as { query: { stats: { type: string; value?: object; filters: { id: string }[] }[] } }).query.stats
@@ -36,7 +36,7 @@ test('hazır filtre: tek tek dirençler yerine toplamı aranır; hızlı tam de�
 })
 test('arama, mod türü "itemdeki gibi": çift anlamlı satır varsa hepsi tek grupta, satır sayısı kadar eşleşmeyle; hiçbiri düşmez', () => {
   const it = item(), rows: Row[] = [...marketRows(ds, it), { id: 'u', kind: 'mod', label: 'çift', side: null, ids: ['explicit.stat_1', 'explicit.stat_2'], any: ['explicit.stat_1', 'explicit.stat_2'], value: 5, flip: false }]
-  const all = Object.fromEntries(rows.map((r) => [r.id, { on: true, min: String(r.value ?? ''), max: '' }])), g = groups(buildQuery(it, rows, all, { ...FORM, anyKind: false }))
+  const all = Object.fromEntries(rows.map((r) => [r.id, { on: true, min: String(r.value ?? ''), max: '' }])), g = groups(buildQuery(it, rows, all, FORM))
   const rowsIn = rows.filter((r) => !r.path).length; assert.deepEqual(g.map((x) => [x.type, x.value, x.filters.length]), [['count', { min: rowsIn }, rowsIn + 1]]); for (const id of ['explicit.stat_1', 'explicit.stat_2']) assert.ok(g[0]!.filters.some((f) => f.id === id))
 })
 const BIG = [ring, S.WAND_REAL, S.RING_RARE, S.UNIQUE].map((t) => { const p = parseItem(ds, t); assert.ok(p.ok); return p.item })
@@ -50,7 +50,7 @@ test('arama, fractured ve desecrated dahil: her item için tek bir grup, her mod
   }
 })
 test('toplam süzgeci: yalnızca direnç ve statlarda, o da itemde tek kaynak varsa; life ve mana hiç çevrilmez', () => {
-  const ask = (t: string, anyKind = false) => { const p = parseItem(ds, t); assert.ok(p.ok); const rows = marketRows(ds, p.item), g = groups(buildQuery(p.item, rows, Object.fromEntries(rows.map((r) => [r.id, { on: r.kind === 'mod', min: String(r.value ?? ''), max: '' }])), { ...FORM, anyKind })); return g.flatMap((x) => x.filters) as { id: string; value?: object }[] }
+  const ask = (t: string, fractured = false) => { const p = parseItem(ds, t); assert.ok(p.ok); const rows = marketRows(ds, p.item), g = groups(buildQuery(p.item, rows, Object.fromEntries(rows.map((r) => [r.id, { on: r.kind === 'mod', min: String(r.value ?? ''), max: '' }])), { ...FORM, ...(fractured ? { fractured } : {}) })); return g.flatMap((x) => x.filters) as { id: string; value?: object }[] }
   const one = ask(ring); assert.ok(one.some((f) => f.id === 'explicit.stat_3299347043'), 'life olduğu gibi')
   const fire = one.filter((f) => /3372524247|total_fire/.test(f.id)); assert.equal(fire.length, 1); assert.match(fire[0]!.id, /^pseudo\.pseudo_total_fire_resistance$/)
   const two = ask(ring.replace('of the Cloud" (Tier: 7) — Elemental, Lightning, Resistance }\n+12(11-15)% to Lightning', 'of the Cloud" (Tier: 7) — Elemental, Lightning, Resistance }\n+12(11-15)% to all Elemental')); assert.ok(two.some((f) => f.id === 'explicit.stat_3372524247') && !two.some((f) => /total_fire/.test(f.id)), 'ikinci kaynak varsa modun kendisi aranır')

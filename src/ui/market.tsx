@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren, RefObject } from 'preact'
 import type { Rating } from '../core/advice.ts'
 import { paperOf, type Paper } from '../core/compare.ts'
-import { tiersOf } from '../core/engine.ts'
+import { slots, tiersOf } from '../core/engine.ts'
 import { T, locale, percent, s as plural } from '../core/lang.ts'
 import type { Answer, Found, Listing, Problem } from '../core/listings.ts'
-import { WAYSTONE_FILTERS, anyFractured, asIs, buildQuery, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, targetRows, totalsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
+import { anyFractured, asIs, buildQuery, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, targetRows, totalsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
 import type { On } from '../core/origin.ts'
 import { atLeast, isSkill, skillOf } from '../core/skill.ts'
 import { askOf, covers, findable, off as without, passes, ranking, weakest, type Ask } from '../core/sift.ts'
@@ -14,12 +14,14 @@ import type { Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import { LeagueGone, type League } from './league.tsx'
 import { Listings, LockCard, Notice, Searching, Strip, isLocked, TradeNote, Value, Worth, clockLeft, keep, keptFor, nextAsk, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Figure, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, tagOf, tipOf, type Extra } from './card.tsx'
+import { AddMod } from './add-mod.tsx'
 import { Head, MineRow, Pill } from './mine.tsx'
+import { NumberField } from './number-field.tsx'
 import { Art, Came, Links, auraOf, isLeague, clean } from './parts.tsx'
 
-export type Saved = Pick<Form, 'league' | 'anyKind'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Your own item stands in a small window next to an open listing. */ compare: boolean; /** The item card on the crafting pages is closed. */ itemFolded: boolean; /** In an open listing: also the lines that all listings share. */ same: boolean }
+export type Saved = Pick<Form, 'league'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Your own item stands in a small window next to an open listing. */ compare: boolean; /** The item card on the crafting pages is closed. */ itemFolded: boolean; /** In an open listing: also the lines that all listings share. */ same: boolean }
 interface Recent { at: number; label: string; league: string; query: string; of: object; ask?: Ask | undefined }
-const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', anyKind: false, tolerance: 10, way: 'wide', compare: false, itemFolded: false, same: false }
+const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', tolerance: 10, way: 'wide', compare: false, itemFolded: false, same: false }
 export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('market') ?? '{}') } } catch { return DEFAULTS } }
 /** Is there a saved league? It's written together with the other choices. */
 export const hasLeague = (): boolean => (localStorage.getItem('market') ?? '').includes('"league"')
@@ -30,10 +32,10 @@ let recentSearches: Recent[] = []
 localStorage.removeItem('recent') // 0.8.0 and older wrote them to disk
 let lastAuto = 0
 const isGoal = (r: Row) => r.id.startsWith('t'), OFF: Edit = { on: false, min: '', max: '' }
-/** Filters for the whole item that stand among the mods. The rest (attacks per second, free slots and so on) wait under “More”. */
-const MAIN = new Set(['res', 'dps', 'pdps', 'edps', 'ar', 'ev', 'es', 'spirit', 'block', ...WAYSTONE_FILTERS])
+/** What the small buttons over the mods stand for. Everything else about the whole item is a line above them. */
+const FACTS = new Set(['ilvl', 'rune_sockets', 'quality', 'empty_p', 'empty_s'])
 /** Plain names for the filters that look at the whole item instead of one mod. */
-const WHOLE: Record<string, string> = { res: T('Total Elemental Resistance', 'Toplam elemental resistance'), empty_p: T('Free prefix slots', 'Boş prefix yeri'), empty_s: T('Free suffix slots', 'Boş suffix yeri'), rune_sockets: T('Sockets', 'Socket sayısı'), dps: T('Total DPS', 'Toplam DPS'), pdps: T('Physical DPS', 'Fiziksel DPS'), edps: T('Elemental DPS', 'Elemental DPS') }
+const WHOLE: Record<string, string> = { res: T('Total Elemental Resistance', 'Toplam elemental resistance'), dps: T('Total DPS', 'Toplam DPS'), pdps: T('Physical DPS', 'Fiziksel DPS'), edps: T('Elemental DPS', 'Elemental DPS') }
 /** Which filters get a column in the table first: DPS and defences, then the mods, then what the item is. */
 const COLUMN: Record<Row['kind'], number> = { stat: 0, mod: 1, sum: 1, base: 2 }
 /** The ways to search, with what each one does. */
@@ -89,19 +91,21 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const [saved, setSaved] = useState<Saved>(readSaved), save = (x: Partial<Saved>) => setSaved(writeSaved(x))
   const [preset, setPreset] = useState<Preset>(start ?? saved.way)
   const [local, setLocal] = useState<Pick<Form, 'scope' | 'rarity' | 'corrupted' | Mark>>({ scope: 'class', rarity: 'any', corrupted: item.corrupted, ...marksOf(item, false) })
-  const [panel, setPanel] = useState<'how' | 'more' | null>(null), [recent, setRecent] = useState<Recent[]>(recentSearches), s = useSearch(ds, item, league)
+  const [panel, setPanel] = useState(false), [recent, setRecent] = useState<Recent[]>(recentSearches), s = useSearch(ds, item, league)
   const [edits, setEdits] = useState<Record<string, Edit>>({})
-  const rows = useMemo(() => [...targetRows(targets), ...marketRows(ds, item)], [ds, item, targets])
+  const given = useMemo(() => [...targetRows(targets), ...marketRows(ds, item)], [ds, item, targets]), /** Lines the player added on this screen. */ [added, setAdded] = useState<Row[]>([]), fresh = useRef<string | null>(null)
+  const rows = useMemo(() => [...added, ...given], [added, given])
   const tiers = useMemo(() => tiersOf(ds, item), [ds, item])
   /** The mods worth searching for, best first: from the verdict of the Advice tab and the tiers. */
   const worth = useMemo(() => ranking(ds, item, rating), [ds, item, rating])
   const unique = item.rarity === 'Unique'
-  const apply = (p: Preset) => {
+  const apply = (p: Preset, kept: Row[] = added) => {
     setPreset(p)
     const all = presetEdits(rows, p, saved.tolerance, worth), e = p === 'wide' && !unique ? findable(ds, item, rows, all, worth) : all
     if (only && (p === 'quick' || p === 'wide')) for (const r of rows) e[r.id]!.on = r.mod === only
     if (sockets && p === 'base' && e.rune_sockets) e.rune_sockets = { on: true, min: String(sockets), max: '' }
-    setEdits(e)
+    // What the player added stays the way it is
+    setEdits((was) => ({ ...e, ...Object.fromEntries(kept.flatMap((r) => (was[r.id] ? [[r.id, was[r.id]!]] : []))) }))
     setLocal(({ scope: p === 'base' || (p === 'quick' && !only) || !hasCategory(item) ? 'type' : 'class', rarity: p === 'base' ? 'normal' : 'any', corrupted: (p === 'quick' || p === 'wide') && item.corrupted, ...marksOf(item, p === 'quick' && !only) }))
   }
   /** Switches to the wide search first, then the mod that matters least goes, then the margin gets wider. */
@@ -114,19 +118,26 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   }
   const choose = (p: Preset) => { apply(p); if (p === 'quick' || p === 'wide') save({ way: p }) }
   const [ready, setReady] = useState(false)
-  useEffect(() => { apply(start === 'goal' && !targets.length ? saved.way : start ?? saved.way); setReady(true) }, [rows])
+  useEffect(() => { setAdded([]); apply(start === 'goal' && !targets.length ? saved.way : start ?? saved.way, []); setReady(true) }, [given])
   useEffect(() => { if (auto && ready && auto !== lastAuto) { lastAuto = auto; if (!s.left) search() } }, [ready, auto])
+  /** A mod the item already has is only switched on; any other one becomes a line of its own, without a number until one is typed. */
+  const add = (r: Row) => {
+    const own = given.find((x) => x.kind === 'mod' && x.any.some((id) => r.ids.includes(id)))
+    if (!own) { setAdded((l) => [...l, r]); fresh.current = r.id }
+    set((own ?? r).id, { on: true })
+  }
+  const drop = (r: Row) => { setAdded((l) => l.filter((x) => x.id !== r.id)); setEdits(({ [r.id]: _, ...rest }) => rest) }
   const set = (id: string, x: Partial<Edit>) => setEdits((e) => ({ ...e, [id]: { ...(e[id] ?? OFF), ...x } }))
 
-  const form: Form = { ...local, anyKind: saved.anyKind && !unique, league: league.name }, text = JSON.stringify(buildQuery(item, rows, edits, form))
+  const form: Form = { ...local, league: league.name }, text = JSON.stringify(buildQuery(item, rows, edits, form))
   const chosen = chosenRows(rows, edits).map((x) => x.row), count = chosen.length
   /** What the listings at hand were searched with. A narrower question is answered from them, without asking the site again. */
   const sent = s.shown?.ask, now = askOf(rows, edits, form), same = s.shown?.query === text, had = s.shown?.found, everything = !!had && had.total <= had.list.length
   const fit = useMemo(() => (had && sent && !same && covers(sent, now, rows) ? had.list.filter((l) => passes(l, item, rows, now, sent)) : null), [had, sent, text]), sifted = !!fit && (fit.length > 0 || everything), free = same || sifted
   const found = useMemo<Found | undefined>(() => (sifted ? { ...had!, list: fit!, total: fit!.length } : had), [had, fit, sifted])
-  /** The search with every kind of mod that the site refused without a login. It isn't sent again: the choice goes back, and the next press searches the plain way. mark: it was the Fractured button. */
-  const [refused, setRefused] = useState<{ query: string; mark: boolean } | null>(null)
-  useEffect(() => { if (s.problem?.complex && (form.anyKind || anyFractured(rows, form))) { setRefused({ query: text, mark: !form.anyKind }); if (form.anyKind) save({ anyKind: false }); else setLocal({ ...local, fractured: null }); s.setProblem(null) } }, [s.problem])
+  /** The search for Fractured items that the site refused without a login. It isn't sent again: the button goes off, and the next press searches the plain way. */
+  const [refused, setRefused] = useState<string | null>(null)
+  useEffect(() => { if (s.problem?.complex && anyFractured(rows, form)) { setRefused(text); setLocal({ ...local, fractured: null }); s.setProblem(null) } }, [s.problem])
   useEffect(() => setRefused(null), [item])
   const label = `${unique ? item.name : local.scope === 'type' ? item.base : item.cls} · ${T(`${count} filter${plural(count)}`, `${count} filtre`)}`, box = useRef<HTMLDivElement>(null)
   /** One press, one search. */
@@ -139,16 +150,17 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   }, ask)
   const locked = isLocked(s.state), wanted = new Set(chosen.filter((r) => r.kind === 'mod').flatMap((r) => r.any))
 
-  const tierOf = (m: ItemMod): string => levelOf(m, m.def && tiers.get(m.def)?.tier), worn = useMemo(() => (resolveSockets(ds, item).options[0] ?? []).map((a) => a.n), [ds, item]), holes = useMemo(() => resolveSockets(ds, item).total, [ds, item])
+  /** The mods of a Waystone go with its own tier, which has a line of its own: a number next to them would say nothing. */
+  const tierOf = (m: ItemMod): string => (m.affix && m.def?.id.startsWith('Map') ? m.affix.toUpperCase() : levelOf(m, m.def && tiers.get(m.def)?.tier)), worn = useMemo(() => (resolveSockets(ds, item).options[0] ?? []).map((a) => a.n), [ds, item]), holes = useMemo(() => resolveSockets(ds, item).total, [ds, item])
   const mine = useMemo(() => ({ ...paperOf(item, rows, tierOf, worn), tiers }), [ds, item, rows, tiers])
   const tip = (m: ItemMod): string => tipOf(m, m.def ? tiers.get(m.def) : null)
   const on: On = useMemo(() => ({ base: item.base, corrupted: item.corrupted, runes: worn }), [item, worn])
-  const field = (r: Row, end: 'min' | 'max') => <input inputMode="decimal" aria-label={end === 'min' ? T(`Min: ${r.label}`, `En az: ${r.label}`) : T(`Max: ${r.label}`, `En çok: ${r.label}`)} placeholder={end} value={edits[r.id]?.[end] ?? ''} onInput={(x) => set(r.id, { [end]: x.currentTarget.value, on: true })}
-    onKeyDown={(x) => { if (x.key === 'Enter' && !s.busy && !s.left && !free) search() }} />
+  const field = (r: Row, end: 'min' | 'max') => { const e = edits[r.id] ?? OFF, own = r.reach?.[end === 'min' ? 0 : 1] ?? Math.abs(r.value ?? 0); return <NumberField label={end === 'min' ? T(`Min: ${r.label}`, `En az: ${r.label}`) : T(`Max: ${r.label}`, `En çok: ${r.label}`)} empty={end} value={e[end]} own={own} size={Math.max(own, r.reach?.[1] ?? 0)} {...(end === 'min' ? { max: e.max } : { min: e.min })}
+    first={end === 'min' && fresh.current === r.id && !(fresh.current = null)} set={(v) => set(r.id, { [end]: v, on: true })} enter={() => { if (!s.busy && !s.left && !free) search() }} /> }
   /** Lines of the mod the site has no filter for (what a Waystone mod pays for): they are still shown, under its first line. */
   const unmatched = (r: Row): string[] => { const list = r.mod ? rows.filter((x) => x.mod === r.mod && x.kind === 'mod') : []; return list[0] === r && r.mod!.affix ? r.mod!.lines.map(clean).filter((l) => !list.some((x) => x.label.includes(l))) : [] }
   /** Makes a line of the card a filter: the line switches it, the fields on the right narrow it. */
-  const pick = (r: Row): Extra => ({ on: !!edits[r.id]?.on, press: () => set(r.id, { on: !edits[r.id]?.on }), range: r.value !== null && <span class="range" onClick={(e) => e.stopPropagation()}>{field(r, 'min')}{field(r, 'max')}</span> })
+  const pick = (r: Row): Extra => ({ on: !!edits[r.id]?.on, press: () => (added.includes(r) && edits[r.id]?.on ? drop(r) : set(r.id, { on: !edits[r.id]?.on })), ...(added.includes(r) && edits[r.id]?.on ? { title: T('Click to take it out of the search', 'Aramadan çıkarmak için tıkla') } : {}), range: r.value !== null && <span class="range" onClick={(e) => e.stopPropagation()}>{field(r, 'min')}{field(r, 'max')}</span> })
   const line = (r: Row) => {
     const mods = isGoal(r) ? [] : r.mod?.affix ? [r.mod] : r.parts?.filter((m) => m.affix) ?? [], /** The part of a mod without tiers that this row is about. */ bare = (r.mod && !r.mod.affix ? r.mod.lines : r.mark === 'implicit' ? implicits : []).filter((l) => clean(l) === r.label), [tag, about] = r.mark === 'enchant' || r.mark === 'rune' || r.mark === 'implicit' ? tagOf(r.mark, item.corrupted) : bare.length ? tagOf(r.mod!.kind, item.corrupted) : ['', '']
     const inside = edits[r.id]?.on || isGoal(r) ? undefined : r.mod && merged.has(r.mod) && /Resistance/.test(r.label) ? rows.find((x) => x.id === 'res') : totalsOf(rows, r, rows).find((t) => t.id !== 'res' && edits[t.id]?.on)
@@ -161,47 +173,41 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const plain = (kind: string, l: string[], m?: ItemMod) => { const [label, t] = tagOf(kind, item.corrupted); return <MineRow kind={kind} lines={l} affix={m?.affix} side={m?.affix ? tierOf(m) : label || spanLabel(l, false)} tip={m?.affix ? tip(m) : t} came={m?.pending ? undefined : <Came ds={ds} on={on} line={{ kind, text: l.map(clean).join('\n') }} />} /> }
   const skill = (l: string) => { const r = rowOf('skill', l); return <MineRow kind="skill" lines={[l]} tip={T('A skill the item grants', 'Itemin verdiği skill')} came={<Art class="from" a={ds.skillArt[skillOf(l)?.[1] ?? '']} />} after={<Links s={atLeast(l)} />} x={r && pick(r)} /> }
   const merged = new Set(edits.res?.on ? rows.find((r) => r.id === 'res')?.parts : [])
-  const about = aboutOf(item, holes), /** What the small buttons stand for. */ facts = new Set(['ilvl', ...(about.sockets ? ['rune_sockets'] : []), ...(about.quality ? ['quality'] : [])])
-  const goals = rows.filter(isGoal), own = rows.filter((r) => r.kind === 'mod' && !isGoal(r)), enchants = own.filter((r) => r.mark === 'enchant'), /** The row of a line that isn't a mod of its own. */ rowOf = (mark: Row['mark'], l: string) => own.find((r) => r.mark === mark && r.label === (mark === 'skill' ? l : clean(l))), whole = rows.filter((r) => r.kind !== 'mod' && r.id !== 'uses' && !facts.has(r.id)), sums = whole.filter((r) => MAIN.has(r.id)).sort((a, b) => Number(a.id === 'res') - Number(b.id === 'res')), others = whole.filter((r) => !MAIN.has(r.id))
+  const about = aboutOf(item, holes)
+  const goals = rows.filter(isGoal), own = rows.filter((r) => r.kind === 'mod' && !isGoal(r)), enchants = own.filter((r) => r.mark === 'enchant'), /** The row of a line that isn't a mod of its own. */ rowOf = (mark: Row['mark'], l: string) => own.find((r) => r.mark === mark && r.label === (mark === 'skill' ? l : clean(l))), sums = rows.filter((r) => r.kind !== 'mod' && r.id !== 'uses' && !FACTS.has(r.id)).sort((a, b) => Number(a.id === 'res') - Number(b.id === 'res'))
 
   const implicits = item.mods.filter((m) => m.kind === 'implicit').flatMap((m) => m.lines), rest = item.mods.filter((m) => m.kind !== 'implicit'), enchanted = item.extras.filter((l) => !isSkill(l) && !enchants.some((r) => r.label === clean(l)))
   const unknown = item.mods.filter((m) => !m.pending && m.kind !== 'implicit' && m.lines.length && !own.some((r) => r.mod === m) && !(unique && m.kind === 'unique')).length
   /** A value of the whole item, as a line above the mods. */
-  const sum = (r: Row) => <MineRow key={r.id} kind="sum" lines={[`${WHOLE[r.id] ?? r.label.replace(/ \(%\)$/, '')}: ${/%/.test(r.label) || r.id === 'res' ? percent(r.value!) : r.value!.toLocaleString(locale())}`]} x={pick(r)} />
-  const other = (r: Row) => { const x = pick(r); return <div class={`opt ${x.on ? 'on' : ''}`} key={r.id}><button class="check" role="checkbox" aria-checked={!!x.on} onClick={x.press}><i />{WHOLE[r.id] ?? r.label}</button>{x.range}</div> }
+  const sum = (r: Row) => <MineRow key={r.id} kind="sum" lines={[`${WHOLE[r.id] ?? r.label.replace(/ \(%\)$/, '')}: ${/%/.test(r.label) || r.id === 'res' ? percent(r.value!) : r.value!.toLocaleString(locale())}`]} x={pick(r)} after={r.now !== undefined && <small class="now">{T(`20% quality, now ${r.now.toLocaleString(locale())}`, `%20 quality, şimdi ${r.now.toLocaleString(locale())}`)}</small>} />
   /** A small button for something the item is; picked, it says from which value on. */
-  const fact = (id: string, text: string, name: string) => { const r = facts.has(id) && rows.find((x) => x.id === id), x = r && pick(r); return r && x ? <Pill key={id} on={!!x.on} press={x.press!} field={field(r, 'min')}>{x.on ? `${name} ≥` : text}</Pill> : null }
+  const fact = (id: string, text: string, name: string) => { const r = rows.find((x) => x.id === id), x = r && pick(r); return r && x ? <Pill key={id} on={!!x.on} press={x.press!} field={field(r, 'min')}>{x.on ? `${name} ≥` : text}</Pill> : null }
   /** A small button for what an item can be besides Corrupted. A click goes on to the next choice: only such items, none of them, doesn't matter. */
   const mark = (m: Mark, name: string) => { const v = local[m]; return <Pill key={m} on={v !== null} press={() => setLocal({ ...local, [m]: v === null ? true : v ? false : null })} title={v === null ? T(`Doesn't matter. Click to search only for ${name} items`, `Fark etmez. Yalnızca ${name} olanları aramak için tıkla`) : v ? T(`Only ${name} items. Click to leave them out`, `Yalnızca ${name} olanlar. Onları çıkarmak için tıkla`) : T(`No ${name} items. Click if it doesn't matter`, `${name} olanlar çıkmaz. Fark etmiyorsa tıkla`)}>{v === false ? T(`Not ${name.toLowerCase()}`, `${name} değil`) : v ? <span class={name}>{name}</span> : name}</Pill> }
   const ways: Preset[] = [...(unique ? [] : ['base' as const]), 'quick', 'wide', ...(goals.length ? ['goal' as const] : [])]
-  const low = item.rarity.toLowerCase() as Form['rarity'], rarities = [...new Set<Form['rarity']>(['any', low, local.rarity])]
   const widen = (t: number) => { save({ tolerance: t }); if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && !asIs(r)) set(r.id, fieldsOf(r, t)) }
-  const affixed = own.some((r) => r.mod?.affix), base = !unique && hasCategory(item), kinds = affixed && !unique
-  /** What is set under “More” and would otherwise go unnoticed. */
-  const hidden = others.filter((r) => edits[r.id]?.on).length + (!unique && local.rarity !== 'any' ? 1 : 0) + (kinds && saved.anyKind ? 1 : 0), toggle = (p: 'how' | 'more') => setPanel(panel === p ? null : p)
+  const base = !unique && hasCategory(item), free0 = slots(item), /** A mod has another price on a white or a Magic item, so those can be compared among themselves. */ rarity = local.rarity !== 'any' ? local.rarity : item.rarity === 'Normal' || item.rarity === 'Magic' ? item.rarity.toLowerCase() as Form['rarity'] : null
   const pills = <div class="pills">
     {base && <Pill on={local.scope === 'type'} title={T(`Only ${item.base}. When this is off, any ${item.cls} counts.`, `Yalnızca ${item.base}. Kapalıyken bütün ${item.cls} aranır.`)} press={() => setLocal({ ...local, scope: local.scope === 'type' ? 'class' : 'type' })}><span lang="en">{item.base}</span></Pill>}
     {fact('ilvl', `Item Level ${item.ilvl}`, 'Item Level')}
     {fact('rune_sockets', T(`${holes} socket${plural(holes)}`, `${holes} socket`), T('Sockets', 'Socket'))}
     {fact('quality', `Quality ${percent(about.quality?.value ?? 0)}`, 'Quality')}
+    {fact('empty_p', T(`${free0.p.open} free prefix${free0.p.open === 1 ? '' : 'es'}`, `${free0.p.open} boş prefix`), T('Free prefixes', 'Boş prefix'))}
+    {fact('empty_s', T(`${free0.s.open} free suffix${free0.s.open === 1 ? '' : 'es'}`, `${free0.s.open} boş suffix`), T('Free suffixes', 'Boş suffix'))}
+    {!unique && rarity && <Pill on={local.rarity !== 'any'} title={local.rarity === 'any' ? T(`Any rarity. Click to search only for ${rarity} items`, `Rarity fark etmez. Yalnızca ${rarity} olanları aramak için tıkla`) : T(`Only ${rarity} items. Click if it doesn't matter`, `Yalnızca ${rarity} olanlar. Fark etmiyorsa tıkla`)} press={() => setLocal({ ...local, rarity: local.rarity === 'any' ? rarity : 'any' })}>{rarity[0]!.toUpperCase() + rarity.slice(1)}</Pill>}
     <Pill on title={local.corrupted ? T('Click to search for items that are not corrupted', 'Corrupted olmayanları aramak için tıkla') : T('Click to search for corrupted items', 'Corrupted olanları aramak için tıkla')} press={() => setLocal({ ...local, corrupted: !local.corrupted })}>{local.corrupted ? <span class="Corrupted">Corrupted</span> : T('Not corrupted', 'Corrupted değil')}</Pill>
     {item.rarity !== 'Normal' && mark('mirrored', 'Mirrored')}
     {!unique && (item.rarity === 'Rare' || item.mods.some((m) => m.fractured)) && mark('fractured', 'Fractured')}
     {!unique && (item.rarity === 'Rare' || item.sanctified) && mark('sanctified', 'Sanctified')}
-    <Pill on open={panel === 'how'} title={PRESETS[preset][1](saved.tolerance, unique)} press={() => toggle('how')}>{preset === 'wide' ? T(`Up to ${saved.tolerance}% lower`, `%${saved.tolerance} düşük olabilir`) : PRESETS[preset][0]}</Pill>
-    {(!unique || others.length > 0) && <Pill on={hidden > 0} open={panel === 'more'} press={() => toggle('more')}>{T('More', 'Diğer')}{hidden > 0 && ` (${hidden})`}</Pill>}
+    <Pill on open={panel} title={PRESETS[preset][1](saved.tolerance, unique)} press={() => setPanel(!panel)}>{preset === 'wide' ? T(`Up to ${saved.tolerance}% lower`, `%${saved.tolerance} düşük olabilir`) : PRESETS[preset][0]}</Pill>
   </div>
-  const drawer = panel && <div class="drawer">{panel === 'how' ? <>
+  const drawer = panel && <div class="drawer">
     <Choice name={T('How', 'Arama şekli')} value={preset} list={ways.map((p) => [p, PRESETS[p][0], PRESETS[p][1](saved.tolerance, unique)] as const)} on={choose} />
     {preset === 'wide' && <label class="slider" title={PRESETS.wide[1](saved.tolerance, unique)}><span>{T('How much lower', 'Ne kadar düşük olabilir')}</span><input type="range" min="0" max="50" step="5" value={saved.tolerance} onInput={(e) => widen(Number(e.currentTarget.value))} /><b>{percent(saved.tolerance)}</b></label>}
-  </> : <>
-    {!unique && <Choice name={T('Rarity', 'Rarity')} value={local.rarity} list={rarities.map((v) => [v, v === 'any' ? T('Any', 'Fark etmez') : v[0]!.toUpperCase() + v.slice(1)] as const)} on={(rarity) => setLocal({ ...local, rarity })} />}
-    {kinds && <Choice name={T('Mods may be', 'Mod türü')} value={saved.anyKind ? 'any' : 'same'} list={[['same', T('The same kind', 'Itemdeki gibi')], ['any', T('Fractured or desecrated too', 'Fractured, desecrated da olur')]]} on={(v) => { setRefused(null); save({ anyKind: v === 'any' }) }} />}
-    {others.map(other)}
-  </>}</div>
+  </div>
 
-  const note = refused ? <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{refused.mark ? T('It didn\'t accept Fractured items with these mods in a search without a login. The Fractured button is off again. The app waits a moment now, then you can search again.', 'Bu modlarla Fractured item aramasını girişsiz kabul etmedi. Fractured düğmesi kapandı. Uygulama şimdi biraz bekler, sonra yeniden arayabilirsin.') : T('It didn\'t accept fractured and desecrated mods in a search without a login. “Mods may be” is back on “The same kind”. The app waits a moment now, then you can search again.', 'Fractured ve desecrated modları girişsiz aramada kabul etmedi. “Mod türü” yeniden “Itemdeki gibi” oldu. Uygulama şimdi biraz bekler, sonra yeniden arayabilirsin.')}</p>
-    <button class="chip" onClick={() => s.onSite(refused.query)}>{T('Open the wide search on the site', 'Geniş aramayı sitede aç')}</button></Notice>
+  const note = refused ? <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{T('It didn\'t accept Fractured items with these mods in a search without a login. The Fractured button is off again. The app waits a moment now, then you can search again.', 'Bu modlarla Fractured item aramasını girişsiz kabul etmedi. Fractured düğmesi kapandı. Uygulama şimdi biraz bekler, sonra yeniden arayabilirsin.')}</p>
+    <button class="chip" onClick={() => s.onSite(refused)}>{T('Open the wide search on the site', 'Geniş aramayı sitede aç')}</button></Notice>
     : sifted && fit.length > 0 && !s.busy && <p class="sifted"><span>{T(`${fit.length} of the ${had!.list.length} listings you have fit. No search used.`, `Eldeki ${had!.list.length} ilandan ${fit.length} tanesi uyuyor. Hak harcanmadı.`)}</span>
       {!everything && <button class="chip" disabled={s.left > 0} onClick={() => search()}>{T('Search again', 'Yeniden ara')} <small>{T('1 search', '1 hak')}</small></button>}</p>
 
@@ -222,6 +228,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
         {goals.length > 0 && <p class="hint" lang={T('en', 'tr')}>{T('Mods you picked', 'Seçtiğin modlar')}</p>}{goals.map(line)}{goals.length > 0 && rest.length > 0 && <p class="hint" lang={T('en', 'tr')}>{T('Mods on the item', 'Itemdeki modlar')}</p>}
         {rest.filter((m) => !own.some((r) => r.copies?.includes(m) && r.mod !== m)).flatMap((m) => { const list = own.filter((r) => r.mod === m && r.mark !== 'enchant'); return list.length ? list.map(line) : hiddenMod(m).map((l) => plain(m.affix ? 'explicit' : 'unique', [l], m)) })}
         {!rest.length && <p class="hint" lang={T('en', 'tr')}>{T('No mods on it yet.', 'Üzerinde henüz mod yok.')}</p>}
+        {!unique && <AddMod ds={ds} item={item} wholeClass={local.scope === 'class'} taken={new Set(chosen.flatMap((r) => r.any))} pick={add} />}
       </div></div></div>
     {unknown > 0 && <p class="hint">{T(`${unknown} mod${plural(unknown)} couldn't be matched to the market, so ${unknown === 1 ? 'it' : 'they'} can't be added to the search.`, `${unknown} modun pazar karşılığı bulunamadı; aramaya eklenemiyor.`)}</p>}
     <Results anchor={box} gated ease={ease} ds={ds} s={s} text={text} count={count ? T(`${count} filter${plural(count)}`, `${count} filtre`) : T('no filters', 'filtresiz')} wanted={wanted} free={free} found={found} rows={[...chosen].sort((a, b) => COLUMN[a.kind] - COLUMN[b.kind])} mine={mine} onSearch={() => search()} note={note} saved={saved} save={save} before={null} />

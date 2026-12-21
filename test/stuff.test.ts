@@ -74,6 +74,14 @@ test('waystone ve relic: modun kendisi aranır, sitede karşılığı olmayan ö
   const relic = marketRows(ds, read(text('Item Class: Relics', 'Rarity: Magic', 'Steadfast Urn Relic of Dampening', '--------', 'Item Level: 82', '--------', '{ Prefix Modifier "Steadfast" (Tier: 1) }', '5(5-8)% increased maximum Life', '{ Suffix Modifier "of Dampening" (Tier: 1) }', 'Monsters have 5(5-6)% chance to drop double Sacred Water')))
   assert.ok(relic.filter((r) => r.kind === 'mod').length === 2 && relic.filter((r) => r.kind === 'mod').every((r) => r.ids[0]!.startsWith('sanctum.')))
 })
+test('tier 16 waystone: oyun ödül satırlarını yazmasa da modlar doğru kademeyle okunur, iki yeni getiri aranır', () => {
+  const mods = ['{ Prefix Modifier "Destructive" (Tier: 1) }', 'Monsters have 207(200-240)% increased Critical Hit Chance', 'Monsters have +21(21-25)% Critical Damage Bonus', '{ Prefix Modifier "Puncturing" (Tier: 1) }', 'Monsters have 15(15-20)% chance to inflict Bleeding on Hit', '{ Prefix Modifier "Tough" (Tier: 1) }', '20(20-25)% more Monster Life', '{ Suffix Modifier "of Overpowering" (Tier: 1) }', 'Monster have 118(100-119)% increased Elemental Ailment Application', '{ Suffix Modifier "of Obstruction" (Tier: 1) }', 'Monsters take 30(26-30)% reduced Extra Damage from Critical Hits', '{ Suffix Modifier "of Fatigue" (Tier: 1) }', 'Players have 25(25-20)% less Cooldown Recovery Rate']
+  const it = read(text('Item Class: Waystones', 'Rarity: Rare', 'Hex Route', 'Waystone (Tier 16)', '--------', 'Waystone Tier: 16', 'Item Rarity: +36% (augmented)', 'Pack Size: +9% (augmented)', 'Monster Rarity: +25% (augmented)', 'Monster Effectiveness: +13% (augmented)', 'Waystone Drop Chance: +85% (augmented)', '--------', 'Item Level: 82', '--------', ...mods)), rows = marketRows(ds, it)
+  assert.deepEqual(it.mods.map((m) => m.affix).join(''), 'pppsss'); assert.ok(it.mods.every((m) => m.def), 'hepsi tanınır')
+  for (const m of it.mods) for (const l of m.lines) { const r = /(\d+)\((\d+)-(\d+)\)/.exec(l); if (r) assert.ok(m.def!.x.includes(`(${r[2]}-${r[3]})`) || m.def!.x.includes(`(${r[3]}-${r[2]})`), `${l}: ${m.def!.x}`) }
+  assert.deepEqual(rows.filter((r) => r.id.startsWith('map_')).map((r) => [r.id, r.value]).sort(), [['map_bonus', 85], ['map_iir', 36], ['map_magic_monsters', 13], ['map_packsize', 9], ['map_rare_monsters', 25], ['map_tier', 16]])
+  assert.deepEqual(rows.filter((r) => r.kind === 'mod').map((r) => r.value), [207, 21, 15, 20, 118, 30, 25]); assert.ok(rows.every((r) => r.path || r.ids.length))
+})
 test('jewel: Refined katalizörler ve Liquid Emotion yöntemleri çıkar; alamadığı craft türleri nedeniyle yazılır', () => {
   const jewel = read(S.JEWEL), states = recipeStates(ds, jewel, actions), used = states.flatMap((r) => r.recipe.steps.flatMap((s) => s.use))
   assert.ok(states.some((r) => /Liquid Emotion/.test(r.recipe.name)), states.map((r) => r.recipe.name).join(', ')); assert.ok(used.some((n) => /^Refined /.test(n)))

@@ -15,7 +15,7 @@ import { readUniques } from '../src/data/build.ts'
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
 const closed = (cls: string, base: string, more = '') => parseItem(ds, `Item Class: ${cls}\nRarity: Unique\n${base}\n--------\n${more}Item Level: 80\n--------\nUnidentified\n`)
 const quote = (n: string, b: string): Quote => ({ n, k: 'Unique', p: 5, t: null, q: 1, d: null, b })
-const form: Form = { scope: 'class', rarity: 'any', corrupted: false, anyKind: false, league: 'X' }
+const form: Form = { scope: 'class', rarity: 'any', corrupted: false, league: 'X' }
 
 test('açılmamış unique: taban adı asla unique adı diye aranmaz', () => {
   for (const [cls, base] of [['Amulets', 'Stellar Amulet'], ['Staves', 'Roaring Staff'], ['Jewels', 'Diamond']] as const) {

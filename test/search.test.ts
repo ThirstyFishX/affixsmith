@@ -9,13 +9,13 @@ import { parseItem, template } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { pageOf } from '../src/core/pages.ts'
 import { choiceStats, siteIds, withChoice } from '../src/data/trade-choices.ts'
-import { lineStats, skillStat } from '../src/data/trade-lines.ts'
+import { lineStats, skillStats } from '../src/data/trade-lines.ts'
 import { MAX_URL, tradeUrl } from '../src/main/site.ts'
 import * as S from './samples.ts'
 
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
 const read = (t: string) => { const p = parseItem(ds, t); assert.ok(p.ok); return p.item }
-const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false, anyKind: false }
+const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false }
 interface Q { query: { status: object; name?: string; type?: string; stats: { type: string; value?: { min: number }; filters: { id: string; value?: { min?: number; max?: number } }[] }[]; filters: Record<string, { filters: Record<string, unknown> }> } }
 const ask = (text: string, e: (r: Row[]) => Record<string, Edit>, f: Partial<Form> = {}) => { const it = read(text), rows = marketRows(ds, it), q = JSON.parse(JSON.stringify(buildQuery(it, rows, e(rows), { ...FORM, ...f }))) as Q; return { rows, q: q.query, ids: q.query.stats.flatMap((s) => s.filters) } }
 const on = (min = true) => (rows: Row[]): Record<string, Edit> => Object.fromEntries(rows.map((r) => [r.id, { on: true, min: min && r.value !== null ? String(r.value) : '', max: '' }]))
@@ -23,9 +23,9 @@ const wide = (rows: Row[]) => presetEdits(rows, 'wide', 10, () => 1)
 const ALL = Object.entries(S).filter(([n]) => n !== 'TURKISH' && n !== 'TIME_LOST') as [string, string][]
 
 test('arama: seçilen her satır siteye giden aramada vardır; sayılan grup en az satır sayısı kadar eşleşme ister', () => {
-  for (const [name, text] of ALL) for (const anyKind of [false, true]) {
-    const { rows, q, ids } = ask(text, on(), { anyKind }), seen = new Set(ids.map((f) => f.id)), groups = q.stats.filter((s) => s.type === 'count')
-    for (const r of rows.filter((x) => !x.path)) assert.ok((anyKind ? r.any : r.ids).some((id) => seen.has(id)) || [...seen].some((id) => id.startsWith('pseudo.pseudo_total_')), `${name}: "${r.label}" aranmıyor`)
+  for (const [name, text] of ALL) for (const loose of [false, true]) {
+    const { rows, q, ids } = ask(text, on(), loose ? { fractured: true } : {}), seen = new Set(ids.map((f) => f.id)), groups = q.stats.filter((s) => s.type === 'count')
+    for (const r of rows.filter((x) => !x.path)) assert.ok((loose ? r.any : r.ids).some((id) => seen.has(id)) || [...seen].some((id) => id.startsWith('pseudo.pseudo_total_')), `${name}: "${r.label}" aranmıyor`)
     for (const r of rows.filter((x) => x.path)) assert.ok(q.filters[r.path![0]]?.filters[r.path![1]], `${name}: ${r.id}`)
     const single = q.stats.filter((s) => s.type === 'and').flatMap((s) => s.filters).length
     assert.equal(single + (groups[0]?.value?.min ?? 0), chosenRows(rows, on()(rows)).filter((x) => !x.row.path).length, `${name}: satır sayısı (aynı satır iki moddaysa toplamı bir kez)`); assert.ok(groups.length <= 1)
@@ -111,7 +111,7 @@ test('tablo sütunu: ilanın değeri doğru satırdan okunur; rünün satırı m
   assert.equal(numberIn('5% increased Attack Speed per 20 Dexterity'), 5); assert.equal(numberIn('Adds 5 to 12 Fire Damage'), 8.5); assert.equal(numberIn('Deal no Elemental Damage'), null)
 })
 test('site filtreleri: rün satırlarının ve yeteneklerin karşılığı bilinir', () => {
-  assert.deepEqual([skillStat('Unleash'), skillStat('Azmerian Wolf'), skillStat('Yok Böyle Yetenek')], ['skill.unleash', 'skill.summon_azmerian_wolf', null])
+  assert.deepEqual([skillStats('Unleash'), skillStats('Azmerian Wolf'), skillStats('Yok Böyle Yetenek')], [['skill.unleash'], ['skill.summon_azmerian_wolf'], []])
   assert.deepEqual(lineStats('yok', 'rune'), []); assert.deepEqual(lineStats('¤ to level of all spell skills', 'implicit'), [])
 })
 

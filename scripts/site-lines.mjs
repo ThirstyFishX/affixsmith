@@ -15,9 +15,11 @@ const data = JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', impor
 const pattern = (m) => template(m.string.replace(/#/g, '1').replace(/\n/g, ' '))
 
 // Filters with a choice of their own, "stat_264262054|13": the list of the site says exactly which ones there are, in which kind
-const CHOICE_KINDS = ['explicit', 'fractured', 'desecrated', 'crafted', 'enchant'], choices = new Map()
+const CHOICE_KINDS = ['explicit', 'fractured', 'desecrated', 'crafted', 'enchant'], choices = new Map(), granted = new Map()
 const each = (x) => { if (Array.isArray(x)) x.forEach(each); else if (x && typeof x === 'object') { if (typeof x.id === 'string') choice(x); else Object.values(x).forEach(each) } }
 const choice = ({ id, text }) => {
+  const skill = /^skill\.(\w+)$/.exec(id)?.[1], name = /^Grants Skill: (?:Level # )?(.+)$/.exec(text ?? '')?.[1]
+  if (skill && name) { granted.set(name, [...(granted.get(name) ?? []), skill]); return }
   const m = /^(\w+)\.stat_(\d+)\|(\d+)$/.exec(id)
   if (!m) return
   const bit = CHOICE_KINDS.indexOf(m[1])
@@ -57,6 +59,7 @@ for (const s of stats) {
 const used = new Set([...rows.keys()].map((r) => r.slice(r.indexOf(' ') + 1)).concat([...ours]))
 const asked = [...at].filter(([k, v]) => v.size === 1 && used.has(k)).map(([k, v]) => `${[...v][0]} ${k}`).sort()
 const slug = (n) => n.toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/ /g, '_'), regular = [...skills].filter(([n, id]) => slug(n) === id).map(([n]) => n).sort(), odd = [...skills].filter(([n, id]) => slug(n) !== id).sort()
+const twins = [...granted].filter(([, ids]) => ids.length > 1).sort()
 
 /** Puts new text between two marks of a source file. */
 const put = (file, parts, on = day) => {
@@ -72,6 +75,7 @@ put('trade-lines.ts', [
   ['const ASKED = new Map(`', '`.trim()', raw(asked)],
   ['const SLUGS = new Set(', '.split(', JSON.stringify(regular.join('|'))],
   ['const ODD: Record<string, string> = ', '\n', JSON.stringify(Object.fromEntries(odd))],
+  ['const TWINS: Record<string, string[]> = ', '\n', JSON.stringify(Object.fromEntries(twins))],
 ])
 put('trade-kinds.ts', [["const KNOWN = new Map('", "'", [...kinds].map(([h, b]) => Number(h).toString(36) + b).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).join(' ')]])
 /** What all texts of a group start and end with is written once: "allocates *". */

@@ -6,7 +6,7 @@ import { commonLines, gaps, recognize, type Gap, type Paper } from '../core/comp
 import { RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
-import { headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
+import { RAISED, headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
 import type { Ask } from '../core/sift.ts'
 import type { Dataset } from '../core/types.ts'
 import { skillOf } from '../core/skill.ts'
@@ -65,7 +65,7 @@ function useRoom(): number {
   return n
 }
 /** The sign behind a number in such a column. */
-const unit = (r: Row) => (/\d%/.test(r.label) || /%/.test(r.label) && r.kind !== 'mod' || r.id === 'res' ? '%' : '')
+const unit = (r: Row) => (/[\d#]%/.test(r.label) || /%/.test(r.label) && r.kind !== 'mod' || r.id === 'res' ? '%' : '')
 /**
  * Item listings. The table shows what each one has of the mods you searched for, with your own item on top. A click on a row opens the
  * listed item below it; your own item can stand next to the window meanwhile.
@@ -79,15 +79,15 @@ export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside,
   const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} pic={!who} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
   const qs = found.list.some((l) => l.quality)
   /** Better than yours is green, worse is red; a tie and a line where less is better stay plain. */
-  const tone = (v: number, r: Row) => (v === r.value || r.flip || lowerIsBetter(r) || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
+  const tone = (v: number, r: Row) => (v === r.value || r.absent || r.flip || lowerIsBetter(r) || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
   return <>
     <Table cls="t-item" list={found.list} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
-      top={!!mine && (!!guess || !plain) && <tr class="own"><td class="c-price" colSpan={2}>{T('Yours', 'Seninki')}{guess && <span class="sum" title={basis(guess, found.total)}>≈ <Money ex={guess.value} /></span>}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{num(signed(r, r.value!))}{unit(r)}</td>)}{plain && qs && <td class="c-q" />}</tr>}
+      top={!!mine && (!!guess || !plain) && <tr class="own"><td class="c-price" colSpan={2}>{T('Yours', 'Seninki')}{guess && <span class="sum" title={basis(guess, found.total)}>≈ <Money ex={guess.value} /></span>}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{r.absent ? '–' : <>{num(signed(r, r.value!))}{unit(r)}</>}</td>)}{plain && qs && <td class="c-q" />}</tr>}
       under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><Opened ds={ds} l={l} wanted={wanted} fold={{ lines: common, open: same, toggle: onSame }} mine={cols.length ? mine : undefined} onSite={() => onSite(l)} {...(mine ? { beside: !!beside, onBeside } : {})} />{beside && inline && own(l, T('Your item', 'Senin itemin'))}</div>}
       cols={[
         { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: (l) => <button class="row-at" aria-expanded={open === l.id} aria-label={T(`Open ${l.name}`, `${l.name} ilanını aç`)}><Mini ds={ds} l={l} />{cost(l)}</button> },
         { id: 'at', name: T(`${found.total.toLocaleString(locale())} listing${plural(found.total)}`, `${found.total.toLocaleString(locale())} ilan`), title: T(`From the official site, ${clock(found.at)}. Click to sort by how long they have been listed.`, `Resmi siteden, saat ${clock(found.at)}. İlan süresine göre sıralamak için tıkla.`), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => <><Who {...l} /><small>{l.at && T(`${since(l.at)} ago`, `${since(l.at)} önce`)}</small></> },
-        ...cols.map((r, i): Col<Listing> => ({ id: `v${i}`, name: headOf(r), title: r.label, of: (l) => { const v = valueIn(l, r); return v === null ? -1e9 : signed(r, v) }, cell: (l) => { const v = valueIn(l, r); return v === null ? '–' : <b class={tone(v, r)}>{num(signed(r, v))}{unit(r)}</b> } })),
+        ...cols.map((r, i): Col<Listing> => ({ id: `v${i}`, name: headOf(r), title: RAISED.has(r.id) ? T(`${r.label} with 20% quality, the way the site counts it`, `%20 quality ile ${r.label}, site böyle sayıyor`) : r.label, of: (l) => { const v = valueIn(l, r); return v === null ? -1e9 : signed(r, v) }, cell: (l) => { const v = valueIn(l, r); return v === null ? '–' : <b class={tone(v, r)}>{num(signed(r, v))}{unit(r)}</b> } })),
         ...(plain && qs ? [{ id: 'q', name: 'Q%', title: T('Quality', 'Quality'), of: (l: Listing) => l.quality, cell: (l: Listing) => `${l.quality}%` }] : []),
       ]} />
     {next > 0 && found.list.length > 0 && <button class="chip wide" disabled={busy} onClick={onMore}>{T(`Show ${next} more`, `${next} ilan daha göster`)}</button>}

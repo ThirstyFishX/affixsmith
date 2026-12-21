@@ -1,5 +1,6 @@
 import { lineStats } from '../data/trade-lines.ts'
 import type { Gem } from './gems.ts'
+import { bareSkill } from './skill.ts'
 import type { BaseDef, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
 
 /** The lines every Tablet has. */
@@ -40,10 +41,19 @@ function modTemplate(m: ModDef): string {
   if (t === undefined) templateCache.set(m, (t = template(m.x.split('\n').join(' '))))
   return t
 }
+/** A Waystone mod without its reward lines, the ones the site has no number for. The game stopped copying those: they are only in the bonuses at the top. Other mods: null. */
+const ownCache = new WeakMap<ModDef, { x: string; t: string } | null>()
+function ownPart(m: ModDef): { x: string; t: string } | null {
+  let o = ownCache.get(m)
+  if (o === undefined) { const x = m.h?.includes(0) && m.h.some(Boolean) ? m.x.split('\n').filter((_, i) => m.h![i] !== 0).join('\n') : null; ownCache.set(m, (o = x === null ? null : { x, t: template(x.replace(/\n/g, ' ')) })) }
+  return o
+}
 
+/** The ranges written in a text, lower end first: "207(200-240)% increased" -> "200-240". */
+const spans = (x: string): string => [...x.matchAll(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g)].map((r) => [Math.abs(Number(r[1])), Math.abs(Number(r[2]))].sort((a, b) => a - b).join('-')).join(' ')
 /** How far the rolled value is from the ranges in the mod's text (0 = all inside). */
-function distance(m: ModDef, values: number[]): number {
-  const ranges = [...m.x.matchAll(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)|(\d+(?:\.\d+)?)/g)].map((r) =>
+function distance(x: string, values: number[]): number {
+  const ranges = [...x.matchAll(/\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)|(\d+(?:\.\d+)?)/g)].map((r) =>
     r[3] !== undefined ? [Number(r[3]), Number(r[3])] : [Math.abs(Number(r[1])), Math.abs(Number(r[2]))].sort((a, b) => a - b),
   )
   return ranges.reduce((sum, [lo, hi], i) => {
@@ -62,14 +72,18 @@ export function candidatesOf(ds: Dataset, base: BaseDef): ModDef[] {
 /** Links a line on the item to a mod in the data: by the text first, then by the name, last by the value range. The "Tier" number isn't trusted. */
 export function resolve(ds: Dataset, candidates: ModDef[], mod: Pick<ItemMod, 'affix' | 'name' | 'lines'>): ModDef | null {
   const text = template(mod.lines.join(' '))
-  const values = rolled(mod.lines.join(' '))
+  const values = rolled(mod.lines.join(' ')), written = spans(mod.lines.join(' '))
   const pick = (list: ModDef[]) => {
-    let hits = list.filter((m) => (!mod.affix || m.t === mod.affix) && modTemplate(m) === text)
-    const named = mod.name ? hits.filter((m) => m.n === mod.name) : []
+    const right = list.filter((m) => !mod.affix || m.t === mod.affix), whole = right.filter((m) => modTemplate(m) === text)
+    let hits = whole.length ? whole.map((m) => ({ m, x: m.x, off: distance(m.x, values) })) : right.flatMap((m) => { const o = ownPart(m); return o?.t === text ? [{ m, x: o.x, off: distance(o.x, values) }] : [] })
+    const named = mod.name ? hits.filter((h) => h.m.n === mod.name) : []
     if (named.length) hits = named
-    return hits.sort((a, b) => distance(a, values) - distance(b, values))[0] ?? null
+    return hits.map((h) => ({ ...h, off: h.off + (written && spans(h.x) !== written ? 1e-6 : 0) })).sort((a, b) => a.off - b.off)[0] ?? null // 15 is in 10-15 and in 15-20: the copy says which
   }
-  return pick(candidates) ?? pick(ds.mods)
+  const own = pick(candidates)
+  // A Tier 16 Waystone keeps the mods it had before it was raised, so the mods of its own tier may not fit the roll or the range
+  const any = !own || (own.off && ownPart(own.m)) ? pick(ds.mods) : null
+  return (any && (!own || any.off < own.off) ? any : own)?.m ?? null
 }
 
 function findBase(ds: Dataset, raw: string, cls: string, exact: boolean): { name: string; def: BaseDef } | null {
@@ -146,7 +160,7 @@ function extras(sections: string[][]): string[] {
     let under = false
     for (const l of sec) {
       if (/^\{.*\}$/.test(l)) under = /Enhancement/i.test(l)
-      else if (under || /^Grants Skill: /.test(l) || /\(enchant\)\s*$/i.test(l)) out.push(l.replace(/\s*\(enchant\)\s*$/i, ''))
+      else if (under || /^Grants Skill: /.test(l) || /\(enchant\)\s*$/i.test(l)) out.push(bareSkill(l.replace(/\s*\(enchant\)\s*$/i, '')))
     }
   }
   return out

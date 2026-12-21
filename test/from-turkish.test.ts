@@ -11,7 +11,7 @@ import type { Dataset } from '../src/core/types.ts'
 import * as S from './samples.ts'
 
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset, t = JSON.parse(fs.readFileSync('data/game-turkish.json', 'utf8')) as GameTurkish, reader = createReader(t)
-const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false, anyKind: false }
+const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false }
 const back = (o: Record<string, string>) => { const m = new Map<string, string>(); for (const [k, v] of Object.entries(o)) if (!m.has(v)) m.set(v, k); return m }
 const labels = back(t.texts), names = new Map([...back(t.names), ...back(t.uniques)]), classes = back(t.classes), affixes = new Map(Object.entries(t.affixes).flatMap(([k, v]) => v.map((x) => [x, k] as const)))
 const lines = new Map<string, [tr: string, en: string]>()

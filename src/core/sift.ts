@@ -18,7 +18,7 @@ export interface Ask { place: string; scope: Form['scope']; rarity: Form['rarity
 /** Filters a listing can't be checked for: the site doesn't send the number. */
 const blind = (r: Row): boolean => r.kind === 'base' && !r.path
 
-export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, f.anyKind, marks.filter((m) => f[m] === true)]), scope: f.scope, rarity: f.rarity, not: marks.filter((m) => f[m] === false), wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
+export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, marks.filter((m) => f[m] === true)]), scope: f.scope, rarity: f.rarity, not: marks.filter((m) => f[m] === false), wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
 
 /** Everything that passes a passes b too. */
 const inside = (a: Want, b: Want): boolean => a.id === b.id && a.label === b.label && a.whole === b.whole && (b.min === undefined || (a.min !== undefined && a.min >= b.min)) && (b.max === undefined || (a.max !== undefined && a.max <= b.max))

@@ -121,7 +121,7 @@ test('vaal: +1 soket silah ve zırhta var, takı ve caster silahta yok; item her
   assert.ok(vaalChecklist(bow).some((c) => /Socket/.test(c.text)))
 })
 
-const FORM: Form = { league: 'Conquerors of Wraeclast', scope: 'class', rarity: 'any', corrupted: false, anyKind: false }
+const FORM: Form = { league: 'Conquerors of Wraeclast', scope: 'class', rarity: 'any', corrupted: false }
 const on = (rows: ReturnType<typeof marketRows>) => Object.fromEntries(rows.map((r) => [r.id, { on: true, min: r.value === null ? '' : String(r.value), max: '' }]))
 
 test('pazar: bilinen stat numaraları resmi sitedekilerle aynı', () => {

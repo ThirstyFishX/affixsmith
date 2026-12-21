@@ -1,10 +1,10 @@
 import { withChoice } from '../data/trade-choices.ts'
 import type { Offer } from './bulk.ts'
 import type { Lock, Rights } from './guard.ts'
-import { dpsLines } from './market.ts'
+import { RAISED, dpsLines, raised } from './market.ts'
 import { place, span } from './origin.ts'
 import { template } from './parse.ts'
-import { atLeast, skillOf, type Sockets } from './skill.ts'
+import { atLeast, bareSkill, skillOf, type Sockets } from './skill.ts'
 import type { ModDef, Rarity } from './types.ts'
 
 /** The part of the market site's answer that the window shows. The answer comes from outside: no field is trusted to be there. */
@@ -28,6 +28,8 @@ export interface Listing {
   sockets: number
   runes: string[]
   props: string[]
+  /** DPS and defences with 20% quality, which is what the site compares; by the id of the filter. */
+  raised?: Record<string, number>
   /** "Level 65, 121 Int": what a character needs to use it. */
   needs?: string | undefined
   mods: ListingMod[]
@@ -64,7 +66,7 @@ export function readListing(r: Any | null): Listing | null {
   // The skill itself is in socketedItems too: it isn't a rune, and its sockets are in gemSockets
   const worn = arr(item.socketedItems), isGem = (s: Any) => Array.isArray(s?.gemSockets) || s?.frameTypeId === 'Gem', gems = worn.filter(isGem)
   mods.unshift(...arr(item.grantedSkills).map((g: Any): ListingMod | null => {
-    const text = `Grants Skill: ${unmark(str(arr(g?.values)[0]?.[0]))}`, name = skillOf(text)?.[1], gem = gems.find((s) => str(s?.typeLine) === name), n = arr(gem?.gemSockets).length || arr(gem?.sockets).length
+    const text = bareSkill(`Grants Skill: ${unmark(str(arr(g?.values)[0]?.[0]))}`), name = skillOf(text)?.[1], gem = gems.find((s) => str(s?.typeLine) === name), n = arr(gem?.gemSockets).length || arr(gem?.sockets).length
     return name ? { text, kind: 'skill', tier: null, stat: null, sockets: n ? { n, sure: true } : atLeast(text) } : null
   }).filter((x): x is ListingMod => !!x))
   for (const m of arr(item.veiledMods)) mods.push({ text: str(typeof m === 'string' ? m : m?.description).startsWith('Prefix') ? 'Unrevealed Prefix' : 'Unrevealed Suffix', kind: 'unrevealed', tier: null, stat: null })
@@ -75,12 +77,14 @@ export function readListing(r: Any | null): Listing | null {
   props.push(...dpsLines(props))
   /** "Level" comes before its number, the attributes after. */
   const needs = arr(item.requirements).map((p: Any) => { const name = unmark(str(p?.name)), value = str(p?.values?.[0]?.[0]); return value && (name === 'Level' ? `Level ${value}` : `${value} ${name}`) }).filter(Boolean).join(', ')
-  const name = str(item.name), base = str(item.baseType) || str(item.typeLine)
+  const name = str(item.name), base = str(item.baseType) || str(item.typeLine), quality = Number(props.map((p) => /^Quality\b.*?(\d+)%/.exec(p)?.[1]).find(Boolean)) || 0
+  // The site's own numbers where it sends them, else worked out from the lines
+  const up = { ...raised(props, quality, !!(item.corrupted || item.duplicated || item.sanctified)), ...Object.fromEntries([...RAISED].flatMap((id) => { const v = Number(item.extended?.[id]); return v > 0 ? [[id, Math.round(v)]] : [] })) }
   return {
     id: r.id, amount: Number.isFinite(l.price?.amount) ? l.price.amount : null, currency: str(l.price?.currency) || null, at: str(l.indexed) || null,
     seller: str(l.account?.name) || str(l.account?.lastCharacterName), state: state(l.account), instant: l.fee !== undefined && l.fee !== null, gone: r.gone === true,
-    name: name || str(item.typeLine) || base, base, rarity: RARITY.includes(item.rarity) ? (item.rarity as Rarity) : 'Normal', ilvl: Number.isFinite(item.ilvl) && item.ilvl > 0 ? item.ilvl : null, quality: Number(props.map((p) => /^Quality\b.*?(\d+)%/.exec(p)?.[1]).find(Boolean)) || 0,
-    sockets: arr(item.sockets).length, runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, ...(needs ? { needs } : {}), mods,
+    name: name || str(item.typeLine) || base, base, rarity: RARITY.includes(item.rarity) ? (item.rarity as Rarity) : 'Normal', ilvl: Number.isFinite(item.ilvl) && item.ilvl > 0 ? item.ilvl : null, quality,
+    sockets: arr(item.sockets).length, runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, ...(Object.keys(up).length ? { raised: up } : {}), ...(needs ? { needs } : {}), mods,
     flags: [item.identified === false && 'Unidentified', item.corrupted && 'Corrupted', item.duplicated && 'Mirrored', item.sanctified && 'Sanctified'].filter((x): x is string => !!x),
   }
 }

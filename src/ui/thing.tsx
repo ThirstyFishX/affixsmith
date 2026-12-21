@@ -13,6 +13,7 @@ import { LockCard, Notice, Offers, Searching, Strip, Total, isLocked, TradeNote,
 import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
 import { StuffCrafts } from './methods.tsx'
 import { Pages, Pill } from './mine.tsx'
+import { NumberField } from './number-field.tsx'
 import { Art, Menu, Money, PriceContext, shown, since } from './parts.tsx'
 import { artOf, baseArt, usePriceList } from './prices.tsx'
 
@@ -73,7 +74,7 @@ function Sellers({ ds, thing, code, league, fair, price, chart }: { ds: Dataset;
 /** What the gem has to have: each value is switched on by its name, the fields next to it narrow it. */
 function GemFilters({ form, on, search }: { form: GemForm; on: (f: GemForm) => void; search: () => void }) {
   const put = (key: 'level' | 'quality' | 'sockets', x: Partial<Edit>) => on({ ...form, [key]: { ...form[key], ...x } })
-  const field = (key: 'level' | 'quality' | 'sockets', end: 'min' | 'max', name: string) => <input inputMode="numeric" aria-label={end === 'min' ? T(`Min: ${name}`, `En az: ${name}`) : T(`Max: ${name}`, `En çok: ${name}`)} placeholder={end} value={form[key][end]} onInput={(e) => put(key, { [end]: e.currentTarget.value, on: true })} onKeyDown={(e) => { if (e.key === 'Enter') search() }} />
+  const field = (key: 'level' | 'quality' | 'sockets', end: 'min' | 'max', name: string) => <NumberField label={end === 'min' ? T(`Min: ${name}`, `En az: ${name}`) : T(`Max: ${name}`, `En çok: ${name}`)} empty={end} value={form[key][end]} own={Number(form[key].min) || 0} size={20} {...(end === 'min' ? { max: form[key].max } : { min: form[key].min })} set={(v) => put(key, { [end]: v, on: true })} enter={search} />
   const value = (key: 'level' | 'quality' | 'sockets', name: string) => <Pill on={form[key].on} press={() => put(key, { on: !form[key].on })} field={<span class="two">{field(key, 'min', name)}{field(key, 'max', name)}</span>}>{name}</Pill>
   const next = form.corrupted === null ? false : form.corrupted ? null : true
   return <div class="pills">{value('level', T('Level', 'Level'))}{value('quality', T('Quality', 'Quality'))}{value('sockets', T('Sockets', 'Socket'))}

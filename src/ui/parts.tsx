@@ -83,12 +83,12 @@ export const Tip = ({ items = [], how, right }: { items?: [name: string, art: st
 export const Level = ({ label, of, roll = [], title }: { label: string; of: string; roll?: number[] | undefined; title?: string | undefined }) => <span class={`lv ${of}`} title={[title, roll.length && T(`Roll: ${roll.map((r) => percent(Math.round(r * 100))).join(', ')}`, `Zar: ${roll.map((r) => percent(Math.round(r * 100))).join(', ')}`)].filter(Boolean).join('\n') || undefined}>
   <b>{label}</b>{roll.length > 0 && <span class="roll">{roll.map((r) => <i class={r > 0.995 ? 'max' : ''}><u style={{ width: `${Math.max(8, r * 100)}%` }} /></i>)}</span>}</span>
 /** The number of sockets, drawn as that many socket icons. */
-export const Holes = ({ n, title }: { n: number; title: string }) => <span class="links" role="img" aria-label={title} title={title}>{Array.from({ length: n }, () => <i />)}</span>
+export const Holes = ({ n, title, more }: { n: number; title: string; /** There may be more of them than drawn: a "+" behind. */ more?: boolean }) => <span class="links" role="img" aria-label={title} title={title}>{Array.from({ length: n }, () => <i />)}{more && <b>+</b>}</span>
 /** Support gem sockets of the skill. */
 export function Links({ s }: { s: Sockets | null | undefined }) {
   if (!s) return null
   const tip = s.sure ? T(`This skill has ${s.n} support gem sockets`, `Bu skill'de ${s.n} support gem socket'i var`) : T(`This skill has at least ${s.n} support gem sockets. The game doesn't include the number when it copies an item, so this is worked out from the skill's level. A Jeweller's Orb may have added more. For the exact number, press Alt over the skill's name in the game.`, `Bu skill'de en az ${s.n} support gem socket'i var. Oyun kopyalanan metne sayıyı yazmaz; bu, skill'in level'ından hesaplandı. Jeweller's Orb ile artırılmış olabilir. Kesin sayı için oyunda skill'in adının üstünde Alt'a bas.`)
-  return <Holes n={s.n} title={tip} />
+  return <Holes n={s.n} title={tip} more={!s.sure} />
 }
 /** The "Grants Skill" line: the skill's picture, name and support gem sockets. */
 export function Skill({ ds, line, sockets }: { ds: Dataset; line: string; sockets: Sockets | null | undefined }) {

@@ -11,7 +11,7 @@ import type { Dataset } from '../src/core/types.ts'
 
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
 const read = (t: string) => { const p = parseItem(ds, t); assert.ok(p.ok); return p.item }
-const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false, anyKind: false }
+const FORM: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false }
 const item = (cls: string, base: string, mods: string[], props: string[] = []) => read([`Item Class: ${cls}`, 'Rarity: Rare', 'Test Item', base, ...(props.length ? ['--------', ...props] : []), '--------', 'Item Level: 82', '--------', ...mods.map((m) => `{ ${/Movement|Life|Mana|Energy|Physical|^17/.test(m) ? 'Prefix' : 'Suffix'} Modifier "x" (Tier: 2) }\n${m}`)].join('\n'))
 const BOOTS = () => item('Boots', 'Rawhide Boots', ['30% increased Movement Speed', '+110 to maximum Life', '17% increased Rarity of Items found', '+23% to Chaos Resistance', '+30% to Fire Resistance'])
 const wide = (it: ReturnType<typeof read>) => { const rows = marketRows(ds, it); return { rows, edits: presetEdits(rows, 'wide', 10, ranking(ds, it, rateItem(ds, it))) } }
@@ -42,9 +42,9 @@ test('aynı satırı iki mod veriyorsa toplamı bir kez aranır, biri kapatılı
 })
 
 test('hiçbir arama seçilenlerden azını istemez: gelen her ilanda işaretli her şey vardır', () => {
-  for (const it of [BOOTS(), item('Bows', 'Gemini Bow', ['155% increased Physical Damage', '+3 to Level of all Projectile Skills', '15% increased Attack Speed'], ['Physical Damage: 120-260 (augmented)', 'Attacks per Second: 1.30 (augmented)'])]) for (const anyKind of [false, true]) {
+  for (const it of [BOOTS(), item('Bows', 'Gemini Bow', ['155% increased Physical Damage', '+3 to Level of all Projectile Skills', '15% increased Attack Speed'], ['Physical Damage: 120-260 (augmented)', 'Attacks per Second: 1.30 (augmented)'])]) for (const loose of [false, true]) {
     const { rows, edits } = wide(it), all = Object.fromEntries(rows.map((r) => [r.id, { ...edits[r.id]!, on: edits[r.id]!.on || r.kind === 'mod' }]))
-    for (const e of [edits, all]) { const q = buildQuery(it, rows, e, { ...FORM, anyKind }) as { query: { stats: { type: string; value?: { min: number }; filters: object[] }[] } }, [g] = q.query.stats, soft = chosenRows(rows, e).filter((x) => !x.row.path).length; assert.equal(q.query.stats.length, 1, 'site birden çok grubu girişsiz kabul etmiyor'); if (g!.type === 'count') assert.equal(g!.value!.min, soft); else assert.deepEqual([g!.type, g!.filters.length], ['and', soft]) }
+    for (const e of [edits, all]) { const q = buildQuery(it, rows, e, { ...FORM, ...(loose ? { fractured: true } : {}) }) as { query: { stats: { type: string; value?: { min: number }; filters: object[] }[] } }, [g] = q.query.stats, soft = chosenRows(rows, e).filter((x) => !x.row.path).length; assert.equal(q.query.stats.length, 1, 'site birden çok grubu girişsiz kabul etmiyor'); if (g!.type === 'count') assert.equal(g!.value!.min, soft); else assert.deepEqual([g!.type, g!.filters.length], ['and', soft]) }
   }
 })
 
@@ -56,7 +56,7 @@ test('yeni soru eldeki ilanlarda cevaplanıyorsa arama gerekmez, genişliyorsa g
   assert.equal(ask(edits, { scope: 'type' }), true); assert.equal(ask(edits, { rarity: 'rare' }), true)
   const high = turn(edits, a, { max: '40' }), top = askOf(rows, high, FORM), from = (e: Record<string, Edit>) => covers(top, askOf(rows, e, FORM), rows)
   assert.equal(ask(high), true, 'üst sınır koymak'); assert.deepEqual([from(turn(high, a, { max: '38' })), from(turn(high, a, { max: '45' })), from(edits)], [true, false, false], 'üst sınırı indirmek, yükseltmek, kaldırmak')
-  for (const f of [{ corrupted: true }, { league: 'Hardcore' }, { anyKind: true }] as Partial<Form>[]) assert.equal(ask(edits, f), false, JSON.stringify(f))
+  for (const f of [{ corrupted: true }, { league: 'Hardcore' }, { fractured: true }] as Partial<Form>[]) assert.equal(ask(edits, f), false, JSON.stringify(f))
   const narrow = askOf(rows, edits, { ...FORM, scope: 'type', rarity: 'rare' }); assert.equal(covers(narrow, askOf(rows, edits, FORM), rows), false)
   const empty = rows.find((r) => r.id.startsWith('empty_')); if (empty) assert.equal(ask(turn(edits, empty, { on: true })), false, 'ilanda görünmeyen bir şey yalnızca sitede sorulabilir')
 })

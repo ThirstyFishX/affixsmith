@@ -69,7 +69,7 @@ export function createReader(t: GameTurkish) {
     const label = m[1]!.trim(), value = m[2]!, in2 = /^(.+?) (\(.+\))$/.exec(label), en = text(label) ?? (in2 && text(in2[1]!) ? `${text(in2[1]!)} ${in2[2]}` : undefined)
     if (!en) return null
     if (en === 'Requires') return `Requires: ${ATTRIBUTES.reduce((s, [from, to]) => s.replace(from, to), levels(value))}`
-    if (en === 'Grants Skill') { const s = /^(?:Seviye (\d+) )?(.+)$/i.exec(value)!; return `Grants Skill: ${s[1] ? `Level ${s[1]} ` : ''}${nameOf(s[2]!) ?? s[2]}` }
+    if (en === 'Grants Skill') { const s = /^(?:Seviye (\d+) )?(.+?)(?: \([^()]*\d+\))?$/i.exec(value)!; return `Grants Skill: ${s[1] ? `Level ${s[1]} ` : ''}${nameOf(s[2]!) ?? s[2]}` }
     if (en === 'Level') return `Level: ${value.replace(/\((?:Maks|Maksimum)\)/i, '(Max)')}`
     if (/^(?:Armour|Evasion Rating|Energy Shield|Runic Ward|Stack Size)$/.test(en)) return `${en}: ${value.replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2')}`
     return `${en}: ${values(value)}`
