@@ -25,7 +25,10 @@ export interface Listing {
   rarity: Rarity
   ilvl: number | null
   quality: number
+  /** Rune sockets; for a gem the sockets for support gems. */
   sockets: number
+  /** It's a gem, not something you wear. */
+  gem?: boolean
   runes: string[]
   props: string[]
   /** DPS and defences with 20% quality, which is what the site compares; by the id of the filter. */
@@ -84,7 +87,7 @@ export function readListing(r: Any | null): Listing | null {
     id: r.id, amount: Number.isFinite(l.price?.amount) ? l.price.amount : null, currency: str(l.price?.currency) || null, at: str(l.indexed) || null,
     seller: str(l.account?.name) || str(l.account?.lastCharacterName), state: state(l.account), instant: l.fee !== undefined && l.fee !== null, gone: r.gone === true,
     name: name || str(item.typeLine) || base, base, rarity: RARITY.includes(item.rarity) ? (item.rarity as Rarity) : 'Normal', ilvl: Number.isFinite(item.ilvl) && item.ilvl > 0 ? item.ilvl : null, quality,
-    sockets: arr(item.sockets).length || arr(item.gemSockets).length, runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, ...(Object.keys(up).length ? { raised: up } : {}), ...(needs ? { needs } : {}), mods,
+    sockets: arr(isGem(item) ? item.gemSockets : null).length || arr(item.sockets).length, ...(isGem(item) ? { gem: true } : {}), runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, ...(Object.keys(up).length ? { raised: up } : {}), ...(needs ? { needs } : {}), mods,
     flags: [item.identified === false && 'Unidentified', item.corrupted && 'Corrupted', item.duplicated && 'Mirrored', item.sanctified && 'Sanctified'].filter((x): x is string => !!x),
   }
 }

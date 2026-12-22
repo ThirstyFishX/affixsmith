@@ -7,7 +7,7 @@ import { atLeast, isSkill } from './skill.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from './types.ts'
 
 /** An item card to read side by side: the listed item and your own are drawn the same way. */
-export type Paper = Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'sockets' | 'runes' | 'props' | 'needs' | 'mods' | 'flags'> & { slots?: Record<Affix, Slots>; tiers?: Map<ModDef, { tier: number; of: number }> }
+export type Paper = Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'sockets' | 'gem' | 'runes' | 'props' | 'needs' | 'mods' | 'flags'> & { slots?: Record<Affix, Slots>; tiers?: Map<ModDef, { tier: number; of: number }> }
 
 /** What a character needs to use the item: "Level 65, 121 Int". */
 export const needsOf = (item: Item): string | undefined => item.props.map((l) => /^Requires: (.+)/.exec(l)?.[1]).find(Boolean)

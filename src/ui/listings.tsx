@@ -9,7 +9,7 @@ import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Pr
 import { RAISED, headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
 import type { Ask } from '../core/sift.ts'
 import type { Dataset } from '../core/types.ts'
-import { skillOf } from '../core/skill.ts'
+import { gemOn, skillOf } from '../core/skill.ts'
 import { Figure, named, tagOf, tierTip } from './card.tsx'
 import { Art, Came, GemHoles, Links, Money, PriceContext, pictureOf, since } from './parts.tsx'
 import { Side } from './side.tsx'
@@ -54,10 +54,9 @@ const Who = ({ seller, state, instant }: { seller: string; state: Offer['state']
 
 /** The listed item, small: its picture with its sockets and what is in them. A gem has its sockets below the picture. */
 const rowArt = (ds: Dataset, l: Listing) => (l.rarity === 'Unique' ? ds.uniqueArt[l.name] : null) ?? ds.bases[l.base]?.a ?? pictureOf(ds, l.base, l.sockets > 0)
-const isGem = (ds: Dataset, l: Pick<Listing, 'sockets' | 'rarity' | 'base'>) => l.sockets > 0 && l.rarity !== 'Unique' && !ds.bases[l.base]
 function Mini({ ds, l }: { ds: Dataset; l: Listing }) {
   const a = rowArt(ds, l)
-  if (a && isGem(ds, l)) return <span class="mini dotted"><Art class="art" a={a} /><GemHoles n={l.sockets} /></span>
+  if (a && l.sockets > 0 && gemOn(ds, l)) return <span class="mini dotted"><Art class="art" a={a} /><GemHoles n={l.sockets} /></span>
   return a ? <span class="mini"><Art class="art" a={a} />{l.sockets > 0 && <span>{Array.from({ length: l.sockets }, (_, i) => l.runes[i] ? <Art class="hole" a={ds.augments.find((x) => x.n === l.runes[i])?.a} /> : <i class="hole" />)}</span>}</span> : null
 }
 /** How many chosen mods fit into the table as columns. */
@@ -116,7 +115,7 @@ function Peek({ ds, p, pic, inRow, fold, wanted, head, foot, diff }: { ds: Datas
     {head && <header lang={T('en', 'tr')}>{head}</header>}
     <div class={`peek-name ${pic ? 'pic' : ''}`}>{pic && <Figure ds={ds} def={def} base={p.base} name={p.name} rarity={p.rarity} sockets={p.sockets} worn={p.runes} needs={p.needs} />}
       <h4 title={pic ? undefined : p.needs}>{named(p.name, p.base === p.name ? '' : p.rarity)}{p.base !== p.name && <small>{p.base}</small>}</h4>
-      <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && !inRow && (isGem(ds, p) ? <GemHoles n={p.sockets} /> : <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'socket')}</span>)}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
+      <p class="peek-facts">{!!p.ilvl && <span>Item Level <b>{p.ilvl}</b></span>}{p.sockets > 0 && !inRow && (gemOn(ds, p) ? <GemHoles n={p.sockets} /> : <span><b>{p.sockets}</b> {T(`socket${plural(p.sockets)}`, 'socket')}</span>)}{p.flags.map((f) => <span class={f === 'Corrupted' ? f : undefined}>{f}</span>)}</p>
       {p.props.length > 0 && <p class="peek-facts">{p.props.map((l) => { const g = diff?.props.get(l), i = l.indexOf(': ') + 2; return <span>{i > 1 ? <>{l.slice(0, i)}<b>{l.slice(i)}</b></> : l}{g?.by ? <Diff g={g} /> : null}</span> })}</p>}</div>
     {low.length > 0 && <div class="peek-mods">{low.map(row)}</div>}
     {high.length > 0 && <div class="peek-mods">{high.filter((m) => !dull.includes(m)).map(row)}
@@ -127,7 +126,7 @@ function Peek({ ds, p, pic, inRow, fold, wanted, head, foot, diff }: { ds: Datas
 /** The listed item, opened below its row. Under it: your item next to the window, and the way to the listing on the site. */
 function Opened({ ds, l, wanted, fold, mine, beside, onBeside, onSite }: { ds: Dataset; l: Listing; wanted: Set<string>; fold: Fold; mine?: Paper | undefined; beside?: boolean; onBeside?: () => void; onSite: () => void }) {
   const p = useMemo(() => recognize(ds, l), [ds, l]), diff = useMemo(() => mine && gaps(p, mine), [p, mine])
-  return <Peek ds={ds} p={p} inRow={!!rowArt(ds, l) && !isGem(ds, l)} fold={fold} wanted={wanted} diff={diff} foot={<>{onBeside ? <button class="beside" role="switch" aria-checked={!!beside} title={T('While a listing is open, your item stands next to the window', 'Bir ilan açıkken kendi itemin pencerenin yanında durur')} onClick={onBeside}><i class={`switch ${beside ? 'on' : ''}`} />{T('My item beside it', 'Itemim yanda dursun')}</button> : <span />}
+  return <Peek ds={ds} p={p} inRow={!!rowArt(ds, l) && !gemOn(ds, l)} fold={fold} wanted={wanted} diff={diff} foot={<>{onBeside ? <button class="beside" role="switch" aria-checked={!!beside} title={T('While a listing is open, your item stands next to the window', 'Bir ilan açıkken kendi itemin pencerenin yanında durur')} onClick={onBeside}><i class={`switch ${beside ? 'on' : ''}`} />{T('My item beside it', 'Itemim yanda dursun')}</button> : <span />}
     <button class="chip" title={T("Opens the official site in your browser and searches for exactly this seller's item", 'Resmi siteyi tarayıcında açar ve tam olarak bu satıcının bu itemini arar')} onClick={onSite}>{T('Open on the site', 'Sitede aç')}</button></>} />
 }
 

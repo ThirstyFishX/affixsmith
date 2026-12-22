@@ -1,7 +1,7 @@
 import { ARMOURS, WEAPONS, affixes, poolOf, slots } from './engine.ts'
 import { candidatesOf, template } from './parse.ts'
 import type { Gem } from './gems.ts'
-import { isSkill, skillOf } from './skill.ts'
+import { gemOn, isSkill, skillOf } from './skill.ts'
 import { kindsOnSite } from '../data/trade-kinds.ts'
 import { isCounted, siteIds } from '../data/trade-choices.ts'
 import { askedNumbers, lineStats, onlyWords, skillStats } from '../data/trade-lines.ts'
@@ -514,7 +514,7 @@ function siteValue(ds: Dataset, m: Pick<ListingMod, 'kind' | 'stat' | 'text'>): 
  * One listing on the site. It has no address of its own there, so this asks for everything that tells it apart: this seller's item with this
  * name, item level, quality, sockets and the numbers of its mods. The same seller often has the same item twice, one a little better than the other.
  */
-export function listingQuery(ds: Dataset, l: Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'quality' | 'sockets' | 'seller' | 'flags' | 'props' | 'mods'>): object {
+export function listingQuery(ds: Dataset, l: Pick<Listing, 'name' | 'base' | 'rarity' | 'ilvl' | 'quality' | 'sockets' | 'gem' | 'seller' | 'flags' | 'props' | 'mods'>): object {
   const unique = l.rarity === 'Unique', is = (f: string) => l.flags.includes(f), same = (n: number) => ({ min: n, max: n })
   // A catalyst or a Sanctify changes the numbers on the card, and what the site compares then isn't known
   const loose = is('Sanctified') || l.props.some((p) => /^Quality \(/.test(p)), stats = new Map<string, object>()
@@ -526,7 +526,7 @@ export function listingQuery(ds: Dataset, l: Pick<Listing, 'name' | 'base' | 'ra
     stats.set(id, n === null ? { id } : { id, value: Number.isInteger(n * 2) ? same(n) : { min: round(n - 0.05), max: round(n + 0.05) } })
   }
   // A gem has support gem sockets and a level of its own, which the site keeps apart from those of gear
-  const gem = !unique && !ds.bases[l.base], level = gem ? Number(l.props.map((p) => /^Level: (\d+)/.exec(p)?.[1]).find(Boolean)) || 0 : 0
+  const gem = gemOn(ds, l), level = gem ? Number(l.props.map((p) => /^Level: (\d+)/.exec(p)?.[1]).find(Boolean)) || 0 : 0
   const type = { ...(l.ilvl ? { ilvl: same(l.ilvl) } : {}), ...(l.quality ? { quality: same(l.quality) } : {}) }
   return {
     query: {

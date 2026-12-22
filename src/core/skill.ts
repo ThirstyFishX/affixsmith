@@ -1,3 +1,5 @@
+import type { Dataset } from './types.ts'
+
 /** Support gem sockets of the skill an item grants. */
 export interface Sockets { n: number; /** true: the number comes from the trade site; false: the minimum worked out from the level. */ sure: boolean }
 
@@ -14,3 +16,6 @@ export function atLeast(line: string): Sockets | null {
   const level = skillOf(line)?.[0]
   return level ? { n: level >= 15 ? 4 : level >= 10 ? 3 : 2, sure: false } : null
 }
+
+/** A listed gem, by what the site says about it or by the name of a skill. A base this version doesn't know yet is not a gem. */
+export const gemOn = (ds: Pick<Dataset, 'bases' | 'skillArt'>, l: { gem?: boolean; base: string; rarity: string }): boolean => l.gem ?? (l.rarity !== 'Unique' && !ds.bases[l.base] && l.base in ds.skillArt)

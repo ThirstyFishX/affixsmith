@@ -97,6 +97,10 @@ test('tek ilanı sitede açma: gem kendi seviyesi ve support gem socketleriyle a
     assert.equal(x.sockets, 5)
     assert.deepEqual((listingQuery(ds, x) as unknown as { query: { filters: object } }).query.filters, { trade_filters: { filters: { account: { input: 'Deneme#0000' } } }, type_filters: { filters: { quality: same(8) } }, misc_filters: { filters: { gem_level: same(14), gem_sockets: same(5), corrupted: { option: 'false' } } } })
   }
+  // Yamayla gelen, verinin henüz tanımadığı bir silah gem sayılmaz
+  const fresh = (listingQuery(ds, l({ typeLine: 'Yeni Kılıç', baseType: 'Yeni Kılıç', rarity: 'Rare', ilvl: 80, sockets: [{}, {}] })) as unknown as { query: { filters: Record<string, { filters: object }> } }).query.filters
+  assert.deepEqual([fresh.equipment_filters, fresh.misc_filters], [{ filters: { rune_sockets: same(2) } }, { filters: { corrupted: { option: 'false' } } }])
+  assert.deepEqual([l({ gemSockets: ['W', 'W'], sockets: Array(5).fill({}) }).sockets, l({ frameTypeId: 'Gem', sockets: [{}, {}, {}] }).gem], [2, true])
 })
 test('tek ilanı sitede açma: işaretler sitenin yazdığı gibi, adres tarayıcıya sığar', () => {
   const l = (mods: [string, string][], more: object = {}, props: object[] = []) => readListing({ id: 'a', listing: { account: { name: 'Uzunca bir satıcı adı#0000' } }, item: { name: 'Doom Song', baseType: 'Gold Ring', rarity: 'Rare', ilvl: 80, properties: props, explicitMods: mods.map(([description, n]) => ({ description, hash: `stat.explicit.stat_${n}` })), ...more } }) as Listing
