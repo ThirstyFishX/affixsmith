@@ -2,7 +2,7 @@ import { useMemo, useState } from 'preact/hooks'
 import { T, s as plural } from '../core/lang.ts'
 import { blocksOf, changed, groupsOf, type Change, type Group, type Look } from '../core/loot-filter.ts'
 import { finder } from '../core/turkish-names.ts'
-import { Label, LookEditor, Shown, soundName } from './look-editor.tsx'
+import { Label, LookEditor, Shown, SoundName } from './look-editor.tsx'
 import { shown } from './parts.tsx'
 
 /** What a group asks of an item, in words. */
@@ -24,7 +24,7 @@ export function FilterGroups({ text, changes, set, sounds, more, alone }: { text
   const row = (g: Group, where = '') => {
     const has = Object.hasOwn(changes, g.key), c = changes[g.key], on = has ? c !== null : g.show, look: Look = { ...g.look, ...(has ? c : null) }, title = titleOf(g, find), id = where + g.key, at = open === id
     return <div key={g.key} class={`lf-item ${at ? 'open' : ''}`}>
-      <div class="lf-row on"><button class="lf-main lf-wide" aria-expanded={at} onClick={() => setOpen(at ? null : id)}><i class="chev" /><span class={`text ${on ? '' : 'dim'}`}><Label name={title} look={{ ...look, size: Math.min(look.size, 34) }} />{g.names.length > 1 && <em> +{g.names.length - 1}</em>}<small lang="en">{[g.names.length ? '' : g.classes.slice(1, 3).join(', '), asks(g)].filter(Boolean).join(' · ') || T('always', 'her zaman')}</small></span><span class={`lf-mark ${has ? 'lf-mine' : ''}`}>{on ? (look.sound ? soundName(look.sound) : T('no sound', 'ses yok')) : T('hidden', 'gizli')}</span></button>
+      <div class="lf-row on"><button class="lf-main lf-wide" aria-expanded={at} onClick={() => setOpen(at ? null : id)}><i class="chev" /><span class={`text ${on ? '' : 'dim'}`}><Label name={title} look={{ ...look, size: Math.min(look.size, 34) }} />{g.names.length > 1 && <em> +{g.names.length - 1}</em>}<small lang="en">{[g.names.length ? '' : g.classes.slice(1, 3).join(', '), asks(g)].filter(Boolean).join(' · ') || T('always', 'her zaman')}</small></span><span class={`lf-mark ${has ? 'lf-mine' : ''}`}>{on ? (look.sound ? <SoundName of={look.sound} /> : T('no sound', 'ses yok')) : T('hidden', 'gizli')}</span></button>
         {has ? <button class="icon" title={T('Back to how your filter has it', 'Filtrendeki haline dön')} aria-label={T(`Undo ${title}`, `${title} geri al`)} onClick={() => put(g, undefined)}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button> : <span class="icon" />}</div>
       {at && <><div class="lf-edit top"><Shown name={title} on={on} set={(x) => change(g, x ? g.look : null)} locked={g.quest && on} /></div>
         {on && <LookEditor name={title} look={look} sounds={sounds} set={(l) => change(g, l)} more={more} />}

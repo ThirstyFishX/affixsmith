@@ -25,7 +25,7 @@ export const Tile = ({ icon, label, count, on, off, title, onClick }: { icon: st
 /**
  * Dropdown. The browser's own <select> wants keyboard focus and takes it from the game; this one is made of buttons only.
  */
-export function Menu<K extends string>({ name, value, list, on }: { /** For the screen reader and the tooltip. */ name: string; value: K; list: readonly (readonly [K, string])[]; on: (v: K) => void }) {
+export function Menu<K extends string>({ name, value, list, on, own }: { /** For the screen reader and the tooltip. */ name: string; value: K; list: readonly (readonly [K, string])[]; on: (v: K) => void; /** The choices aren't words of the game, like the names of the player's files: they stay as they are. */ own?: boolean }) {
   const [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -34,8 +34,8 @@ export function Menu<K extends string>({ name, value, list, on }: { /** For the 
     return () => removeEventListener('pointerdown', away, true)
   }, [open])
   return <div class={`menu ${open ? 'open' : ''}`} ref={box}>
-    <button class="menu-at" title={name} aria-label={`${name}: ${list.find(([v]) => v === value)?.[1] ?? value}`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}><span>{list.find(([v]) => v === value)?.[1] ?? value}</span><i class="chev" /></button>
-    {open && <div class="menu-list" role="listbox" aria-label={name}>{list.map(([v, t]) => <button role="option" aria-selected={v === value} class={v === value ? 'on' : ''} onClick={() => { on(v); setOpen(false) }}>{t}</button>)}</div>}
+    <button class="menu-at" title={name} aria-label={`${name}: ${list.find(([v]) => v === value)?.[1] ?? value}`} aria-haspopup="listbox" aria-expanded={open} translate={!own} onClick={() => setOpen(!open)}><span translate={!own}>{list.find(([v]) => v === value)?.[1] ?? value}</span><i class="chev" /></button>
+    {open && <div class="menu-list" role="listbox" aria-label={name}>{list.map(([v, t]) => <button role="option" aria-selected={v === value} translate={!own} class={v === value ? 'on' : ''} onClick={() => { on(v); setOpen(false) }}>{t}</button>)}</div>}
   </div>
 }
 /** "16 h", "2 days" */
