@@ -6,6 +6,7 @@ import { slots, tiersOf } from '../core/engine.ts'
 import { T, locale, percent, s as plural } from '../core/lang.ts'
 import type { Answer, Found, Listing, Problem } from '../core/listings.ts'
 import { anyFractured, asIs, buildQuery, chosenRows, fieldsOf, hasCategory, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, targetRows, totalsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
+import { habitKey, habitOf, learn, readHabits, type Habits, type Switched } from '../core/habits.ts'
 import type { On } from '../core/origin.ts'
 import { atLeast, isSkill, skillOf } from '../core/skill.ts'
 import { askOf, covers, findable, off as without, passes, ranking, weakest, type Ask } from '../core/sift.ts'
@@ -26,6 +27,14 @@ export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.pars
 /** Is there a saved league? It's written together with the other choices. */
 export const hasLeague = (): boolean => (localStorage.getItem('market') ?? '').includes('"league"')
 export const writeSaved = (x: Partial<Saved>): Saved => { const n = { ...readSaved(), ...x }; localStorage.setItem('market', JSON.stringify(n)); return n }
+/** What the player keeps switching by hand, unless they turned that off. */
+const HABITS = 'habits', NO_HABITS = 'no-habits'
+export const keepsHabits = (): boolean => !localStorage.getItem(NO_HABITS)
+export const setHabits = (on: boolean): void => { if (on) localStorage.removeItem(NO_HABITS); else { localStorage.setItem(NO_HABITS, '1'); localStorage.removeItem(HABITS) } }
+export const habitsNow = (): Habits => (keepsHabits() ? readHabits(localStorage.getItem(HABITS)) : {})
+export const forgetHabits = (): void => localStorage.removeItem(HABITS)
+/** The items whose changes were counted, in memory only: the same item twice is still one item. */
+const counted = new Set<string>(), sameItem = (i: Item): string => JSON.stringify([i.name, i.base, i.ilvl, i.mods.map((m) => m.lines)])
 const kindOf = (r: Row): string | undefined => (r.mod && isLeague(r.mod) ? 'cow' : r.mark ?? (r.mod && auraOf(r.mod)))
 /** Recent searches stay in memory only and are gone when the app closes. */
 let recentSearches: Recent[] = []
@@ -99,9 +108,25 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   /** The mods worth searching for, best first: from the verdict of the Advice tab and the tiers. */
   const worth = useMemo(() => ranking(ds, item, rating), [ds, item, rating])
   const unique = item.rarity === 'Unique'
+  /** The player's habits, as they were before this item, and what was switched on this one by hand. */
+  const known = useMemo(habitsNow, [item]), twice = useMemo(() => counted.has(sameItem(item)), [item]), hand = useRef<Record<string, boolean>>({}), plainly = useRef<Record<string, Edit>>({})
+  /** Says so on a line that is on or off because the player always has it that way. */
+  const yours = (r: Row) => { const h = preset === 'wide' && !unique && !only && !isGoal(r) && !added.includes(r) ? habitOf(known, habitKey(item.cls, r)) : null; return h !== null && h === !!edits[r.id]?.on && h !== !!plainly.current[r.id]?.on && <em class="yours" title={h ? T(`You always switch this on for ${item.cls}, so the app does it for you. Switch it off once and the app forgets.`, `Bunu ${item.cls} için hep açıyorsun, artık uygulama açıyor. Bir kere kapatırsan unutur.`) : T(`You always switch this off for ${item.cls}, so the app does it for you. Switch it on once and the app forgets.`, `Bunu ${item.cls} için hep kapatıyorsun, artık uygulama kapatıyor. Bir kere açarsan unutur.`)}>{T('your pick', 'senin seçimin')}</em> }
+  const always = (r: Row): number => worth(r) + (habitOf(known, habitKey(item.cls, r)) ? 10 : 0)
+  const switched = (r: Row, on: boolean) => {
+    set(r.id, { on })
+    if (preset !== 'wide' || unique || only || isGoal(r) || added.includes(r) || !keepsHabits()) return
+    hand.current = { ...hand.current, [r.id]: on }
+    const by: Switched[] = given.flatMap((x) => (x.id in hand.current ? [{ key: habitKey(item.cls, x), base: !!plainly.current[x.id]?.on, now: hand.current[x.id]! }] : []))
+    counted.add(sameItem(item)); localStorage.setItem(HABITS, JSON.stringify(learn(known, by, twice)))
+  }
   const apply = (p: Preset, kept: Row[] = added) => {
     setPreset(p)
-    const all = presetEdits(rows, p, saved.tolerance, worth), e = p === 'wide' && !unique ? findable(ds, item, rows, all, worth) : all
+    const all = presetEdits(rows, p, saved.tolerance, worth), wide = p === 'wide' && !unique, bare = wide ? findable(ds, item, rows, all, worth) : all
+    // What the player always switches comes first, and the mods picked by the app make room for it
+    const mine = wide && !only ? Object.fromEntries(rows.flatMap((r) => { const h = isGoal(r) || kept.includes(r) ? null : habitOf(known, habitKey(item.cls, r)); return h === null ? [] : [[r.id, { ...all[r.id]!, on: h }]] })) : {}
+    const own = Object.keys(mine).length ? findable(ds, item, rows, { ...all, ...mine }, always) : bare, e = chosenRows(rows, own).length ? own : bare
+    plainly.current = bare
     if (only && (p === 'quick' || p === 'wide')) for (const r of rows) e[r.id]!.on = r.mod === only
     if (sockets && p === 'base' && e.rune_sockets) e.rune_sockets = { on: true, min: String(sockets), max: '' }
     // What the player added stays the way it is
@@ -112,13 +137,13 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const ease = () => {
     if (preset !== 'wide') { choose('wide'); return }
     if (marks.some((m) => local[m])) { setLocal({ ...local, ...marksOf(item, false) }); return }
-    const least = unique ? null : weakest(rows, edits, worth)
+    const least = unique ? null : weakest(rows, edits, always)
     if (least) { setEdits(without(rows, edits, least)); return }
     widen(Math.min(50, saved.tolerance + 15))
   }
   const choose = (p: Preset) => { apply(p); if (p === 'quick' || p === 'wide') save({ way: p }) }
   const [ready, setReady] = useState(false)
-  useEffect(() => { setAdded([]); apply(start === 'goal' && !targets.length ? saved.way : start ?? saved.way, []); setReady(true) }, [given])
+  useEffect(() => { hand.current = {}; setAdded([]); apply(start === 'goal' && !targets.length ? saved.way : start ?? saved.way, []); setReady(true) }, [given])
   useEffect(() => { if (auto && ready && auto !== lastAuto) { lastAuto = auto; if (!s.left) search() } }, [ready, auto])
   /** A mod the item already has is only switched on; any other one becomes a line of its own, without a number until one is typed. */
   const add = (r: Row) => {
@@ -160,18 +185,18 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   /** Lines of the mod the site has no filter for (what a Waystone mod pays for): they are still shown, under its first line. */
   const unmatched = (r: Row): string[] => { const list = r.mod ? rows.filter((x) => x.mod === r.mod && x.kind === 'mod') : []; return list[0] === r && r.mod!.affix ? r.mod!.lines.map(clean).filter((l) => !list.some((x) => x.label.includes(l))) : [] }
   /** Makes a line of the card a filter: the line switches it, the fields on the right narrow it. */
-  const pick = (r: Row): Extra => ({ on: !!edits[r.id]?.on, press: () => (added.includes(r) && edits[r.id]?.on ? drop(r) : set(r.id, { on: !edits[r.id]?.on })), ...(added.includes(r) && edits[r.id]?.on ? { title: T('Click to take it out of the search', 'Aramadan çıkarmak için tıkla') } : {}), range: r.value !== null && <span class="range" onClick={(e) => e.stopPropagation()}>{field(r, 'min')}{field(r, 'max')}</span> })
+  const pick = (r: Row): Extra => ({ on: !!edits[r.id]?.on, press: () => (added.includes(r) && edits[r.id]?.on ? drop(r) : switched(r, !edits[r.id]?.on)), ...(added.includes(r) && edits[r.id]?.on ? { title: T('Click to take it out of the search', 'Aramadan çıkarmak için tıkla') } : {}), range: r.value !== null && <span class="range" onClick={(e) => e.stopPropagation()}>{field(r, 'min')}{field(r, 'max')}</span> })
   const line = (r: Row) => {
     const mods = isGoal(r) ? [] : r.mod?.affix ? [r.mod] : r.parts?.filter((m) => m.affix) ?? [], /** The part of a mod without tiers that this row is about. */ bare = (r.mod && !r.mod.affix ? r.mod.lines : r.mark === 'implicit' ? implicits : []).filter((l) => clean(l) === r.label), [tag, about] = r.mark === 'enchant' || r.mark === 'rune' || r.mark === 'implicit' ? tagOf(r.mark, item.corrupted) : bare.length ? tagOf(r.mod!.kind, item.corrupted) : ['', '']
     const inside = edits[r.id]?.on || isGoal(r) ? undefined : r.mod && merged.has(r.mod) && /Resistance/.test(r.label) ? rows.find((x) => x.id === 'res') : totalsOf(rows, r, rows).find((t) => t.id !== 'res' && edits[t.id]?.on)
     return <MineRow key={r.id} kind={kindOf(r) || 'explicit'} affix={mods[0]?.affix} side={r.copies ? (r.copies.length > 1 ? `${r.copies.length}×` : undefined) : mods.length ? mods.map(tierOf).join('+') : tag || spanLabel(bare, false)} tip={r.copies ? T('How many of this Legacy the item has. The number on the right is how many you search for.', 'Itemde bu Legacy\'den kaç tane olduğu. Sağdaki sayı, kaç tane aradığın.') : about || mods.map(tip).join('\n')}
       lines={[r.id === 'uses' ? `${r.value} ${r.value === 1 ? 'use' : 'uses'} remaining` : r.label, ...unmatched(r)]}
       came={r.kind === 'mod' && !isGoal(r) ? <Came ds={ds} on={on} line={{ kind: r.mark ?? (r.mod?.affix ? 'explicit' : 'implicit'), text: r.label, league: !!r.mod && isLeague(r.mod), ...(r.mod?.def ? { def: r.mod.def } : {}) }} /> : undefined}
-      x={{ ...pick(r), ...(inside ? { part: true, title: T(`Already counted in ${WHOLE[inside.id] ?? headOf(inside)}`, `${WHOLE[inside.id] ?? headOf(inside)} içinde zaten sayılıyor`) } : {}) }} />
+      after={yours(r)} x={{ ...pick(r), ...(inside ? { part: true, title: T(`Already counted in ${WHOLE[inside.id] ?? headOf(inside)}`, `${WHOLE[inside.id] ?? headOf(inside)} içinde zaten sayılıyor`) } : {}) }} />
   }
   /** A line that can't be searched for. */
   const plain = (kind: string, l: string[], m?: ItemMod) => { const [label, t] = tagOf(kind, item.corrupted); return <MineRow kind={kind} lines={l} affix={m?.affix} side={m?.affix ? tierOf(m) : label || spanLabel(l, false)} tip={m?.affix ? tip(m) : t} came={m?.pending ? undefined : <Came ds={ds} on={on} line={{ kind, text: l.map(clean).join('\n') }} />} /> }
-  const skill = (l: string) => { const r = rowOf('skill', l); return <MineRow kind="skill" lines={[l]} tip={T('A skill the item grants', 'Itemin verdiği skill')} came={<Art class="from" a={ds.skillArt[skillOf(l)?.[1] ?? '']} />} after={<Links s={atLeast(l)} />} x={r && pick(r)} /> }
+  const skill = (l: string) => { const r = rowOf('skill', l); return <MineRow kind="skill" lines={[l]} tip={T('A skill the item grants', 'Itemin verdiği skill')} came={<Art class="from" a={ds.skillArt[skillOf(l)?.[1] ?? '']} />} after={<><Links s={atLeast(l)} />{r && yours(r)}</>} x={r && pick(r)} /> }
   const merged = new Set(edits.res?.on ? rows.find((r) => r.id === 'res')?.parts : [])
   const about = aboutOf(item, holes)
   const goals = rows.filter(isGoal), own = rows.filter((r) => r.kind === 'mod' && !isGoal(r)), enchants = own.filter((r) => r.mark === 'enchant'), /** The row of a line that isn't a mod of its own. */ rowOf = (mark: Row['mark'], l: string) => own.find((r) => r.mark === mark && r.label === (mark === 'skill' ? l : clean(l))), sums = rows.filter((r) => r.kind !== 'mod' && r.id !== 'uses' && !FACTS.has(r.id)).sort((a, b) => Number(a.id === 'res') - Number(b.id === 'res'))
@@ -179,7 +204,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const implicits = item.mods.filter((m) => m.kind === 'implicit').flatMap((m) => m.lines), rest = item.mods.filter((m) => m.kind !== 'implicit'), enchanted = item.extras.filter((l) => !isSkill(l) && !enchants.some((r) => r.label === clean(l)))
   const unknown = item.mods.filter((m) => !m.pending && m.kind !== 'implicit' && m.lines.length && !own.some((r) => r.mod === m) && !(unique && m.kind === 'unique')).length
   /** A value of the whole item, as a line above the mods. */
-  const sum = (r: Row) => <MineRow key={r.id} kind="sum" lines={[`${WHOLE[r.id] ?? r.label.replace(/ \(%\)$/, '')}: ${/%/.test(r.label) || r.id === 'res' ? percent(r.value!) : r.value!.toLocaleString(locale())}`]} x={pick(r)} after={r.now !== undefined && <small class="now">{T(`20% quality, now ${r.now.toLocaleString(locale())}`, `%20 quality, şimdi ${r.now.toLocaleString(locale())}`)}</small>} />
+  const sum = (r: Row) => <MineRow key={r.id} kind="sum" lines={[`${WHOLE[r.id] ?? r.label.replace(/ \(%\)$/, '')}: ${/%/.test(r.label) || r.id === 'res' ? percent(r.value!) : r.value!.toLocaleString(locale())}`]} x={pick(r)} after={<>{yours(r)}{r.now !== undefined && <small class="now">{T(`20% quality, now ${r.now.toLocaleString(locale())}`, `%20 quality, şimdi ${r.now.toLocaleString(locale())}`)}</small>}</>} />
   /** A small button for something the item is; picked, it says from which value on. */
   const fact = (id: string, text: string, name: string) => { const r = rows.find((x) => x.id === id), x = r && pick(r); return r && x ? <Pill key={id} on={!!x.on} press={x.press!} field={field(r, 'min')}>{x.on ? `${name} ≥` : text}</Pill> : null }
   /** A small button for what an item can be besides Corrupted. A click goes on to the next choice: only such items, none of them, doesn't matter. */

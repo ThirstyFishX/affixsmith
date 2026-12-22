@@ -7,8 +7,10 @@ import { oldAreas } from '../core/guide.ts'
 import type { Dataset } from '../core/types.ts'
 import { COPY_THEN, type CopyThen, type Moved } from '../core/keys.ts'
 import { LeagueMenu, type League } from './league.tsx'
+import { forgetHabits, habitsNow, keepsHabits, setHabits } from './market.tsx'
 import { Back, Menu } from './parts.tsx'
-import { LANGS, T, type Lang } from '../core/lang.ts'
+import { AFTER } from '../core/habits.ts'
+import { LANGS, T, s as plural, type Lang } from '../core/lang.ts'
 
 export interface Options { /** Language of the names, lines and terms of the game. */ terms: Lang; /** The campaign guide, which follows the game's log. */ guide: boolean; guideState: GuideState; /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** The price key copies the item under the mouse itself. */ pressCopy: boolean; /** The price key also starts the search. */ keySearch: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** New versions install themselves; null for a copy that can't. */ selfUpdate: boolean | null; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
 export type Page = 'general' | 'keys' | 'account' | 'news'
@@ -35,6 +37,15 @@ function GuideOption({ ds, on, state, set }: { ds: Dataset; on: boolean; state: 
   </>
 }
 
+/** The mods the player always switches on or off, which the price screen does for them. */
+function HabitsOption() {
+  const [on, setOn] = useState(keepsHabits), [n, setN] = useState(() => Object.values(habitsNow()).filter((h) => h.n >= AFTER).length)
+  return <>
+    <Toggle on={on} name={T('Remember my picks', 'Seçtiklerimi hatırla')} hint={T('If you switch the same mod on or off on two items of the same kind, the price screen does it for you from then on. Only this PC knows about it, and it never starts a search by itself.', 'Aynı tür iki itemde aynı modu açar ya da kapatırsan fiyat ekranı bundan sonra onu senin yerine yapar. Bunu yalnızca bu bilgisayar bilir, kendiliğinden arama başlatmaz.')} set={(v) => { setHabits(v); setOn(v); setN(0) }} />
+    {on && n > 0 && <div class="keyrow sub"><span class="text"><small>{T(`${n} pick${plural(n)} remembered. On the price screen they say “your pick”.`, `${n} seçim hatırlanıyor. Fiyat ekranında yanlarında “senin seçimin” yazar.`)}</small></span><button class="chip" onClick={() => { forgetHabits(); setN(0) }}>{T('Forget all', 'Hepsini unut')}</button></div>}
+  </>
+}
+
 export function SettingsPanel({ ds, page, setPage, keys, options, league, back }: { ds: Dataset; page: Page; setPage: (p: Page) => void; keys: KeyState; options: Options | null; league: League; back: () => void }) {
   const unread = hasNews(), open = (p: Page) => { if (p === 'news') localStorage.setItem('seen-version', LATEST); setPage(p) }, set = (name: keyof Options) => (on: boolean) => window.helper.setOption(name, on)
   return <>
@@ -50,6 +61,7 @@ export function SettingsPanel({ ds, page, setPage, keys, options, league, back }
         <Toggle on={options.prices} name={T('Show prices', 'Fiyatları göster')} hint={T("When this is off, no price data is downloaded and the league list isn't updated.", 'Kapalıyken fiyat verisi indirilmez, lig listesi yenilenmez.')} set={set('prices')} />
         <Toggle on={options.listings} name={T('Show listings inside the app', 'İlanları uygulamada göster')} hint={T('Uses a service of the trade site that GGG hasn\'t documented for apps. Low risk, not zero. When this is off, searches only open on the site.', 'Pazar sitesinin GGG tarafından uygulamalar için belgelenmemiş servisini kullanır. Riski düşüktür, sıfır değildir. Kapalıyken aramalar yalnızca sitede açılır.')} set={set('listings')} />
         <div class="keyrow tall"><span class="text"><b>{T('When Ctrl+Alt+C brings a new item', 'Ctrl+Alt+C yeni item getirince')}</b><small>{T('To check the price in one press, pick “search listings too”. Every new item uses up one search.', 'Tek basışta fiyat bakmak için “ilanları da ara”yı seç. Her yeni item bir arama hakkı harcar.')}</small></span><Menu name={T('When Ctrl+Alt+C brings a new item', 'Ctrl+Alt+C yeni item getirince')} value={options.copyThen} list={COPY_THEN()} on={(v) => window.helper.setOption('copyThen', v)} /></div>
+        <HabitsOption />
         <Toggle on={options.openOnCopy} name={T('Open the window with Ctrl+C', 'Ctrl+C ile pencereyi aç')} hint={T('When this is off, the window only opens with its own shortcut or Ctrl+Alt+C.', 'Kapalıyken pencere yalnızca kendi tuşuyla veya Ctrl+Alt+C ile açılır.')} set={set('openOnCopy')} />
         <GuideOption ds={ds} on={options.guide} state={options.guideState} set={set('guide')} />
         {options.selfUpdate !== null && <Toggle on={options.selfUpdate} name={T('Install new versions by itself', 'Yeni sürümleri kendiliğinden kur')} hint={T('Only while the game is closed. It takes about 15 seconds and your settings stay. When this is off, the window still tells you about a new version, but you can skip it for now.', 'Yalnızca oyun kapalıyken. Yaklaşık 15 saniye sürer, ayarların kalır. Kapalıyken pencere yeni sürümü yine haber verir, ama şimdilik geçebilirsin.')} set={set('selfUpdate')} />}

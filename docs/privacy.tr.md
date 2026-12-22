@@ -55,7 +55,7 @@ Yalnızca sen fiyata bakınca gider. İçinde hesabın ya da karakterin yok, ç�
 | `log.txt` | açtığından beri uygulamanın ne yaptığı, "key search: Alt+C sent once" gibi. Item yazısı ve ad yoktur |
 | `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | oyun verisi, herkese açık fiyatlar ve item resimleri |
 | `update` | uygulamanın yeni sürümü, kurulana kadar |
-| `Local Storage` ve öbür klasörler | uygulamanın penceresi küçük bir tarayıcıdır, bunları burada tutar: arama ayarların, stash araması için seçtiklerin, kendi yazdığın fiyatlar ve karakterlerinin campaign rehberinde nerede kaldığı, adları olmadan |
+| `Local Storage` ve öbür klasörler | uygulamanın penceresi küçük bir tarayıcıdır, bunları burada tutar: arama ayarların, bir item türünde hep açıp kapattığın modlar, stash araması için seçtiklerin, kendi yazdığın fiyatlar ve karakterlerinin campaign rehberinde nerede kaldığı, adları olmadan |
 
 Klasörü silersen hepsi gider. Ne aradığın, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca kaybolur.
 
