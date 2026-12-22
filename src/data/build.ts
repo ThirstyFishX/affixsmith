@@ -151,6 +151,29 @@ const AUGMENT_KINDS: Record<string, string[]> = {
 const spawnWeight = (m: Any, tags: Set<string>): number => m.spawn_weights.find((s: Any) => tags.has(s.tag))?.weight ?? 0
 const affix = (m: Any) => (m.generation_type === 'prefix' ? 'p' : m.generation_type === 'suffix' ? 's' : null)
 
+/** The lines of a mod without what differs between RePoE and the page: their order, the kind of dash, what a radius jewel says first, and inner values ("local jewel effect base radius [300]"). */
+const linesOf = (t: string): string => t.split('\n').map((l) => l.replace(/[—–−]/g, '-').replace(/^(Small|Notable) Passive Skills in Radius also grant /, '').replace(/\s+/g, ' ').trim().toLowerCase()).filter((l) => l && !/^[a-z %+_-]+ \[-?\d+\]$/.test(l)).sort().join('\n')
+
+/**
+ * Tells which mods a row of an essence, alloy or liquid emotion can mean. Until 22 December 2026 the page named the mod itself (Code). Now it is
+ * found by family, prefix or suffix, level and text. A row for armour says "Armour, Evasion and Energy Shield" for every base: it means all versions.
+ */
+export function rowMods(mods: Record<string, Any>, missing: Set<string>): (row: Any) => string[] {
+  const byFamily = new Map<string, string[]>()
+  for (const [id, m] of Object.entries(mods)) if (affix(m)) for (const g of m.groups) { const k = `${g}|${affix(m)}|${m.required_level}`; byFamily.set(k, [...(byFamily.get(k) ?? []), id]) }
+  return (m) => {
+    if (m.Code) { if (!mods[m.Code]) missing.add(m.Code); return mods[m.Code] ? [m.Code] : [] }
+    const near = [...new Set<string>((m.ModFamilyList ?? []).flatMap((g: string) => byFamily.get(`${g}|${+m.ModGenerationTypeID === 1 ? 'p' : 's'}|${+m.Level}`) ?? []))]
+    const text = linesOf(String(m.str ?? '').replace(/<br\s*\/?>/g, '\n').split('\n').map(html).join('\n')), range = /^(\(\d+-\d+\)%) increased armour, evasion and energy shield$/.exec(text)?.[1]
+    const same = near.filter((id) => { const own = linesOf(plain(mods[id].text)); return range ? own.startsWith(`${range} increased `) && mods[id].groups.includes('DefencesPercent') : own === text })
+    // Other mods can say the same: the one that is named after the essence or alloy is meant, then one that belongs to ordinary items.
+    const named = same.filter((id) => /^(Essence|Alloy)/.test(id)), usual = same.filter((id) => mods[id].domain === 'item')
+    const found = named.length ? named : usual.length ? usual : same.length ? same : near.length === 1 ? near : []
+    if (!found.length) missing.add(`${html(m.Name)}: ${html(m.str)}`)
+    return found
+  }
+}
+
 export async function buildDataset(get: Get, log: (line: string) => void): Promise<Dataset> {
   const must = async (url: string, file: string) => { const t = await get(url, file); if (t === null) throw new Error(`missing at the source: ${url}`); return t }
   const version = (await must(`${REPOE}version.txt`, 'repoe/version.txt')).trim()
@@ -261,9 +284,12 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     pages.set(name, v)
   }
 
+  const guaranteedMissing = new Set<string>()
+  const modsOf = rowMods(mods, guaranteedMissing)
+
   for (const [name, view] of pages) if (name.startsWith('Time-Lost_')) for (const m of [...(view?.normal ?? []), ...(view?.desecrated ?? []), ...(view?.liquid ?? [])]) {
     const kind = /^(Small|Notable) Passive Skills in Radius also grant /.exec(html(String(m.str ?? '').replace(/<[^>]+>/g, '')))?.[1]
-    if (kind) radiusKind.set(m.Code ?? `${html(m.Name)}|${+m.Level}|${+m.ModGenerationTypeID === 1 ? 'p' : 's'}|${(m.ModFamilyList ?? []).join(',')}`, kind as 'Small' | 'Notable')
+    if (kind) for (const key of m.Code || !(view?.liquid ?? []).includes(m) ? [m.Code ?? `${html(m.Name)}|${+m.Level}|${+m.ModGenerationTypeID === 1 ? 'p' : 's'}|${(m.ModFamilyList ?? []).join(',')}`] : modsOf(m)) radiusKind.set(key, kind as 'Small' | 'Notable')
   }
 
   // If the page of another class has a weight for the same mod, use that (poe2db's Targe page leaves out hybrid armour mods, for example).
@@ -279,7 +305,6 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const pools: Dataset['pools'] = []
   const poolKey = new Map<string, number>()
   const bases: Dataset['bases'] = {}
-  const guaranteedMissing = new Set<string>()
   const checked = new Set<string>()
 
   /** If the class page is empty: read the "Class | Modifier | Pre/Suf | Level" table on every essence and alloy page. */
@@ -363,10 +388,10 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     // Garanti mod veren para birimleri (essence / alloy / liquid emotion)
     const guaranteed: [string, number][] = []
     for (const sec of ['essence', 'perfect_essence', 'liquid']) {
-      const list = (view?.[sec] ?? []).filter((m: Any) => { if (m.Code && !mods[m.Code]) guaranteedMissing.add(m.Code); return m.Code && mods[m.Code] })
+      const list = (view?.[sec] ?? []).flatMap((m: Any) => modsOf(m).map((id) => ({ name: html(m.Name), id })))
       // The page lists every version of mods like "Armour, Evasion or Energy Shield"; the tags tell which one fits the base.
-      const suits = (m: Any) => spawnWeight(mods[m.Code], tags) > 0
-      for (const m of list) if (suits(m) || !list.some((o: Any) => html(o.Name) === html(m.Name) && suits(o))) guaranteed.push([html(m.Name), intern(m.Code)])
+      const suits = (m: { id: string }) => spawnWeight(mods[m.id], tags) > 0, done = new Set<string>()
+      for (const m of list) if (!done.has(`${m.name}|${m.id}`) && (suits(m) || !list.some((o: { name: string; id: string }) => o.name === m.name && suits(o)))) { done.add(`${m.name}|${m.id}`); guaranteed.push([m.name, intern(m.id)]) }
     }
 
     if (pageName && !view) guaranteed.push(...(await guaranteedFromCurrencyPages(pageName, normalIds)))
