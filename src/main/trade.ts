@@ -99,7 +99,7 @@ export function createTrade(d: TradeDeps) {
     const closed = !json && !ours && !get('cf-mitigated') && [404, 405, 410].includes(r.status)
     const check = !closed && (!!get('cf-mitigated') || (r.status === 429 ? !ours && !after : !json && r.status < 500))
     const silent = guard.resting(now)
-    if (r.status === 429 && ours && !check) guard.limited(now, askedWait(after, now))
+    if (r.status === 429 && ours && !check) guard.limited(now, Math.max(askedWait(after, now), book[kind].until - now)) // the header with the state of the limits may name a longer wait
     else if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status), r.status === 429 ? askedWait(after, now) : 0)
     else if (r.status !== 200) guard.noAnswer(now)
     else guard.fine(now)

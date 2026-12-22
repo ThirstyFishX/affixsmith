@@ -56,6 +56,9 @@ export function createGuard(saved: unknown, start: number) {
   /** The searches that used one up: all but the empty ones. */
   const paid = (sent: readonly number[]): number[] => { const gone = state.empty ?? []; let i = 0; return sent.filter((t) => { while (gone[i]! < t) i++; return gone[i] === t ? !++i : true }) } // both are sorted
   const pause = (now: number, ms: number) => { state.until = Math.max(state.until, now + ms) }
+  /** When the last refusal came, a full limit too. An answer that comes during the silence after it belongs to it. */
+  const refused = (now: number): number => Math.max(state.faults.at(-1) ?? 0, state.full?.at(-1) ?? 0) || now
+  const since = (now: number): number => (state.until > now && !state.silent ? refused(now) : now)
   return {
     /** 0 if a request can be sent now, otherwise the moment it can. */
     readyAt(kind: Kind, now: number): number {
@@ -71,14 +74,14 @@ export function createGuard(saved: unknown, start: number) {
     free(at: number, now: number): void { state.empty = times([...(state.empty ?? []), at], now) },
     /** The site refused. firm: it said no or wants a break, it didn't just dislike a filter. asked: the wait it asked for. During a silence it counts as well, but as part of the refusal that started it. */
     fault(now: number, firm = false, asked = 0): void {
-      const at = state.until > now && !state.silent ? state.faults.at(-1) ?? now : now, before = times(state.firm, now, DAY).filter((t) => t !== at)
+      const at = since(now), before = times(state.firm, now, DAY).filter((t) => t !== at)
       state.faults = [...times(state.faults, now, DAY), at]; state.silent = 0
       if (firm) state.firm = [...before, at]
       pause(now, Math.max(step(LADDER, state.faults.length), firm ? REFUSED[before.length ? 1 : 0] : 0, asked))
     },
     /** The search limit of the site is full, and it said how long to wait (asked). Two searches on their way at the same time are one. */
     limited(now: number, asked: number): void {
-      const at = state.until > now && !state.silent ? state.full?.at(-1) ?? now : now, before = times(state.full, now, FULL.within).filter((t) => t !== at)
+      const at = since(now), before = times(state.full, now, FULL.within).filter((t) => t !== at)
       state.full = [...before, at]
       if (before.length + 1 >= FULL.most) { this.fault(now, true, asked + FULL.more); return }
       state.silent = 0; pause(now, asked + FULL.more)
@@ -89,7 +92,7 @@ export function createGuard(saved: unknown, start: number) {
     fine(now: number): void { if (state.until <= now) state.silent = 0 },
     /** Lock of the search screen; short waits (like three searches in ten seconds) are not a lock. */
     lock(now: number): Lock | null {
-      if (state.until > now && !state.silent && state.until - (Math.max(state.faults.at(-1) ?? 0, state.full?.at(-1) ?? 0) || now) >= REFUSED[0]) return { until: state.until, why: 'site' } // small refusals, like a filter error, mean a short wait, not a lock
+      if (state.until > now && !state.silent && state.until - refused(now) >= REFUSED[0]) return { until: state.until, why: 'site' } // small refusals, like a filter error, mean a short wait, not a lock
       const sent = times(state.sent.search, now), full = ([why, i]: ['hour' | 'long', number]): Lock | null => { const [max, sec] = CEILING.search[i]!, live = sent.filter((t) => t > now - sec * 1000); return live.length >= max ? { why, until: live[live.length - max]! + sec * 1000 } : null }
       return [full(['hour', 3]), full(['long', 4])].filter((x): x is Lock => !!x).sort((a, b) => b.until - a.until)[0] ?? null
     },

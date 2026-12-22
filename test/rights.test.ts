@@ -64,6 +64,9 @@ test('hak: sitenin sınırı dolduysa site ne kadar istediyse o kadar beklenir; 
   g.limited(now + 1000, 30_000); assert.equal(g.readyAt('search', now), now + 36_000, 'aynı anda yoldaki iki arama tek reddir')
   now += 60_000; g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); g.limited(now, 600_000); assert.equal(g.lock(now)?.why, 'site'); assert.equal(g.lock(now)!.until, now + 605_000, 'site 10 dakika istediyse 10 dakikadır')
   now += 605_001; g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); g.limited(now, 30_000); assert.equal(g.lock(now)!.until, now + 300_000, 'bir saatte üçüncü'); now += 300_001; g.limited(now, 30_000); assert.equal(g.lock(now)!.until, now + 600_000, 'dördüncü')
+  // Yolda iki arama: önce kesin ret, sonra kısa süreli sınır. Süre de kilit de ilk retteki gibi kalır; tersi de tek reddir
+  g = createGuard(undefined, T0); g.fault(T0, true); g.limited(T0 + 2000, 10_000); assert.deepEqual(g.lock(T0 + 2000), { until: T0 + 300_000, why: 'site' }); assert.equal(g.readyAt('search', T0 + 2000), T0 + 300_000)
+  g = createGuard({ sent: { search: [], fetch: [] }, faults: [T0 - 7_200_000], firm: [T0 - 7_200_000], silent: 0, until: 0 }, T0); g.limited(T0, 30_000); g.fault(T0 + 2000, true); assert.equal(g.lock(T0 + 2000)!.until, T0 + 602_000, 'günün ikinci reddi')
   g = createGuard(undefined, T0); for (let i = 0; i < 5; i++) { const t = T0 + i * 2_000_000; g.limited(t, 60_000); assert.equal(g.readyAt('search', t), t + 65_000, 'seyrek olan uzamaz') }
 })
 test('hak: site hayır derse ilk kilit 5 dakikadır; dolan sınır ve bağlantı kopması kilit sayılmaz', async () => {

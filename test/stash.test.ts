@@ -135,6 +135,11 @@ test('envanter: ekipmanın arasındaki tek tük item de okunur, hücresini doldu
   }
 })
 
+test('stash: üstünde sayı yazmayan, yığılmayan item için adet kesindir', () => {
+  const pics = [drawing(1), drawing(2), drawing(3), drawing(4)], names = ['Lavish Wombgift', 'Bronze Key', 'Chaos Orb', 'Uncut Skill Gem'], s = blank(1440, 1440, [20, 19, 17]); pics.forEach((p, i) => put(s, p, 120 + i * 82, 300))
+  assert.deepEqual(readStash(s, pics.map((p, i) => iconOf(p, [names[i]!]))).items.map((i) => [i.names[0], i.count, i.sure]).sort(), [['Bronze Key', 1, true], ['Chaos Orb', 1, false], ['Lavish Wombgift', 1, true], ['Uncut Skill Gem', 1, true]])
+})
+
 test('Favours: köşe süsü sayının başını kapatırsa adet kesin sayılmaz; kapatmazsa okunduğu gibidir', () => {
   const names = Array.from({ length: 6 }, (_, i) => `Item ${i}`), pics = names.map((_, i) => drawing(i + 131)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!]))), P = CELL + 1, counts = [24, 24, 35, 35, 7, 7]
   const ornament = (p: Picture, X: number, Y: number) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 20; x++) { dot(p, X + x, Y + y, [150, 82, 30]); dot(p, X + CELL - 1 - x, Y + CELL - 1 - y, [150, 82, 30]) } }

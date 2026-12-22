@@ -35,8 +35,8 @@ const NO_LINES = { ...NAVY, rg: 9 }
 /** The Favours window offers these one at a time. */
 const ONE = /^Omen of |^An Audience with /
 /** The Favours window puts an orange ornament into the top left and the bottom right corner of what the player can afford. It can cover the start of
- *  the number and a part of the tier mark. Its corners in cells, the share of orange that shows it, and where a number starts at the latest; a 4 without its left half looks like a 1. */
-const ORNAMENT = { side: 0.18, share: 0.45, start: 0.175, one: 0.13 }
+ *  the number and a part of the tier mark. Its corners in cells, the share of orange that shows it (other: in the opposite corner, since an icon can be orange in one of them), and where a number starts at the latest; a 4 without its left half looks like a 1. */
+const ORNAMENT = { side: 0.18, share: 0.45, other: 0.25, start: 0.175, one: 0.13 }
 /** The cells of the inventory, in picture heights: always 12 by 5 and in the same place, counted from the right edge of the game. Measured in pictures of the game. */
 const GRID = { right: 0.6, top: 0.5475, step: 0.0487, across: 12, down: 5 }
 /** A cell with nothing in it is one dark color. This many of them mean that the inventory is open, even if no item in it shows its background. */
@@ -94,17 +94,19 @@ function createLooks(cal: Calibration, icons: IconGroup[], cell: number) {
     if (clear || same) return { count: b.count, sure: !cut }
     return { count: b.low >= 0.7 || b.count > a.count * 5 || !seen ? b.count : a.count, sure: false }
   }
-  /** Is there an ornament in this corner of the cell? 0: top left, 1: bottom right */
-  const ornate = (box: Box, corner: 0 | 1): boolean => {
+  /** The share of orange in this corner of the cell. 0: top left, 1: bottom right */
+  const orange = (box: Box, corner: 0 | 1): number => {
     const n = Math.max(3, Math.round(cell * ORNAMENT.side)), x0 = corner ? box.x + box.w - n : box.x, y0 = corner ? box.y + box.h - n : box.y, { data, width, height } = cal.img
-    let orange = 0
-    for (let y = Math.max(0, y0); y < Math.min(height, y0 + n); y++) for (let x = Math.max(0, x0); x < Math.min(width, x0 + n); x++) { const o = (y * width + x) * 4, r = data[o]!; if (r > 50 && r > data[o + 2]! * 1.5 && r > data[o + 1]! * 1.2) orange++ }
-    return orange > n * n * ORNAMENT.share
+    let some = 0
+    for (let y = Math.max(0, y0); y < Math.min(height, y0 + n); y++) for (let x = Math.max(0, x0); x < Math.min(width, x0 + n); x++) { const o = (y * width + x) * 4, r = data[o]!; if (r > 50 && r > data[o + 2]! * 1.5 && r > data[o + 1]! * 1.2) some++ }
+    return some / (n * n)
   }
+  /** Is there an ornament over this corner? */
+  const ornate = (box: Box, corner: 0 | 1): boolean => orange(box, corner) > ORNAMENT.share && orange(box, corner ? 0 : 1) > ORNAMENT.other
   const bars = (at: Box): number => Math.max(...LEVELS.map((k) => tierBars(cal.img, at, cal.white * k)))
   const marks = (at: Box): number => { for (const k of LEVELS) { const n = tierMarks(cal.img, at, cal.white * k); if (n) return n } return 0 }
-  const look = (box: Box, side = cell, /** Items in the inventory are never greyed out. */ favours = true) => {
-    const { group, nearest, at, best, apart } = identify(cal.picture, box, side, cal.icons), like = byShape(cal.picture, at, nearest) ?? group, byColor = like && real(cal.picture, at, like) ? like : null
+  const look = (box: Box, side = cell, /** Items in the inventory are never greyed out. */ favours = true, exact = false) => {
+    const { group, nearest, at, best, apart } = identify(cal.picture, box, side, cal.icons, exact), like = byShape(cal.picture, at, nearest) ?? group, byColor = like && real(cal.picture, at, like) ? like : null
     const grey = favours && box.w < cell * 1.5 && box.h < cell * 1.5 ? greyed(cal.img, at, byColor) : null
     return { box, at, loose: best > (cal.icons[0]?.gain ? HDR.near : CLOSE.distance) && apart < FAR.apart, group: byColor, ...grey, grey: !!grey?.group }
   }
@@ -171,10 +173,12 @@ function readGrid(cal: Calibration, icons: IconGroup[]): Read {
   const { out, look, put, others, doubtful } = createLooks(cal, icons, side)
   for (const b of boxes) if (b.w > side * 1.5 || b.h > side * 1.5) { const f = look(b, side, false); if (f.group) put({ ...f, group: f.group }) }
   const large = [...out], inLarge = (b: Box) => large.some((o) => { const x = (b.x + b.w / 2) / H, y = (b.y + b.h / 2) / H; return x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h })
-  const found = full.filter((c) => !inLarge(at(c))).map((c) => ({ c, f: look(at(c), side, false) })).filter(({ f }) => f.group)
+  const looked = full.filter((c) => !inLarge(at(c))).map((c) => ({ c, f: look(at(c), side, false) })), found = looked.filter(({ f }) => f.group)
   // The icons show to the pixel where the cells are, and the amounts are read from there
   const fix = { x: middle(found.map(({ f }) => f.at.x - f.box.x)), y: middle(found.map(({ f }) => f.at.y - f.box.y)) }
   dx += fix.x; dy += fix.y
+  // Now that the place is known to the pixel, the icons that were nearly recognised get a closer look
+  if (found.length) for (const { c, f } of looked) if (!f.group) { const again = look(at(c), side, false, true); if (again.group) found.push({ c, f: again }) }
   for (const { c, f } of found) { const now = { ...f, box: at(c), group: f.group! }; if (!doubtful(now)) put(now) }
   return { items: out, other: others(boxes), cell: side / H }
 }

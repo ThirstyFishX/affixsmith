@@ -37,6 +37,8 @@ export const LOOKALIKE = { ratio: 1.15, share: 0.25 }
  *  both the runner-up and, on the pixels they differ in, the nearest
  *  lookalike clearly farther. */
 export const FAR = { distance: 30, ratio: 1.3, apart: 2 }
+/** The same when the place of the cell is known to the pixel. */
+export const EXACT = { distance: 26, ratio: 1.6, apart: 1.75 }
 /** A match in a frame that clips its top values (HDR through an 8-bit
  *  capture): what was brighter than the clip is lost, and cells sit about
  *  twice as far from their icons as usual, the right icon still clearly
@@ -102,8 +104,9 @@ export function acceptedHdr(icon: IconGroup, best: number, second: number, rival
 /** The icon of the item in `box`. `cell` is the side of a plain stash cell:
  *  an icon is drawn that size, centred in its slot (gold-framed special-tab
  *  slots are larger than the icon). Items larger than one cell are compared
- *  with icons of the same size only. */
-export function identify(img: Picture, box: Box, cell: number, icons: IconGroup[]): Identified {
+ *  with icons of the same size only. `exact`: the box
+ *  is known to be right, to the pixel. */
+export function identify(img: Picture, box: Box, cell: number, icons: IconGroup[], exact = false): Identified {
   const w = Math.max(1, Math.round(box.w / cell))
   const h = Math.max(1, Math.round(box.h / cell))
   // The icon's area: the box itself for large items, else a centred cell.
@@ -132,8 +135,9 @@ export function identify(img: Picture, box: Box, cell: number, icons: IconGroup[
   // Box edges can be a pixel or two off: try small shifts for the shortlist.
   // A box wider than its icon (a gold-framed slot, or navy from beside the
   // slot taken in) may hold the icon anywhere in it: try every place.
-  const rx = SHIFT + Math.max(0, Math.ceil((box.w - iw) / 2))
-  const ry = SHIFT + Math.max(0, Math.ceil((box.h - ih) / 2))
+  const shift = exact ? 1 : SHIFT
+  const rx = shift + Math.max(0, Math.ceil((box.w - iw) / 2))
+  const ry = shift + Math.max(0, Math.ceil((box.h - ih) / 2))
   const sigs: { sig: Uint8Array; dx: number; dy: number }[] = []
   for (let dy = -ry; dy <= ry; dy++) {
     for (let dx = -rx; dx <= rx; dx++) sigs.push({ sig: dx || dy ? signature(img, ix + dx, iy + dy, iw, ih) : base, dx, dy })
@@ -167,5 +171,6 @@ export function identify(img: Picture, box: Box, cell: number, icons: IconGroup[
     const rivals = scored.slice(1).map(({ g }) => ({ g, t: between(best.at.sig, best.g.sig, g.sig) }))
     return { group: acceptedHdr(best.g, best.d, second, rivals), best: best.d, second, apart, nearest: best.g, at }
   }
-  return { group: accepted(best.d, second, apart, best.g.clipped) ? best.g : null, best: best.d, second, apart, nearest: best.g, at }
+  const known = accepted(best.d, second, apart, best.g.clipped) || (exact && best.d <= EXACT.distance && second >= EXACT.ratio * best.d && apart >= EXACT.apart)
+  return { group: known ? best.g : null, best: best.d, second, apart, nearest: best.g, at }
 }

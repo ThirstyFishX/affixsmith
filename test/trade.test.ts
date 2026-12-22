@@ -141,13 +141,13 @@ test('pazar: 429 gelince yeniden denemez, yazılan süreyi bekler; yeniden açma
   assert.equal(again.state().until, clock.now + 1_800_000); assert.equal((await again.search('Standard', Q)).ok, false)
 })
 test('iki arama yoldayken site birini geri çevirirse öbürünün ilanları bile istenmez; süre ve neden, geç gelen yanıtla değişmez', async () => {
-  const good = { status: 200, headers: {}, text: JSON.stringify({ id: 'Abc_1', total: 23, result: IDS }) }, limit = { status: 429, headers: { 'retry-after': '1800', 'x-rate-limit-rules': 'Ip' }, text: '{}' }, human = { status: 403, headers: { 'content-type': 'text/html' }, text: '<html>' }, down = null
+  const good = { status: 200, headers: {}, text: JSON.stringify({ id: 'Abc_1', total: 23, result: IDS }) }, limit = { status: 429, headers: { 'retry-after': '1800', 'x-rate-limit-rules': 'Ip' }, text: '{}' }, brief = { status: 429, headers: { 'retry-after': '10', 'x-rate-limit-rules': 'Ip' }, text: '{}' }, human = { status: 403, headers: { 'content-type': 'text/html' }, text: '<html>' }, down = null
   const filter = { status: 400, headers: {}, text: '{"error":{"message":"x"}}' }, broken = { status: 500, headers: {}, text: '{}' }
   type R = { status: number; headers: Record<string, string>; text: string } | null
   // İlk gelen yanıt, ikinci gelen, susma (sn), kilidin nedeni, kilitteki yazı, günlük ret sayısı
   const cases: [string, R, R, number, string | undefined, RegExp | null, number][] = [
     ['sınır, sonra iyi', limit, good, 1805, 'site', null, 0], ['doğrulama, sonra iyi', human, good, 300, 'site', /insan/, 1], ['doğrulama, sonra kopma', human, down, 300, 'site', /insan/, 1], ['doğrulama, sonra 500', human, broken, 300, 'site', /insan/, 1], ['doğrulama, sonra filtre hatası', human, filter, 300, 'site', /insan/, 2],
-    ['iki kez sınır', limit, limit, 1805, 'site', null, 0], ['iki kez doğrulama', human, human, 300, 'site', /insan/, 2], ['kopma, sonra iyi', down, good, 5, undefined, null, 0], ['iki kez kopma', down, down, 5, undefined, null, 0], ['kopma, sonra sınır', down, limit, 1805, 'site', null, 0], ['sınır, sonra doğrulama', limit, human, 1805, 'site', /insan/, 1],
+    ['iki kez sınır', limit, limit, 1805, 'site', null, 0], ['iki kez doğrulama', human, human, 300, 'site', /insan/, 2], ['kopma, sonra iyi', down, good, 5, undefined, null, 0], ['iki kez kopma', down, down, 5, undefined, null, 0], ['kopma, sonra sınır', down, limit, 1805, 'site', null, 0], ['sınır, sonra doğrulama', limit, human, 1805, 'site', /insan/, 1], ['doğrulama, sonra kısa sınır', human, brief, 300, 'site', /insan/, 1], ['durum başlığı daha uzun', { ...brief, headers: { ...brief.headers, 'x-rate-limit-ip': '5:10:60,15:60:300', 'x-rate-limit-ip-state': '6:10:60,16:60:900' } }, good, 905, 'site', null, 0],
   ]
   for (const swap of [false, true]) for (const [what, one, two, secs, why, text, faults] of cases) { // swap: geri çevrilen, bırakılan arama ya da ekrandaki arama
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trade-')), 'limit.json'), gates: ((r: R) => void)[] = [], clock = { now: 1e12 }; let sent = 0
