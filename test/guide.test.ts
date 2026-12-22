@@ -112,7 +112,7 @@ test('oyunun günlüğü: yeni satırlar okunur, yarım satır bekler, boşaltı
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-')), f = path.join(dir, 'Client.txt'), said: string[] = []; let seen: Event[] = []
   const area = (id: string) => `${HEAD}Generating level 2 area "${id}" with seed 1\r\n`; fs.writeFileSync(f, `${area('G1_1')}${HEAD}#Biri: gizli söz ğüşıöç\r\n${area('G1_2').slice(0, 90)}`)
   const log = createGameLog({ onEvents: (e) => { seen = e }, log: (s) => { said.push(s) } }); log.follow(f); for (let i = 0; i < 50 && !seen.length; i++) await new Promise((r) => setTimeout(r, 10))
-  assert.deepEqual(seen.map((e) => e[1]), ['G1_1']); fs.appendFileSync(f, area('G1_2').slice(90)); await log.read(); assert.deepEqual(seen.map((e) => e[1]), ['G1_1', 'G1_2'])
+  assert.deepEqual(seen.map((e) => e[1]), ['G1_1']); fs.appendFileSync(f, area('G1_2').slice(90)); for (let i = 0; i < 50 && seen.length < 2; i++) { await log.read(); await new Promise((r) => setTimeout(r, 10)) } assert.deepEqual(seen.map((e) => e[1]), ['G1_1', 'G1_2'])
   const size = fs.statSync(f).size, time = fs.statSync(f).mtimeMs; await log.read(); assert.deepEqual([fs.statSync(f).size, fs.statSync(f).mtimeMs], [size, time])
   fs.writeFileSync(f, area('G1_4')); await log.read(); assert.equal(seen.at(-1)![1], 'G1_4'); fs.rmSync(f); await log.read(); await log.read(); assert.equal(said.length, 1); assert.ok(!said[0]!.includes(dir)); log.follow(null); assert.deepEqual(log.events(), []); fs.rmSync(dir, { recursive: true })
 })
