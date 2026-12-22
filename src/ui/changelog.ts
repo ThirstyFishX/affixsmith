@@ -3,6 +3,14 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.28.0', date: T('22 December 2026', '22 Aralık 2026'), items: [
+    T('Loot filter: press the funnel at the top. Pick the filter you play with, and change its groups: their sound, colors, size, beam and map icon, or whether they show at all.', 'Loot filter: yukarıdaki huniye bas. Oynadığın filtreyi seç, gruplarını değiştir: sesi, renkleri, boyutu, ışını, haritadaki simgesi, hiç görünüp görünmeyeceği.'),
+    T('It can also hide currency that isn\'t worth picking up in maps and make valuable drops stand out, by the prices of your league. Single orbs, runes, omens and essences can have a look and a sound of their own.', 'İstersen fiyatlara bakıp maplerde almaya değmeyen currency\'yi gizler, değerli düşenleri öne çıkarır. Tek bir orb, rune, omen ya da essence kendi görünümünü ve sesini alabilir.'),
+    T('Add your own sounds as mp3, wav or ogg. Your own filter file is never changed: the app saves a copy called Affixsmith, which you pick in the game under Options.', 'Kendi seslerini ekle: mp3, wav ya da ogg. Kendi filtre dosyan hiç değişmez: uygulama Affixsmith adında bir kopya kaydeder, oyunda Options\'tan onu seçersin.'),
+    T('Stash search: press the magnifier at the top, pick the mods you want or don\'t want, and copy a short text into the search box of your stash or a shop.', 'Stash araması: yukarıdaki büyütece bas, istediğin ve istemediğin modları seç, çıkan kısa metni stashin ya da bir dükkanın arama kutusuna yapıştır.'),
+    T('The price screen remembers which mods you always switch on or off for a kind of item. You can turn that off in the settings.', 'Fiyat ekranı bir item türünde hep açıp kapattığın modları hatırlar. Ayarlardan kapatabilirsin.'),
+    T('Every screen is lined up better: number boxes, menus and buttons stand in one line.', 'Bütün ekranlar daha düzgün: sayı kutuları, menüler ve düğmeler aynı hizada.'),
+  ] },
   { version: '0.27.0', date: T('22 December 2026', '22 Aralık 2026'), items: [
     T('Report a problem: a new button at the bottom opens a form on GitHub, with the version and your last item filled in. You see the text first, and only you send it.', 'Sorun bildir: alttaki yeni düğme GitHub’da, sürümü ve son itemi doldurulmuş bir form açar. Metni önce görürsün, formu yalnızca sen gönderirsin.'),
     T('No GitHub account? Select the text there, copy it and post it wherever you found the app.', 'GitHub hesabın yok mu? Metni oradan seçip kopyala, uygulamayı bulduğun yerde paylaş.'),
