@@ -152,6 +152,8 @@ function revealDrawn(): void { if (!drawing || win?.isVisible()) reveal(); else 
 let words: GameTurkish | null = null, reader: ReturnType<typeof createReader> | null = null
 const gameWords = (): GameTurkish => (words ??= JSON.parse(fs.readFileSync(path.join(root, 'data', 'game-turkish.json'), 'utf8')) as GameTurkish)
 function gameIs(game: GameLang): void { if (config.game !== game) { config.game = game; saveConfig() } }
+/** The last item copied in a Turkish game, as the game wrote it. Only for a problem report, where the translation could be the problem; stays in memory. */
+let turkishCopy: { english: string; own: string } | null = null
 /** The text on the clipboard. An item copied in a Turkish game is turned into the English text right here, so nothing after this has to know about it. */
 const readText = async () => {
   const text = (await clipboard.readText()).slice(0, 20_000)
@@ -159,6 +161,7 @@ const readText = async () => {
   gameIs('tr')
   const r = (reader ??= createReader(gameWords())).english(text)
   log(`item copied from a Turkish game${r.unknown ? `, ${r.unknown} lines not known` : ''}`)
+  turkishCopy = { english: r.text, own: text }
   return r.text
 }
 
@@ -315,8 +318,8 @@ else {
     let reported = -Infinity
     /** open: the button was pressed. Otherwise the window only shows what the form will get. */
     ipcMain.handle('report', (_e, item: unknown, data: unknown, open: unknown) => {
-      const r = reportOf({ version: app.getVersion(), setup: installed, data, lang: language(), terms: config.terms ?? language(), game: config.game }, item)
-      if (open === true && steady() - reported > 2_000) { reported = steady(); log(`report: the form on GitHub was opened, ${r.cut ? 'the item was too long for it' : 'the page is filled in'}`); void shell.openExternal(r.url).catch(() => {}) } // a double click opens one page
+      const r = reportOf({ version: app.getVersion(), setup: installed, data, lang: language(), terms: config.terms ?? language(), game: config.game }, turkishCopy && turkishCopy.english === item ? turkishCopy.own : item)
+      if (open === true && steady() - reported > 2_000) { reported = steady(); log(`report: the form on GitHub was opened, ${r.cut ? 'the item was too long for it' : r.item ? 'with the item' : 'without an item'}`); void shell.openExternal(r.url).catch(() => {}) } // a double click opens one page
       return { text: r.text, cut: r.cut }
     })
     ipcMain.on('lang', (e) => { e.returnValue = language() })

@@ -2,6 +2,7 @@ import './tr.ts'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
+import { reportOf } from '../src/main/report.ts'
 import { createReader, foldTurkish, isTurkishCopy, patternOf, type GameTurkish } from '../src/core/from-turkish.ts'
 import { buildQuery, marketRows, presetEdits, type Form } from '../src/core/market.ts'
 import { namesInGame } from '../src/core/game-names.ts'
@@ -95,4 +96,9 @@ test('Türkçe oyunda Runeshape listesi: her ödül kendi adıyla tanınır, kü
   assert.equal(match('1x İşlenmemiş Ruh Taşı (Seviye 19)')?.name, 'Uncut Spirit Gem (Level 19)')
   assert.equal(match('3x Bambaşka Bir Yazı'), null)
   assert.ok(wordy(['1x Yüce Küre'])); assert.ok(unsure('1x İşlenmemiş Ruh Taşı (Seviye', 95)); assert.ok(!unsure('1x İşlenmemiş Ruh Taşı (Seviye 19)', 95))
+})
+test('Türkçe kopya: sorun bildiriminde çeviri değil, oyunun yazdığı metin durur', () => {
+  const about = { version: '1.2.3', setup: true, data: '1.0.0.5.3', lang: 'tr', terms: 'tr', game: 'tr' } as const
+  for (const c of [S.RING_RARE, S.WAND_REAL, S.ROBE, S.SCREAM]) { const own = turkish(c), r = reportOf(about, own); assert.ok(!r.cut, String(r.url.length)); assert.ok(r.item && r.text.endsWith(own.trim())) }
+  assert.match(fs.readFileSync('src/main/main.ts', 'utf8'), /turkishCopy && turkishCopy\.english === item \? turkishCopy\.own : item\)/)
 })
