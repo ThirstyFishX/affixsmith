@@ -114,16 +114,18 @@ test('a row of an essence, alloy or liquid emotion is understood without the nam
     ArmourA: mod('prefix', 16, ['DefencesPercent'], '(27-42)% increased [Armour]'), ArmourB: mod('prefix', 16, ['DefencesPercent'], '(27-42)% increased Armour, Evasion and Energy Shield'), ArmourC: mod('prefix', 16, ['DefencesPercent'], '(43-55)% increased Armour'),
     AlloyStacks1: mod('suffix', 65, ['Stacks'], '+(3-4) maximum stacks'), AbyssStacks: mod('suffix', 65, ['Stacks'], '+(3-4) maximum stacks', 'desecrated'),
     AlloyHybrid1: mod('prefix', 65, ['Strength', 'Dexterity'], '+(7-10) to all Attributes\n(15-20)% increased Physical Damage'),
-    RadiusLife: mod('suffix', 1, ['LifeJewel'], '(1-2)% increased maximum Life'), RadiusMana: mod('suffix', 1, ['LifeJewel'], '(1-2)% increased maximum Mana'),
-    RadiusLarge: mod('prefix', 1, ['Radius'], 'Upgrades Radius to Large\n25% reduced Effect'), RadiusSmall: mod('prefix', 1, ['Radius'], 'Upgrades Radius to Medium'),
+    JewelLife: mod('suffix', 1, ['LifeJewel'], 'Recover 1% of maximum Life on Kill', 'misc'), JewelRadiusLife: mod('suffix', 1, ['LifeJewel'], 'Recover 1% of maximum Life on Kill', 'misc'), HandWrapsLife: mod('suffix', 1, ['LifeJewel'], 'Recover 1% of maximum Life on Kill'),
+    RadiusLarge: mod('prefix', 1, ['Radius'], 'Upgrades Radius to Large\n25% reduced Effect', 'misc'), RadiusSmall: mod('prefix', 1, ['Radius'], 'Upgrades Radius to Medium', 'misc'),
   }, missing)
-  const row = (type: 1 | 2, level: number, family: string[], str: string, more = {}) => of({ Name: '<a href="x">Deneme</a>', ModGenerationTypeID: String(type), Level: String(level), ModFamilyList: family, str, ...more })
+  const row = (type: 1 | 2, level: number, family: string[], str: string, more = {}, jewel = false) => of({ Name: '<a href="x">Deneme</a>', ModGenerationTypeID: String(type), Level: String(level), ModFamilyList: family, str, ...more }, jewel)
   assert.deepEqual(row(1, 16, ['IncreasedLife'], '+<span>(30—39)</span> to maximum Life'), ['IncreasedLife3'])
   assert.deepEqual(row(1, 16, ['DefencesPercent'], '(27—42)% increased Armour, Evasion and Energy Shield'), ['ArmourA', 'ArmourB'], 'every version with this range')
   assert.deepEqual(row(2, 65, ['Stacks'], '+(3—4) maximum stacks'), ['AlloyStacks1'], 'not the Abyss mod that says the same')
   assert.deepEqual(row(1, 65, ['Strength', 'Dexterity'], '(15—20)% increased Physical Damage<br>+(7—10) to all Attributes'), ['AlloyHybrid1'], 'lines in another order')
-  assert.deepEqual(row(2, 1, ['LifeJewel'], 'Small Passive Skills in Radius also grant (1—2)% increased maximum Life'), ['RadiusLife'])
-  assert.deepEqual(row(1, 1, ['Radius'], 'Upgrades Radius to Large<br>25% reduced Effect<br>local jewel effect base radius [300]'), ['RadiusLarge'])
+  assert.deepEqual(row(2, 1, ['LifeJewel'], 'Notable Passive Skills in Radius also grant Recover 1% of maximum Life on Kill', {}, true), ['JewelRadiusLife'], 'neither the mod of an ordinary jewel nor the one of gloves')
+  assert.deepEqual(row(2, 1, ['LifeJewel'], 'Recover 1% of maximum Life on Kill', {}, true), ['JewelLife'])
+  assert.deepEqual(row(2, 1, ['LifeJewel'], 'Recover 1% of maximum Life on Kill'), ['HandWrapsLife'])
+  assert.deepEqual(row(1, 1, ['Radius'], 'Upgrades Radius to Large<br>25% reduced Effect<br>local jewel effect base radius [300]', {}, true), ['RadiusLarge'])
   assert.equal(missing.size, 0)
   assert.deepEqual(row(1, 1, ['Radius'], 'Something new'), [], 'nothing is guessed when several could be meant'); assert.deepEqual([...missing], ['Deneme: Something new'])
   assert.deepEqual(row(1, 1, [], '', { Code: 'IncreasedLife4' }), ['IncreasedLife4'], 'a page that still names the mod'); assert.deepEqual(row(1, 1, [], '', { Code: 'Gone' }), []); assert.ok(missing.has('Gone'))
