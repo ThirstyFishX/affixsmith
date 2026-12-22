@@ -55,7 +55,7 @@ Press <kbd>Win</kbd>+<kbd>R</kbd> and open `%APPDATA%\affixsmith`. The files wit
 | `log.txt` | what the app did since you started it, like "key search: Alt+C sent once". No item texts, no names |
 | `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | game data, public prices and pictures of items |
 | `update` | a new version of the app, until it's installed |
-| `Local Storage` and the other folders | the app's window is a small browser, and this is where it keeps things: your search settings, prices you typed in, and how far your characters are in the campaign guide, without their names |
+| `Local Storage` and the other folders | the app's window is a small browser, and this is where it keeps things: your search settings, what you picked for the stash search, prices you typed in, and how far your characters are in the campaign guide, without their names |
 
 Delete the folder and all of it is gone. What you searched for, the listings and the names of sellers are only in memory until you close the app.
 

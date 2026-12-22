@@ -414,6 +414,10 @@ else {
     app.on('before-quit', () => clearInterval(watch)) // don't ask a window that is closing
     const useKeys = (keys: Keys) => { config.keys = keys; saveConfig(); shortcuts.set(keys); redrawTray(); win?.webContents.send('keys-changed') }
     ipcMain.handle('game-names', (): GameNames => { const { names, uniques, classes } = gameWords(); return { names, uniques, classes } })
+    ipcMain.handle('game-lines', () => {
+      const game: GameLang = config.game ?? config.terms ?? language(), { lines, texts, unsure } = game === 'tr' ? gameWords() : {} as Partial<GameTurkish>
+      return { game, words: lines ? { lines, texts, unsure } : null }
+    })
     ipcMain.on('game-is', (_e, game: unknown) => gameIs(game === 'tr' ? 'tr' : 'en'))
     // other: hardly anything on it was known, so the same picture is read once more in the other language of the game
     let other = false

@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { foldTurkish, patternOf } from '../src/core/from-turkish.ts'
 import { template } from '../src/core/parse.ts'
+import { hash } from '../src/core/stash-search.ts'
 import { lineStats } from '../src/data/trade-lines.ts'
 
 const EN = '.cache/p2db/', EN2 = '.cache/p2db-en/', TR = '.cache/p2db-tr/', TABLE = '.cache/mrw/tr.json', OUT = 'data/game-turkish.json'
@@ -103,5 +104,8 @@ const link = (s) => new Map([...s.matchAll(/<a[^>]*class="[^"]*ItemClasses[^"]*"
 for (const [k, t] of trItems) { const e = enItems.get(k); if (e && e !== t) out.classes[foldTurkish(t)] = e }
 for (const [t, e] of Object.values(table.texts).map(([e, t]) => [t, e])) if (t !== e && !/[{]/.test(t)) out.texts[foldTurkish(t.replace(/[\s:—]+$|^[\s—]+/g, ''))] = e.replace(/[\s:—]+$|^[\s—]+/g, '')
 for (const [k, m] of [...heads].sort()) out.texts[k] ??= best(m)
+// What has no Turkish here is a line the game left in English, if the Turkish pages show it that way. The others are neither: nobody may take their words for what stands on an item
+const english = hash(fs.readdirSync(TR).map((f) => plain((read(TR + f) ?? '').replace(/\\"/g, '"').replace(/\\\//g, '/').replace(/\\u201[34]/g, '-'))).join('\n')).toLowerCase(), done = new Set(Object.values(out.lines).flatMap((e) => hash(e).toLowerCase().split('\n')))
+out.unsure = [...new Set(ds.mods.flatMap((m) => hash(m.x).split('\n')))].filter((l) => !done.has(l.toLowerCase()) && !english.includes(l.toLowerCase())).sort()
 fs.writeFileSync(OUT, JSON.stringify(out, null, 0).replace(/","/g, '",\n"') + '\n')
 console.log(`${stat.pages} pages, ${stat.bad} pairs left out; ${Object.entries(out).map(([k, v]) => `${k} ${typeof v === 'string' ? v : Object.keys(v).length}`).join(', ')}; ${(fs.statSync(OUT).size / 1024) | 0} KB`)

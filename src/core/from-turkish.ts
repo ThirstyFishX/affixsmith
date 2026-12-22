@@ -14,6 +14,8 @@ export interface GameTurkish {
   /** Names of prefixes and suffixes; more than one if the game translated several with the same word. */
   affixes: Record<string, string[]>
   classes: Record<string, string>
+  /** English lines of mods whose words in the Turkish game aren't known ("#" for numbers). Any other line that isn't in `lines` stands there in English. */
+  unsure?: string[]
 }
 
 const NUM = /[+-]?(?:\d+(?:[.,]\d{1,2}(?!\d)|\.\d+)?\(-?\d+(?:[.,]\d+)?-[+-]?\d+(?:[.,]\d+)?\)|\(-?\d+(?:[.,]\d+)?-[+-]?\d+(?:[.,]\d+)?\)|\d+(?:[.,]\d{1,2}(?!\d)|\.\d+)?)/g

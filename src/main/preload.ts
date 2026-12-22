@@ -48,6 +48,7 @@ contextBridge.exposeInMainWorld('helper', {
   /** again: the same picture in the other language a game can run in. */
   readPicture: (picture: Picture | null, again = false) => ipcRenderer.invoke('read-picture', picture, again) as Promise<Reading & { game?: GameLang }>,
   gameNames: () => ipcRenderer.invoke('game-names') as Promise<GameNames>,
+  gameLines: () => ipcRenderer.invoke('game-lines') as Promise<unknown>,
   gameIs: (game: GameLang): void => ipcRenderer.send('game-is', game),
   onMissed: (f: (why: Missed) => void): void => { ipcRenderer.on('missed', (_e, why) => f(why)) },
   openRepo: (page?: 'releases') => ipcRenderer.send('open-repo', page),

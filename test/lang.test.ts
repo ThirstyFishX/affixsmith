@@ -86,7 +86,7 @@ test('every text in the source has both languages', () => {
   const files = fs.readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !/lang\.ts$/.test(f))
   for (const f of files) {
     const code = fs.readFileSync(path.join('src', f), 'utf8')
-    if (/guide-text\.ts$|core.(?:from-turkish|turkish|turkish-names|game-names|rewards)\.ts$/.test(f)) continue // they read Turkish or hold both languages side by side; what they say is checked on its own
+    if (/guide-text\.ts$|core.(?:from-turkish|turkish|turkish-names|game-names|rewards|stash-search)\.ts$/.test(f)) continue // they read Turkish or hold both languages side by side; what they say is checked on its own
     if (/[ğşıİĞŞ]/.test(code)) assert.match(code, /\bT\(/, `${f} has Turkish text but never asks for the language`)
     // Main keeps running when the language changes: a text worked out once at the start would stay in the old language
     if (/^main/.test(f)) for (const l of code.split('\n')) assert.doesNotMatch(l, /^(export )?const \w+(: [^=]+)? = (T\(|\[?\{?[^=>]*\bT\()(?!.*=>)/, `${f}: ${l.slice(0, 120)}`)
