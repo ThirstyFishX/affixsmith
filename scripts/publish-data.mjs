@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { REPOE, buildDataset } from '../src/data/build.ts'
 import { changesOf, rejectReason, sameData, summaryOf } from '../src/data/compare.ts'
-import { handsNeeded } from '../src/data/hands.ts'
+import { handsNeeded, untranslated } from '../src/data/hands.ts'
 import { DATA_FILE, VERSION_FILE, readVersion, sha256 } from '../src/data/remote.ts'
 import { createSource } from '../src/data/source.ts'
 
@@ -40,7 +40,11 @@ const what = same ? `app ${app}` : old ? summaryOf(changesOf(prev, next)) : 'fir
 console.log(what)
 // A patch brought something that is kept by hand: the data is published all the same, and the workflow fails once so that GitHub tells the owner what needs a look
 let hands = []
-try { hands = same ? [] : handsNeeded(prev, next, JSON.parse(fs.readFileSync(path.join(root, 'data', 'game-turkish.json'), 'utf8'))) } catch (e) { hands = [`the check itself failed: ${e instanceof Error ? e.message : e}`] }
+try {
+  if (!same) hands = handsNeeded(prev, next)
+  const words = same ? [] : untranslated(prev, next, JSON.parse(fs.readFileSync(path.join(root, 'data', 'game-turkish.json'), 'utf8')))
+  if (words.length) console.log(`no Turkish name (scripts/game-turkish.mjs), fine if it's the same in both languages: ${words.join(', ')}`)
+} catch (e) { hands = [`the check itself failed: ${e instanceof Error ? e.message : e}`] }
 for (const h of hands) console.log(`by hand: ${h}`)
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `hands=${hands.join(' | ').replace(/\s+/g, ' ').slice(0, 3000)}\n`)
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `message=${what.replace(/\s+/g, ' ')}\n`)

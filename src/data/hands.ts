@@ -9,14 +9,12 @@ import { lineStats } from './trade-lines.ts'
 
 /**
  * The data follows the game by itself, but some things ship with the app and are kept by hand: the steps of the campaign guide, the crafting methods, the
- * filters and categories of the trade site and the Turkish names. This says what a patch brought that they don't cover yet. The app leaves such a thing
+ * filters and categories of the trade site. This says what a patch brought that they don't cover yet. The app leaves such a thing
  * out and never guesses, and the data workflow tells the owner once (scripts/publish-data.mjs).
  */
-export function handsNeeded(prev: Dataset, next: Dataset, tr: Pick<GameTurkish, 'names' | 'uniques'>): string[] {
-  const turkish = new Set([...Object.values(tr.names), ...Object.values(tr.uniques)])
+export function handsNeeded(prev: Dataset, next: Dataset): string[] {
   /** Relics have a kind of their own there, and what a Vaal Orb adds is an implicit or an enchant. */
   const onSite = (m: ModDef) => m.id.startsWith('Sanctum') || (m.h ?? []).every((h) => !h || kindsOnSite(h).length > 0) || m.x.split('\n').every((l) => (['implicit', 'enchant'] as const).some((k) => lineStats(template(l), k).length))
-  const names = (d: Dataset) => [...Object.keys(d.currencies), ...Object.keys(d.bases), ...d.augments.map((a) => a.n), ...Object.values(d.uniques ?? {}).flat(), ...Object.keys(d.skillArt)].filter((n) => !/DNT|UNUSED/.test(n))
   const about: Record<string, (d: Dataset) => string[]> = {
     'campaign guide, src/data/guide-text.ts': (d) => d.guide?.gaps ?? [],
     'no crafting method yet, src/core/actions.ts': (d) => unknownItems(d, buildActions(d)),
@@ -24,11 +22,17 @@ export function handsNeeded(prev: Dataset, next: Dataset, tr: Pick<GameTurkish, 
     'no filter on the trade site, scripts/site-lines.mjs': (d) => [
       ...d.mods.filter((m) => !onSite(m)).map((m) => m.x), ...d.augments.flatMap((a) => a.fx.flatMap((f) => f.x)).filter((x) => !lineStats(template(x), 'rune').length),
     ],
-    'no Turkish name yet, scripts/game-turkish.mjs': (d) => names(d).filter((n) => !turkish.has(n)),
   }
   const out = Object.entries(about).flatMap(([what, of]) => { const had = new Set(of(prev)), now = [...new Set(of(next))].filter((x) => !had.has(x)).map((x) => x.replace(/\s+/g, ' ')); return now.length ? [`${what}: ${now.slice(0, 8).join(', ')}${now.length > 8 ? ` and ${now.length - 8} more` : ''}`] : [] })
   // The same item, but it does something else: the method that uses it may be wrong now
   const was = new Map(Object.values(prev.currencies).map((c) => [c.id, c.d.replace(/\s+/g, ' ').trim()])), used = new Set(buildActions(next).flatMap((a) => [a.name, ...a.omens]))
   const other = Object.entries(next.currencies).filter(([n, c]) => used.has(n) && was.has(c.id) && was.get(c.id) !== c.d.replace(/\s+/g, ' ').trim()).map(([n, c]) => `${n} ("${c.d}")`)
   return [...out, ...(other.length ? [`works differently now, src/core/actions.ts: ${other.join(', ')}`] : [])]
+}
+
+/** New names the table of a Turkish game doesn't have. Only for the log: many are written the same in both languages, and an unknown one is simply left as it is. */
+export function untranslated(prev: Dataset, next: Dataset, tr: Pick<GameTurkish, 'names' | 'uniques'>): string[] {
+  const names = (d: Dataset) => [...Object.keys(d.currencies), ...Object.keys(d.bases), ...d.augments.map((a) => a.n), ...Object.values(d.uniques ?? {}).flat(), ...Object.keys(d.skillArt)].filter((n) => !/DNT|UNUSED/.test(n))
+  const known = new Set([...Object.values(tr.names), ...Object.values(tr.uniques), ...names(prev)])
+  return [...new Set(names(next))].filter((n) => !known.has(n))
 }

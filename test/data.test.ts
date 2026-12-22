@@ -9,7 +9,7 @@ import { P2DB, REPOE } from '../src/data/build.ts'
 import { buildActions } from '../src/core/actions.ts'
 import { OUT_OF_SCOPE, adoptNames, unknownItems } from '../src/core/coverage.ts'
 import { changesOf, rejectReason, sameData, summaryOf } from '../src/data/compare.ts'
-import { handsNeeded } from '../src/data/hands.ts'
+import { handsNeeded, untranslated } from '../src/data/hands.ts'
 import { createSource } from '../src/data/source.ts'
 
 const load = (): Dataset => JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8'))
@@ -44,12 +44,13 @@ test('güncelleme bildirimi: işlevi değişen eşya ve rün, yeni unique, skill
 })
 test('yama elle tutulan bir şeyi eksik bırakınca sahibine bir kez haber verilir', () => {
   const a = load(), b = load(), tr = JSON.parse(fs.readFileSync(new URL('../data/game-turkish.json', import.meta.url), 'utf8'))
-  assert.deepEqual(handsNeeded(a, load(), tr), []); b.gameVersion = '9.9.9'; assert.deepEqual(handsNeeded(a, b, tr), [])
+  assert.deepEqual(handsNeeded(a, load()), []); b.gameVersion = '9.9.9'; assert.deepEqual(handsNeeded(a, b), []); assert.deepEqual(untranslated(a, b, tr), [])
   b.currencies['Orb of Tests'] = { ...b.currencies['Chaos Orb']!, id: 'CurrencyTests' }; b.currencies['Chaos Orb']!.d = 'Bambaşka bir şey yapar'; b.guide!.gaps = ['G1_3: Mud Burrow has changed']
   b.bases['Test Whip'] = { ...Object.values(b.bases)[0]!, k: 'Whip' }; b.mods.push({ ...b.mods[0]!, id: 'YeniMod', x: 'Hiç görülmemiş 5 satır', h: [123456789] }); b.mods.push({ ...b.mods[0]!, id: 'SanctumYeni', x: 'Relic satırı', h: [123456789] })
-  const said = handsNeeded(a, b, tr), has = (what: string, x: string) => assert.ok(said.some((l) => l.startsWith(what) && l.includes(x)), `${what}: ${x}\n${said.join('\n')}`)
-  has('campaign guide', 'Mud Burrow'); has('no crafting method', 'Orb of Tests'); has('no category', 'Whip'); has('no filter', 'Hiç görülmemiş 5 satır'); has('no Turkish name', 'Test Whip'); has('works differently', 'Chaos Orb ("Bambaşka'); assert.ok(!said.join().includes('Relic satırı')); assert.equal(said.length, 6)
-  assert.deepEqual(handsNeeded(b, b, tr), [], 'aynı şey için ikinci kez haber verilmez')
+  const said = handsNeeded(a, b), has = (what: string, x: string) => assert.ok(said.some((l) => l.startsWith(what) && l.includes(x)), `${what}: ${x}\n${said.join('\n')}`)
+  has('campaign guide', 'Mud Burrow'); has('no crafting method', 'Orb of Tests'); has('no category', 'Whip'); has('no filter', 'Hiç görülmemiş 5 satır'); has('works differently', 'Chaos Orb ("Bambaşka'); assert.ok(!said.join().includes('Relic satırı')); assert.equal(said.length, 5)
+  assert.deepEqual(untranslated(a, b, tr), ['Orb of Tests', 'Test Whip'], 'yalnızca günlüğe yazılır, iş akışını kırmızı yapmaz')
+  assert.deepEqual(handsNeeded(b, b), [], 'aynı şey için ikinci kez haber verilmez')
 })
 test('oyun bir eşyanın adını değiştirince yöntem çalışmaya devam eder, bildirim bunu söyler', () => {
   const a = load(), text = JSON.stringify(a).split('"Fracturing Orb"').join('"Orb of Locks"'), b = JSON.parse(text) as Dataset
