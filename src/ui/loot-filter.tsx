@@ -1,24 +1,25 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { T, locale } from '../core/lang.ts'
-import { FILE, blocksOf, canHide, currencyOf, isLook, lookOf, planOf, safeName, type Look, type Order } from '../core/loot-filter.ts'
+import { FILE, blocksOf, canHide, currencyOf, edited, isChange, isLook, lookOf, opsOf, planOf, safeName, type Change, type Look, type Order } from '../core/loot-filter.ts'
 import type { ScoutBook } from '../core/scout.ts'
 import { finder } from '../core/turkish-names.ts'
 import type { Dataset } from '../core/types.ts'
 import type { FilterState } from '../main/loot-file.ts'
+import { FilterGroups } from './filter-groups.tsx'
 import { LeagueGone, type League } from './league.tsx'
-import { Label, LookEditor, soundName } from './look-editor.tsx'
+import { Label, LookEditor, Shown, soundName } from './look-editor.tsx'
 import { NumberField } from './number-field.tsx'
 import { Art, Back, Money, iconByName, shown } from './parts.tsx'
 import { usePriceList } from './prices.tsx'
 
-/** The two limits in Exalted, what was taken out of the lists, the look of everything that stands out (null: like a Divine Orb in the player's filter), and single items with a look of their own. A null there hides the item. */
-interface Kept { hide: string; raise: string; off: string[]; look: Look | null; own: Record<string, Look | null> }
-const KEY = 'loot-filter', START: Kept = { hide: '0.3', raise: '50', off: [], look: null, own: {} }, OLD = 2 * 86_400_000
+/** The two limits in Exalted, what was taken out of the lists, the look of everything that stands out (null: like a Divine Orb in the player's filter), and single items with a look of their own. A null there hides the item. groups: what was changed on groups of the player's filter. tab: the side that was open last. */
+interface Kept { hide: string; raise: string; off: string[]; look: Look | null; own: Record<string, Look | null>; groups: Record<string, Change>; tab: 'price' | 'groups' }
+const KEY = 'loot-filter', START: Kept = { hide: '0.3', raise: '50', off: [], look: null, own: {}, groups: {}, tab: 'price' }, OLD = 2 * 86_400_000
 function read(): Kept {
   try {
     const k = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Kept>, text = (x: unknown, or: string) => (typeof x === 'string' ? x : or)
-    return { hide: text(k.hide, START.hide), raise: text(k.raise, START.raise), off: Array.isArray(k.off) ? k.off.filter((x) => typeof x === 'string') : [], look: isLook(k.look) ? k.look : null, own: Object.fromEntries(Object.entries(k.own ?? {}).filter(([n, l]) => safeName(n) && (l === null || isLook(l)))) }
+    return { hide: text(k.hide, START.hide), raise: text(k.raise, START.raise), off: Array.isArray(k.off) ? k.off.filter((x) => typeof x === 'string') : [], look: isLook(k.look) ? k.look : null, own: Object.fromEntries(Object.entries(k.own ?? {}).filter(([n, l]) => safeName(n) && (l === null || isLook(l)))), groups: Object.fromEntries(Object.entries(k.groups ?? {}).filter(([, c]) => isChange(c)).slice(0, 2000)), tab: k.tab === 'groups' ? 'groups' : 'price' }
   } catch { return START }
 }
 const amount = (s: string): number => { const n = Number(s.replace(',', '.')); return s.trim() && Number.isFinite(n) && n > 0 ? n : 0 }
@@ -30,9 +31,9 @@ export function LootFilter({ ds, scout, league, at, back }: { ds: Dataset; scout
   const [kept, setKept] = useState(read), save = (x: Partial<Kept>) => { const k = { ...kept, ...x }; setKept(k); setDone(null); localStorage.setItem(KEY, JSON.stringify(k)) }
   const rows = usePriceList(ds, scout), names = useMemo(() => currencyOf(ds), [ds]), hide = amount(kept.hide), raise = amount(kept.raise)
   const prices = useMemo(() => rows.filter((r) => r.k !== 'Unique' && r.k !== 'Gem' && (r.own || r.q >= 10)).map((r) => ({ n: r.n, p: r.p, sure: r.own && !!r.t && Date.now() - r.t < OLD })), [rows])
-  const own = Object.keys(kept.own).filter((n) => names.has(n)), text = state?.base?.text ?? '', look0 = useMemo(() => lookOf(blocksOf(text)), [text]), look1 = kept.look ?? look0
+  const own = Object.keys(kept.own).filter((n) => names.has(n)), before = state?.base?.text ?? '', ops = useMemo(() => opsOf(blocksOf(before), kept.groups), [before, kept.groups]), text = useMemo(() => edited(before, ops), [before, ops]), look0 = useMemo(() => lookOf(blocksOf(text)), [text]), look1 = kept.look ?? look0
   const plan = useMemo(() => planOf(names, prices, text, hide, raise, new Set(own)), [names, prices, text, hide, raise, own.join()]), off = new Set(kept.off), left = <X extends { n: string }>(l: X[]): X[] => l.filter((x) => !off.has(x.n))
-  const order: Order = { league: league.name, own: own.map((n) => ({ n, look: kept.own[n]! ?? null })), hide: left(plan.hide).map((x) => [x.n, x.below]), raise: left(plan.raise).map((x) => x.n), look: look1 }, count = order.own.length + order.hide.length + order.raise.length
+  const order: Order = { league: league.name, own: own.map((n) => ({ n, look: kept.own[n]! ?? null })), hide: left(plan.hide).map((x) => [x.n, x.below]), raise: left(plan.raise).map((x) => x.n), look: look1, groups: ops.size ? kept.groups : {} }, count = order.own.length + order.hide.length + order.raise.length + ops.size
   const tell = (p: Promise<string | null>, then: 'saved' | 'gone' | null) => { setBad(null); setDone(null); void p.then((no) => { setBad(no); if (!no) setDone(then); look() }) }
   const flip = (n: string) => save({ off: off.has(n) ? kept.off.filter((x) => x !== n) : [...kept.off, n] })
 
@@ -54,14 +55,17 @@ export function LootFilter({ ds, scout, league, at, back }: { ds: Dataset; scout
   return <div class="ss lf">
     <Back on={back} />
     <h2>Loot filter</h2>
-    <p>{T('Hides currency that isn\'t worth picking up and makes valuable drops stand out, by the prices of your league. The app writes a filter of its own and never changes yours.', 'Almaya değmeyen currency\'yi gizler, değerli düşenleri öne çıkarır; fiyatlar oynadığın ligden gelir. Uygulama kendi filtresini yazar, seninkini hiç değiştirmez.')}</p>
+    <p>{T('Hides currency that isn\'t worth picking up and makes valuable drops stand out, by the prices of your league. Or change your filter yourself, group by group. Your own file stays as it is, the app saves a copy.', 'Almaya değmeyen currency\'yi gizler, değerli düşenleri öne çıkarır; fiyatlar oynadığın ligden gelir. İstersen filtreni grup grup kendin de değiştirirsin. Kendi dosyan olduğu gibi kalır, uygulama bir kopyasını kaydeder.')}</p>
     <LeagueGone league={league} />
     <div class="opt" title={T('A copy of your filter goes into the new one, so everything else on the ground looks the way you know it', 'Filtrenin bir kopyası yenisinin içine girer; yerdeki öbür her şey alıştığın gibi görünür')}><span>{T('Your filter', 'Senin filtren')}</span><span class="lf-own">
       <button class="chip" onClick={() => tell(window.helper.lootFilter.pick(), null)}><span class={state?.base ? '' : 'dim'}>{state?.base?.name ?? T('None picked', 'Seçilmedi')}</span></button>
       {state?.base || state?.lost ? <button class="chip" onClick={() => tell(window.helper.lootFilter.none().then(() => null), null)}>{T('Without', 'Filtresiz')}</button> : <button class="chip" onClick={() => tell(window.helper.lootFilter.pick(), null)}>{T('Pick', 'Seç')}</button>}</span></div>
-    {limit(T('Hide below', 'Şundan ucuzu gizle'), T('Stacks worth less than this are hidden, in maps only', 'Bundan az eden yığınlar gizlenir, yalnızca maplerde'), 'hide', 0, 2)}
-    {limit(T('Highlight above', 'Şundan pahalısı parlasın'), T('Anything worth this much, if your filter hides it or shows it like something cheaper', 'Bu kadar eden her şey, filtren onu gizliyorsa ya da ucuz bir şey gibi gösteriyorsa'), 'raise', 0, 200)}
+    {kept.tab === 'price' && limit(T('Hide below', 'Şundan ucuzu gizle'), T('Stacks worth less than this are hidden, in maps only', 'Bundan az eden yığınlar gizlenir, yalnızca maplerde'), 'hide', 0, 2)}
+    {kept.tab === 'price' && limit(T('Highlight above', 'Şundan pahalısı parlasın'), T('Anything worth this much, if your filter hides it or shows it like something cheaper', 'Bu kadar eden her şey, filtren onu gizliyorsa ya da ucuz bir şey gibi gösteriyorsa'), 'raise', 0, 200)}
     {state?.lost && <p class="warn">{T("Your filter isn't where it was. Pick it again.", 'Filtren yerinde yok. Yeniden seç.')}</p>}
+    <div class="lf-tabs opt"><div class="seg even" role="tablist">{([['price', T('By price', 'Fiyata göre')], ['groups', T('Edit your filter', 'Filtreni düzenle')]] as const).map(([k, t]) => <button role="tab" aria-selected={kept.tab === k} class={kept.tab === k ? 'on' : ''} onClick={() => save({ tab: k })}>{t}</button>)}</div></div>
+    {kept.tab === 'groups' ? (state?.base ? <FilterGroups text={before} changes={kept.groups} set={(groups) => save({ groups })} sounds={state.sounds} more={look} alone={(n) => (names.has(n) ? () => { save({ tab: 'price', own: { ...kept.own, [n]: kept.own[n] ?? look1 } }); setOpen(n); setQ(''); requestAnimationFrame(() => document.getElementById('lf-own')?.scrollIntoView({ block: 'start' })) } : null)} />
+      : <p class="hint">{T('Pick the filter you play with, then you can change every group in it here: its sound, its colors, or whether it shows at all.', 'Oynadığın filtreyi seç; sonra içindeki her grubu buradan değiştirebilirsin: sesi, renkleri, hiç görünüp görünmeyeceği.')}</p>) : <>
     <h3 id="lf-own">{T('Your own choices', 'Kendi seçtiklerin')} {own.length > 0 && <small>{own.length}</small>}</h3>
     <input class="find" type="search" placeholder={T('Add an orb, rune, omen or essence', 'Orb, rune, omen ya da essence ekle')} aria-label={T('Add an item', 'Item ekle')} value={q} onInput={(e) => setQ(e.currentTarget.value)} />
     {(own.length > 0 || found.length > 0 || !find.empty) && <div class="lf-list">
@@ -69,10 +73,11 @@ export function LootFilter({ ds, scout, league, at, back }: { ds: Dataset; scout
       {!find.empty && !found.length && <p class="hint">{T('Nothing like that. Only orbs, runes, omens, essences and the like can be added.', 'Böyle bir şey yok. Yalnızca orb, rune, omen, essence ve benzerleri eklenebilir.')}</p>}
       {find.empty && own.map((n) => { const l = kept.own[n] ?? null; return <div key={n} class={`lf-item ${open === n ? 'open' : ''}`}>
         <div class="lf-row on"><button class="lf-main" aria-expanded={open === n} onClick={() => setOpen(open === n ? null : n)}><i class="chev" />{body(n, l ? soundName(l.sound) : T('hidden in maps', 'maplerde gizli'))}</button><button class="icon" title={T('Back to the lists below', 'Aşağıdaki listelere geri bırak')} aria-label={T(`Take ${n} out`, `${n} çıkar`)} onClick={() => leave(n)}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button></div>
-        {open === n && <><div class="lf-edit top"><div class="opt"><span>{T('On the ground', 'Yerde')}</span><div class="seg even" role="radiogroup" aria-label={n}><button role="radio" aria-checked={!!l} class={l ? 'on' : ''} onClick={() => l || decide(n, look1)}>{T('Show', 'Göster')}</button><button role="radio" aria-checked={!l} class={l ? '' : 'on'} disabled={!canHide(n)} title={canHide(n) ? undefined : T('A quest needs it, so it stays visible', 'Bir görev için gerekiyor, görünür kalır')} onClick={() => decide(n, null)}>{T('Hide', 'Gizle')}</button></div></div></div>{l && editor(n, l, (x) => decide(n, x))}</>}</div> })}</div>}
+        {open === n && <><div class="lf-edit top"><Shown name={n} on={!!l} set={(on) => decide(n, on ? look1 : null)} locked={!canHide(n)} /></div>{l && editor(n, l, (x) => decide(n, x))}</>}</div> })}</div>}
     {!rows.length ? <p class="warn">{T('There are no prices yet, so there is nothing to sort by.', 'Fiyatlar henüz gelmedi, neye göre ayıracağı belli değil.')}</p> : <>
       {list(T('Made to stand out', 'Öne çıkanlar'), plan.raise, T('Your filter already shows everything this valuable well.', 'Filtren bu kadar değerli her şeyi zaten iyi gösteriyor.'), (x) => (x.was === 'hidden' ? T('your filter hides it', 'filtren gizliyor') : state?.base ? T('looks cheap in your filter', 'filtrende ucuz gibi duruyor') : T('looks like anything else', 'sıradan bir şey gibi duruyor')), looks)}
       {list(T('Hidden', 'Gizlenenler'), plan.hide, !prices.some((p) => p.sure) ? T('The prices are more than two days old. Nothing is hidden by prices like that.', 'Fiyatlar iki günden eski. Böyle fiyatlarla hiçbir şey gizlenmez.') : T('Nothing is that cheap. Whatever has no price is never hidden.', 'O kadar ucuz bir şey yok. Fiyatı bilinmeyen hiçbir şey gizlenmez.'), (x) => (x.below > 2 ? T(`stacks under ${x.below}`, `${x.below} taneden az olan yığınlar`) : T('single ones', 'tek başına düşenler')))}</>}
+    </>}
     <div class="go ss-out">
       {done === 'saved' ? <p class="lf-say good">{T(<>Saved. In the game, open <b>Options</b> and pick <b>Affixsmith</b> as the item filter. If it's already picked, reload it there.</>, <>Kaydedildi. Oyunda <b>Options</b>'ı aç, item filter olarak <b>Affixsmith</b>'i seç. Zaten seçiliyse oradan yenile.</>)}</p>
         : bad ? <p class="lf-say warn">{bad}</p>

@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { COLORS, END, FILE, GOLD, MAPS, MARK, SHAPES, blocksOf, currencyOf, fateOf, isLook, isOrder, linesOf, lookFrom, lookOf, planOf, safeName, safeSound, topOf, type Look, type Order } from '../src/core/loot-filter.ts'
+import { COLORS, END, FILE, GOLD, MAPS, MARK, SHAPES, blocksOf, changed, currencyOf, edited, fateOf, groupsOf, isChange, isLook, isOrder, linesOf, lookFrom, lookOf, opsOf, planOf, safeName, safeSound, soundsOf, topOf, type Change, type Look, type Order } from '../src/core/loot-filter.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { createLootFile } from '../src/main/loot-file.ts'
 
@@ -53,7 +53,7 @@ Hide
 	AreaLevel <= 90
 `
 const blocks = blocksOf(FILTER), RED: Look = { size: 45, text: [255, 0, 0, 255], border: GOLD.border, back: GOLD.back, sound: '6', volume: 300, beam: 'Red', icon: [0, 'Red', 'Star'] }
-const order = (x: Partial<Order> = {}): Order => ({ league: 'Test Ligi', own: [], look: RED, hide: [['Orb of Transmutation', 2], ['Scroll of Wisdom', 26], ['Orb of Augmentation', 2]], raise: ['Fracturing Orb'], ...x })
+const order = (x: Partial<Order> = {}): Order => ({ league: 'Test Ligi', own: [], look: RED, groups: {}, hide: [['Orb of Transmutation', 2], ['Scroll of Wisdom', 26], ['Orb of Augmentation', 2]], raise: ['Fracturing Orb'], ...x })
 
 test('loot filter: filtre oyunun okuduğu gibi okunur', () => {
   assert.equal(blocks.length, 6)
@@ -91,18 +91,49 @@ test('loot filter: yazılan bölüm geçerli bloklardır, adı geçmeyen hiçbir
 })
 test('loot filter: görünüm oyuncunun Divine Orb bloğundan gelir, yazılıp okununca değişmez', () => {
   assert.deepEqual(lookOf(blocks), RED); assert.deepEqual(lookOf([]), GOLD); assert.deepEqual(lookOf(blocksOf('Hide\n BaseType == "Divine Orb"')), GOLD)
-  for (const l of [GOLD, RED, { ...RED, sound: '', beam: '', icon: null }, { ...RED, size: 18, sound: 'İyi currency.mp3', volume: 120, back: [1, 2, 3, 40], icon: [2, 'Cyan', 'UpsideDownHouse'] }] as Look[]) { assert.ok(isLook(l)); assert.deepEqual(lookFrom(linesOf(l)), l) }
-  // Dosya silinirse oyun kendi sesini çalar; birden çok dosyada ilki alınır
-  assert.deepEqual(linesOf({ ...RED, sound: 'Divine.mp3', volume: 200 }).slice(4, 6), ['PlayAlertSound 6 200', 'CustomAlertSoundOptional "Divine.mp3" 200']); assert.equal(lookFrom(['CustomAlertSound "a.mp3;b.mp3" 90']).sound, 'a.mp3'); assert.equal(lookFrom(['CustomAlertSound "None"', 'PlayAlertSound 3 300']).sound, '3')
+  for (const l of [GOLD, RED, { ...RED, sound: '', beam: '', icon: null }, { ...RED, size: 18, sound: 'Çınlama şöyle.mp3', volume: 120, back: [1, 2, 3, 40], icon: [2, 'Cyan', 'UpsideDownHouse'] }] as Look[]) { assert.ok(isLook(l)); assert.deepEqual(lookFrom(linesOf(l)), l) }
+  // Birden çok dosyada ilki alınır
+  assert.equal(linesOf({ ...RED, sound: 'Divine.mp3', volume: 200 })[4], 'CustomAlertSound "Divine.mp3" 200'); assert.equal(lookFrom(['CustomAlertSound "a.mp3;b.mp3" 90']).sound, 'a.mp3'); assert.equal(lookFrom(['CustomAlertSound "None"', 'PlayAlertSound 3 300']).sound, '3')
   assert.deepEqual(lookFrom(['SetTextColor 1 2 3', 'SetFontSize 99', 'PlayEffect Red Temp', 'MinimapIcon 0 Mavi Yok']), GOLD, 'oyunun bilmediği renk alınmaz')
   for (const bad of [{ ...RED, size: 60 }, { ...RED, text: [1, 2, 3] }, { ...RED, text: [1, 2, 3, 256] }, { ...RED, sound: '17' }, { ...RED, sound: 'a.exe' }, { ...RED, volume: 301 }, { ...RED, beam: 'Siyah' }, { ...RED, icon: [3, 'Red', 'Star'] }, { ...RED, icon: [0, 'Red', 'Star\nHide'] }, null]) assert.equal(isLook(bad), false, JSON.stringify(bad))
-  for (const x of ['a.mp3', 'C:\\Sesler\\Düz currency.wav', 'İyi Kart.ogg']) assert.ok(safeSound(x)); for (const x of ['a.mp3;b.mp3', 'a".mp3', 'a\n.mp3', 'a.txt', '', 'x'.repeat(300) + '.mp3']) assert.ok(!safeSound(x), x); assert.ok(COLORS.length === 11 && SHAPES.length === 12)
+  for (const x of ['a.mp3', 'C:\\Sesler\\Uzun ğüş.wav', 'Zil.ogg']) assert.ok(safeSound(x)); for (const x of ['a.mp3;b.mp3', 'a".mp3', 'a\n.mp3', 'a.txt', '', 'x'.repeat(300) + '.mp3']) assert.ok(!safeSound(x), x); assert.ok(COLORS.length === 11 && SHAPES.length === 12)
 })
 test('loot filter: oyuncunun tek tek seçtikleri her şeyden önce gelir', () => {
   const own: Order['own'] = [{ n: 'Divine Orb', look: { ...RED, sound: 'Divine.mp3' } }, { n: 'Chaos Orb', look: { ...RED, sound: 'Divine.mp3' } }, { n: 'Regal Orb', look: null }, { n: 'Adept Rune', look: GOLD }], top = topOf(order({ own }), '2026-12-22', null), all = blocksOf(`${top}${FILTER}`)
   assert.ok(isOrder(order({ own }))); assert.match(top, /Show\r\n\tBaseType == "Divine Orb" "Chaos Orb"\r\n/); assert.ok(top.indexOf('"Divine Orb"') < top.indexOf('"Fracturing Orb"'))
-  assert.equal(fateOf(all, 'Regal Orb', 'Stackable Currency').show, false); assert.deepEqual(lookFrom(fateOf(all, 'Adept Rune', 'Augment').look), GOLD); assert.ok(fateOf(all, 'Divine Orb', 'Stackable Currency').look.includes('CustomAlertSoundOptional "Divine.mp3" 300'))
+  assert.equal(fateOf(all, 'Regal Orb', 'Stackable Currency').show, false); assert.deepEqual(lookFrom(fateOf(all, 'Adept Rune', 'Augment').look), GOLD); assert.ok(fateOf(all, 'Divine Orb', 'Stackable Currency').look.includes('CustomAlertSound "Divine.mp3" 300'))
   assert.deepEqual(planOf(names, [{ n: 'Regal Orb', p: 0.1, sure: true }, { n: 'Adept Rune', p: 90, sure: true }], FILTER, 0.3, 50, new Set(own.map((o) => o.n))), { hide: [], raise: [] }, 'seçilenler aşağıdaki listelere girmez')
+})
+const GROUPS = ['# [[0100]] Gold', '', '#====================', '# [[0100]] Gold', '#====================', '', 'Show # %D6 $type->gold $tier->big !gold', '\tStackSize >= 500', '\tBaseType == "Gold"', '\tSetFontSize 40', '\tPlayAlertSound 2 300 # ses', '\tPlayEffect White Temp', '\tContinue', '', '#Show # $type->gold $tier->kapalı', '#\tBaseType == "Gold"', '', '#====================', '# [[0200]] Waystones', '#====================',
+  'Hide # $type->maps $tier->low', '\tClass == "Waystones"', '\tWaystoneTier <= 5', '\tSetFontSize 20', 'Show', '\tClass == "Jewels"', '\tRarity Rare', 'Show', '\tClass == "Jewels"', '\tRarity Rare', 'Show', '\tClass == "Quest Items"'].join('\r\n')
+test('loot filter: filtrenin grupları bölümleri ve adlarıyla okunur', () => {
+  const g = groupsOf(blocksOf(GROUPS)); assert.deepEqual(g.map((x) => [x.part, x.show, x.quest]), [['Gold', true, false], ['Waystones', false, false], ['Waystones', true, false], ['Waystones', true, false], ['Waystones', true, true]])
+  assert.equal(g[0]!.key, '$type->gold $tier->big'); assert.equal(g[1]!.key, '$type->maps $tier->low'); assert.equal(g[3]!.key, `${g[2]!.key} #2`, 'aynı koşullu iki grup karışmaz'); assert.equal(new Set(g.map((x) => x.key)).size, 5)
+  assert.deepEqual([g[0]!.names, g[1]!.classes, g[0]!.asks.map((a) => a.key), g[0]!.look.sound, g[0]!.look.beam, g[0]!.look.size], [['Gold'], ['Waystones'], ['StackSize'], '2', 'White', 40])
+  assert.deepEqual(groupsOf(blocksOf('#-------------\n# Haritalar #\n#-------------\nShow\n Class "Maps"')).map((x) => x.part), ['Haritalar'])
+  // Yazarı içindeki adları güncellerse adı olan grup yine bulunur
+  assert.equal(groupsOf(blocksOf(GROUPS.replace('"Gold"', '"Gold" "Silver"')))[0]!.key, g[0]!.key)
+})
+test('loot filter: grup yerinde değişir, dokunulmayan her satır aynı kalır', () => {
+  const g = groupsOf(blocksOf(GROUPS)), work = (c: Record<string, Change>, t = GROUPS) => edited(t, opsOf(blocksOf(t), c)), [gold, maps] = [g[0]!.key, g[1]!.key], diff = (a: string, b: string) => { const x = a.split('\r\n'), y = b.split('\r\n'); return [x.filter((l) => !y.includes(l)), y.filter((l) => !x.includes(l))] }
+  assert.equal(work({}), GROUPS); assert.equal(work({ [gold]: {} }), GROUPS, 'fark yoksa dosya aynı'); assert.equal(work({ yok: null }), GROUPS, 'bulunamayan grup hiçbir şeyi değiştirmez')
+  assert.deepEqual(diff(GROUPS, work({ [gold]: { sound: 'Zil.mp3', volume: 150 } })), [['\tPlayAlertSound 2 300 # ses'], ['\tCustomAlertSound "Zil.mp3" 150']], 'yalnızca ses satırı değişir')
+  assert.deepEqual(diff(GROUPS, work({ [gold]: null })), [['Show # %D6 $type->gold $tier->big !gold'], ['Hide # %D6 $type->gold $tier->big !gold']])
+  assert.deepEqual(diff(GROUPS, work({ [maps]: { icon: [1, 'Blue', 'Moon'] } })), [['Hide # $type->maps $tier->low'], ['Show # $type->maps $tier->low', '\tMinimapIcon 1 Blue Moon']])
+  assert.deepEqual(diff(GROUPS, work({ [gold]: { beam: '' } })), [['\tPlayEffect White Temp'], []])
+  const all: Record<string, Change> = { [gold]: { ...RED, sound: 'Zil.mp3' }, [maps]: {}, [g[3]!.key]: null }, out = groupsOf(blocksOf(work(all))); assert.deepEqual(out.map((x) => x.show), [true, true, true, false, true]); assert.deepEqual(out[0]!.look, { ...RED, sound: 'Zil.mp3' }); assert.deepEqual(out.map((x) => x.key), g.map((x) => x.key)); assert.equal(blocksOf(work(all))[0]!.goOn, true)
+  assert.deepEqual(changed(RED, { ...RED, size: 20, volume: 100 }), { size: 20, sound: '6', volume: 100 }); assert.deepEqual(changed(RED, { ...RED }), {})
+  for (const bad of [{ size: 99 }, { renk: 1 }, { sound: 'a"\nHide.mp3' }, 3, 'x', undefined]) assert.equal(isChange(bad), false, JSON.stringify(bad)); assert.ok(isChange(null) && isChange({}) && isChange({ size: 30 }))
+  assert.equal(isOrder({ ...order(), groups: { [gold]: { size: 99 } } }), false); assert.equal(isOrder({ ...order(), groups: undefined }), false); assert.ok(isOrder(order({ groups: all }))); assert.deepEqual(soundsOf(order({ groups: all })), ['Zil.mp3'])
+})
+test('loot filter: grup değişikliği yalnızca kopyaya yazılır, öbür baytlar aynı kalır', () => {
+  const docs = fs.mkdtempSync(path.join(os.tmpdir(), 'loot-')), f = createLootFile({ documents: () => docs, trash: async () => {}, now: () => new Date(2026, 11, 22) }), dir = f.folder(), base = path.join(dir, 'Benim.filter'); fs.mkdirSync(dir, { recursive: true })
+  const bytes = Buffer.concat([Buffer.from(GROUPS, 'utf8'), Buffer.from([0x0d, 0x0a, 0x23, 0xff, 0xfe, 0x0d, 0x0a])]); fs.writeFileSync(base, bytes) // yorumda UTF-8 olmayan iki bayt
+  const groups = { '$type->gold $tier->big': { sound: 'Şıngır.mp3', volume: 300 } }
+  assert.match(f.save(base, order({ groups }))!, /Şıngır\.mp3/); assert.ok(!fs.existsSync(path.join(dir, FILE)), 'ses dosyası yoksa hiçbir şey yazılmaz: oyun filtreyi açmazdı')
+  fs.writeFileSync(path.join(dir, 'Şıngır.mp3'), 'x'); assert.equal(f.save(base, order({ groups })), null)
+  const out = fs.readFileSync(path.join(dir, FILE)), rest = out.subarray(out.indexOf(`${END}\r\n`) + END.length + 2), want = Buffer.from(bytes.toString('latin1').replace('\tPlayAlertSound 2 300 # ses\r\n', '').replace('White Temp\r\n', `White Temp\r\n\t${Buffer.from('CustomAlertSound "Şıngır.mp3" 300').toString('latin1')}\r\n`), 'latin1')
+  assert.deepEqual(rest, want); assert.deepEqual(fs.readFileSync(base), bytes, 'oyuncunun filtresi değişmez'); assert.match(out.toString('utf8'), /with your changes to its groups/); fs.rmSync(docs, { recursive: true })
 })
 test('loot filter: yalnızca listedeki sesler okunur', () => {
   const docs = fs.mkdtempSync(path.join(os.tmpdir(), 'loot-')), f = createLootFile({ documents: () => docs, trash: async () => {}, now: () => new Date() }), dir = f.folder(), other = path.join(docs, 'Başka.wav'), secret = path.join(docs, 'gizli.mp3')

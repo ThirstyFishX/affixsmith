@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { FILE, MARK, blocksOf, isOrder, safeSound, topOf } from '../core/loot-filter.ts'
+import { FILE, MARK, blocksOf, edited, isOrder, opsOf, safeSound, soundsOf, topOf } from '../core/loot-filter.ts'
 import { T } from '../core/lang.ts'
 
 /**
@@ -43,12 +43,16 @@ export function createLootFile(d: { /** Windows' own Documents folder. */ docume
     save(base: string | null, order: unknown): string | null {
       if (!isOrder(order)) return T('Something in the list is wrong, so nothing was written.', 'Listede bir yanlışlık var, hiçbir şey yazılmadı.')
       if (!fs.existsSync(folder())) return T("The game's folder for filters wasn't found. Start the game once, then try again.", 'Oyunun filtre klasörü bulunamadı. Oyunu bir kere aç, sonra yeniden dene.')
+      const gone = soundsOf(order).find((x) => !fs.existsSync(path.isAbsolute(x) ? x : path.join(folder(), x)))
+      if (gone) return T(`The sound “${path.basename(gone)}” isn't there anymore, and the game wouldn't load the filter without it. Pick another one.`, `“${path.basename(gone)}” sesi artık yerinde yok, oyun da filtreyi onsuz açmaz. Başka bir ses seç.`)
       const file = ours(), own = base ? bytes(base) : null, text = filterIn(own), part = `${file}.tmp`
       if (base && text === null) return T("Your filter can't be read anymore. Pick it again.", 'Filtren artık okunamıyor. Yeniden seç.')
       if (fs.existsSync(file) && !isOurs(file)) return T(`There is already a filter called ${FILE} that this app didn't make. Rename it first.`, `Bu uygulamanın yapmadığı ${FILE} adında bir filtre zaten var. Önce onun adını değiştir.`)
       try {
         const day = d.now(), top = topOf(order, `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`, base && text !== null ? nameOf(base, text) : null)
-        fs.writeFileSync(part, Buffer.concat([Buffer.from(top, 'utf8'), own ?? Buffer.alloc(0)])); fs.renameSync(part, file); return null
+        // Edited byte by byte, so that the rest of the copy stays exactly what the player has
+        const copy = own && text !== null ? Buffer.from(edited(own.toString('latin1'), opsOf(blocksOf(text), order.groups), (l) => Buffer.from(l, 'utf8').toString('latin1')), 'latin1') : Buffer.alloc(0)
+        fs.writeFileSync(part, Buffer.concat([Buffer.from(top, 'utf8'), copy])); fs.renameSync(part, file); return null
       } catch { try { fs.rmSync(part, { force: true }) } catch { /* stays behind */ } return T("The filter couldn't be written. Windows didn't allow it.", 'Filtre yazılamadı. Windows izin vermedi.') }
     },
     /** To the Recycle Bin, and only the app's own one. */

@@ -146,7 +146,7 @@ Oyunun Ctrl'siz bir kopyalama tuşu yok. Bu yüzden Alt'lı bir fiyat tuşu seç
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
 | Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash ya da Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır. Oyunun üstüne yazılan fiyatlar sonraki tıklaman ya da tuşunla kaybolur. Stash'te bir iteme tıklarsan yalnızca onun fiyatı gider |
 | Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca üç tür satıra bakar: girdiğin bölge, aldığın passive puanları ve oyunun giriş yaptığı an; karakter değiştirdiğini bundan anlar. Sohbet, adlar ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
-| Oyun ve dosyaları değiştirilmez | Değiştirmez. Loot filter kaydedersen, oyunun filtreler için ayırdığı klasöre kendi dosyasını ekler: `Affixsmith.filter`. Senin filtren olduğu gibi kalır. Bunun dışında yalnızca Windows'a pencere başlığı sorar: öndeki oyun mu, güncellemeden önce de oyun açık mı |
+| Oyun ve dosyaları değiştirilmez | Uygulama oyunun hiçbir dosyasını değiştirmez. Loot filter kaydedersen, oyunun filtreler için ayırdığı klasöre kendi dosyasını ekler: `Affixsmith.filter`. Senin filtren olduğu gibi kalır. Bunun dışında yalnızca Windows'a pencere başlığı sorar: öndeki oyun mu, güncellemeden önce de oyun açık mı |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
 | Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Aşağıda anlatılıyor |
 
