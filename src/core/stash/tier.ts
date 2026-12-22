@@ -25,6 +25,11 @@ interface Bar {
 /** Bars of the tier mark in the icon area `at`: 2 (Greater), 3 (Perfect) or 0.
  *  `white` is the brightest value `img` holds (colors.ts). */
 export function tierMarks(img: Picture, at: Box, white = 255): number {
+  const n = tierBars(img, at, white)
+  return n === 2 || n === 3 ? n : 0
+}
+/** The bars that can be seen, also a single one: something may cover the others. */
+export function tierBars(img: Picture, at: Box, white = 255): number {
   const ink = (INK * white) / 255
   const s = at.w
   const ox = Math.round(at.x + AREA.x0 * s)
@@ -105,7 +110,7 @@ export function tierMarks(img: Picture, at: Box, white = 255): number {
     }
     bestRun = Math.max(bestRun, run)
   }
-  return bestRun === 2 || bestRun === 3 ? bestRun : 0
+  return bestRun
 }
 
 const TIERS = ['Greater ', 'Perfect '] as const
@@ -120,4 +125,10 @@ export function byTier(names: string[], marks: number): string[] {
   if (!names.every((n) => base(n) === b) || !names.some((n) => n !== b)) return names
   const want = marks === 2 ? `Greater ${b}` : marks === 3 ? `Perfect ${b}` : b
   return names.includes(want) ? [want] : names
+}
+/** The same when an ornament covers the corner with the mark: every item that still fits the bars that can be seen. */
+export function byTierCovered(names: string[], bars: number): string[] {
+  if (!bars || bars >= 3) return byTier(names, Math.min(bars, 3))
+  if (bars === 1 || names.length < 2 || byTier(names, 0).length > 1) return names // a single bar may also be a part of the icon
+  return names.filter((n) => TIERS.some((t) => n.startsWith(t)))
 }

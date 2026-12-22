@@ -127,7 +127,8 @@ Bu yüzden uygulama ilk aramadan önce bir kez sorar. İstek yalnızca **sen** i
 - **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
 - Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
 - Ayarlardan fiyat tuşunun aramasını kapatabilir, Ctrl+Alt+C'nin de aramasını açabilirsin.
-- Site bir aramayı geri çevirirse uygulama en az 5 dakika hiç istek göndermez. Aynı gün yeniden olursa daha uzun bekler: ikincide 10 dakika, sonra 6 saate kadar. Site daha uzun bir ara isterse ona uyar.
+- Sitenin sınırı dolduysa site ne kadar bekleneceğini yazar. Uygulama o süre boyunca, bir de beş saniye fazladan, hiç istek göndermez.
+- Site bir aramayı başka bir nedenle geri çevirirse ya da sınırı bir saatte üç kez dolarsa uygulama en az 5 dakika hiç istek göndermez. Aynı gün yeniden olursa daha uzun bekler: ikincide 10 dakika, sonra 6 saate kadar. Site daha uzun bir ara isterse ona uyar.
 - Sitenin her yanıtta yazdığı sınırların epey öncesinde durur. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
 - Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.
 </details>

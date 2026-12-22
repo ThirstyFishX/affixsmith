@@ -58,8 +58,17 @@ test('hak: 24 saat oynayan biri günlük sınıra takılmaz, uygulamanın intern
   while (clock.now < start + 86_400_000) { const a = await trade.search('Standard', JSON.stringify({ query: { n: n++ } })); if (a.ok) { longest = Math.max(longest, waited); waited = 0; assert.ok(!a.problem, 'ilanları da gelir') } else waited += 50; clock.now += 50_000 } // 50 saniyede bir item
   assert.equal(refused, 0); assert.ok(hits.search!.length > 1650, `${hits.search!.length} arama`); assert.ok(Math.max(longest, waited) <= 3600, `en uzun bekleme ${longest} sn`)
 })
-test('hak: site reddederse ilk kilit 5 dakikadır, bağlantı kopması kilit sayılmaz', async () => {
-  let code = 200; const d = desk(() => code); await d.look(); d.clock.now += 4000; code = 429
+test('hak: sitenin sınırı dolduysa site ne kadar istediyse o kadar beklenir; bir saatte üçüncüsü uzun kilittir', () => {
+  const T0 = 1e12; let g = createGuard(undefined, T0), now = T0
+  g.limited(now, 30_000); assert.equal(g.readyAt('search', now), now + 35_000); assert.equal(g.readyAt('fetch', now), now + 35_000); assert.equal(g.lock(now), null, 'kısa bekleme kilit değildir')
+  g.limited(now + 1000, 30_000); assert.equal(g.readyAt('search', now), now + 36_000, 'aynı anda yoldaki iki arama tek reddir')
+  now += 60_000; g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); g.limited(now, 600_000); assert.equal(g.lock(now)?.why, 'site'); assert.equal(g.lock(now)!.until, now + 605_000, 'site 10 dakika istediyse 10 dakikadır')
+  now += 605_001; g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); g.limited(now, 30_000); assert.equal(g.lock(now)!.until, now + 300_000, 'bir saatte üçüncü'); now += 300_001; g.limited(now, 30_000); assert.equal(g.lock(now)!.until, now + 600_000, 'dördüncü')
+  g = createGuard(undefined, T0); for (let i = 0; i < 5; i++) { const t = T0 + i * 2_000_000; g.limited(t, 60_000); assert.equal(g.readyAt('search', t), t + 65_000, 'seyrek olan uzamaz') }
+})
+test('hak: site hayır derse ilk kilit 5 dakikadır; dolan sınır ve bağlantı kopması kilit sayılmaz', async () => {
+  let code = 200; const q = desk(() => code); await q.look(); q.clock.now += 4000; code = 429; await q.look(); assert.equal(q.trade.state().lock, null); assert.equal(q.trade.state().until, q.clock.now + 65_000, 'süre yazmıyorsa bir dakika')
+  code = 200; const d = desk(() => code); await d.look(); d.clock.now += 4000; code = 403
   assert.equal((await d.look()).ok, false); assert.equal(d.trade.state().lock?.why, 'site'); assert.equal(d.trade.state().lock!.until - d.clock.now, 300_000)
   code = 200; const f = desk(() => 400); await f.look(); assert.equal(f.trade.state().lock, null, 'filtre hatası kilitlemez'); assert.equal(f.trade.state().until, f.clock.now + 30_000)
   const e = desk(() => code); code = 503; await e.look(); assert.equal(e.trade.state().lock, null); assert.ok(e.trade.state().until > e.clock.now)

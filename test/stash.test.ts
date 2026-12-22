@@ -4,6 +4,7 @@ import { DIGITS } from '../src/core/stash/digit-shapes.ts'
 import { ITEM_BG } from '../src/core/stash/image.ts'
 import { readAmount, shapesFor } from '../src/core/stash/number.ts'
 import { iconOf, mergeSame, readStash } from '../src/core/stash/scan.ts'
+import { byTier, byTierCovered } from '../src/core/stash/tier.ts'
 import type { Picture } from '../src/core/plates.ts'
 import { BAG, afterClick, spotsOf } from '../src/core/stash/taken.ts'
 
@@ -17,6 +18,8 @@ function drawing(seed: number): Picture {
   for (let n = 0; n < 14; n++) { const c = [60 + r() * 195, 60 + r() * 195, 60 + r() * 195], cx = 22 + r() * 60, cy = 22 + r() * 60, s = 6 + r() * 13; for (let y = 0; y < 104; y++) for (let x = 0; x < 104; x++) if (Math.hypot(x - cx, y - cy) < s) dot(p, x, y, c) }
   return p
 }
+/** Hücresini dolduran resim: ince desen, zemin yalnızca köşelerde görünür; bir iki piksel yanlış ölçülen hücreyle eşleşmez. */
+function full(seed: number): Picture { const p = blank(104, 104, ITEM_BG), r = random(seed * 7919 + 13); for (let y = 0; y < 104; y += 5) for (let x = 0; x < 104; x += 5) { const c = [30 + r() * 225, 30 + r() * 225, 30 + r() * 225]; if (Math.hypot(x - 48, y - 48) < 46) for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) dot(p, x + i, y + j, c) } return p }
 function put(p: Picture, icon: Picture, X: number, Y: number): void {
   for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) { const a = [0, 0, 0]; let n = 0; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const o = (Math.min(103, Math.floor((y + (j + .5) / 3) * 104 / CELL)) * 104 + Math.min(103, Math.floor((x + (i + .5) / 3) * 104 / CELL))) * 4; for (let k = 0; k < 3; k++) a[k]! += icon.data[o + k]!; n++ } dot(p, X + x, Y + y, a.map((v) => v / n)) }
 }
@@ -103,8 +106,6 @@ test('ekipman orb sanılmaz: oyunun ızgara çizgileri büyük itemin içinden g
 })
 
 test('küçük ekran: aradaki çizgi bulanıkken yan yana duran, hücresini dolduran itemler de tanınır', () => {
-  // Hücresini dolduran resim: ince desen, zemin yalnızca köşelerde görünür; bir iki piksel yanlış ölçülen hücreyle eşleşmez
-  const full = (seed: number): Picture => { const p = blank(104, 104, ITEM_BG), r = random(seed * 7919 + 13); for (let y = 0; y < 104; y += 5) for (let x = 0; x < 104; x += 5) { const c = [30 + r() * 225, 30 + r() * 225, 30 + r() * 225]; if (Math.hypot(x - 48, y - 48) < 46) for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) dot(p, x + i, y + j, c) } return p }
   const names = Array.from({ length: 8 }, (_, i) => `Item ${i}`), pics = names.map((_, i) => i < 4 ? full(i + 1) : drawing(i + 1)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!])))
   const screen = blank(1440, 1440, [20, 19, 17]), edge = (X: number, Y: number, w: number) => { for (let k = 0; k < 2; k++) { for (let i = 0; i < w; i++) { dot(screen, X + i, Y + k, [20, 19, 24]); dot(screen, X + i, Y + CELL - 1 - k, [20, 19, 24]) } for (let j = 0; j < CELL; j++) { dot(screen, X + k, Y + j, [20, 19, 24]); dot(screen, X + w - 1 - k, Y + j, [20, 19, 24]) } } }
   for (let i = 4; i < 8; i++) { const X = 120 + i * 90; put(screen, pics[i]!, X, 300); edge(X, 300, CELL) }
@@ -117,6 +118,35 @@ test('envanter: renkleri kaymış ekranda (HDR, parlaklık) stash\'in ayarıyla 
   const shift = (p: Picture) => { for (let i = 0; i < p.data.length; i++) if (i % 4 < 3) p.data[i] = 22 + (p.data[i]! / 255) ** 0.8 * 215 }
   for (let i = 0; i < 11; i++) { const X = 120 + (i % 6) * 82, Y = 300 + Math.floor(i / 6) * 82; put(left, pics[i]!, X, Y); write(left, i + 2, X, Y) } put(right, pics[11]!, 97, 859); write(right, 8, 97, 859); shift(left); shift(right)
   const r = readStash(left, icons, { picture: right, x: 1.158 }), bag = r.items.filter((i) => i.bag); assert.ok(r.items.length - bag.length >= 10, r.note); assert.deepEqual(bag.map((b) => b.names), [['Item 11']], r.note)
+})
+
+test('envanter: ekipmanın arasındaki tek tük item de okunur, hücresini doldursa ve kenarı bulanık olsa da', () => {
+  const names = Array.from({ length: 6 }, (_, i) => `Item ${i}`), icon = (seed: number): Picture => { const p = blank(104, 104, ITEM_BG), r = random(seed * 7919 + 13); for (let y = 0; y < 104; y += 8) for (let x = 0; x < 104; x += 8) { const c = [30 + r() * 225, 30 + r() * 225, 30 + r() * 225]; if (x < 72 || y < 72) for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) dot(p, x + i, y + j, c) } return p }
+  const pics = names.map((_, i) => icon(i + 11)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!]))), P = 0.0487 * 1440, at = (i: number, row: number): [number, number] => [Math.round(28 + i * P), Math.round(788.4 + row * P)], cellAt = (k: number) => at(cells[k]![0], cells[k]![1])
+  const cells = [[2, 1], [3, 1], [6, 3], [7, 3], [11, 4], [0, 4]] as const
+  // Zemin yalnızca sağ alt köşede görünür
+  for (const few of [[0], [1, 2], [0, 1, 2, 3, 4, 5]]) for (const gear of [true, false]) {
+    const left = blank(1440, 1440, [20, 19, 17]), right = blank(892, 1440, [12, 12, 13])
+    // Ekipman: hücreleri dolduran, zemini hiç görünmeyen parçalar
+    if (gear) for (const [x, y] of [[2, 0], [3, 0], [2, 2], [3, 2], [5, 3], [6, 2], [7, 2], [8, 3], [6, 4], [7, 4]] as const) { const r = random(x * 31 + y * 7 + 1), [X, Y] = at(x, y); for (let j = 0; j < CELL + 1; j++) for (let i = 0; i < CELL + 1; i++) dot(right, X + i, Y + j, [58 + r() * 40, 50 + r() * 34, 44 + r() * 30]) }
+    few.forEach((n, k) => { const [X, Y] = cellAt(k); put(right, pics[n]!, X, Y); write(right, n + 2, X, Y) })
+    const r = readStash(left, icons, { picture: right, x: 1.158 }), why = `${few} ${gear}: ${r.note}`; assert.deepEqual(r.items.map((i) => i.names[0]).sort(), few.map((n) => names[n]), why)
+    few.forEach((n, k) => { const s = r.items.find((i) => i.names[0] === names[n])!, [X, Y] = cellAt(k); assert.ok(Math.abs((s.x - 1.158) * 1440 - X) < 4 && Math.abs(s.y * 1440 - Y) < 4, why); if (s.sure) assert.equal(s.count, n + 2, why) })
+  }
+})
+
+test('Favours: köşe süsü sayının başını kapatırsa adet kesin sayılmaz; kapatmazsa okunduğu gibidir', () => {
+  const names = Array.from({ length: 6 }, (_, i) => `Item ${i}`), pics = names.map((_, i) => drawing(i + 131)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!]))), P = CELL + 1, counts = [24, 24, 35, 35, 7, 7]
+  const ornament = (p: Picture, X: number, Y: number) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 20; x++) { dot(p, X + x, Y + y, [150, 82, 30]); dot(p, X + CELL - 1 - x, Y + CELL - 1 - y, [150, 82, 30]) } }
+  const s = blank(1440, 1440, [20, 19, 17]); for (let i = 0; i < 6; i++) { const X = 420 + i * 2 * P, Y = 400; put(s, pics[i]!, X, Y); if (i % 2) ornament(s, X, Y); write(s, counts[i]!, X, Y); if (i === 1 || i === 3) ornament(s, X, Y) }
+  const r = readStash(s, icons), of = (i: number) => r.items.find((x) => x.names[0] === names[i]); assert.deepEqual(r.items.map((i) => i.names[0]).sort(), names, r.note)
+  for (const i of [0, 2, 4, 5]) assert.deepEqual([of(i)!.count, of(i)!.sure], [counts[i], true], names[i]); for (const i of [1, 3]) assert.equal(of(i)!.sure, false, `${names[i]}: ${of(i)!.count}`)
+})
+
+test('Favours: köşe süsü Greater ya da Perfect çizgilerini kapatırsa kalanlara uyan her item söylenir', () => {
+  const tiers = ['Chaos Orb', 'Greater Chaos Orb', 'Perfect Chaos Orb']
+  assert.deepEqual([0, 1, 2, 3].map((n) => byTierCovered(tiers, n)), [['Chaos Orb'], tiers, tiers.slice(1), ['Perfect Chaos Orb']]); assert.deepEqual([0, 2, 3].map((n) => byTier(tiers, n)), [['Chaos Orb'], ['Greater Chaos Orb'], ['Perfect Chaos Orb']])
+  for (const n of [0, 1, 2, 3]) { assert.deepEqual(byTierCovered(['A', 'B'], n), ['A', 'B']); assert.deepEqual(byTierCovered(['A'], n), ['A']) }
 })
 
 test('bir item çekilince yalnızca onun fiyatı gider; başka sekmeye veya düğmeye basılınca hepsi', () => {

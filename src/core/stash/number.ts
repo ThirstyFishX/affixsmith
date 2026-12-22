@@ -20,7 +20,7 @@ const SCALES = [0.94, 1, 1.06]
 
 interface Shape { digit: number; w: number; h: number; pad: number; /** Weight of a pixel; 0: it doesn't matter. */ m: Float32Array; /** Weighted stroke, the average taken off. */ z: Float32Array; sum: number; spread: number }
 interface Hit { s: number; t: Shape; x: number; y: number }
-export interface Amount { count: number; /** Likeness of the least clear digit (0: no digits found), and how far ahead of the next digit it is. */ low: number; gap: number; /** A 4 was even more alike where a 1 was read. */ four: boolean }
+export interface Amount { count: number; /** Likeness of the least clear digit (0: no digits found), and how far ahead of the next digit it is. */ low: number; gap: number; /** A 4 was even more alike where a 1 was read. */ four: boolean; /** Where the first digit starts, in cells from the left edge. */ from: number }
 
 /** The shapes at the size they have in cells of this side. */
 export function shapesFor(set: TemplateSet, cell: number): Shape[] {
@@ -71,7 +71,7 @@ export function readAmount(img: Picture, box: Box, cell: number, shapes: Shape[]
     for (const t of shapes) for (let y = ya, xa = from(t), xb = to(t); y <= yb; y++) for (let x = xa; x <= xb; x++) { const s = alike(t, x, y); if (s > (best.get(t.digit)?.s ?? 0)) best.set(t.digit, { s, t, x, y }) }
     return ranked(best)
   }
-  const pad = Math.round(shapes[0]!.pad), step = Math.max(1, Math.round(cell * 0.06)), none: Amount = { count: 1, low: 0, gap: 1, four: false }
+  const pad = Math.round(shapes[0]!.pad), step = Math.max(1, Math.round(cell * 0.06)), none: Amount = { count: 1, low: 0, gap: 1, four: false, from: 0 }
   const first = find(() => Math.max(0, EDGE - pad - 1), () => Math.round(EDGE + RIGHT * cell + ex), Math.max(0, Math.round(EDGE - 0.02 * cell) - pad), Math.round(EDGE + DOWN * cell + ey))
   if (!first.length || first[0]!.s < CLEAREST) return none
   // From the clearest digit to both sides, so a faint first digit isn't left out
@@ -80,5 +80,5 @@ export function readAmount(img: Picture, box: Box, cell: number, shapes: Shape[]
   for (let n = 0; n < 4; n++) { const at = run.at(-1)![0]!, x = at.x + at.t.w - 2 * pad, c = find(() => x - 1, () => x + step, at.y - 1, at.y + 1); if (!c.length || c[0]!.s < NEIGHBOR) break; run.push(c) }
   while (run.length && run[0]![0]!.t.digit === 0) run.shift()
   if (!run.length) return none
-  return { count: Number(run.map((c) => c[0]!.t.digit).join('')), low: Math.min(...run.map((c) => c[0]!.s)), gap: Math.min(...run.map((c) => c[0]!.s - (c[1]?.s ?? 0))), four: run.some((c) => c[0]!.t.digit === 1 && c[1]?.t.digit === 4 && c[1].s > c[0]!.s) }
+  return { from: (run[0]![0]!.x + pad - EDGE - ex) / cell, count: Number(run.map((c) => c[0]!.t.digit).join('')), low: Math.min(...run.map((c) => c[0]!.s)), gap: Math.min(...run.map((c) => c[0]!.s - (c[1]?.s ?? 0))), four: run.some((c) => c[0]!.t.digit === 1 && c[1]?.t.digit === 4 && c[1].s > c[0]!.s) }
 }

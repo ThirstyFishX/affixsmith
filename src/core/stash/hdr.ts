@@ -70,7 +70,7 @@ export function iconsThroughGain(icons: IconGroup[], gain: number): IconGroup[] 
  * once the gain that blue stands for is undone. None when the frame's black
  * is not black: that is another shift (see colors.ts).
  */
-export function gainCandidates(img: Picture, area: Box): number[] {
+export function gainCandidates(img: Picture, area: Box, /** Where to look for black: a full inventory may show none. */ dark: Box = area): number[] {
   const gainOf = (b: number) => linear(b) / linear(NAVY_BLUE)
   const undo: (Uint8Array | null)[] = Array.from({ length: 256 }, (_, b) => {
     const g = gainOf(b)
@@ -78,16 +78,16 @@ export function gainCandidates(img: Picture, area: Box): number[] {
   })
   const counts = new Float64Array(256)
   let black = 0
+  for (let y = dark.y; y < dark.y + dark.h; y++) for (let x = dark.x; x < dark.x + dark.w; x++) { const o = (y * img.width + x) * 4; if (Math.max(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!) <= BLACK) black++ }
+  if (black < BLACK_SHARE * dark.w * dark.h) return []
   for (let y = area.y; y < area.y + area.h; y++) {
     for (let x = area.x; x < area.x + area.w; x++) {
       const o = (y * img.width + x) * 4
       const b = img.data[o + 2]!
-      if (Math.max(img.data[o]!, img.data[o + 1]!, b) <= BLACK) black++
       const lut = undo[b]!
       if (lut && isItemBg(lut[img.data[o]!]!, lut[img.data[o + 1]!]!, lut[b]!)) counts[b]!++
     }
   }
-  if (black < BLACK_SHARE * area.w * area.h) return []
   const R = 4
   const peaks: { b: number; n: number }[] = []
   for (let b = 0; b < 256; b++) {

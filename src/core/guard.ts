@@ -7,7 +7,8 @@
  *     are gone, only the next one has to be waited for. There is no limit per day, because the site has none.
  *     A search that finds nothing gives its one back, see free(). The site counts it all the same, so the ceilings do, too.
  *  2. Silence: every time the site refuses a request (4xx) the pause gets longer. GGG wrote that it looks for abuse in refused
- *     requests; it has locked accounts that kept going after being refused.
+ *     requests; it has locked accounts that kept going after being refused. When only its search limit is full, it says how long to
+ *     wait, and the app waits exactly that and a little more, see limited().
  *  3. Ticket (createTicket): no search starts without a real click or key press, and one press makes one search at most.
  */
 export type Kind = 'search' | 'fetch'
@@ -22,6 +23,8 @@ export const LADDER = [30, 120, 900, 3600, 21_600] as const
 export const RIGHTS = { max: 12, every: 15_000 } as const
 /** The shortest silence (ms) after the site said no or wants a break: the first time in a day, and every time after that. If the site itself asks for longer, that counts. */
 export const REFUSED = [300_000, 600_000] as const
+/** Added (ms) to the wait the site asks for when its limit is full, since its clock and ours don't agree to the second. After this many full limits in an hour something is wrong, and it counts as any other refusal. */
+export const FULL = { more: 5000, most: 3, within: 3_600_000 } as const
 /** sent: the searches of the last day, oldest first. Returns what is left right now, with the fraction. */
 export function rightsLeft(sent: readonly number[], now: number): number {
   let n: number = RIGHTS.max, at = -Infinity
@@ -40,14 +43,14 @@ export interface Lock { until: number; why: 'hour' | 'long' | 'others' | 'site' 
 const SILENT = [5, 30, 120, 600] as const
 const step = (l: readonly number[], n: number) => l[Math.min(n, l.length) - 1]! * 1000
 
-export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; silent: number; until: number }
+export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; /** When the limit of the site was full, in the last hour. */ full?: number[]; silent: number; until: number }
 const times = (x: unknown, now: number, back = LONGEST): number[] => (Array.isArray(x) ? x : []).filter((t): t is number => Number.isFinite(t) && t > now - back).map((t) => Math.min(t, now)).sort((a, b) => a - b)
 
 /** saved: what is on disk. undefined means the first run; a record that can't be read counts as "just refused". */
 export function createGuard(saved: unknown, start: number) {
   const s = (saved ?? {}) as Partial<GuardState>, broken = saved !== undefined && (!saved || typeof saved !== 'object' || !s.sent || !Array.isArray(s.sent.search) || !Array.isArray(s.sent.fetch))
   let state: GuardState = {
-    sent: { search: times(s.sent?.search, start), fetch: times(s.sent?.fetch, start) }, empty: times(s.empty, start), faults: times(s.faults, start, DAY), firm: times(s.firm, start, DAY), silent: Number(s.silent) || 0,
+    sent: { search: times(s.sent?.search, start), fetch: times(s.sent?.fetch, start) }, empty: times(s.empty, start), faults: times(s.faults, start, DAY), firm: times(s.firm, start, DAY), full: times(s.full, start, FULL.within), silent: Number(s.silent) || 0,
     until: broken ? start + 60_000 : Math.min(Number(s.until) || 0, start + DAY), // so it doesn't stay closed forever if the clock was set back
   }
   /** The searches that used one up: all but the empty ones. */
@@ -73,13 +76,20 @@ export function createGuard(saved: unknown, start: number) {
       if (firm) state.firm = [...before, at]
       pause(now, Math.max(step(LADDER, state.faults.length), firm ? REFUSED[before.length ? 1 : 0] : 0, asked))
     },
+    /** The search limit of the site is full, and it said how long to wait (asked). Two searches on their way at the same time are one. */
+    limited(now: number, asked: number): void {
+      const at = state.until > now && !state.silent ? state.full?.at(-1) ?? now : now, before = times(state.full, now, FULL.within).filter((t) => t !== at)
+      state.full = [...before, at]
+      if (before.length + 1 >= FULL.most) { this.fault(now, true, asked + FULL.more); return }
+      state.silent = 0; pause(now, asked + FULL.more)
+    },
     /** No answer came, or the site is down. During a silence this can only be a request sent before it: it changes nothing, and it doesn't hide that the site refused. */
     noAnswer(now: number): void { if (state.until > now) return; state.silent++; pause(now, step(SILENT, state.silent)) },
     /** A good answer. During a silence it doesn't end it, see above. */
     fine(now: number): void { if (state.until <= now) state.silent = 0 },
     /** Lock of the search screen; short waits (like three searches in ten seconds) are not a lock. */
     lock(now: number): Lock | null {
-      if (state.until > now && !state.silent && state.until - (state.faults.at(-1) ?? now) >= REFUSED[0]) return { until: state.until, why: 'site' } // small refusals, like a filter error, mean a short wait, not a lock
+      if (state.until > now && !state.silent && state.until - (Math.max(state.faults.at(-1) ?? 0, state.full?.at(-1) ?? 0) || now) >= REFUSED[0]) return { until: state.until, why: 'site' } // small refusals, like a filter error, mean a short wait, not a lock
       const sent = times(state.sent.search, now), full = ([why, i]: ['hour' | 'long', number]): Lock | null => { const [max, sec] = CEILING.search[i]!, live = sent.filter((t) => t > now - sec * 1000); return live.length >= max ? { why, until: live[live.length - max]! + sec * 1000 } : null }
       return [full(['hour', 3]), full(['long', 4])].filter((x): x is Lock => !!x).sort((a, b) => b.until - a.until)[0] ?? null
     },

@@ -146,8 +146,8 @@ test('iki arama yoldayken site birini geri çevirirse öbürünün ilanları bil
   type R = { status: number; headers: Record<string, string>; text: string } | null
   // İlk gelen yanıt, ikinci gelen, susma (sn), kilidin nedeni, kilitteki yazı, günlük ret sayısı
   const cases: [string, R, R, number, string | undefined, RegExp | null, number][] = [
-    ['sınır, sonra iyi', limit, good, 1800, 'site', null, 1], ['doğrulama, sonra iyi', human, good, 300, 'site', /insan/, 1], ['doğrulama, sonra kopma', human, down, 300, 'site', /insan/, 1], ['doğrulama, sonra 500', human, broken, 300, 'site', /insan/, 1], ['doğrulama, sonra filtre hatası', human, filter, 300, 'site', /insan/, 2],
-    ['iki kez sınır', limit, limit, 1800, 'site', null, 2], ['iki kez doğrulama', human, human, 300, 'site', /insan/, 2], ['kopma, sonra iyi', down, good, 5, undefined, null, 0], ['iki kez kopma', down, down, 5, undefined, null, 0], ['kopma, sonra sınır', down, limit, 1800, 'site', null, 1],
+    ['sınır, sonra iyi', limit, good, 1805, 'site', null, 0], ['doğrulama, sonra iyi', human, good, 300, 'site', /insan/, 1], ['doğrulama, sonra kopma', human, down, 300, 'site', /insan/, 1], ['doğrulama, sonra 500', human, broken, 300, 'site', /insan/, 1], ['doğrulama, sonra filtre hatası', human, filter, 300, 'site', /insan/, 2],
+    ['iki kez sınır', limit, limit, 1805, 'site', null, 0], ['iki kez doğrulama', human, human, 300, 'site', /insan/, 2], ['kopma, sonra iyi', down, good, 5, undefined, null, 0], ['iki kez kopma', down, down, 5, undefined, null, 0], ['kopma, sonra sınır', down, limit, 1805, 'site', null, 0], ['sınır, sonra doğrulama', limit, human, 1805, 'site', /insan/, 1],
   ]
   for (const swap of [false, true]) for (const [what, one, two, secs, why, text, faults] of cases) { // swap: geri çevrilen, bırakılan arama ya da ekrandaki arama
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trade-')), 'limit.json'), gates: ((r: R) => void)[] = [], clock = { now: 1e12 }; let sent = 0

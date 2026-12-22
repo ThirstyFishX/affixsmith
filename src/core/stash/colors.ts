@@ -331,20 +331,30 @@ const TRUE_NAVY = 5
 /** A mapped frame that recognises this share of its cells ends the search. */
 const TRUSTED = 0.8
 
+/** `img` as an HDR frame of this gain (see hdr.ts). */
+function hdrOf(img: Picture, icons: IconGroup[], area: Box, gain: number): Calibration {
+  const back = undoGain(gain), mapped = applyCurve(img, [back, back, back])
+  return { img: mapped, picture: img, cells: findItems(mapped, area), curve: [back, back, back], icons: iconsThroughGain(icons, gain), note: `HDR, ${gain.toFixed(2)} times as bright`, white: back[255]! }
+}
+/** The ways the inventory could show its colors in HDR, likeliest first, one by one. */
+export function* hdrColors(img: Picture, icons: IconGroup[], area: Box): Generator<Calibration> {
+  for (const gain of gainCandidates(img, area, { x: 0, y: 0, w: img.width, h: img.height })) yield hdrOf(img, icons, area, gain)
+}
+/** The frame shows its colors as the game draws them; null if it doesn't. */
+export function trueColors(img: Picture, icons: IconGroup[], plain: Cells): Calibration | null {
+  const centre = navyCentre(img, plain.items)
+  return centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY ? { img, picture: img, cells: plain, curve: null, icons, note: '', white: 255 } : null
+}
+
 /** `img` read as an HDR frame (see hdr.ts), by the gain that recognises most
  *  of its cells; null when none recognises any. */
 function calibrateHdr(img: Picture, icons: IconGroup[], area: Box): (Calibration & { n: number }) | null {
   let best: (Calibration & { n: number }) | null = null
   for (const gain of gainCandidates(img, area)) {
-    const back = undoGain(gain)
-    const mapped = applyCurve(img, [back, back, back])
-    const cells = findItems(mapped, area)
-    const seen = iconsThroughGain(icons, gain)
-    const n = recognised(img, cells, seen)
+    const cal = hdrOf(img, icons, area, gain), n = recognised(img, cal.cells, cal.icons)
     if (!n || (best && n <= best.n)) continue
-    const note = `HDR, ${gain.toFixed(2)} times as bright: ${n}/${cells.items.length} recognised`
-    best = { img: mapped, picture: img, cells, curve: [back, back, back], icons: seen, note, white: back[255]!, n }
-    if (n >= TRUSTED * cells.items.length) break
+    best = { ...cal, note: `${cal.note}: ${n}/${cal.cells.items.length} recognised`, n }
+    if (n >= TRUSTED * cal.cells.items.length) break
   }
   return best
 }
@@ -390,13 +400,11 @@ export interface Calibration {
  * curve a few values off at the dark end can join neighbouring cells on the
  * default background.
  */
-export function calibrate(img: Picture, icons: IconGroup[], area: Box = panelRect(img.width, img.height)): Calibration {
+export function calibrate(img: Picture, icons: IconGroup[], area: Box = panelRect(img.width, img.height), /** false: HDR was already tried. */ hdrToo = true): Calibration {
   const plain = findItems(img, area)
-  const centre = navyCentre(img, plain.items)
-  if (centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY) {
-    return { img, picture: img, cells: plain, curve: null, icons, note: '', white: 255 }
-  }
-  const hdr = calibrateHdr(img, icons, area)
+  const asIs = trueColors(img, icons, plain)
+  if (asIs) return asIs
+  const hdr = hdrToo ? calibrateHdr(img, icons, area) : null
   if (hdr && hdr.n >= TRUSTED * hdr.cells.items.length) return hdr
   const before = plain.items.length ? recognised(img, plain, icons) : 0
   const kept = (note: string): Calibration => ({ img, picture: img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is`, white: 255 })

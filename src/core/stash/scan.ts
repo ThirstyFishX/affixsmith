@@ -1,15 +1,15 @@
 import type { Picture } from '../plates.ts'
-import { findItems, NAVY, panelRect, type Box } from './cells.ts'
-import { calibrate, sameColors, type Calibration } from './colors.ts'
+import { CELL, findItems, NAVY, panelRect, type Box } from './cells.ts'
+import { calibrate, hdrColors, sameColors, trueColors, type Calibration } from './colors.ts'
 import { readCountByTemplates } from './count.ts'
 import { DIGITS } from './digit-shapes.ts'
 import { createGreyed } from './grey.ts'
-import { identify, type IconGroup } from './icons.ts'
+import { CLOSE, FAR, HDR, identify, type IconGroup } from './icons.ts'
 import { coarse, distance, FINE, signature } from './image.ts'
 import { readAmount, shapesFor } from './number.ts'
 import { createProof, createShapes } from './shape.ts'
 import { TemplateReader } from './shapes.ts'
-import { byTier, tierMarks } from './tier.ts'
+import { byTier, byTierCovered, tierBars, tierMarks } from './tier.ts'
 import { BAG, type Spot } from './taken.ts'
 
 /** Reads an open stash tab, or the Favours window of a Ritual, and the open inventory from a single picture: which item is in which cell and how many there are. Works out everything from the picture, no item is hovered or copied. */
@@ -29,11 +29,18 @@ const NEAR_SUM = 2 * SAME * 16 * 16 * 3
 /** Brightness levels tried for the white of digits and tier marks: thin strokes are grey on small screens. */
 const LEVELS = [1, 0.8, 0.65, 0.5]
 /** Never stacks, so there is no number in the cell. Everything else shows one even for a single piece. */
-const SINGLE = /\bKey$|\bLogbook\b|^Uncut /
+const SINGLE = /\bKey$|\bLogbook\b|^Uncut |\bWombgift$/
 /** The background of an item, but not the thin lines between the cells of the Favours window. */
 const NO_LINES = { ...NAVY, rg: 9 }
 /** The Favours window offers these one at a time. */
 const ONE = /^Omen of |^An Audience with /
+/** The Favours window puts an orange ornament into the top left and the bottom right corner of what the player can afford. It can cover the start of
+ *  the number and a part of the tier mark. Its corners in cells, the share of orange that shows it, and where a number starts at the latest; a 4 without its left half looks like a 1. */
+const ORNAMENT = { side: 0.18, share: 0.45, start: 0.175, one: 0.13 }
+/** The cells of the inventory, in picture heights: always 12 by 5 and in the same place, counted from the right edge of the game. Measured in pictures of the game. */
+const GRID = { right: 0.6, top: 0.5475, step: 0.0487, across: 12, down: 5 }
+/** A cell with nothing in it is one dark color. This many of them mean that the inventory is open, even if no item in it shows its background. */
+const FLAT = 16, FREE = 12
 
 export function iconOf(pic: Picture, names: string[]): IconGroup {
   const margin = (n: number) => n > CELL_PX && (n - MARGIN_PX) % CELL_PX === 0, cells = (n: number) => Math.max(1, Math.round(n / CELL_PX))
@@ -59,18 +66,20 @@ export function readStash(img: Picture, icons: IconGroup[], bag?: Bag, early?: (
   if (!bag) return first
   if (first.items.length) early?.(first)
   const { picture, x } = bag, H = picture.height, y = Math.round(BAG.top * H), grid = { x: 0, y, w: picture.width, h: Math.round(BAG.bottom * H) - y }
-  const found = readCells(tab.items.length ? sameColors(cal, picture, grid) : calibrate(picture, icons, grid), icons, grid)
+  const found = tab.items.length ? readGrid(sameColors(cal, picture, grid), icons) : readAlone(picture, icons, grid)
   if (!found.items.length) return first // closed, or only gear in it
   const there = <A extends Spot>(s: A) => ({ ...s, x: s.x + x, bag: true as const })
   return { ...first, items: [...first.items, ...found.items.map(there)], other: [...first.other, ...found.other.map(there)], cell: first.cell || found.cell }
 }
 
-/** The items in one window. whole: where to look for items that hide the lines between them. */
-function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Omit<StashReading, 'note'> {
-  const H = cal.img.height, { items, cell } = cal.cells, out: Seen[] = []
-  if (!items.length) return { items: [], other: [], cell: 0 }
+type Read = Omit<StashReading, 'note'>
+const NOTHING: Read = { items: [], other: [], cell: 0 }
+
+/** Looks at single cells of a picture whose colors are known, and keeps what it finds. */
+function createLooks(cal: Calibration, icons: IconGroup[], cell: number) {
+  const H = cal.img.height, out: Seen[] = []
   const reader = new TemplateReader(DIGITS, H), shapes = shapesFor(DIGITS, cell), byShape = createShapes(cal.icons), real = createProof(icons, cal.icons), greyed = createGreyed(icons), /** The digits are as tall as their shapes. */ native = Math.abs(H / DIGITS.height - 1) < 0.02
-  const amount = (box: Box, names: string[]): { count: number; sure: boolean } => {
+  const amount = (box: Box, names: string[]): { count: number; sure: boolean; /** There's no number in the cell. */ none?: true } => {
     let a = { count: 1, sure: false }, seen = false
     for (const k of LEVELS) {
       const r = readCountByTemplates(cal.img, box, reader, cal.white * k)
@@ -79,18 +88,41 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Omit<Stash
       if (r.sure) break
     }
     const b = readAmount(cal.img, box, cell, shapes)
-    if (!seen && !b.low) return { count: 1, sure: names.every((n) => SINGLE.test(n)) }
+    if (!seen && !b.low) return { count: 1, sure: names.every((n) => SINGLE.test(n)), none: true }
+    const cut = b.from > (String(b.count).startsWith('1') ? ORNAMENT.one : ORNAMENT.start) && ornate(box, 0)
     const clear = b.low >= 0.85 && b.gap >= 0.1 && (!seen || b.count >= a.count), same = seen && b.low > 0 && a.count === b.count && (native || !b.four)
-    if (clear || same) return { count: b.count, sure: true }
+    if (clear || same) return { count: b.count, sure: !cut }
     return { count: b.low >= 0.7 || b.count > a.count * 5 || !seen ? b.count : a.count, sure: false }
   }
-  const marks = (at: Box): number => { for (const k of LEVELS) { const n = tierMarks(cal.img, at, cal.white * k); if (n) return n } return 0 }
-  const look = (box: Box, side = cell) => {
-    const { group, nearest, at } = identify(cal.picture, box, side, cal.icons), like = byShape(cal.picture, at, nearest) ?? group, byColor = like && real(cal.picture, at, like) ? like : null
-    const grey = box.w < cell * 1.5 && box.h < cell * 1.5 ? greyed(cal.img, at, byColor) : null
-    return { box, at, group: byColor, ...grey, grey: !!grey?.group }
+  /** Is there an ornament in this corner of the cell? 0: top left, 1: bottom right */
+  const ornate = (box: Box, corner: 0 | 1): boolean => {
+    const n = Math.max(3, Math.round(cell * ORNAMENT.side)), x0 = corner ? box.x + box.w - n : box.x, y0 = corner ? box.y + box.h - n : box.y, { data, width, height } = cal.img
+    let orange = 0
+    for (let y = Math.max(0, y0); y < Math.min(height, y0 + n); y++) for (let x = Math.max(0, x0); x < Math.min(width, x0 + n); x++) { const o = (y * width + x) * 4, r = data[o]!; if (r > 50 && r > data[o + 2]! * 1.5 && r > data[o + 1]! * 1.2) orange++ }
+    return orange > n * n * ORNAMENT.share
   }
-  const put = (f: { group: IconGroup; at: Box; box: Box; grey: boolean }) => { const { group, at, box, grey } = f, names = byTier(group.names, group.names.length > 1 && !grey ? marks(at) : 0); out.push({ x: box.x / H, y: box.y / H, w: box.w / H, h: box.h / H, names, ...(grey ? { count: 1, sure: names.every((n) => ONE.test(n) || SINGLE.test(n)) } : amount(box, group.names)) }) }
+  const bars = (at: Box): number => Math.max(...LEVELS.map((k) => tierBars(cal.img, at, cal.white * k)))
+  const marks = (at: Box): number => { for (const k of LEVELS) { const n = tierMarks(cal.img, at, cal.white * k); if (n) return n } return 0 }
+  const look = (box: Box, side = cell, /** Items in the inventory are never greyed out. */ favours = true) => {
+    const { group, nearest, at, best, apart } = identify(cal.picture, box, side, cal.icons), like = byShape(cal.picture, at, nearest) ?? group, byColor = like && real(cal.picture, at, like) ? like : null
+    const grey = favours && box.w < cell * 1.5 && box.h < cell * 1.5 ? greyed(cal.img, at, byColor) : null
+    return { box, at, loose: best > (cal.icons[0]?.gain ? HDR.near : CLOSE.distance) && apart < FAR.apart, group: byColor, ...grey, grey: !!grey?.group }
+  }
+  const put = (f: { group: IconGroup; at: Box; box: Box; grey: boolean }) => { const { group, at, box, grey } = f, names = group.names.length > 1 && !grey && ornate(box, 1) ? byTierCovered(group.names, bars(at)) : byTier(group.names, group.names.length > 1 && !grey ? marks(at) : 0); out.push({ x: box.x / H, y: box.y / H, w: box.w / H, h: box.h / H, names, ...(grey ? { count: 1, sure: names.every((n) => ONE.test(n) || SINGLE.test(n)) } : count(box, group.names)) }) }
+  const count = (box: Box, names: string[]) => { const a = amount(box, names); return { count: a.count, sure: a.sure } }
+  const taken = (b: Box) => out.some((o) => Math.abs(o.x * H - b.x) < cell * 0.7 && Math.abs(o.y * H - b.y) < cell * 0.7)
+  /** The boxes that don't have a known item in them. */
+  const others = (boxes: Box[]): Spot[] => boxes.filter((b) => !out.some((o) => { const x = (o.x + o.w / 2) * H, y = (o.y + o.h / 2) * H; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h })).map((b) => ({ x: b.x / H, y: b.y / H, w: b.w / H, h: b.h / H }))
+  /** Stacks show their number even for a single piece. A piece of gear that looks a little like one has none. */
+  const doubtful = (f: { box: Box; loose: boolean; group: IconGroup | null }) => f.loose && !!f.group && !f.group.names.every((n) => SINGLE.test(n)) && !!amount(f.box, f.group.names).none
+  return { out, look, put, taken, others, doubtful }
+}
+
+/** The items in one window. whole: where to look for items that hide the lines between them. */
+function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Read {
+  const H = cal.img.height, { items, cell } = cal.cells
+  if (!items.length) return NOTHING
+  const { out, look, put, taken, others } = createLooks(cal, icons, cell)
   const found = items.map((b) => look(b)), good = found.filter((f) => f.group).map((f) => f.box)
   // An icon that leaves little of the background free can put its box half a cell off: try the rows and columns of the cells around it
   const near = (v: number, all: number[]) => [v, ...new Set(all.filter((x) => x !== v && Math.abs(x - v) < cell * 0.6))], free = (b: Box) => !good.some((g) => Math.abs(g.x - b.x) < cell * 0.7 && Math.abs(g.y - b.y) < cell * 0.7)
@@ -103,7 +135,6 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Omit<Stash
     }
     if (group) put({ group, at, box, grey }); else unknown.push(box)
   }
-  const taken = (b: Box) => out.some((o) => Math.abs(o.x * H - b.x) < cell * 0.7 && Math.abs(o.y * H - b.y) < cell * 0.7)
   // The Favours window draws the lines of its grid on top of the items, hardly brighter than what's behind them, so neighbors can look like
   // one wide item; and it may stand further right than a stash. Whatever is found this way only counts if it's a known item.
   for (const box of findItems(cal.img, whole, NO_LINES).items) {
@@ -122,6 +153,40 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Omit<Stash
       if (f?.group) put({ ...f, group: f.group })
     }
   }
-  const other = unknown.filter((b) => !out.some((o) => { const x = (o.x + o.w / 2) * H, y = (o.y + o.h / 2) * H; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h })).map((b) => ({ x: b.x / H, y: b.y / H, w: b.w / H, h: b.h / H }))
-  return { items: out, other, cell: cell / H }
+  return { items: out, other: others(unknown), cell: cell / H }
+}
+
+const middle = (v: number[]): number => v.sort((a, b) => a - b)[v.length >> 1] ?? 0
+/**
+ * The items in the open inventory. An icon can hide so much of the background that its box is off or missing, above all with only a few of them
+ * between gear. The cells of the inventory never move, so each one is looked at where it has to be.
+ */
+function readGrid(cal: Calibration, icons: IconGroup[]): Read {
+  const H = cal.img.height, W = cal.img.width, side = Math.round(CELL * H), step = GRID.step * H, x0 = W - GRID.right * H, y0 = GRID.top * H, boxes = cal.cells.items
+  const single = boxes.filter((b) => Math.abs(b.w - side) <= 3 && Math.abs(b.h - side) <= 3), off = (v: number, from: number) => { const n = (v - from) / step; return (n - Math.round(n)) * step }
+  let dx = middle(single.map((b) => off(b.x, x0))), dy = middle(single.map((b) => off(b.y, y0)))
+  const cells = Array.from({ length: GRID.across * GRID.down }, (_, k) => ({ x: x0 + (k % GRID.across) * step, y: y0 + Math.floor(k / GRID.across) * step })), at = (c: { x: number; y: number }): Box => ({ x: Math.round(c.x + dx), y: Math.round(c.y + dy), w: side, h: side })
+  const full = cells.filter((c) => { const b = at(c), s = signature(cal.picture, b.x, b.y, side, side); return Math.max(...s) - Math.min(...s) > FLAT })
+  if (!boxes.length && cells.length - full.length < FREE) return NOTHING
+  const { out, look, put, others, doubtful } = createLooks(cal, icons, side)
+  for (const b of boxes) if (b.w > side * 1.5 || b.h > side * 1.5) { const f = look(b, side, false); if (f.group) put({ ...f, group: f.group }) }
+  const large = [...out], inLarge = (b: Box) => large.some((o) => { const x = (b.x + b.w / 2) / H, y = (b.y + b.h / 2) / H; return x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h })
+  const found = full.filter((c) => !inLarge(at(c))).map((c) => ({ c, f: look(at(c), side, false) })).filter(({ f }) => f.group)
+  // The icons show to the pixel where the cells are, and the amounts are read from there
+  const fix = { x: middle(found.map(({ f }) => f.at.x - f.box.x)), y: middle(found.map(({ f }) => f.at.y - f.box.y)) }
+  dx += fix.x; dy += fix.y
+  for (const { c, f } of found) { const now = { ...f, box: at(c), group: f.group! }; if (!doubtful(now)) put(now) }
+  return { items: out, other: others(boxes), cell: side / H }
+}
+/** The inventory without a stash next to it that shows how this screen draws its colors. */
+function readAlone(img: Picture, icons: IconGroup[], area: Box): Read {
+  const plain = trueColors(img, icons, findItems(img, area))
+  if (plain) return readGrid(plain, icons)
+  let best = NOTHING
+  for (const cal of hdrColors(img, icons, area)) {
+    const r = readGrid(cal, icons)
+    if (r.items.length > best.items.length) best = r
+    if (r.items.length > r.other.length * 4) break // nearly all of them, so this is how bright the screen is
+  }
+  return best.items.length ? best : readGrid(calibrate(img, icons, area, false), icons)
 }

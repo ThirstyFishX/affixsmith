@@ -16,7 +16,7 @@ const RULES = { search: [[5, 10, 60], [15, 60, 300], [30, 300, 1800], [600, 21_6
 type Kind = keyof typeof RULES
 function random(seed: number) { let x = seed; return () => { x = (x * 1664525 + 1013904223) % 4294967296; return x / 4294967296 } }
 function ggg(clock: { now: number }, o: { headers?: boolean; flaky?: () => number } = {}) {
-  const hits: Record<Kind, number[]> = { search: [], fetch: [], exchange: [] }, locked: Record<Kind, number> = { search: 0, fetch: 0, exchange: 0 }, ours: { t: number; kind: Kind; status: number; cookie: boolean }[] = []
+  const hits: Record<Kind, number[]> = { search: [], fetch: [], exchange: [] }, locked: Record<Kind, number> = { search: 0, fetch: 0, exchange: 0 }, ours: { t: number; kind: Kind; status: number; cookie: boolean; /** Sınır doldu, sitenin istediği süre (sn). */ wait?: number }[] = []
   /** Aynı IP'den bir istek: bizden ya da başkasından. */
   const take = (kind: Kind): { status: number; wait: number } => {
     if (clock.now < locked[kind]) return { status: 429, wait: Math.ceil((locked[kind] - clock.now) / 1000) }
@@ -27,7 +27,7 @@ function ggg(clock: { now: number }, o: { headers?: boolean; flaky?: () => numbe
   const fetch: TradeDeps['fetch'] = async (url, init) => {
     const kind: Kind = url.includes('/search/') ? 'search' : url.includes('/exchange/') ? 'exchange' : 'fetch', bad = o.flaky?.() ?? 200; let { status, wait } = take(kind)
     if (status === 200 && bad !== 200) status = bad
-    ours.push({ t: clock.now, kind, status, cookie: 'headers' in init })
+    ours.push({ t: clock.now, kind, status, cookie: 'headers' in init, ...(status === 429 && o.headers !== false ? { wait } : {}) })
     if (status === 0) throw new TypeError('bağlantı koptu')
     const h: Record<string, string> = { 'content-type': 'application/json', ...(wait ? { 'retry-after': String(wait) } : {}) }
     if (o.headers !== false) { h['x-rate-limit-rules'] = 'Ip'; h['x-rate-limit-ip'] = RULES[kind].map((r) => r.join(':')).join(','); h['x-rate-limit-ip-state'] = RULES[kind].map(([, sec]) => `${hits[kind].filter((t) => t > clock.now - sec * 1000).length}:${sec}:${wait}`).join(',') }
@@ -41,7 +41,8 @@ const query = () => JSON.stringify({ query: { n: n++ } })
 /** Sonuç ne olursa olsun tutması gereken kurallar. */
 function check(ours: ReturnType<typeof ggg>['ours'], what: string): void {
   for (const kind of ['search', 'fetch'] as const) for (const [max, sec] of CEILING[kind]) { const t = ours.filter((x) => x.kind === kind || (kind === 'search' && x.kind === 'exchange')) /* toplu ilan da aramadır */.map((x) => x.t); for (let i = max; i < t.length; i++) assert.ok(t[i]! - t[i - max]! >= sec * 1000, `${what}: ${kind} ${max}/${sec}s aşıldı`) }
-  const bad = ours.filter((x) => x.status >= 400 && x.status < 500).map((x) => x.t)
+  for (const x of ours) if (x.wait) { const next = ours.find((y) => y.t > x.t); if (next) assert.ok(next.t - x.t > x.wait * 1000, `${what}: site ${x.wait} saniye istemişken istek gitti`) }
+  const bad = ours.filter((x) => x.status >= 400 && x.status < 500 && !x.wait).map((x) => x.t)
   for (let i = 0; i < bad.length; i++) { const day = bad.filter((t) => t > bad[i]! - 86_400_000 && t <= bad[i]!).length, next = ours.find((x) => x.t > bad[i]!); if (next) assert.ok(next.t - bad[i]! >= LADDER[Math.min(day, LADDER.length) - 1]! * 1000, `${what}: redden sonra erken istek`) }
 }
 

@@ -129,7 +129,8 @@ That's why the app asks you once before the first search. A request goes out onl
 - You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
 - The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
 - In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too.
-- If the site refuses a search, the app sends nothing for at least 5 minutes, and longer if it happens again the same day: 10 minutes the second time, then up to 6 hours. If the site asks for a longer break, the app keeps to that.
+- If the limit of the site is full, the site says how long to wait. The app sends nothing for that long, plus five seconds.
+- If the site refuses a search for another reason, or its limit is full three times in an hour, the app sends nothing for at least 5 minutes, and longer if it happens again the same day: 10 minutes the second time, then up to 6 hours. If the site asks for a longer break, the app keeps to that.
 - It stops well before the limits the site itself sends with every answer. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.
 </details>
