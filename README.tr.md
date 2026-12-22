@@ -59,6 +59,10 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 - **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Rare ve Magic ekipmana tek tek bakılır.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
+![Her unique'in ve her currency yığınının üstünde fiyatı yazan bir envanter, üstünde yığınların toplamı ve unique'lerin toplamı](docs/uniques.tr.jpg)
+
+<sub>Örnek bir envanter, bu sayfa için çizildi. Fiyatları, onu okuyan uygulama yazdı. Fiyatsız eldiven rare, ona tek tek bakılır.</sub>
+
 ### Conquerors'ta ordun (prototip)
 
 ![Sekiz yerin her birinde bir askerin adı yazan savaş alanı, sol üstte kazanma ve kaybetme oranını gösteren kutu, önce öldürülecek düşmanların altında bir not](docs/army.tr.jpg)

@@ -55,6 +55,10 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 - **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or the Runeshape list open. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. Rare and magic gear is priced one by one.
 - **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
 
+![An inventory with a price on each Unique and each stack of currency, and above it the total of the stacks and the total of the Uniques](docs/uniques.jpg)
+
+<sub>An example inventory, drawn for this page. The app read it and put the prices on it. The gloves without a price are rare, so they are priced one by one.</sub>
+
 ### Your army in Conquerors (prototype)
 
 ![A battlefield with the name of a troop on each of the eight places, a box with the chance to win and to lose at the top left, and a note on the enemies to kill first](docs/army.jpg)
