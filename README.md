@@ -144,7 +144,7 @@ There's no account, no tracking and no server of ours. The app never asks for yo
 
 **[Check it yourself](docs/privacy.md):** what a price check sends, what's on your disk, and a [public check on GitHub](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml) that opens the app and writes down every address it connects to.
 
-**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, your choices for the loot filter, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
+**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, the mods you always switch on or off, your choices for the loot filter and the stash search, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
 
 <details>
 <summary><b>Every address the app connects to, and when</b></summary>

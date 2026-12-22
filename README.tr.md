@@ -28,13 +28,13 @@ Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı
 
 ![Üç ekran: itemin modları ve yanlarında işaret kutuları, senin değerlerinle karşılaştırılan açık bir ilan, fiyat listesi](docs/price.tr.png)
 
-Itemin üstünde **Ctrl+G**'ye bas. Alıcıların para verdiği modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
+İtemin üstünde **Ctrl+G**'ye bas. Alıcıların para verdiği modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
 
 ### Craft yardımı
 
 ![Üç ekran: itemin nasıl yapıldığı ve aynısını yapmanın yolları, üstüne gelebilecek modlar, adımlarıyla bir craft yolu](docs/craft.tr.png)
 
-Itemin üstünde **Ctrl+Alt+C**'ye bas. En olası yapılışını, aynısını yapmanın bütün yollarını ucuzdan pahalıya, her adımın masrafını, şansını ve olmazsa ne yapacağını görürsün. Orb ve essence'tan Abyss'e, rünlere, Forgemaster's Bench'e ve Verisium Anvil'e kadar bütün yollar içinde.
+İtemin üstünde **Ctrl+Alt+C**'ye bas. En olası yapılışını, aynısını yapmanın bütün yollarını ucuzdan pahalıya, her adımın masrafını, şansını ve olmazsa ne yapacağını görürsün. Orb ve essence'tan Abyss'e, rünlere, Forgemaster's Bench'e ve Verisium Anvil'e kadar bütün yollar içinde.
 
 ### Kendin craft et
 
@@ -55,7 +55,7 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 
 ![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](docs/find.tr.png)
 
-- **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni stashin ya da bir dükkanın arama kutusuna yapıştır.
+- **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
 - **Fiyatlar itemlerin üstünde:** stash sekmesi, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Liste fiyatı olan her şeyde çalışır.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
@@ -142,7 +142,7 @@ Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini
 
 **[Kendin kontrol et](docs/privacy.tr.md):** fiyata bakınca ne gönderildiği, diskinde ne durduğu, bir de uygulamayı açıp bağlandığı bütün adresleri yazan [GitHub'daki herkese açık kontrol](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml).
 
-**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde her karakterinin nerede kaldığı (adı olmadan), loot filter için seçtiklerin, bir de her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
+**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde her karakterinin nerede kaldığı (adı olmadan), hep açıp kapattığın modlar, loot filter ve stash araması için seçtiklerin, bir de her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
 
 <details>
 <summary><b>Uygulamanın bağlandığı bütün adresler</b></summary>
