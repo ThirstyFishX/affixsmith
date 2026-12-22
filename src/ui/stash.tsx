@@ -72,7 +72,7 @@ export async function scanStash(ds: Dataset, scout: ScoutBook | null, book: Pric
 }
 
 /** The price of every item in the tab and the inventory, on top of the game. taken: the items the player has clicked since then, by their place in the list. */
-export function StashLabels({ ds, scout, scan, taken, h }: { ds: Dataset; scout: ScoutBook | null; scan: StashScan; taken: ReadonlySet<number>; h: number }) {
+export function StashLabels({ ds, scout, scan, taken, priceKey, h }: { ds: Dataset; scout: ScoutBook | null; scan: StashScan; taken: ReadonlySet<number>; /** What prices the item under the mouse, "Ctrl+G". */ priceKey: string | null; h: number }) {
   const rows = usePriceList(ds, scout), spots = useMemo(() => ('items' in scan ? [...scan.items, ...scan.other].map(({ x, y, w, h }) => ({ x, y, w, h })) : undefined), [scan])
   const tags = useMemo((): Tag[] => {
     if ('busy' in scan) return notice(scan.busy)
@@ -82,16 +82,16 @@ export function StashLabels({ ds, scout, scan, taken, h }: { ds: Dataset; scout:
       const each = i.names.map((n) => by.get(n)).filter((p) => p !== undefined), low = Math.min(...each)
       return { ...i, taken: taken.has(at), total: each.length ? low * i.count : null, /** Several items with the same picture: the cheapest one counts. */ more: each.some((p) => p > low) }
     })
-    const priced = all.filter((i) => i.total !== null), left = priced.filter((i) => !i.taken), /** The tab, then the inventory: a total and a best one each. */ sides = [left.filter((i) => !i.bag), left.filter((i) => i.bag)].map((of) => ({ n: of.length, sum: of.reduce((a, i) => a + i.total!, 0), top: Math.max(0, ...of.map((i) => i.total!)), unsure: of.some((i) => !i.sure) })), without = all.filter((i) => i.total === null && !i.taken).length + scan.other.filter((_, k) => !taken.has(all.length + k)).length
+    const priced = all.filter((i) => i.total !== null), left = priced.filter((i) => !i.taken), /** The tab, then the inventory: a total and a best one each. */ sides = [left.filter((i) => !i.bag), left.filter((i) => i.bag)].map((of) => ({ n: of.length, sum: of.reduce((a, i) => a + i.total!, 0), top: Math.max(0, ...of.map((i) => i.total!)), unsure: of.some((i) => !i.sure) })), without = all.filter((i) => i.total === null && !i.taken).length, /** Not counted: the lines of the grid cut a sword into pieces, and it would say 8. */ rest = scan.other.some((_, k) => !taken.has(all.length + k))
     if (!all.length && !scan.other.length) return notice(T("There's no open stash tab on the screen, and nothing with a list price in an open inventory. Open one, then press the key again.", 'Ekranda açık bir stash sekmesi ya da envanterde liste fiyatı olan bir şey görünmüyor. Birini aç, sonra tuşa yeniden bas.'), 'bad')
-    if (!priced.length) return notice(T('Nothing here has a list price. Gear and uniques are priced one by one, with the price check key.', 'Burada liste fiyatı olan bir şey yok. Ekipman ve uniquelerin fiyatına tek tek, fiyat tuşuyla bakılır.'), 'bad')
+    if (!priced.length) return notice(priceKey ? T(`Nothing here has a list price. For gear and uniques, hover one and press ${priceKey}.`, `Burada liste fiyatı olan bir şey yok. Ekipman ve unique için birinin üstüne gelip ${priceKey} tuşuna bas.`) : T('Nothing here has a list price. Gear and uniques are priced one by one, with the price check key.', 'Burada liste fiyatı olan bir şey yok. Ekipman ve uniquelerin fiyatına tek tek, fiyat tuşuyla bakılır.'), 'bad')
     if (!left.length) return [] // all of them were taken
     const unsure = left.some((i) => !i.sure), names = [T('This tab', 'Bu sekme'), T('Inventory', 'Envanter')]
     return [
-      { x: 0.03, y: 0.03, cls: 'note', body: <>{sides.map((s, k) => s.n > 0 && <span class="sum">{names[k]} <Money ex={s.sum} approx={s.unsure} /></span>)}{without > 0 && <small>{T(`${without} without a price`, `${without} item fiyatsız`)}</small>}{unsure && <small>{T('~ amount not certain', '~ adedi kesin değil')}</small>}</> },
+      { x: 0.03, y: 0.03, cls: 'note', body: <>{sides.map((s, k) => s.n > 0 && <span class="sum">{names[k]} <Money ex={s.sum} approx={s.unsure} /></span>)}{without > 0 && <small>{T(`${without} without a price`, `${without} item fiyatsız`)}</small>}{unsure && <small>{T('~ amount not certain', '~ adedi kesin değil')}</small>}{rest && <small>{priceKey ? T(`The rest: hover it, press ${priceKey}`, `Kalanı: üstüne gel, ${priceKey} tuşuna bas`) : T('The rest is priced one by one', 'Kalanına tek tek bakılır')}</small>}</> },
       ...priced.map((i): Tag => ({ x: i.x + i.w / 2, y: i.y + i.h, under: true, cls: !i.sure ? 'unsure' : i.total === sides[i.bag ? 1 : 0]!.top && sides[i.bag ? 1 : 0]!.n > 1 ? 'best' : '', taken: i.taken, body: <>{i.more ? '≥' : ''}<Money ex={i.total!} approx={!i.sure} /></> })),
     ]
-  }, [scan, rows, taken])
+  }, [scan, rows, taken, priceKey])
   return <Labels h={h} tags={tags} spots={spots} />
 }
 /** A line for the log: what was read, without saying what the player owns. */

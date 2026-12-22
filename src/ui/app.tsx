@@ -45,7 +45,7 @@ import { Back, Money, Came, auraOf, isLeague, Pips, Price, PriceContext, Rule, S
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
 import { ReachTab } from './reach.tsx'
-import { DEFAULT_KEYS, KEY_ACTIONS, canCopy, holdsOf, takesPicture, type CopyThen, type Go, type KeyAction, type Keys, type Picked, type PictureKey } from '../core/keys.ts'
+import { DEFAULT_KEYS, KEY_ACTIONS, canCopy, caps, holdsOf, takesPicture, type CopyThen, type Go, type KeyAction, type Keys, type Picked, type PictureKey } from '../core/keys.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Day, ScoutBook } from '../core/scout.ts'
 import { Caps, type KeyState } from './keys.tsx'
@@ -298,7 +298,7 @@ function App() {
           <button class="repo" aria-pressed={panel === 'report'} title={T('A price, a craft or a key that is wrong? Tell me about it', 'Yanlış bir fiyat, craft ya da çalışmayan bir tuş mu var? Haber ver')} onClick={() => setPanel(panel === 'report' ? null : 'report')}>{T('Report a problem', 'Sorun bildir')}</button></div>
       </footer>
       {ds?.guide && options?.guide && <GuideWindow guide={ds.guide} />}
-      {above?.what === 'runes' && scan && ds && <RuneLabels ds={ds} scout={scout} scan={scan} h={above.h} />}{above?.what === 'stash' && stash && ds && <StashLabels ds={ds} scout={scout} scan={stash} taken={taken} h={above.h} />}
+      {above?.what === 'runes' && scan && ds && <RuneLabels ds={ds} scout={scout} scan={scan} h={above.h} />}{above?.what === 'stash' && stash && ds && <StashLabels ds={ds} scout={scout} scan={stash} taken={taken} priceKey={keyState.keys.search && options?.pressCopy !== false && canCopy('search', keyState.keys) ? caps(keyState.keys.search).join('+') : null} h={above.h} />}
     </div></PriceContext.Provider>
   )
 }
