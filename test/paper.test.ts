@@ -18,7 +18,7 @@ const ds: Dataset = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8'))
 test('yetenek soketleri: level 10 ve 15\'te artar, seviye yazmıyorsa uydurulmaz', () => {
   assert.deepEqual([1, 9, 10, 14, 15, 17, 20].map((l) => atLeast(`Grants Skill: Level ${l} Malice`)!.n), [2, 2, 3, 3, 4, 4, 4])
   assert.equal(atLeast('Grants Skill: Spear Throw'), null); assert.deepEqual(skillOf('Grants Skill: Level 18 Power Siphon'), [18, 'Power Siphon']); assert.equal(skillOf('+5 to Strength'), null)
-  for (const n of ['Power Siphon', 'Mana Drain', 'Malice', 'Firebolt']) assert.match(ds.skillArt[n] ?? '', /^SkillIcons\//, n)
+  for (const n of ['Power Siphon', 'Mana Drain', 'Malice', 'Firebolt', 'Explosive Shot', 'Blasphemy', 'Cast on Critical']) assert.match(ds.skillArt[n] ?? '', /^SkillIcons\//, n)
 })
 /** Sitenin gerçek yanıtının biçimi: yetenek hem grantedSkills'te hem takılı gem gibi socketedItems'ta durur. */
 test('ilan: yeteneğin gerçek soket sayısı okunur, yetenek rün sayılmaz', () => {

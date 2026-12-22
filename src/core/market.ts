@@ -525,13 +525,15 @@ export function listingQuery(ds: Dataset, l: Pick<Listing, 'name' | 'base' | 'ra
     if (n === null && unique && m.kind !== 'rune' && !id.includes('|')) continue // every copy of this Unique has that line
     stats.set(id, n === null ? { id } : { id, value: Number.isInteger(n * 2) ? same(n) : { min: round(n - 0.05), max: round(n + 0.05) } })
   }
+  // A gem has support gem sockets and a level of its own, which the site keeps apart from those of gear
+  const gem = !unique && !ds.bases[l.base], level = gem ? Number(l.props.map((p) => /^Level: (\d+)/.exec(p)?.[1]).find(Boolean)) || 0 : 0
   const type = { ...(l.ilvl ? { ilvl: same(l.ilvl) } : {}), ...(l.quality ? { quality: same(l.quality) } : {}) }
   return {
     query: {
       status: { option: 'any' }, ...(unique && !is('Unidentified') ? { name: l.name } : {}), type: l.base, stats: [{ type: 'and', filters: [...stats.values()].slice(0, 12) }],
       filters: {
-        trade_filters: { filters: { account: { input: l.seller } } }, ...(Object.keys(type).length ? { type_filters: { filters: type } } : {}), ...(l.sockets ? { equipment_filters: { filters: { rune_sockets: same(l.sockets) } } } : {}),
-        misc_filters: { filters: { corrupted: { option: String(is('Corrupted')) }, ...(is('Mirrored') ? { mirrored: { option: 'true' } } : {}), ...(is('Unidentified') ? { identified: { option: 'false' } } : {}) } },
+        trade_filters: { filters: { account: { input: l.seller } } }, ...(Object.keys(type).length ? { type_filters: { filters: type } } : {}), ...(l.sockets && !gem ? { equipment_filters: { filters: { rune_sockets: same(l.sockets) } } } : {}),
+        misc_filters: { filters: { ...(level ? { gem_level: same(level) } : {}), ...(gem && l.sockets ? { gem_sockets: same(l.sockets) } : {}), corrupted: { option: String(is('Corrupted')) }, ...(is('Mirrored') ? { mirrored: { option: 'true' } } : {}), ...(is('Unidentified') ? { identified: { option: 'false' } } : {}) } },
       },
     },
     sort: { price: 'asc' },

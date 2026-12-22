@@ -44,6 +44,8 @@ export const since = (t: number | string | null): string => {
   return !Number.isFinite(min) ? '' : min < 1 ? T('<1 min', 'şimdi') : min < 60 ? T(`${Math.floor(min)} min`, `${Math.floor(min)} dk`) : min < 1440 ? T(`${Math.floor(min / 60)} h`, `${Math.floor(min / 60)} sa`) : T(`${Math.floor(min / 1440)} day${plural(Math.floor(min / 1440))}`, `${Math.floor(min / 1440)} gün`)
 }
 export const iconByName = (ds: Dataset, n: string) => ds.currencies[n]?.a ?? ds.augments.find((a) => a.n === n)?.a ?? ds.others?.[n]
+/** The picture of anything that has one, by its English name. skill: it's a skill gem; a few support gems have the same name. */
+export const pictureOf = (ds: Dataset, n: string, skill = false): string | undefined => (skill ? ds.skillArt[n] : undefined) ?? iconByName(ds, n) ?? ds.skillArt[n] ?? ds.bases[n]?.a ?? ds.uniqueArt[n] ?? (/ \(Level \d+\)$/.test(n) ? pictureOf(ds, n.replace(/ \(Level \d+\)$/, ''), skill) : undefined)
 /** later: slots a Magic item gets once it is Rare; drawn dashed so they don't look filled. */
 export const Pips = ({ s, label, later = 0, onClick }: { s: Slots; label: 'Prefix' | 'Suffix'; later?: number; onClick?: (() => void) | undefined }) => (
   <button class={`pips ${label}`} disabled={!onClick} title={T(`${s.used}/${s.max} ${label.toLowerCase()} slots filled${later ? `, ${later} more once the item is Rare` : ''}${onClick ? `. Click to see which ${label.toLowerCase()} mods it can get` : ''}`, `${s.used}/${s.max} ${label} dolu${later ? `; item Rare olunca ${later} yer daha açılır` : ''}${onClick ? `. Tıkla: gelebilecek ${label} modları` : ''}`)} onClick={onClick}><span lang="en">{label}</span>{Array.from({ length: s.max + later }, (_, i) => <i class={i < s.used ? 'full' : i >= s.max ? 'later' : ''} />)}</button>
@@ -84,6 +86,8 @@ export const Level = ({ label, of, roll = [], title }: { label: string; of: stri
   <b>{label}</b>{roll.length > 0 && <span class="roll">{roll.map((r) => <i class={r > 0.995 ? 'max' : ''}><u style={{ width: `${Math.max(8, r * 100)}%` }} /></i>)}</span>}</span>
 /** The number of sockets, drawn as that many socket icons. */
 export const Holes = ({ n, title, more }: { n: number; title: string; /** There may be more of them than drawn: a "+" behind. */ more?: boolean }) => <span class="links" role="img" aria-label={title} title={title}>{Array.from({ length: n }, () => <i />)}{more && <b>+</b>}</span>
+/** Support gem sockets of a skill gem; it can have up to 5. */
+export const GemHoles = ({ n }: { n: number }) => <Holes n={n} title={T(`${n} support gem socket${plural(n)}`, `${n} support gem socket'i`)} />
 /** Support gem sockets of the skill. */
 export function Links({ s }: { s: Sockets | null | undefined }) {
   if (!s) return null

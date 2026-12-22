@@ -84,7 +84,7 @@ export function readListing(r: Any | null): Listing | null {
     id: r.id, amount: Number.isFinite(l.price?.amount) ? l.price.amount : null, currency: str(l.price?.currency) || null, at: str(l.indexed) || null,
     seller: str(l.account?.name) || str(l.account?.lastCharacterName), state: state(l.account), instant: l.fee !== undefined && l.fee !== null, gone: r.gone === true,
     name: name || str(item.typeLine) || base, base, rarity: RARITY.includes(item.rarity) ? (item.rarity as Rarity) : 'Normal', ilvl: Number.isFinite(item.ilvl) && item.ilvl > 0 ? item.ilvl : null, quality,
-    sockets: arr(item.sockets).length, runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, ...(Object.keys(up).length ? { raised: up } : {}), ...(needs ? { needs } : {}), mods,
+    sockets: arr(item.sockets).length || arr(item.gemSockets).length, runes: worn.filter((s) => !isGem(s)).map((s: Any) => str(s?.typeLine)).filter(Boolean), props, ...(Object.keys(up).length ? { raised: up } : {}), ...(needs ? { needs } : {}), mods,
     flags: [item.identified === false && 'Unidentified', item.corrupted && 'Corrupted', item.duplicated && 'Mirrored', item.sanctified && 'Sanctified'].filter((x): x is string => !!x),
   }
 }

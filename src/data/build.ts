@@ -421,8 +421,8 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
 
   const skillArt: Dataset['skillArt'] = {}
   for (const g of Object.values<Any>(await load('skill_gems'))) {
-    const n = g.base_item?.display_name, a = /^Art\/2DArt\/(SkillIcons\/[\w '()&,.-]+(?:\/[\w '()&,.-]+)*)\.dds$/.exec(g.icon_dds_file ?? '')?.[1]
-    if (g.gem_type === 'active' && n && a && g.base_item.release_state !== 'unreleased') skillArt[n] ??= a
+    const n = g.base_item?.display_name, a = /^Art\/2DArt\/((?:Skill|Buff)Icons\/[\w '()&,.-]+(?:\/[\w '()&,.-]+)*)\.dds$/.exec(g.icon_dds_file ?? '')?.[1]
+    if (g.gem_type !== 'support' && n && a && g.base_item.release_state !== 'unreleased') skillArt[n] ??= a
   }
 
   // --- Unique mods: line pattern -> market id (only those known to exist on the site; leftovers of the first game are dropped)

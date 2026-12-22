@@ -80,7 +80,7 @@ function App() {
   /** The screen shown instead of the item. */
   const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | null>(() => (cameBack() ? 'settings' : null)), [scan, setScan] = useState<Scan | null>(null), [stash, setStash] = useState<StashScan | null>(null), nthStash = useRef(0), [/** Items of it that were clicked since. */ taken, setTaken] = useState<ReadonlySet<number>>(new Set()), [/** Prices stand on top of the game, this high. */ above, setAbove] = useState<{ h: number; what: PictureKey } | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
   /** Something you don't craft but want the price of. */
-  const [asked, setThing] = useState<Thing | null>(null), thing = useRef<Thing | null>(null), nth = useRef(0)
+  const [asked, setThing] = useState<Thing | null>(null), thing = useRef<Thing | null>(null), nth = useRef(0), /** The update screen is up. */ held = useRef(false)
   const setAsked = (t: Thing | null) => { thing.current = t; setThing(t) }
   const [keyState, setKeyState] = useState<KeyState>({ keys: DEFAULT_KEYS, taken: [] })
   const [message, setMessage] = useState<string | null>(null)
@@ -136,6 +136,7 @@ function App() {
   /** Pressed, for this version. A download that was already running when it was pressed says by itself how it ended. */
   const mine = !!update && update.version === upgrade?.version, failed = mine && !update.waiting && (update.bad || upgrade?.step === 'out')
   const gate = updateGate(upgrade, { failed, skipped, auto: options?.selfUpdate !== false })
+  held.current = !!gate
   shootNow = (source, h, what) => {
     if (gate) { void window.helper.readPicture(null); window.helper.itemShown(true); return }
     if (!ds) { void window.helper.readPicture(null); return }
@@ -146,12 +147,14 @@ function App() {
     show({ busy: T('Reading the stash tab…', 'Stash sekmesi okunuyor…') })
     void scanStash(ds, scout, book, source, show).then((s) => { show(s); window.helper.pictureRead(`${stashLog(s)}, ${Math.round(performance.now() - at)} ms`) })
   }
+  /** While the update screen is up a press only gets the item ready: closing that screen must not send a search. */
+  const calm = <A,>(a: A): A | 'market' => (a === 'search' && held.current ? 'market' : a)
   useEffect(() => {
     window.helper.onShoot((source, h, what) => shootNow(source, h, what))
     window.helper.onLabelsGone(() => setAbove(null))
     window.helper.onLabelTaken((at) => setTaken((t) => new Set(t).add(at)))
-    window.helper.onItemText((t, asked, then) => showText(t, asked, then))
-    window.helper.onAction((a) => doAction(a))
+    window.helper.onItemText((t, asked, then) => showText(t, asked, calm(then)))
+    window.helper.onAction((a) => doAction(calm(a)))
     const keys = () => { void window.helper.keys().then(setKeyState); void window.helper.options().then(setOptions) }
     keys(); window.helper.onKeys(keys)
     let fade = 0

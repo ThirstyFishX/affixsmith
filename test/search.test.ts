@@ -90,6 +90,14 @@ test('tek ilanı sitede açma: aynı satıcının iki benzer itemi birbirinden a
   assert.ok(a.stats[0]!.filters.some((f) => f.id === 'rune.stat_2974417149' && !f.value), 'rünün kendisi sorulur, sayısı sorulmaz'); assert.ok(!of(a, 'explicit.stat_1') && !a.stats[0]!.filters.some((f) => f.id === 'explicit.stat_1'), 'her kopyada aynı olan satır sorulmaz')
   assert.ok(a.stats[0]!.filters.some((f) => /^skill\./.test(f.id) && JSON.stringify(f.value) === JSON.stringify(same(20))))
 })
+test('tek ilanı sitede açma: gem kendi seviyesi ve support gem socketleriyle aranır, rün socketiyle değil', () => {
+  const l = (more: object) => readListing({ id: 'a', listing: { account: { name: 'Deneme#0000' } }, item: { name: '', typeLine: 'Explosive Shot', baseType: 'Explosive Shot', ilvl: 0, properties: [{ name: 'Level', values: [['14', 0]] }, { name: '[Quality]', values: [['+8%', 1]] }], ...more } }) as Listing
+  const same = (n: number) => ({ min: n, max: n })
+  for (const x of [l({ sockets: Array(5).fill({}) }), l({ gemSockets: Array(5).fill('W') })]) {
+    assert.equal(x.sockets, 5)
+    assert.deepEqual((listingQuery(ds, x) as unknown as { query: { filters: object } }).query.filters, { trade_filters: { filters: { account: { input: 'Deneme#0000' } } }, type_filters: { filters: { quality: same(8) } }, misc_filters: { filters: { gem_level: same(14), gem_sockets: same(5), corrupted: { option: 'false' } } } })
+  }
+})
 test('tek ilanı sitede açma: işaretler sitenin yazdığı gibi, adres tarayıcıya sığar', () => {
   const l = (mods: [string, string][], more: object = {}, props: object[] = []) => readListing({ id: 'a', listing: { account: { name: 'Uzunca bir satıcı adı#0000' } }, item: { name: 'Doom Song', baseType: 'Gold Ring', rarity: 'Rare', ilvl: 80, properties: props, explicitMods: mods.map(([description, n]) => ({ description, hash: `stat.explicit.stat_${n}` })), ...more } }) as Listing
   const values = (x: Listing) => (listingQuery(ds, x) as unknown as Q).query.stats[0]!.filters.map((f) => (f as { value?: { min: number; max: number } }).value)

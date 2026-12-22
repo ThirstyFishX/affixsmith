@@ -14,7 +14,7 @@ import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.
 import { StuffCrafts } from './methods.tsx'
 import { Pages, Pill } from './mine.tsx'
 import { NumberField } from './number-field.tsx'
-import { Art, Menu, Money, PriceContext, shown, since } from './parts.tsx'
+import { Art, GemHoles, Menu, Money, PriceContext, pictureOf, shown, since } from './parts.tsx'
 import { artOf, baseArt, usePriceList } from './prices.tsx'
 
 /** Something you don't craft but want the price of: orb, gem, rune, map fragment or a unique picked from the list. */
@@ -35,7 +35,7 @@ export function ThingView({ ds, scout, thing, league, note }: { /** Said under t
   const chart = days && <Week days={days} what={row?.own ? T('traded', 'takas') : T('listed', 'ilan')} />
   const kind = stuffOf(ds, thing.names, thing.gem ?? null)
   return <div class="pricing">
-    <h1 class="thing"><Art class="ico" or={baseArt(ds, row?.b)} a={row ? artOf(ds, row) : thing.base ? ds.uniqueArt[name] : null} /><span lang="en">{shown(thing.gem ? thing.names.at(-1)! : name)}{(thing.gem && thing.level) || n > 1 ? <small>{thing.gem && thing.level ? `Level ${thing.level}` : `Stack Size: ${many}`}</small> : null}</span></h1>
+    <h1 class="thing"><Art class="ico" or={baseArt(ds, row?.b)} a={(row ? artOf(ds, row) : thing.base ? ds.uniqueArt[name] : null) ?? thing.names.map((x) => pictureOf(ds, x, !!thing.gem?.sockets)).find(Boolean)} /><span lang="en">{shown(thing.gem ? thing.names.at(-1)! : name)}{(thing.gem && thing.level) || n > 1 ? <small>{thing.gem && thing.level ? `Level ${thing.level}` : `Stack Size: ${many}`}</small> : null}{!!thing.gem?.sockets && <GemHoles n={thing.gem.sockets} />}</span></h1>
     <Pages of={(thing.gem ? thing.names.at(-1)! : name).replace(/ \(Level \d+\)$/, '')} />
     {note && <p class="hint mid">{note}</p>}
     <LeagueGone league={league} />

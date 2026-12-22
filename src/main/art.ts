@@ -25,7 +25,7 @@ export function serveArt(send: Send): void {
     const file = path.join(dir, `${createHash('sha1').update(name).digest('hex')}.webp`)
     try { return image(await fs.promises.readFile(file)) } catch { /* not in the cache */ }
     try {
-      const r = await send(SOURCE + (name.startsWith('SkillIcons/') ? '2DArt/' : '2DItems/') + name.split('/').map(encodeURIComponent).join('/') + '.webp', { signal: AbortSignal.timeout(15_000) })
+      const r = await send(SOURCE + (/^(?:Skill|Buff)Icons\//.test(name) ? '2DArt/' : '2DItems/') + name.split('/').map(encodeURIComponent).join('/') + '.webp', { signal: AbortSignal.timeout(15_000) })
       if (r.status === 404) { missing.add(name); return none() }
       const body = Buffer.from(await r.arrayBuffer())
       if (!r.ok || body.length > MAX_BYTES || body.toString('latin1', 8, 12) !== 'WEBP') return none()
