@@ -20,111 +20,80 @@
 
 ## Features
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<h3>Price check</h3>
-<img src="docs/price.png" alt="An item on the price screen, with a box to tick for every mod">
-<p>Press <b>Ctrl+G</b> on an item and the search starts. The app picks the mods buyers pay for. If you'd rather pick them first, a setting makes the key only open the item. You get an estimate next to the item's name and the cheapest listings, with their values next to your own. Tick another mod or raise a number, and it sorts the listings it already has without using a search.</p>
-</td>
-<td width="50%" valign="top">
-<h3>How was this made?</h3>
-<img src="docs/how.png" alt="Ways to make the same item, with the average cost of each">
-<p>Found something nice on the market? See how it was most likely made, and every way to make one like it, cheapest first. Open a way and you get its steps, the chance of each and what to do if it goes wrong.</p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-<h3>Craft it yourself</h3>
-<img src="docs/make.png" alt="The same item three times: its mods with the buttons Remove and Replace, the list of new mods, and the steps that get there">
-<p>Change the item on its own card: press a mod to remove or replace it, or a free place to add one. Below it you see whether that can be done, how, and what it costs on average. Try every step on a copy first. It works for gear, jewels, flasks, charms, Tablets, Waystones and Relics, and if something can't be changed, it says why.</p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-<h3>English or Turkish, or both</h3>
-<img src="docs/languages.png" alt="The same item three times: English app with Turkish game terms, Turkish app with English game terms, and everything in Turkish">
-<p>The app and the game's terms each have a language of their own in <b>Settings &gt; General</b>. Mods, items and currency can have the game's Turkish names while the app stays English, or the other way round. Point at a Turkish name to see the English one. It reads the game in both languages too.</p>
-</td>
-</tr>
-<tr>
-<td valign="top">
-<h3>Every crafting method</h3>
-<img src="docs/methods.png" alt="The Methods tab with a guide opened">
-<p>Orbs, essences, alloys, Liquid Emotions, Abyss, runes and sockets, catalysts, Vaal, the Forgemaster's Bench, the Verisium Anvil, gems and Soul Cores. Each with steps, cost and risk.</p>
-</td>
-<td valign="top">
-<h3>What can still land on it</h3>
-<img src="docs/mods.png" alt="All mods the item can get, with the cheapest way to each">
-<p>Every mod the item can get, with the cheapest way to it, the odds and the price. If something can't come, it says why.</p>
-</td>
-</tr>
-<tr>
-<td valign="top">
-<h3>Your stash, priced</h3>
-<img src="docs/stash.png" alt="A stash tab with the value of each stack on the item and the total above">
-<p>Open a tab and press your key. What each stack is worth appears on the item, and the total above. Works for everything with a list price: orbs, runes, essences, omens, keys and more.</p>
-</td>
-<td valign="top">
-<h3>Runeshape rewards</h3>
-<img src="docs/runeshape.png" alt="Runeshape rewards with their prices next to the rows">
-<p>Press your key while the Runeshape Combinations list is open in an Expedition. Each reward gets its price right next to the row, and the best one turns green.</p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-<h3>Campaign guide</h3>
-<img src="docs/guide.png" alt="The campaign guide in three areas: one with a permanent bonus, one to skip and a town in act 4, each with the next stops on the way">
-<p>Enter an area in acts 1 to 6 and a small window shows what to do there, in order, and the next three stops on the way, trips to town included. If the area has a passive point, Spirit or another permanent bonus, it says <b>Important</b>. If not, it tells you that you can skip it. Every character has its own progress. It's off until you turn it on in <b>Settings &gt; General</b>.</p>
-<img src="docs/guide-route.png" alt="Three more cards: a stop with a permanent bonus that was passed by stays first under Next, a trip to town to sell keeps pointing back to the cemetery, and a folded card shows only the next stop">
-<p>Walk past a stop that matters and it stays first under <b>Next</b> until you go there. Go to town to sell in the middle of an area and the guide waits for you to come back. Fold the window and only the next stop is left.</p>
-</td>
-</tr>
-</table>
+### Price check
+
+![Three screens: the mods of an item with a box to tick for each, an opened listing next to your own values, and the price list](docs/price.png)
+
+Press **Ctrl+G** on an item. The app picks the mods buyers pay for, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has without using a search. It remembers what you always switch on or off.
+
+### Crafting help
+
+![Three screens: how the item was made and the ways to make one like it, the mods that can still land on it, and a crafting method with its steps](docs/craft.png)
+
+Press **Ctrl+Alt+C** on an item. You see how it was most likely made, every way to make one like it with the cheapest first, and what each step costs, how likely it is and what to do if it goes wrong. All methods are in there, from orbs and essences to Abyss, runes, the Forgemaster's Bench and the Verisium Anvil.
+
+### Craft it yourself
+
+![Three screens: the item with the buttons Remove and Replace on a mod, the list of new mods, and the steps that get there](docs/make.png)
+
+Change the item on its own card, and the app tells you whether that can be done, how, and what it costs on average. Try every step on a copy first. It works for gear, jewels, flasks, charms, Tablets, Waystones and Relics.
 
 > [!NOTE]
-> The crafting help is made for beginners. It isn't a professional crafting tool, it can have gaps, and its chances and costs are estimates. Check a step in the game before you spend something valuable, and for expensive or complicated crafts ask players who know the game very well.
+> The crafting help is made for beginners. It can have gaps, and its chances and costs are estimates. Check a step in the game before you spend something valuable, and for expensive crafts ask players who know the game very well.
 
-Also in there:
+### Loot filter
 
-- **Your own shortcuts** for all of this. The price check works on the item under your mouse, no copying first.
-- **The item card** shows the tier of each mod, how high it rolled, how sought after it is, and the rune, bone or orb it came from. Unique mods have no tier in the game, so they show the range they can roll in. Runes and granted skills can be picked for a price check too.
-- **A search of your own:** add any mod the item could have, drag a number left or right to change it, and pick free prefix or suffix slots. DPS and defences count with 20% quality, like on the trade site.
-- **Try it out** on a copy of your item, with undo. Nothing happens to the real one.
-- **Unidentified Uniques:** press the price key on one and you see every Unique it could be, with picture and price.
-- **Price list** for orbs, omens, runes and uniques, with a seven day chart.
+![Three screens: currency hidden and highlighted by price, a Divine Orb with its own colors and sound, and the groups of a filter with one of them opened](docs/loot.png)
+
+Take the filter you play with and change any group in it: sound, colors, size, beam and map icon, or whether it shows at all. Add your own sounds as mp3, wav or ogg. If you like, cheap currency disappears in maps and valuable drops stand out, by the prices of your league. Your own filter file is never changed, the app saves a copy.
+
+### In your stash
+
+![Four pictures: a text for the game's search box made from picked mods, the Uniques an unidentified item could be, a stash tab with the value of each stack, and Runeshape rewards with their prices](docs/find.png)
+
+- **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
+- **Prices on the items:** press your key with a stash tab, the Favours of a Ritual or the Runeshape list open. It works for everything with a list price.
+- **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
+
+### Campaign guide
+
+![The campaign guide in three areas: one with a permanent bonus, one to skip and a town in act 4, each with the next stops on the way](docs/guide.png)
+
+A small window shows what to do in each area of acts 1 to 6, in order, and the next three stops. Passive points, Spirit and other permanent bonuses are marked **Important**, and a stop you walked past stays on top until you go there. Every character has its own progress. Turn it on in **Settings > General**.
+
+### English or Turkish, or both
+
+![The same item three times: English app with Turkish game terms, Turkish app with English game terms, and everything in Turkish](docs/languages.png)
+
+The app and the game's terms each have a language of their own, under **Settings > General**. Point at a Turkish name to see the English one. It reads the game in both.
 
 ## Download
 
-Get it from the **[Releases page](https://github.com/ThirstyFishX/affixsmith/releases/latest)**.
-
 | File | For whom |
 |---|---|
-| [**Affixsmith-Setup.exe**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-Setup.exe) | Most people. Installs for your Windows user, no admin rights needed. |
+| [**Affixsmith-Setup.exe**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-Setup.exe) | Most people. No admin rights needed, and it keeps itself up to date. |
 | [**Affixsmith-win-x64.zip**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-win-x64.zip) | If you'd rather not install anything. Unpack it and start `Affixsmith.exe`. |
 
 > [!NOTE]
-> **Windows will probably warn you on the first start.** The files aren't signed, because a certificate costs money every year. Click **More info**, then **Run anyway**. Every release is built by GitHub from the code in this repository, not on somebody's PC. To be sure that nobody changed a file, compare it with `SHA256SUMS.txt` on the release page.
+> **Windows will probably warn you on the first start.** The files aren't signed, because a certificate costs money every year. Click **More info**, then **Run anyway**. Every release is built by GitHub from the code in this repository, not on somebody's PC. To be sure that nobody changed a file, compare it with `SHA256SUMS.txt` on the [release page](https://github.com/ThirstyFishX/affixsmith/releases/latest).
 
 ## First steps
 
-1. Set the game to **Windowed Fullscreen** or **Windowed**, with the game language set to **English** or **Turkish**.
-2. Hover an item in the game and press **Ctrl+G** for its price, or **Ctrl+Alt+C** for crafting help.
-3. Press **Alt+H** to hide the window and to bring it back.
+Set the game to **Windowed Fullscreen** or **Windowed**, and its language to **English** or **Turkish**. Then:
 
-| Key | What it does |
+| You want to | Do this |
 |---|---|
-| **Ctrl+G** on an item | Price check: finds listings for items like it |
-| **Ctrl+Alt+C** on an item | Opens the item in the window. This is the game's own copy key, so nothing is sent to the game |
-| **Alt+H** | Hides the window, or brings it back |
-| *Your pick* with a stash tab or the Favours of a Ritual open | Prices everything in it, right on the items |
-| *Your pick* with the Runeshape list open | Prices the rewards, next to their rows |
-| *Your pick* | Takes you to your hideout, by sending `/hideout` in the chat |
+| see what an item is worth | hover it and press **Ctrl+G** |
+| see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
+| hide the window or bring it back | press **Alt+H** |
+| price a stash tab, Favours or Runeshape rewards | open them and press *a key you pick* |
+| go to your hideout | press *a key you pick* |
+| change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
 
-You set the keys in **Settings > Shortcuts**. If you press one that is already taken, or one that belongs to the game, the app tries the same key with Ctrl instead of Alt, or the other way round. If that doesn't work either, it saves nothing and tells you why. For the price check it never picks Alt on its own, you decide that. The three marked *your pick* are empty until you choose one, and so are a few more, like the price list. You can keep playing while the window is open: clicking in it doesn't take the keyboard away from the game, only typing in a text box does. To switch the app to Turkish, go to **Settings > General > Language**.
+You pick and change the keys in **Settings > Shortcuts**. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the price key it never picks Alt by itself. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
 
 > [!IMPORTANT]
-> In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Both keys above have Ctrl in them, so let go of it before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy. What the app does for such a key is described below. Up to version 0.14.1, Ctrl could get stuck with Alt+E, and the next click bought or moved an item. Please update if you still have one of those.
+> In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Let go of Ctrl before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy.
 
 ## Is it allowed?
 
@@ -132,11 +101,10 @@ Read this part before you install any tool for the game, this one included.
 
 Affixsmith never plays for you. It doesn't read the game's memory, doesn't change the game's own files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
 
-**There are two things it can press in the game.** The first completes the game's own copy key, Ctrl+Alt+C. You hold Ctrl for the price check, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. It never repeats the copy, never does it on a timer, and never clicks. If you don't want even that, switch off **The price key copies the item itself** under Settings > Shortcuts. Then you copy with Ctrl+Alt+C yourself.
+**There are two things it can press in the game**, each once per press of yours, never on a timer and never a click:
 
-The game has no copy key without Ctrl. So if you pick a price key with Alt, the app has to add Ctrl+C instead. It does that only while you hold Alt and no mouse button is down, and lets go of Ctrl as soon as the game has copied, after less than a tenth of a second. The default key has Ctrl in it, and then the app never presses Ctrl.
-
-The second is the hideout key, and it's empty until you pick one. It presses Enter, writes `/hideout` in the chat and presses Enter again, once per press of yours. It can't write anything else. GGG allows one chat command per key press, but says it doesn't encourage tools like that. Enter also sends what you have half typed in the chat and can say yes to a question on the screen, so finish those first.
+1. **It finishes the copy.** You hold Ctrl for the price check, the app adds Alt+C, and the game copies the item under the mouse. With a price key that has Alt in it, the app has to add Ctrl+C instead, because the game has no copy key without Ctrl. It does that only while you hold Alt and no mouse button is down, and lets go of Ctrl after less than a tenth of a second. If you don't want any of this, switch off **The price key copies the item itself** in Settings > Shortcuts and copy with Ctrl+Alt+C yourself.
+2. **It writes `/hideout` in the chat**, if you picked a key for that. It can't write anything else. GGG allows one chat command per key press, but says it doesn't encourage tools like that. The key presses Enter, which also sends what you have half typed and can say yes to a question on the screen, so finish those first.
 
 This is how it lines up with [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs):
 
@@ -153,15 +121,18 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 > [!IMPORTANT]
 > **The one thing you should know about: listings inside the app.** To show them, the app sends GGG's trade service the same kind of request the trade site sends. GGG hasn't documented that service for other programs. Other well-known price checkers use it too, but that doesn't make it officially allowed. I'd call the risk low. I can't call it zero, and nobody else honestly can.
 
-That's why the app asks you once before the first search, and why it's strict about it:
+That's why the app asks you once before the first search. A request goes out only when **you** ask for it, one press is one search at most, and nothing searches, refreshes or retries on its own. No login, no cookies. The site sees your IP address, as it does with any visitor.
 
-- A request goes out only when **you** ask for it, with the button in the window or the price key. One press is one search at most. In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too. Nothing searches, refreshes or retries on its own.
+<details>
+<summary><b>How many searches you have, and what happens if the site says no</b></summary>
+
 - You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
-- **One search goes a long way.** The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
+- The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
+- In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too.
 - If the site refuses a search, the app sends nothing for at least 5 minutes, and longer if it happens again the same day: 10 minutes the second time, then up to 6 hours. If the site asks for a longer break, the app keeps to that.
 - It stops well before the limits the site itself sends with every answer. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
-- No login, no cookies. The site sees your IP address, as it does with any visitor.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.
+</details>
 
 If you don't want any of this, choose **Open on the site**. It only opens the [official trade site](https://pathofexile2.com/trade) in your browser, and the rest of the app works the same. The app never buys anything and never messages anyone.
 
@@ -215,6 +186,12 @@ Nobody can promise you that you won't, because GGG doesn't approve any third-par
 </details>
 
 <details>
+<summary><b>My loot filter doesn't change in the game</b></summary>
+
+The app saves a filter of its own next to yours, called **Affixsmith**. Pick it in the game under **Options**, and load it again there after every change. If you changed your own filter or got a new version of it, press **Save the filter** once more, so the copy has it too. **Remove** in the app moves that copy to the Recycle Bin.
+</details>
+
+<details>
 <summary><b>The campaign guide doesn't show up</b></summary>
 
 It only opens in areas of the campaign, and only while the game is in front. If the app can't find the game's log, **Settings > General** says so and lets you pick it: `Client.txt` in the `logs` folder of Path of Exile 2. With the game in another language the areas still work, but you have to tick the passive points yourself.
@@ -240,9 +217,7 @@ Set the game to Windowed Fullscreen and its language to English or Turkish, and 
 
 It reads the game in English and in Turkish. The other languages don't work yet.
 
-You can mix the two. **Settings > General** has one language for the app and one for the game's terms, so an English app can show Turkish mods and the other way round, whatever the game is set to. Turkish terms are the game's own names. Point at one to see the English. The trade site is always searched in English.
-
-Reading a Turkish game is new and was checked against the game's texts, not in long play sessions. If an item or a Runeshape row comes out wrong, please report it.
+Reading a Turkish game is new and was checked against the game's texts, not in long play sessions. If an item or a Runeshape row comes out wrong, please report it. The trade site is always searched in English.
 </details>
 
 <details>

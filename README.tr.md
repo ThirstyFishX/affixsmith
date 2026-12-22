@@ -16,115 +16,82 @@
 
 <p align="center"><img src="docs/hero.png" alt="Affixsmith içinde açılmış bir ilan ve yanında kendi itemin" width="820"><br><sub>Uygulamanın içinde açılmış bir ilan. Kendi itemin yanında durur, aradaki fark satır satır yazar.</sub></p>
 
-<p align="center"><sub>Bazı ekran görüntüleri İngilizce. Uygulamada hepsinin Türkçesi var.</sub></p>
-
 ## Özellikler
 
-<table>
-<tr>
-<td colspan="2" valign="top">
-<h3>Türkçe, İngilizce ya da ikisi birden</h3>
-<img src="docs/languages.tr.png" alt="Aynı item üç kez: her şey Türkçe, arayüz Türkçe ve terimler İngilizce, arayüz İngilizce ve terimler Türkçe">
-<p>Modlar, itemler ve currencyler oyundaki Türkçe adlarıyla yazar, üstüne gelince İngilizcesi çıkar. Terimleri İngilizce seviyorsan arayüz Türkçe kalırken onları orijinal bırakabilirsin; tersi de olur. İkisini de <b>Ayarlar &gt; Genel</b>'den seçersin. Oyunun kendisi Türkçe de olsa İngilizce de olsa itemini okur.</p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-<h3>Kendin craft et</h3>
-<img src="docs/make.tr.png" alt="Aynı item üç kez: Kaldır ve Değiştir tuşlarıyla modları, yeni modların listesi ve oraya götüren adımlar">
-<p>İtemi kendi kartının üstünde değiştir: bir modu kaldırmak ya da değiştirmek için üstüne, yenisini eklemek için boş yere bas. Yapılıp yapılamayacağı, nasıl yapılacağı ve ortalama masrafı altında çıkar. Her adımı önce bir kopyada deneyebilirsin. Ekipman, jewel, flask, charm, Tablet, Waystone ve Relic'te çalışır; değişmeyecek bir şey varsa nedenini söyler.</p>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<h3>Fiyat kontrolü</h3>
-<img src="docs/price.png" alt="Fiyat ekranı: item ve değeri, aranacak modlar, arama düğmesi">
-<p>Itemin üstünde <b>Ctrl+G</b>'ye bas, arama başlasın. Alıcıların para verdiği modları uygulama seçer. Önce kendin seçmek istersen ayarlardan tuşun yalnızca itemi açmasını sağlarsın. Tahmini değer itemin adının yanında çıkar, altına en ucuz ilanlar gelir; değerleri seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir değeri yükseltirsen eldeki ilanlar ayıklanır, arama hakkın gitmez.</p>
-</td>
-<td width="50%" valign="top">
-<h3>Bu nasıl yapılmış?</h3>
-<img src="docs/how.png" alt="Aynı itemi yapmanın yolları ve ortalama maliyetleri">
-<p>Pazarda güzel bir şey mi gördün? En olası yapılışını ve aynısını yapmanın bütün yollarını ucuzdan pahalıya gör. Bir yolu açınca adımları, her adımın şansı ve olmazsa ne yapacağın çıkar.</p>
-</td>
-</tr>
-<tr>
-<td valign="top">
-<h3>Bütün craft yolları</h3>
-<img src="docs/methods.png" alt="Craft yolları sekmesi, açık bir anlatımla">
-<p>Orb'lar, essence, alloy, Liquid Emotion, Abyss, rün ve soket, catalyst, Vaal, Forgemaster's Bench, Verisium Anvil, gem ve Soul Core. Her birinin adımları, maliyeti ve riski yazar.</p>
-</td>
-<td valign="top">
-<h3>Üstüne daha ne gelebilir</h3>
-<img src="docs/mods.png" alt="İteme gelebilecek bütün modlar ve her birinin en ucuz yolu">
-<p>İtemin alabileceği bütün modlar; en ucuz yolu, ihtimali ve fiyatıyla. Gelemeyen bir şey varsa nedenini söyler.</p>
-</td>
-</tr>
-<tr>
-<td valign="top">
-<h3>Stash'in, fiyatlarıyla</h3>
-<img src="docs/stash.png" alt="Her yığının değeri itemin üstünde, toplamı yukarıda yazan bir stash sekmesi">
-<p>Bir sekme aç, tuşuna bas. Her yığının değeri itemin üstünde, sekmenin toplamı yukarıda çıkar. Liste fiyatı olan her şeyde çalışır: orb, rün, essence, omen, anahtar ve benzerleri.</p>
-</td>
-<td valign="top">
-<h3>Runeshape ödülleri</h3>
-<img src="docs/runeshape.png" alt="Runeshape ödülleri, satırların yanında fiyatlarıyla">
-<p>Expedition'da Runeshape Combinations listesi açıkken tuşuna bas. Her ödülün fiyatı satırının hemen yanında çıkar, en değerlisi yeşil olur.</p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-<h3>Campaign rehberi</h3>
-<img src="docs/guide.tr.png" alt="Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar">
-<p>Act 1'den 6'ya kadar bir bölgeye girdiğinde küçük bir pencere orada sırayla ne yapacağını ve yoldaki sıradaki üç durağı gösterir; Town'a dönüşler de buna dahil. Bölgede passive puanı, Spirit ya da başka bir kalıcı bonus varsa <b>Önemli</b> yazar, yoksa atlayabileceğini söyler. Her karakterin ilerlemesi ayrı tutulur. Sen <b>Ayarlar &gt; Genel</b>'den açana kadar kapalıdır.</p>
-<img src="docs/guide-route.tr.png" alt="Üç kart daha: gidilmeden geçilen kalıcı bonuslu durak Sıradaki'nin başında kalır, bölgenin ortasında satmak için Town'a gidince rehber mezarlığı göstermeye devam eder, küçültülen pencerede yalnızca sıradaki durak kalır">
-<p>Önemli bir durağı atlayıp ilerlersen, oraya gidene kadar <b>Sıradaki</b>'nin başında kalır. Bölgenin ortasında satmak için Town'a gidersen rehber dönmeni bekler. Pencereyi küçültünce yalnızca sıradaki durak kalır.</p>
-</td>
-</tr>
-</table>
+### Türkçe, İngilizce ya da ikisi birden
+
+![Aynı item üç kez: her şey Türkçe, arayüz Türkçe ve terimler İngilizce, arayüz İngilizce ve terimler Türkçe](docs/languages.tr.png)
+
+Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı seçersin. Türkçe bir adın üstüne gelince İngilizcesi çıkar. Oyunun kendisi Türkçe de olsa İngilizce de olsa itemini okur.
+
+### Fiyat kontrolü
+
+![Üç ekran: itemin modları ve yanlarında işaret kutuları, senin değerlerinle karşılaştırılan açık bir ilan, fiyat listesi](docs/price.tr.png)
+
+Itemin üstünde **Ctrl+G**'ye bas. Alıcıların para verdiği modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
+
+### Craft yardımı
+
+![Üç ekran: itemin nasıl yapıldığı ve aynısını yapmanın yolları, üstüne gelebilecek modlar, adımlarıyla bir craft yolu](docs/craft.tr.png)
+
+Itemin üstünde **Ctrl+Alt+C**'ye bas. En olası yapılışını, aynısını yapmanın bütün yollarını ucuzdan pahalıya, her adımın masrafını, şansını ve olmazsa ne yapacağını görürsün. Orb ve essence'tan Abyss'e, rünlere, Forgemaster's Bench'e ve Verisium Anvil'e kadar bütün yollar içinde.
+
+### Kendin craft et
+
+![Üç ekran: bir modun üstünde Kaldır ve Değiştir düğmeleri, yeni modların listesi, oraya götüren adımlar](docs/make.tr.png)
+
+İtemi kendi kartının üstünde değiştir; yapılıp yapılamayacağını, nasıl yapılacağını ve ortalama masrafını uygulama söyler. Her adımı önce bir kopyada deneyebilirsin. Ekipman, jewel, flask, charm, Tablet, Waystone ve Relic'te çalışır.
 
 > [!NOTE]
-> Craft yardımı başlangıç seviyesi için hazırlandı. Profesyonel bir craft aracı değildir, eksiği olabilir; şanslar ve masraflar tahminidir. Değerli bir şey harcamadan önce adımı oyunda kontrol et. Pahalı ya da karmaşık craftlar için oyunu çok iyi bilen oyunculardan yardım al.
+> Craft yardımı başlangıç seviyesi için hazırlandı. Eksiği olabilir; şanslar ve masraflar tahminidir. Değerli bir şey harcamadan önce adımı oyunda kontrol et, pahalı craftlar için oyunu çok iyi bilen oyunculardan yardım al.
 
-Bunlar da var:
+### Loot filter
 
-- **Kendi tuşların:** bunların hepsine tuş verebilirsin. Fiyat tuşu farenin altındaki itemde çalışır, önce kopyalamak gerekmez.
-- **Item kartı** her modun kademesini, değerin ne kadar yüksek geldiğini, ne kadar arandığını ve hangi rün, kemik ya da orb'dan geldiğini gösterir. Oyunda unique modların kademesi yoktur; onlarda gelebilecekleri aralık yazar. Rünler ve itemin verdiği skiller de fiyat aramasına eklenebilir.
-- **Kendi araman:** iteme gelebilecek herhangi bir modu ekle, sayıları basılı tutup sağa sola kaydırarak değiştir, boş prefix ya da suffix yeri iste. DPS ve savunma pazar sitesindeki gibi %20 quality ile sayılır.
-- İtemin bir kopyası üstünde **deneme**, geri almalı. Gerçek iteme bir şey olmaz.
-- **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceği resmi ve fiyatıyla gelir.
-- Orb, omen, rün ve unique'ler için yedi günlük grafikli **fiyat listesi**.
+![Üç ekran: fiyata göre gizlenen ve öne çıkan currency, kendi rengi ve sesi olan bir Divine Orb, bir filtrenin grupları ve açılmış bir grup](docs/loot.tr.png)
+
+Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu, ışını, haritadaki simgesi, hiç görünüp görünmeyeceği. Kendi seslerini mp3, wav ya da ogg olarak ekle. İstersen ucuz currency maplerde kaybolur, değerli düşenler öne çıkar; fiyatlar oynadığın ligden gelir. Kendi filtre dosyan hiç değişmez, uygulama bir kopya kaydeder.
+
+### Stash'inde
+
+![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](docs/find.tr.png)
+
+- **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni stashin ya da bir dükkanın arama kutusuna yapıştır.
+- **Fiyatlar itemlerin üstünde:** stash sekmesi, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Liste fiyatı olan her şeyde çalışır.
+- **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
+
+### Campaign rehberi
+
+![Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar](docs/guide.tr.png)
+
+Act 1'den 6'ya kadar her bölgede sırayla ne yapacağını ve sıradaki üç durağı küçük bir pencere gösterir. Passive puanı, Spirit ve öbür kalıcı bonuslarda **Önemli** yazar; gitmeden geçtiğin durak, oraya gidene kadar başta kalır. Her karakterin ilerlemesi ayrı tutulur. **Ayarlar > Genel**'den açarsın.
 
 ## İndir
 
-**[Releases sayfasından](https://github.com/ThirstyFishX/affixsmith/releases/latest)** al.
-
 | Dosya | Kime göre |
 |---|---|
-| [**Affixsmith-Setup.exe**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-Setup.exe) | Çoğu kişi için. Kendi Windows kullanıcına kurulur, yönetici izni istemez. |
+| [**Affixsmith-Setup.exe**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-Setup.exe) | Çoğu kişi için. Yönetici izni istemez, kendini günceller. |
 | [**Affixsmith-win-x64.zip**](https://github.com/ThirstyFishX/affixsmith/releases/latest/download/Affixsmith-win-x64.zip) | Kurmak istemeyenler için. Klasöre çıkar, `Affixsmith.exe`'yi başlat. |
 
 > [!NOTE]
-> **Windows ilk açılışta büyük ihtimalle uyarır.** Dosyalar imzalı değil, çünkü sertifika her yıl para istiyor. **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas. Her sürümü kimsenin bilgisayarı değil, bu depodaki koddan GitHub derler. Dosyaya kimsenin dokunmadığından emin olmak istersen sürüm sayfasındaki `SHA256SUMS.txt` ile karşılaştır.
+> **Windows ilk açılışta büyük ihtimalle uyarır.** Dosyalar imzalı değil, çünkü sertifika her yıl para istiyor. **Ek bilgi**'ye, sonra **Yine de çalıştır**'a bas. Her sürümü kimsenin bilgisayarı değil, bu depodaki koddan GitHub derler. Dosyaya kimsenin dokunmadığından emin olmak istersen [sürüm sayfasındaki](https://github.com/ThirstyFishX/affixsmith/releases/latest) `SHA256SUMS.txt` ile karşılaştır.
 
 ## İlk adımlar
 
-1. Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** ya da **Türkçe** olsun.
-2. Oyunda bir itemin üstüne gel. Fiyatı için **Ctrl+G**'ye, craft yardımı için **Ctrl+Alt+C**'ye bas.
-3. Pencereyi gizlemek ve geri getirmek için **Alt+H**'ye bas.
+Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** ya da **Türkçe** olsun. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç. Sonra:
 
-| Tuş | Ne yapar |
+| Ne istiyorsun | Ne yapacaksın |
 |---|---|
-| İtemin üstünde **Ctrl+G** | Fiyatına bakar: benzer itemlerin ilanlarını bulur |
-| İtemin üstünde **Ctrl+Alt+C** | İtemi pencerede açar. Oyunun kendi kopyalama tuşudur, oyuna hiçbir şey gönderilmez |
-| **Alt+H** | Pencereyi gizler, geri getirir |
-| Stash sekmesi ya da Ritual'daki Favours açıkken *seçtiğin tuş* | İçindekileri fiyatlar, değerler itemlerin üstünde çıkar |
-| Runeshape listesi açıkken *seçtiğin tuş* | Ödülleri fiyatlar, satırlarının yanında |
-| *Seçtiğin tuş* | Sohbete `/hideout` yazıp seni hideout'una götürür |
+| Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
+| Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
+| Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
+| Stash sekmesini, Favours'u ya da Runeshape ödüllerini fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
+| Hideout'una gitmek | *Seçtiğin tuşa* bas |
+| Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 
-Tuşları **Settings > Shortcuts** (Ayarlar > Tuşlar) bölümünden ayarlarsın. Dolu olan ya da oyunun kendi kullandığı bir tuşa basarsan uygulama aynı tuşun Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener. O da olmuyorsa hiçbir şey kaydetmez ve nedenini yazar. Fiyat tuşunda Alt'ı kendiliğinden seçmez, ona sen karar verirsin. *Seçtiğin tuş* yazan üçü, sen seçene kadar boştur; fiyat listesi gibi birkaçı daha öyle. Pencere açıkken oynamaya devam edebilirsin: içine tıklamak klavyeyi oyundan almaz, yalnızca bir yazı kutusuna yazmak alır. Uygulama İngilizce başlar; Türkçesi için **Settings > General > Language** yolundan **Türkçe**'yi seç.
+Tuşları **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
 
 > [!IMPORTANT]
-> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Yukarıdaki iki tuşta da Ctrl var, o yüzden tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz. Uygulamanın böyle bir tuşta ne yaptığı aşağıda yazıyor. 0.14.1 ve öncesinde Alt+E'de Ctrl takılı kalabiliyor, sonraki tık itemi satın alabiliyor ya da taşıyabiliyordu. Bu sürümlerden birini kullanıyorsan güncelle.
+> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz.
 
 ## İzin var mı?
 
@@ -132,11 +99,10 @@ Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
 Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, oyunun kendi dosyalarını değiştirmez, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
 
-**Oyunda basabildiği iki şey var.** Birincisi oyunun kendi kopyalama tuşunu, Ctrl+Alt+C'yi tamamlar. Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama bir kez Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Böylece önce kopyalaman gerekmez. Senin bir basışın, bir kopyadır. Uygulama kopyayı tekrarlamaz, zamanlayıcıyla yapmaz, tıklamaz. Bunu da istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat. O zaman itemi Ctrl+Alt+C ile sen kopyalarsın.
+**Oyunda basabildiği iki şey var.** İkisi de senin her basışında bir kez olur; zamanlayıcıyla çalışmaz, hiç tıklamaz:
 
-Oyunun Ctrl'siz bir kopyalama tuşu yok. Bu yüzden Alt'lı bir fiyat tuşu seçersen uygulama Ctrl+C eklemek zorunda. Bunu yalnızca sen Alt'ı tutarken ve hiçbir fare tuşu basılı değilken yapar, oyun kopyaladığı anda Ctrl'yi bırakır; saniyenin onda birinden kısa sürer. Varsayılan tuşta Ctrl var, onda uygulama Ctrl'ye hiç basmaz.
-
-İkincisi hideout tuşudur, sen seçene kadar boştur. Enter'a basar, sohbete `/hideout` yazar ve yeniden Enter'a basar; senin her basışında bir kez. Başka hiçbir şey yazamaz. GGG tuş başına bir sohbet komutuna izin veriyor, ama böyle araçları teşvik etmediğini de yazıyor. Enter, sohbette yarım kalmış yazını da gönderir ve ekrandaki bir soruyu onaylayabilir; önce onları bitir.
+1. **Kopyayı tamamlar.** Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Fiyat tuşun Alt'lıysa bunun yerine Ctrl+C eklemek zorunda, çünkü oyunun Ctrl'siz bir kopyalama tuşu yok. Bunu yalnızca sen Alt'ı tutarken ve hiçbir fare tuşu basılı değilken yapar, saniyenin onda birinden kısa sürede Ctrl'yi bırakır. Hiçbirini istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat, itemi Ctrl+Alt+C ile sen kopyala.
+2. **Sohbete `/hideout` yazar**, bunun için bir tuş seçtiysen. Başka hiçbir şey yazamaz. GGG tuş başına bir sohbet komutuna izin veriyor, ama böyle araçları teşvik etmediğini de yazıyor. Tuş Enter'a basar; Enter sohbette yarım kalmış yazını da gönderir ve ekrandaki bir soruyu onaylayabilir, önce onları bitir.
 
 [GGG'nin üçüncü parti araç kurallarıyla](https://www.pathofexile.com/developer/docs) karşılaştırması:
 
@@ -153,15 +119,18 @@ Oyunun Ctrl'siz bir kopyalama tuşu yok. Bu yüzden Alt'lı bir fiyat tuşu seç
 > [!IMPORTANT]
 > **Bilmen gereken tek şey: uygulamanın içindeki ilanlar.** Bunları göstermek için uygulama GGG'nin pazar servisine, pazar sitesinin gönderdiği türden bir istek gönderir. GGG bu servisi başka programlar için belgelemedi. Bilinen öbür fiyat araçları da aynısını kullanıyor, ama bu onu resmen izinli yapmaz. Riske düşük derim. Sıfır diyemem; dürüst konuşan kimse de diyemez.
 
-Bu yüzden uygulama ilk aramadan önce bir kez sorar ve bu konuda katıdır:
+Bu yüzden uygulama ilk aramadan önce bir kez sorar. İstek yalnızca **sen** isteyince gider, bir basış en çok bir aramadır; kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur. Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.
 
-- İstek yalnızca **sen** isteyince gider: penceredeki düğmeye veya fiyat tuşuna basınca. Bir basış en çok bir aramadır. Ayarlardan fiyat tuşunun aramasını kapatabilir, Ctrl+Alt+C'nin de aramasını açabilirsin. Kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur.
+<details>
+<summary><b>Kaç arama hakkın var, site geri çevirirse ne olur</b></summary>
+
 - **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
-- **Tek arama uzun süre yeter.** Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
+- Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
+- Ayarlardan fiyat tuşunun aramasını kapatabilir, Ctrl+Alt+C'nin de aramasını açabilirsin.
 - Site bir aramayı geri çevirirse uygulama en az 5 dakika hiç istek göndermez. Aynı gün yeniden olursa daha uzun bekler: ikincide 10 dakika, sonra 6 saate kadar. Site daha uzun bir ara isterse ona uyar.
 - Sitenin her yanıtta yazdığı sınırların epey öncesinde durur. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
-- Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.
 - Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.
+</details>
 
 Bunları istemiyorsan **Sitede aç**'ı seç. Yalnızca [resmi pazar sitesini](https://pathofexile2.com/trade) tarayıcında açar, uygulamanın geri kalanı aynı çalışır. Uygulama hiçbir zaman satın almaz, kimseye mesaj atmaz.
 
@@ -215,6 +184,12 @@ Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı o
 </details>
 
 <details>
+<summary><b>Loot filter'ım oyunda değişmiyor</b></summary>
+
+Uygulama seninkinin yanına **Affixsmith** adında kendi filtresini kaydeder. Oyunda **Options**'tan onu seç, her değişiklikten sonra da oradan yeniden yükle. Kendi filtreni değiştirdiysen ya da yeni sürümünü aldıysan **Filtreyi kaydet**'e bir kez daha bas ki kopya da yenilensin. Uygulamadaki **Kaldır** o kopyayı Geri Dönüşüm Kutusu'na atar.
+</details>
+
+<details>
 <summary><b>Campaign rehberi açılmıyor</b></summary>
 
 Yalnızca campaign bölgelerinde ve oyun öndeyken açılır. Uygulama oyunun günlüğünü bulamazsa **Ayarlar > Genel** bunu söyler ve seçmeni ister: Path of Exile 2 klasöründeki `logs` içinde `Client.txt`. Oyunun dili İngilizce değilse bölgeler yine çalışır, ama passive puanlarını kendin işaretlemen gerekir.
@@ -240,9 +215,7 @@ Oyunu Windowed Fullscreen, dilini İngilizce ya da Türkçe yap ve tuşa basarke
 
 Oyunu İngilizce ve Türkçe okur, öbür diller henüz çalışmıyor.
 
-İkisini karıştırabilirsin. **Ayarlar > Genel**'de uygulamanın dili ile oyun terimlerinin dili ayrı seçilir: oyun hangi dilde olursa olsun arayüz Türkçe, modlar İngilizce olabilir, tersi de olur. Türkçe terimler oyunun kendi adlarıdır, üstüne gelince İngilizcesi çıkar. Pazar sitesinde arama hep İngilizce yapılır.
-
-Türkçe oyunu okumak yeni bir özellik; oyunun metinleriyle karşılaştırıldı ama uzun süre oynanarak denenmedi. Bir item ya da Runeshape satırı yanlış çıkarsa bildir.
+Türkçe oyunu okumak yeni bir özellik; oyunun metinleriyle karşılaştırıldı ama uzun süre oynanarak denenmedi. Bir item ya da Runeshape satırı yanlış çıkarsa bildir. Pazar sitesinde arama hep İngilizce yapılır.
 </details>
 
 <details>
