@@ -18,7 +18,7 @@ test('karakterin izi: girdiği her bölge sırayla, art arda aynısı bir kez; e
   const b = record(g, EMPTY, log(['G1_1', 'G1_town', 'G1_2', '', 'G1_2', 'G1_town', '!', 'G1_town', 'G1_2']), LATE), h = b.heroes.at(-1)!
   assert.deepEqual(h.trail, ['G1_1', 'G1_town', 'G1_2', 'G1_town', 'G1_2']); assert.deepEqual(trailOf(g, h).path, h.trail)
   const old = { ...h, trail: undefined }; assert.deepEqual(trailOf(g, old).path, old.seen); assert.deepEqual(record(g, { ...b, heroes: [old] }, log(['G1_4'], 30), LATE).heroes.at(-1)!.trail, ['G1_1', 'G1_town', 'G1_2', 'G1_4'])
-  assert.deepEqual(restart(b).heroes.at(-1)!.trail, ['G1_2']); const two = record(g, b, log(['!', 'G1_1'], 40), LATE); assert.deepEqual(swap(two, h.id).heroes.at(-1)!.trail, [...h.trail!, 'G1_1'])
+  assert.deepEqual(restart(b).heroes.at(-1)!.trail, ['G1_2']); const two = record(g, b, log(['!', 'G1_1'], 40), LATE); assert.deepEqual(swap(g, two, h.id, NOW).heroes.at(-1)!.trail, [...h.trail!, 'G1_1'])
 })
 test('programdan önce: geçilen her bölgede her şey yapılmış görünür, elle kaldırılabilir', () => {
   for (const a of g.areas) { if (a.id === 'G_Endgame_Town' || a.id === 'G1_1') continue; const b = record(g, EMPTY, log(['G1_1', ...all.slice(1), a.id]), LATE), c = card(b)!; assert.deepEqual(c.steps.filter((s) => !s.done).map((s) => s.key), [], a.id); assert.notEqual(c.verdict, 'must') }
@@ -52,8 +52,35 @@ test('karakter: ilk bölgede çıkıp girmek yeni karakter sayılmaz; giriş sat
 })
 test('karakter elle değiştirilir; baştan başla yalnızca oynananı sıfırlar; yazılan bir daha yazılmaz', () => {
   let b = record(g, EMPTY, log(['G1_1', 'G1_2', 'G1_4', 'G1_1', 'G1_2']), LATE); const [one, two] = players(b).map((h) => h.id) as [string, string]; assert.equal(b.heroes.at(-1)!.id, two)
-  b = swap(b, one); assert.equal(b.heroes.at(-1)!.id, one); assert.equal(card(b)!.area.id, 'G1_2'); assert.equal(card(b)!.verdict, 'done'); assert.equal(swap(b, 'yok'), b)
+  b = swap(g, b, one, NOW); assert.equal(b.heroes.at(-1)!.id, one); assert.equal(card(b)!.area.id, 'G1_2'); assert.equal(card(b)!.verdict, 'done'); assert.equal(swap(g, b, 'yok', NOW), b)
   const r = restart(b); assert.deepEqual([r.heroes.at(-1)!.seen, r.heroes.at(-1)!.past, r.heroes[0]!.seen], [['G1_2'], [], ['G1_1', 'G1_2']])
   assert.equal(record(g, b, log(['G1_1', 'G1_2', 'G1_4', 'G1_1', 'G1_2']), LATE), b); const p = record(g, EMPTY, log(['G1_1', 'G1_11']), NOW), q = record(g, p, [...log(['G1_1', 'G1_11']), [at(1), '+2']], NOW); assert.equal(q.heroes[0]!.sum, 2, 'aynı saniyede gelen satır atlanmaz')
   assert.equal(record(g, q, [...log(['G1_1', 'G1_11']), [at(1), '+2']], NOW), q); let many = EMPTY; for (let i = 0; i < 40; i++) many = record(g, many, log(['G1_1', 'G1_2'], i * 2), NOW); assert.equal(many.heroes.length, 24)
+})
+test('oyundan düşmek karakter değiştirmez: son hideout ya da Town, yüklenirken kalan bölge, aynı Town\'da bekleyen öbür karakter', () => {
+  const END = ['G1_1', ...all.slice(1), ''], MINE = ['!', 'G1_1', 'G1_town', 'G1_2', 'G1_4', 'G1_5'], unseen = g.order!.slice(g.order!.indexOf('G1_5')).find((x) => !MINE.includes(x))!
+  const play = (old: string[], mine: string[], after: string[]) => { let b = record(g, record(g, EMPTY, log(old), NOW), log(mine, 500), NOW); const id = b.heroes.at(-1)!.id; b = record(g, change(b, (h) => ({ ...h, ticks: ['x'] })), log(after, 700), NOW); return { b, same: b.heroes.at(-1)!.id === id, h: b.heroes.at(-1)! } }
+  for (const [name, old, mine, after] of [
+    ['hideout', END, [...MINE, '', 'G1_5'], ['!', '', 'G1_5', unseen]], ['Town', END, MINE, ['!', 'G1_town', 'G1_5']], ['yüklenirken', END, MINE, ['!', unseen]], ['yüklenirken, tek karakter', [], MINE, ['!', unseen]],
+    ['öbürü aynı Town\'da', ['G1_1', 'G1_town', 'G1_2', 'G1_town'], MINE, ['!', 'G1_town', 'G1_5']],
+  ] as const) { const r = play([...old], [...mine], [...after]); assert.ok(r.same, name); assert.deepEqual(r.h.ticks, ['x'], name); assert.equal(r.h.at, after.at(-1), name); assert.equal(r.b.heroes.length, old.length ? 2 : 1, name) }
+  // Bitmiş karaktere gerçekten geçilince o seçilir
+  assert.equal(play(END, MINE, ['!', '']).same, false)
+  // 0.26.1'den eski kayıt: son hideout günlükten bulunur
+  const events = [...log(END), ...log([...MINE, '', 'G1_5'], 500)], old = record(g, EMPTY, events, NOW), bare = { ...old, turn: undefined, heroes: old.heroes.map(({ home: _, ...h }) => h) } as Book
+  assert.equal(record(g, bare, [...events, ...log(['!', ''], 700)], NOW).heroes.at(-1)!.id, old.heroes.at(-1)!.id)
+})
+test('karakter elle düzeltilince girişten beri olanlar ona taşınır, karışan karakter eski haline döner; geri alınabilir', () => {
+  const END = ['G1_1', ...all.slice(1), ''], MINE = ['!', 'G1_1', 'G1_town', 'G1_2', 'G1_4', 'G1_5']
+  const b = record(g, record(g, EMPTY, log(END), NOW), log(MINE, 500), NOW), [end, mine] = players(b) as [Book['heroes'][0], Book['heroes'][0]]
+  // Uygulama bitmiş karakter sandı, oyuncu ise öbürüyle ilerledi
+  let c = record(g, b, log(['!', '', 'G1_6', 'G1_town'], 700), NOW); assert.equal(c.heroes.at(-1)!.id, end.id); c = change(c, (h) => ({ ...h, ticks: ['x'] })); c = record(g, c, [...log(['G1_7'], 720), [at(721), '+2']], NOW)
+  const d = swap(g, c, mine.id, NOW), now = d.heroes.at(-1)!, back = d.heroes.find((h) => h.id === end.id)!
+  assert.equal(now.id, mine.id); assert.deepEqual(now.trail, [...mine.trail!, 'G1_6', 'G1_town', 'G1_7']); assert.equal(now.sum, mine.sum + 2); assert.deepEqual(now.ticks, ['x']); assert.equal(now.at, 'G1_7')
+  assert.deepEqual([back.trail, back.ticks, back.sum, back.seen], [end.trail, end.ticks, end.sum, end.seen]); assert.deepEqual([d.last, d.visit, d.same], [c.last, c.visit, c.same])
+  // Sonrası doğru karaktere yazılır; düğmeye yeniden basmak eskisini geri getirir
+  assert.equal(record(g, d, log(['G1_8'], 730), NOW).heroes.at(-1)!.id, mine.id); const e = swap(g, d, end.id, NOW), was = e.heroes.at(-1)!; assert.deepEqual([was.id, was.trail, was.ticks, was.sum], [end.id, c.heroes.at(-1)!.trail, ['x'], c.heroes.at(-1)!.sum]); assert.deepEqual(e.heroes.find((h) => h.id === mine.id)!.trail, mine.trail)
+  // Yeni karakter sanılan: oradan çıkıp geri dönünce hiçbir şey iki kez yazılmaz
+  const f = record(g, record(g, EMPTY, log(MINE), NOW), log(['!', 'G3_5', 'G3_town'], 100), NOW); assert.equal(f.heroes.length, 2); const ghost = f.heroes.at(-1)!, h = swap(g, f, f.heroes[0]!.id, NOW); assert.deepEqual(h.heroes.at(-1)!.trail!.slice(-2), ['G3_5', 'G3_town']); assert.deepEqual(swap(g, h, ghost.id, NOW).heroes.at(-1)!.trail, ghost.trail)
+  assert.equal(restart(d).turn, undefined); assert.equal(swap(g, d, mine.id, NOW), d)
 })

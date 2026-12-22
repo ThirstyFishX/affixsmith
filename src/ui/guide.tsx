@@ -17,9 +17,10 @@ const texts = (x: unknown): string[] => (Array.isArray(x) ? x.filter((t) => type
 function load(): Saved {
   let s: any
   try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {} } catch { s = {} }
-  const b = s.book, heroes = (Array.isArray(b?.heroes) ? b.heroes : []).filter((h: any) => typeof h?.id === 'string').map((h: any): Hero => ({ id: h.id, whole: h.whole === true, seen: texts(h.seen), ...(Array.isArray(h.trail) ? { trail: texts(h.trail) } : {}), got: texts(h.got), sum: Number(h.sum) || 0, at: String(h.at ?? ''), ticks: texts(h.ticks), past: texts(h.past), left: texts(h.left) }))
+  const b = s.book, hero = (h: any): Hero => ({ id: h.id, whole: h.whole === true, seen: texts(h.seen), ...(Array.isArray(h.trail) ? { trail: texts(h.trail) } : {}), ...(typeof h.home === 'string' ? { home: h.home } : {}), got: texts(h.got), sum: Number(h.sum) || 0, at: String(h.at ?? ''), ticks: texts(h.ticks), past: texts(h.past), left: texts(h.left) }), is = (h: any) => typeof h?.id === 'string', heroes = (Array.isArray(b?.heroes) ? b.heroes : []).filter(is).map(hero)
+  const events = (Array.isArray(b?.turn?.events) ? b.turn.events : []).filter((e: any) => texts(e).length === 2), turn = events.length ? { turn: { was: is(b.turn.was) ? hero(b.turn.was) : null, events } } : {}
   // If the clock was set back, what was written down under a later time would keep everything new out
-  const book: Book = heroes.length && String(b.last) < stamp(Date.now() + 86_400_000) ? { heroes, login: b.login === true, visit: String(b.visit ?? ''), last: String(b.last), same: texts(b.same) } : EMPTY
+  const book: Book = heroes.length && String(b.last) < stamp(Date.now() + 86_400_000) ? { heroes, login: b.login === true, visit: String(b.visit ?? ''), last: String(b.last), same: texts(b.same), ...turn } : EMPTY
   return { book, ...(book === EMPTY && s.ticks ? { old: texts(s.ticks) } : {}), pin: s.pin !== false, fold: s.fold === true, brief: s.brief === true }
 }
 const changed = new Set<() => void>()
@@ -126,7 +127,7 @@ export function GuideWindow({ guide }: { guide: Guide }) {
     if (h.ticks.includes(key)) { fresh.current.keys.delete(key); return { ...h, ticks: h.ticks.filter((k) => k !== key) } }
     fresh.current.keys.add(key); return { ...h, ticks: [...h.ticks, key] }
   }) })
-  const next = () => { if (hero) set({ book: swap(book, all[(all.findIndex((h) => h.id === hero.id) + 1) % all.length]!.id) }) }
+  const next = () => { if (hero) set({ book: swap(guide, book, all[(all.findIndex((h) => h.id === hero.id) + 1) % all.length]!.id, start.current) }) }
   const turn = useRef(() => {}); turn.current = () => { if (shown) close(); else { setShut(null); setAsked(visit) } }
   useEffect(() => window.helper.onGuideKey(() => turn.current()), [])
   if (!shown) return null
