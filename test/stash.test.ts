@@ -5,7 +5,7 @@ import { ITEM_BG } from '../src/core/stash/image.ts'
 import { readAmount, shapesFor } from '../src/core/stash/number.ts'
 import { iconOf, mergeSame, readStash } from '../src/core/stash/scan.ts'
 import type { Picture } from '../src/core/plates.ts'
-import { afterClick, spotsOf } from '../src/core/stash/taken.ts'
+import { BAG, afterClick, spotsOf } from '../src/core/stash/taken.ts'
 
 const CELL = 69
 const random = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647
@@ -70,10 +70,58 @@ test('Favours: paran yetmeyen gri eşya tanınır, yan yana duranlar ayrılır, 
   }
 })
 
-test('stash\'ten bir item çekilince yalnızca onun fiyatı gider; başka sekmeye veya düğmeye basılınca hepsi', () => {
+test('envanter: aynı resmin sağ yanından okunur; stash açık olsun olmasın yeri, adedi ve fiyatsızları doğru', () => {
+  const names = Array.from({ length: 10 }, (_, i) => `Item ${i}`), pics = names.map((_, i) => drawing(i + 51)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!]))), H = 1440, P = CELL + 1
+  for (const wide of [16 / 9, 21 / 9, 16 / 10]) for (const open of [true, false]) {
+    const W = Math.round(wide * H), bagX = W - Math.round(BAG.wide * H), left = blank(Math.min(H, bagX), H, [20, 19, 17]), right = blank(W - bagX, H, [12, 12, 13]), at = (i: number, row: number): [number, number] => [27 + i * P, 789 + row * P]
+    if (open) for (let i = 0; i < 4; i++) { put(left, pics[i]!, 120 + i * 82, 300); write(left, i + 2, 120 + i * 82, 300) }
+    // İki item yan yana, biri köşede, biri tanınmıyor; yukarıda, kuşanılanların yerinde duran sayılmaz
+    for (const [i, x, y, n] of [[4, 0, 0, 7], [5, 1, 0, 24], [6, 11, 4, 3], [7, 5, 2, 120]] as const) { put(right, pics[i]!, ...at(x, y)); write(right, n, ...at(x, y)) }
+    put(right, drawing(199), ...at(8, 1)); put(right, pics[8]!, 300, 400)
+    const r = readStash(left, icons, { picture: right, x: bagX / H }), bag = r.items.filter((i) => i.bag), tab = r.items.filter((i) => !i.bag), why = `${wide} ${open}: ${r.note}`
+    assert.deepEqual(tab.map((i) => i.names[0]), open ? names.slice(0, 4) : [], why); assert.deepEqual(r.other.map((o) => !!o.bag), [true], why)
+    for (const [i, x, y, n] of [[4, 0, 0, 7], [5, 1, 0, 24], [6, 11, 4, 3], [7, 5, 2, 120]] as const) { const s = bag.find((b) => b.names[0] === names[i])!, [X, Y] = at(x, y); assert.ok(s && Math.abs(s.x * H - bagX - X) < 6 && Math.abs(s.y * H - Y) < 6, `${why} ${names[i]}`); if (s.sure) assert.equal(s.count, n) }
+    assert.equal(bag.length, 4, why)
+  }
+  // Yalnızca ekipman varsa ya da envanter kapalıysa stash olduğu gibi kalır
+  const left = blank(1440, 1440, [20, 19, 17]), right = blank(892, 1440, [12, 12, 13]); for (let i = 0; i < 3; i++) put(left, pics[i]!, 120 + i * 82, 300); const alone = readStash(left, icons)
+  assert.deepEqual(readStash(left, icons, { picture: right, x: 1.158 }), alone); put(right, drawing(199), 97, 789); assert.deepEqual(readStash(left, icons, { picture: right, x: 1.158 }), alone)
+})
+
+test('ekipman orb sanılmaz: oyunun ızgara çizgileri büyük itemin içinden geçer, ince resimli bir item boş köşeye benzer', () => {
+  // İnce resimli item: neredeyse hepsi zemin, ortasında küçük soluk bir şekil
+  const thin = blank(104, 104, ITEM_BG); for (let y = 40; y < 70; y++) for (let x = 30; x < 78; x++) if ((x - 54) ** 2 / 196 + (y - 55) ** 2 / 49 < 1) dot(thin, x, y, [70 + (x % 7) * 6, 62, 50])
+  const names = Array.from({ length: 10 }, (_, i) => `Item ${i}`), icons = mergeSame([iconOf(thin, ['Thin']), ...names.map((n, i) => iconOf(drawing(i + 91), [n]))]), P = CELL + 1
+  for (const side of ['stash', 'bag'] as const) {
+    const left = blank(1440, 1440, [20, 19, 17]), right = blank(892, 1440, [12, 12, 13]), on = side === 'bag' ? right : left, at = (i: number, row: number): [number, number] => [27 + i * P, 789 + row * P]
+    // 2x4 bir silah: çapraz bir sap, hücreler çizgiyle bölünmüş; yanında gerçek itemler
+    const empty = blank(104, 104, ITEM_BG); for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) { const [X, Y] = at(i, j); put(on, empty, X, Y); for (let k = 0; k < P; k++) { dot(on, X + CELL, Y + k, [21, 18, 45]); dot(on, X + k, Y + CELL, [21, 18, 45]) } }
+    for (let k = 0; k < 270; k++) for (let t = -5; t < 6; t++) dot(on, 27 + 22 + Math.round(k * 0.36) + t, 789 + 4 + k, [96, 84, 66])
+    put(on, thin, ...at(4, 0)); put(on, drawing(91), ...at(5, 0)); put(on, drawing(92), ...at(7, 1))
+    const r = readStash(left, icons, { picture: right, x: 1.158 }); assert.deepEqual(r.items.map((i) => i.names[0]).sort(), ['Item 0', 'Item 1', 'Thin'], `${side}: ${r.note}`)
+  }
+})
+
+test('envanter: renkleri kaymış ekranda (HDR, parlaklık) stash\'in ayarıyla tek item de okunur', () => {
+  const names = Array.from({ length: 12 }, (_, i) => `Item ${i}`), pics = names.map((_, i) => drawing(i + 71)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!]))), left = blank(1440, 1440, [20, 19, 17]), right = blank(892, 1440, [12, 12, 13])
+  const shift = (p: Picture) => { for (let i = 0; i < p.data.length; i++) if (i % 4 < 3) p.data[i] = 22 + (p.data[i]! / 255) ** 0.8 * 215 }
+  for (let i = 0; i < 11; i++) { const X = 120 + (i % 6) * 82, Y = 300 + Math.floor(i / 6) * 82; put(left, pics[i]!, X, Y); write(left, i + 2, X, Y) } put(right, pics[11]!, 97, 859); write(right, 8, 97, 859); shift(left); shift(right)
+  const r = readStash(left, icons, { picture: right, x: 1.158 }), bag = r.items.filter((i) => i.bag); assert.ok(r.items.length - bag.length >= 10, r.note); assert.deepEqual(bag.map((b) => b.names), [['Item 11']], r.note)
+})
+
+test('bir item çekilince yalnızca onun fiyatı gider; başka sekmeye veya düğmeye basılınca hepsi', () => {
   const spots = [{ x: 0.1, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.15, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.3, y: 0.4, w: 0.1, h: 0.15 }], wide = 16 / 9, at = (x: number, y: number) => afterClick(x, y, wide, spots)
-  assert.deepEqual([at(0.12, 0.22), at(0.1501, 0.249), at(0.39, 0.54)], [0, 1, 2]); assert.equal(at(0.12, 0.22), 0, 'boşalan yere yeniden basmak da ötekileri götürmez')
-  assert.equal(at(wide - 0.3, 0.65), 'keep', 'envantere bırakmak'); assert.equal(afterClick(wide - 0.3, 0.65, wide, spots, true), 'gone', 'Ctrl ile envanterden stash\'e giden item bir yığını büyütebilir'); assert.equal(afterClick(0.12, 0.22, wide, spots, true), 0, 'Ctrl ile stash\'ten çekmek'); for (const [x, y] of [[0.2, 0.1], [0.45, 0.5], [0.7, 0.3], [wide - 0.3, 0.2], [wide - 0.3, 0.95]] as const) assert.equal(at(x, y), 'gone', `${x} ${y}`)
+  assert.deepEqual([at(0.12, 0.22), at(0.1501, 0.249), at(0.39, 0.54)], [[0], [1], [2]]); assert.deepEqual(at(0.12, 0.22), [0], 'boşalan yere yeniden basmak da ötekileri götürmez')
+  assert.deepEqual(at(wide - 0.3, 0.65), [], 'fiyatı olmayan envantere bırakmak'); assert.equal(afterClick(wide - 0.3, 0.65, wide, spots, true), 'gone', 'Ctrl ile envanterden stash\'e giden item bir yığını büyütebilir'); assert.deepEqual(afterClick(0.12, 0.22, wide, spots, true), [0], 'Ctrl ile stash\'ten çekmek'); for (const [x, y] of [[0.2, 0.1], [0.45, 0.5], [0.7, 0.3], [wide - 0.3, 0.2], [wide - 0.3, 0.95]] as const) assert.equal(at(x, y), 'gone', `${x} ${y}`)
   assert.equal(afterClick(0.12, 0.22, wide, []), 'gone', 'Expedition listesi ve mesajlar eskisi gibi ilk tıklamada gider')
-  for (const bad of [null, 5, 'x', { x: 1 }]) assert.deepEqual(spotsOf(bad), []); assert.equal(afterClick(0.5, 0.5, 1, spotsOf([{ x: 'a' }, null])), 'keep'); assert.equal(spotsOf(Array(5000).fill(spots[0])).length, 2000)
+  for (const bad of [null, 5, 'x', { x: 1 }]) assert.deepEqual(spotsOf(bad), []); assert.deepEqual(afterClick(0.5, 0.55, 1, spotsOf([{ x: 'a' }, null])), []); assert.equal(spotsOf(Array(5000).fill(spots[0])).length, 2000)
+})
+
+test('envanterin fiyatları: eşya yer değiştirince yanlış kalabilecek her fiyat gider', () => {
+  const wide = 16 / 9, b = wide - 0.6, tab = [{ x: 0.1, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.15, y: 0.2, w: 0.05, h: 0.05 }], bag = [{ x: b, y: 0.55, w: 0.048, h: 0.048 }, { x: b + 0.049, y: 0.55, w: 0.048, h: 0.048 }], both = [...tab, ...bag]
+  const click = (x: number, y: number, ctrl = false, spots = both) => afterClick(x, y, wide, spots, ctrl)
+  assert.deepEqual(click(b + 0.02, 0.57), [2], 'envanterden elle almak'); assert.deepEqual(click(b + 0.3, 0.7), [2, 3], 'envantere bir şey bırakmak: toplam artık yanlış, stash doğru')
+  assert.deepEqual(click(0.12, 0.22), [0], 'stash\'ten elle almak'); assert.deepEqual(click(0.12, 0.22, true), [0, 2, 3], 'Ctrl ile envantere giden, oradaki bir yığını büyütebilir')
+  assert.equal(click(b + 0.02, 0.57, true), 'gone', 'Ctrl ile stash\'e giden, oradaki bir yığını büyütebilir'); assert.equal(click(b + 0.3, 0.7, true), 'gone')
+  assert.deepEqual(click(b + 0.02, 0.57, true, bag), [0], 'stash kapalıyken yalnızca o item'); assert.deepEqual(click(b + 0.3, 0.7, true, bag), []); assert.equal(click(0.3, 0.05, false, bag), 'gone')
 })

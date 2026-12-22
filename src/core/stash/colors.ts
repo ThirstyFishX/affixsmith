@@ -349,6 +349,14 @@ function calibrateHdr(img: Picture, icons: IconGroup[], area: Box): (Calibration
   return best
 }
 
+/** Another part of the frame `cal` was made on, read with the same colours. */
+export function sameColors(cal: Calibration, img: Picture, area: Box): Calibration {
+  if (!cal.curve) return { ...cal, img, picture: img, cells: findItems(img, area) }
+  const mapped = applyCurve(img, cal.curve), picture = cal.img === cal.picture ? mapped : img
+  const [again, first] = [findItems(mapped, area), findItems(img, area, cal.cells.navy)].map((cells) => ({ cells, n: recognised(picture, cells, cal.icons) })) as [{ cells: Cells; n: number }, { cells: Cells; n: number }]
+  return { ...cal, img: mapped, picture, cells: first.n > again.n ? first.cells : again.cells }
+}
+
 export interface Calibration {
   /** The frame to read: the frame itself, or mapped through `curve`. */
   img: Picture

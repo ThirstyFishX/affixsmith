@@ -56,7 +56,7 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 ![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](docs/find.tr.png)
 
 - **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
-- **Fiyatlar itemlerin üstünde:** stash sekmesi, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Liste fiyatı olan her şeyde çalışır.
+- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır, ekipmana tek tek bakılır.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
 ### Campaign rehberi
@@ -84,7 +84,7 @@ Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** 
 | Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
-| Stash sekmesini, Favours'u ya da Runeshape ödüllerini fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
+| Stash sekmesini, envanterini, Favours'u ya da Runeshape ödüllerini fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
 | Hideout'una gitmek | *Seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 

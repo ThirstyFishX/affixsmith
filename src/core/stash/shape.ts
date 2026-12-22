@@ -1,7 +1,7 @@
 import type { Picture } from '../plates.ts'
 import type { Box } from './cells.ts'
 import type { IconGroup } from './icons.ts'
-import { compared, distance, FINE, SIG, signature } from './image.ts'
+import { compared, distance, FINE, ITEM_BG, SIG, signature } from './image.ts'
 
 /**
  * A second look at what is in a cell, by brightness only. Runes of one kind differ in a thin glyph, and a picture of a window arrives with
@@ -44,4 +44,31 @@ export function createShapes(icons: IconGroup[]): (img: Picture, at: Box, neares
     const best = list.map((x) => ({ g: x.g, c: Math.max(...cells.map((c) => dot(c, x.light))) })).sort((x, y) => y.c - x.c)
     return best[0] && best[0].c >= ALIKE && best[0].c - (best[1]?.c ?? 0) >= AHEAD ? best[0].g : null
   }
+}
+
+/**
+ * Whether there really is this icon, and not an empty corner of some gear: the game draws the lines of its grid across large items, so a piece of a sword can look like a cell of its own. Thin icons are mostly background, and so is that
+ * piece; that alone makes them look alike. The cell has to be much closer to the icon than an empty cell would be, or, in between, have its light and dark in the same places.
+ * Measured on 411 orbs, runes and the like in pictures of real tabs (0.09 to 0.64, those above 0.42 with a likeness of 0.75 and up) and on 130 pieces of gear (0.49 and up, with a likeness below 0.69).
+ */
+const REAL = { plain: 0.42, most: 0.66, alike: 0.72 }
+export function createProof(icons: IconGroup[], /** The same icons, as this picture shows them. */ seen: IconGroup[]): (img: Picture, at: Box, icon: IconGroup) => boolean {
+  const empty = background(icons, seen)
+  return (img, at, icon) => {
+    if (!empty) return true
+    const base = signature(img, at.x, at.y, at.w, at.h), far = distance(base, icon.sig) / Math.max(1, Math.min(distance(empty, icon.sig), distance(empty, base)))
+    if (far <= REAL.plain || far > REAL.most) return far <= REAL.plain
+    const want = light(icon.fine)
+    for (let dy = -SHIFT; dy <= SHIFT; dy++) for (let dx = -SHIFT; dx <= SHIFT; dx++) if (dot(light(signature(img, at.x + dx, at.y + dy, at.w, at.h, FINE)), want) >= REAL.alike) return true
+    return false
+  }
+}
+/** A cell with nothing in it, in the colors of the picture: read off an icon where it shows its background. */
+function background(icons: IconGroup[], seen: IconGroup[]): Uint8Array | null {
+  for (const [i, g] of icons.entries()) for (let k = 0; k < SIG * SIG; k++) {
+    if (ITEM_BG.some((v, c) => g.sig[k * 3 + c] !== v)) continue
+    const now = seen[i]!.sig
+    return Uint8Array.from({ length: SIG * SIG * 3 }, (_, o) => now[k * 3 + o % 3]!)
+  }
+  return null
 }

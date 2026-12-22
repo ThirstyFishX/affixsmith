@@ -11,7 +11,7 @@ const STAY_MS = 90_000
  * the wheel or key, because after that the prices may no longer stand next to the right things. On a stash tab a click on an item only
  * takes the price of that item away.
  */
-export function createLabels(d: { quiet: (w: BrowserWindow) => void; /** They are gone; the page stops drawing them. */ onGone: () => void; /** The item at this place of the page's list was taken. */ onTaken: (at: number) => void }) {
+export function createLabels(d: { quiet: (w: BrowserWindow) => void; /** They are gone; the page stops drawing them. */ onGone: () => void; /** The items at these places of the page's list were taken, or their price may be wrong now. An empty list: something was put down in the inventory. */ onTaken: (at: number[]) => void }) {
   let w: BrowserWindow | null = null, game: Rectangle | null = null, /** The same in screen pixels. */ pixels: Rectangle | null = null, spots: Spot[] = [], timer: ReturnType<typeof setTimeout> | undefined
   function hide(): void {
     clearTimeout(timer)
@@ -54,7 +54,7 @@ export function createLabels(d: { quiet: (w: BrowserWindow) => void; /** They ar
       if (what === 'gone') { hide(); return }
       clearTimeout(timer)
       timer = setTimeout(hide, STAY_MS)
-      if (what !== 'keep') d.onTaken(what)
+      d.onTaken(what)
     },
     hide,
     shown: (): boolean => !!game,

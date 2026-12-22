@@ -309,7 +309,7 @@ export interface Cells {
 export function findItems(img: Picture, area: Box = panelRect(img.width, img.height), navy: Navy = NAVY): Cells {
   const all = blobs(img, area, navy)
   // A cell whose navy shows as one piece: a solid-ish square.
-  const minSide = Math.max(16, area.h / 40)
+  const minSide = Math.max(16, 0.018 * img.height)
   const squares = all.filter((b) => b.w >= minSide && Math.abs(b.w - b.h) <= 3 && b.n >= 0.25 * b.w * b.h && framesIcon(img, b, navy))
   // With no such square (a tab holding one item whose icon splits its navy),
   // the cell size follows from the game height.

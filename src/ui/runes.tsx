@@ -18,7 +18,7 @@ export type Scan = { busy: true } | { error: string } | { at: number; rows: { is
 let called: ReturnType<typeof namesInGame> | undefined
 /** The key was pressed: one frame is taken and read, then the picture is dropped. */
 export async function scanRunes(ds: Dataset, scout: ScoutBook | null, source: string): Promise<Scan> {
-  const picture = await shoot(source).catch(() => null), r = await window.helper.readPicture(picture), known = ds.runeshapes
+  const [picture = null] = await shoot(source).catch(() => []), r = await window.helper.readPicture(picture), known = ds.runeshapes
   const names = [...known.map((k) => k.n), ...known.flatMap((k) => k.r), ...Object.keys(ds.currencies), ...Object.keys(scout?.refs ?? {})]
   const rowsOf = async (read: typeof r) => {
     if ('error' in read) return []

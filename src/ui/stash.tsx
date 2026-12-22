@@ -1,19 +1,19 @@
 import { useMemo } from 'preact/hooks'
 import type { PriceBook } from '../core/price.ts'
 import { T } from '../core/lang.ts'
-import type { Picture } from '../core/plates.ts'
 import type { ScoutBook } from '../core/scout.ts'
 import type { IconGroup } from '../core/stash/icons.ts'
 import { ITEM_BG } from '../core/stash/image.ts'
 import { iconOf, mergeSame, type StashReading } from '../core/stash/scan.ts'
+import { BAG } from '../core/stash/taken.ts'
 import type { Dataset } from '../core/types.ts'
 import { Labels, notice, type Tag } from './labels.tsx'
 import { Money, artUrl, iconByName } from './parts.tsx'
 import { usePriceList } from './prices.tsx'
 import { shoot } from './shoot.ts'
-import type { StashAsk } from './stash-worker.ts'
+import type { StashAsk, StashSaid } from './stash-worker.ts'
 
-/** The stash tab that was read, or what to tell the player instead. */
+/** The stash tab and the inventory that were read, or what to tell the player instead. */
 export type StashScan = { busy: string } | { error: string } | StashReading
 
 /** What the pictures of the items look like when they are small, by picture. Kept while the app runs (about 3 MB); the pictures themselves are on disk (main/art.ts). */
@@ -45,30 +45,33 @@ export async function readyIcons(ds: Dataset, scout: ScoutBook | null, book: Pri
   const have = [...all].flatMap(([p, names]) => { const s = seen.get(p); return s ? [{ ...s, names }] : [] })
   return have.length && have.length >= all.size * 0.9 ? mergeSame(have) : null
 }
-const read = (ask: StashAsk): Promise<StashReading> => new Promise((done, no) => {
+const read = (ask: StashAsk, early: (s: StashReading) => void): Promise<StashReading> => new Promise((done, no) => {
   const w = new Worker('stash-worker.js'), end = () => { clearTimeout(timer); w.terminate() }
   const timer = setTimeout(() => { end(); no(new Error(T('it took too long', 'okuma uzun sürdü'))) }, WAIT_MS)
-  w.onmessage = (e: MessageEvent<StashReading>) => { end(); done(e.data) }
+  w.onmessage = ({ data }: MessageEvent<StashSaid>) => { if (!data.done) { early(data.read); return } end(); done(data.read) }
   w.onerror = () => { end(); no(new Error(T('it stopped halfway', 'okuma yarıda kaldı'))) }
-  w.postMessage(ask, [ask.picture.data.buffer as ArrayBuffer])
+  w.postMessage(ask, [ask.picture.data.buffer as ArrayBuffer, ask.bag.picture.data.buffer as ArrayBuffer])
 })
 
+/** The stash on the left, without reaching into the inventory, and the inventory at the right edge. */
+const halves = (width: number, height: number) => { const x = Math.max(0, 2 * Math.ceil((width - BAG.wide * height) / 2)); return [{ x: 0, w: Math.min(height, x || width) }, { x, w: width - x }] }
 /** The key was pressed: one picture of the game is taken and read on this computer, then it is dropped. */
 export async function scanStash(ds: Dataset, scout: ScoutBook | null, book: PriceBook | null, source: string, show: (s: StashScan) => void): Promise<StashScan> {
   const at = performance.now()
-  let picture: Picture | null = await shoot(source, 1600, 0.62).catch(() => null)
-  if (!picture) return { error: T('no picture of the game window', 'resim alınamadı') }
+  let wide = 0
+  const pictures = await shoot(source, 1600, (w, h) => { wide = w / h; return halves(w, h) }).catch(() => []), [picture, right] = pictures
+  if (!picture || !right) return { error: T('no picture of the game window', 'resim alınamadı') }
   if (!scout && !book) return { error: T('the prices have not arrived yet', 'fiyatlar henüz gelmedi') }
   const icons = await readyIcons(ds, scout, book, (n, of) => {
     if (performance.now() - at < 1500 || n % 10) return
     show({ busy: T(`Getting the item pictures, only needed the first time: ${n} of ${of}`, `Item resimleri alınıyor, yalnızca ilk seferde gerekir: ${n} / ${of}`) })
   })
   if (!icons) return { error: T("the item pictures couldn't be downloaded", 'item resimleri indirilemedi') }
-  if (performance.now() - at > STALE_MS) { picture = null; return { busy: T('Ready. Press the key again.', 'Hazır. Tuşa yeniden bas.') } } // the stash may show something else by now
-  return read({ picture, icons }).catch((e: Error) => ({ error: e.message }))
+  if (performance.now() - at > STALE_MS) return { busy: T('Ready. Press the key again.', 'Hazır. Tuşa yeniden bas.') } // the stash may show something else by now
+  return read({ picture, bag: { picture: right, x: wide - right.width / right.height }, icons }, show).catch((e: Error) => ({ error: e.message }))
 }
 
-/** The price of every item in the tab, on top of the game. taken: the items the player has clicked since then, by their place in the list. */
+/** The price of every item in the tab and the inventory, on top of the game. taken: the items the player has clicked since then, by their place in the list. */
 export function StashLabels({ ds, scout, scan, taken, h }: { ds: Dataset; scout: ScoutBook | null; scan: StashScan; taken: ReadonlySet<number>; h: number }) {
   const rows = usePriceList(ds, scout), spots = useMemo(() => ('items' in scan ? [...scan.items, ...scan.other].map(({ x, y, w, h }) => ({ x, y, w, h })) : undefined), [scan])
   const tags = useMemo((): Tag[] => {
@@ -79,17 +82,17 @@ export function StashLabels({ ds, scout, scan, taken, h }: { ds: Dataset; scout:
       const each = i.names.map((n) => by.get(n)).filter((p) => p !== undefined), low = Math.min(...each)
       return { ...i, taken: taken.has(at), total: each.length ? low * i.count : null, /** Several items with the same picture: the cheapest one counts. */ more: each.some((p) => p > low) }
     })
-    const priced = all.filter((i) => i.total !== null), left = priced.filter((i) => !i.taken), sum = left.reduce((a, i) => a + i.total!, 0), top = Math.max(0, ...left.map((i) => i.total!)), without = all.filter((i) => i.total === null && !i.taken).length + scan.other.filter((_, k) => !taken.has(all.length + k)).length
-    if (!all.length && !scan.other.length) return notice(T("There's no open stash tab on the screen. Open one, then press the key again.", 'Ekranda açık bir stash sekmesi görünmüyor. Sekmeyi aç, sonra tuşa yeniden bas.'), 'bad')
-    if (!priced.length) return notice(T('Nothing in this tab has a list price. Gear and uniques are priced one by one, with the price check key.', 'Bu sekmede liste fiyatı olan bir şey yok. Ekipman ve uniquelerin fiyatına tek tek, fiyat tuşuyla bakılır.'), 'bad')
+    const priced = all.filter((i) => i.total !== null), left = priced.filter((i) => !i.taken), /** The tab, then the inventory: a total and a best one each. */ sides = [left.filter((i) => !i.bag), left.filter((i) => i.bag)].map((of) => ({ n: of.length, sum: of.reduce((a, i) => a + i.total!, 0), top: Math.max(0, ...of.map((i) => i.total!)), unsure: of.some((i) => !i.sure) })), without = all.filter((i) => i.total === null && !i.taken).length + scan.other.filter((_, k) => !taken.has(all.length + k)).length
+    if (!all.length && !scan.other.length) return notice(T("There's no open stash tab on the screen, and nothing with a list price in an open inventory. Open one, then press the key again.", 'Ekranda açık bir stash sekmesi ya da envanterde liste fiyatı olan bir şey görünmüyor. Birini aç, sonra tuşa yeniden bas.'), 'bad')
+    if (!priced.length) return notice(T('Nothing here has a list price. Gear and uniques are priced one by one, with the price check key.', 'Burada liste fiyatı olan bir şey yok. Ekipman ve uniquelerin fiyatına tek tek, fiyat tuşuyla bakılır.'), 'bad')
     if (!left.length) return [] // all of them were taken
-    const unsure = left.some((i) => !i.sure)
+    const unsure = left.some((i) => !i.sure), names = [T('This tab', 'Bu sekme'), T('Inventory', 'Envanter')]
     return [
-      { x: 0.03, y: 0.03, cls: 'note', body: <><span>{T('This tab', 'Bu sekme')}</span><Money ex={sum} approx={unsure} />{without > 0 && <small>{T(`${without} without a price`, `${without} item fiyatsız`)}</small>}{unsure && <small>{T('~ amount not certain', '~ adedi kesin değil')}</small>}</> },
-      ...priced.map((i): Tag => ({ x: i.x + i.w / 2, y: i.y + i.h, under: true, cls: !i.sure ? 'unsure' : i.total === top && left.length > 1 ? 'best' : '', taken: i.taken, body: <>{i.more ? '≥' : ''}<Money ex={i.total!} approx={!i.sure} /></> })),
+      { x: 0.03, y: 0.03, cls: 'note', body: <>{sides.map((s, k) => s.n > 0 && <span class="sum">{names[k]} <Money ex={s.sum} approx={s.unsure} /></span>)}{without > 0 && <small>{T(`${without} without a price`, `${without} item fiyatsız`)}</small>}{unsure && <small>{T('~ amount not certain', '~ adedi kesin değil')}</small>}</> },
+      ...priced.map((i): Tag => ({ x: i.x + i.w / 2, y: i.y + i.h, under: true, cls: !i.sure ? 'unsure' : i.total === sides[i.bag ? 1 : 0]!.top && sides[i.bag ? 1 : 0]!.n > 1 ? 'best' : '', taken: i.taken, body: <>{i.more ? '≥' : ''}<Money ex={i.total!} approx={!i.sure} /></> })),
     ]
   }, [scan, rows, taken])
   return <Labels h={h} tags={tags} spots={spots} />
 }
 /** A line for the log: what was read, without saying what the player owns. */
-export const stashLog = (s: StashScan): string => ('error' in s ? s.error : 'busy' in s ? 'item pictures downloaded, not read' : `${s.items.length} items read, ${s.items.filter((i) => !i.sure).length} amounts not certain, ${s.other.length} unknown${s.note ? ` (${s.note})` : ''}`)
+export const stashLog = (s: StashScan): string => ('error' in s ? s.error : 'busy' in s ? 'item pictures downloaded, not read' : `${s.items.length} items read (${s.items.filter((i) => i.bag).length} in the inventory), ${s.items.filter((i) => !i.sure).length} amounts not certain, ${s.other.length} unknown${s.note ? ` (${s.note})` : ''}`)

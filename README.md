@@ -52,7 +52,7 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 ![Four pictures: a text for the game's search box made from picked mods, the Uniques an unidentified item could be, a stash tab with the value of each stack, and Runeshape rewards with their prices](docs/find.png)
 
 - **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
-- **Prices on the items:** press your key with a stash tab, the Favours of a Ritual or the Runeshape list open. It works for everything with a list price.
+- **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or the Runeshape list open. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price; gear is priced one by one.
 - **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
 
 ### Campaign guide
@@ -86,7 +86,7 @@ Set the game to **Windowed Fullscreen** or **Windowed**, and its language to **E
 | see what an item is worth | hover it and press **Ctrl+G** |
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
 | hide the window or bring it back | press **Alt+H** |
-| price a stash tab, Favours or Runeshape rewards | open them and press *a key you pick* |
+| price a stash tab, your inventory, Favours or Runeshape rewards | open them and press *a key you pick* |
 | go to your hideout | press *a key you pick* |
 | change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
 
