@@ -226,7 +226,7 @@ It only opens in areas of the campaign, and only while the game is in front. If 
 
 The log doesn't say which boss you killed or which bonus you took. So everything in the areas you passed while the guide was off counts as done. If you left something out there, click it and it's open again.
 
-The log doesn't say which character you're playing either. The app goes by where each one was last, so it can pick the wrong one, for example when two of them were in the same town. The guide shows **Character 1**, **Character 2** and so on at the bottom: click it to switch. **Start over** in Settings > General clears only the character you're playing.
+The log doesn't say which character you're playing either. The app goes by where each one was last, so it can pick the wrong one, for example when two of them were in the same town. The guide shows **Character 1**, **Character 2** and so on at the bottom: click it to switch. What you did since you logged in moves over to the right one. **Start over** in Settings > General clears only the character you're playing.
 </details>
 
 <details>

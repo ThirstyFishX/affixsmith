@@ -23,7 +23,7 @@ export interface Book {
   /** The game has logged in and no area has come since. */ login: boolean
   /** When the player came to where they are now. */ visit: string
   /** The last thing that was written down: when, and what came in that second. */ last: string; same: string[]
-  /** Since the last login: what came, and how far the one it was written down for had been (null: somebody new). If it was somebody else, swap moves it. */ turn?: { was: Hero | null; events: Event[] }
+  /** Since the last login: what came, in order (instead of the time only whether that was before the guide was on), and how far the one it was written down for had been; null: somebody new, who is in born. If it was somebody else, swap moves it. */ turn?: { was: Hero | null; born: string | null; events: Event[] }
 }
 export const EMPTY: Book = { heroes: [], login: false, visit: '', last: '', same: [] }
 /** Enough for anybody; the one that wasn't played for longest goes first. */
@@ -34,6 +34,9 @@ const TRAIL = 800
 const blank = (id: string, whole: boolean): Hero => ({ id, whole, seen: [], trail: [], got: [], sum: 0, at: '', ticks: [], past: [], left: [] })
 /** The stops ahead that a character can be at after a login. The connection may be lost while the next area loads, and then the log has nothing about it. */
 const AHEAD = 3
+
+/** What stands for the time in Book.turn: before the guide was turned on, and after. Both compare with a real time the way they should. */
+const EARLY = '', LATE = '~'
 
 /** Writes down what is new in the log. start: when the guide was turned on; what happened before that happened without it. is: who it is, if the player said so. */
 export function record(g: Guide, book: Book, events: readonly Event[], start: string, is?: string): Book {
@@ -69,11 +72,11 @@ export function record(g: Guide, book: Book, events: readonly Event[], start: st
     b.same = at === b.last ? [...b.same, what] : [what]; b.last = at
     if (what === LOGIN) { b.login = true; continue }
     const now = b.heroes.at(-1)
-    if (what.startsWith('+')) { if (now) { points(g, now, Number(what)); b.turn?.events.push([at, what]) } continue }
+    if (what.startsWith('+')) { if (now) { points(g, now, Number(what)); b.turn?.events.push([at <= start ? EARLY : LATE, what]) } continue }
     const id = g.same[what] ?? what, known = whose(id), h = known ?? meet(id, at)
-    if (b.login) b.turn = { was: known ? structuredClone(known) : null, events: [] }
+    if (b.login) b.turn = { was: known ? structuredClone(known) : null, born: known ? null : at, events: [] }
     else if (h !== now) delete b.turn
-    if (b.turn) b.turn.events = [...b.turn.events, [at, id] as Event].slice(-TRAIL)
+    if (b.turn) b.turn.events = [...b.turn.events, [at <= start ? EARLY : LATE, id] as Event].slice(-TRAIL)
     if (h !== b.heroes.at(-1)) b.heroes = [...b.heroes.filter((x) => x !== h), h]
     if (h.at !== id && at <= start) leave(h, area(h.at))
     // Somebody the log starts in the middle of: all areas before this one are from before the guide, too
@@ -114,13 +117,13 @@ export const players = (b: Book): Hero[] => b.heroes.filter((h) => h.seen.length
 export const change = (b: Book, f: (h: Hero) => Hero): Book => ({ ...b, heroes: b.heroes.map((h, i) => (i === b.heroes.length - 1 ? f(h) : h)) })
 /** It's this one that is being played, not the one it was taken for. What came since the login moves over, ticks included. start: see record. */
 export function swap(g: Guide, b: Book, id: string, start: string): Book {
-  const now = b.heroes.at(-1), at = now?.at ?? '', h = b.heroes.find((x) => x.id === id), { was, events } = b.turn ?? { was: null, events: [] }
+  const now = b.heroes.at(-1), at = now?.at ?? '', h = b.heroes.find((x) => x.id === id), { was, born, events } = b.turn ?? { was: null, born: null, events: [] }
   if (!h || h === now) return b
   if (now && events.length) {
     /** First seen in this very session: all it has is what came since the login. */
-    const born = h.id === events[0]![0], ticks = now.ticks.filter((k) => !was?.ticks.includes(k)), to: Hero = { ...(born ? blank(h.id, h.whole) : h), ticks: [...new Set([...h.ticks, ...ticks])] }
+    const young = h.id === born, ticks = now.ticks.filter((k) => !was?.ticks.includes(k)), to: Hero = { ...(young ? blank(h.id, h.whole) : h), ticks: [...new Set([...h.ticks, ...ticks])] }
     const { heroes } = record(g, { ...EMPTY, heroes: [...b.heroes.filter((x) => x !== h && x !== now), was ?? now, to] }, events, start, id)
-    return { ...b, heroes, turn: { was: born ? null : structuredClone(h), events } }
+    return { ...b, heroes, turn: { was: young ? null : structuredClone(h), born, events } }
   }
   return { ...b, heroes: [...b.heroes.filter((x) => x !== h), { ...h, at, seen: at ? [...h.seen.filter((x) => x !== at), at] : h.seen, trail: at && (h.trail ?? h.seen).at(-1) !== at ? [...(h.trail ?? h.seen), at].slice(-TRAIL) : h.trail }] }
 }

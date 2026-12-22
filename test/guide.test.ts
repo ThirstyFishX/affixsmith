@@ -52,6 +52,12 @@ test('rota: oyuncunun yeri; satmak için Town, sıra dışı bölge ve atlanan d
   const five = ORDER.slice(0, idx('G5_8_1') + 1); assert.equal(at(...five, 'G5_8_2'), idx('G5_8_2'), 'waypoint için kısa uğrama sonrakine atlatmaz'); assert.equal(at(...five, 'G5_8_2', 'G5_8_1', 'G5_9', 'G5_6'), idx('G5_6', 2))
   assert.equal(at(...ORDER), ORDER.length - 1)
 })
+test('rota: bölge bitmeden Town\'a düşen, geri girince yine o durakta; bitirip geçen ilerler', () => {
+  const o = g.order!, town = new Set(g.areas.filter((a) => a.town).map((a) => a.id)), slips: string[] = []
+  o.forEach((id, i) => { const next = o[i + 1]; if (town.has(id) || !next || !town.has(next)) return; const way = o.slice(0, i + 1); assert.equal(placeOf(g, [...way, next]), i + 1, id); if (placeOf(g, [...way, next, id]) !== i) slips.push(id); if (o[i + 2] && o[i + 2] !== id) assert.ok(placeOf(g, [...way, next, id, next, o[i + 2]!]) >= i + 2, id) })
+  // Yalnızca rotanın Town'dan hemen sonra aynı bölgeye döndüğü yerler ayırt edilemez
+  assert.ok(slips.every((id) => o.some((x, i) => x === id && town.has(o[i + 1]!) && o[i + 2] === id)), slips.join(' '))
+})
 test('rota: kartta sıradaki üç durak, önemli olanı ve act içindeki yer; rotası olmayan eski veride eskisi gibi', () => {
   const c = card('G1_1', 'G1_town', 'G1_2')!; assert.deepEqual([c.route!.at, c.route!.of, c.route!.on], [3, ORDER.indexOf('G2_1'), true]); assert.deepEqual(c.route!.stops.map((s) => s.id), ['G1_4', 'G1_5', 'G1_town'])
   assert.deepEqual(c.route!.stops.map((s) => s.tag), [null, null, 'town']); assert.equal(c.next, c.route!.stops[0]!.n)

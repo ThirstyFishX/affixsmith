@@ -18,7 +18,7 @@ function load(): Saved {
   let s: any
   try { s = JSON.parse(localStorage.getItem(KEY) ?? '{}') ?? {} } catch { s = {} }
   const b = s.book, hero = (h: any): Hero => ({ id: h.id, whole: h.whole === true, seen: texts(h.seen), ...(Array.isArray(h.trail) ? { trail: texts(h.trail) } : {}), ...(typeof h.home === 'string' ? { home: h.home } : {}), got: texts(h.got), sum: Number(h.sum) || 0, at: String(h.at ?? ''), ticks: texts(h.ticks), past: texts(h.past), left: texts(h.left) }), is = (h: any) => typeof h?.id === 'string', heroes = (Array.isArray(b?.heroes) ? b.heroes : []).filter(is).map(hero)
-  const events = (Array.isArray(b?.turn?.events) ? b.turn.events : []).filter((e: any) => texts(e).length === 2), turn = events.length ? { turn: { was: is(b.turn.was) ? hero(b.turn.was) : null, events } } : {}
+  const events = (Array.isArray(b?.turn?.events) ? b.turn.events : []).filter((e: any) => texts(e).length === 2), turn = events.length ? { turn: { was: is(b.turn.was) ? hero(b.turn.was) : null, born: typeof b.turn.born === 'string' ? b.turn.born : null, events } } : {}
   // If the clock was set back, what was written down under a later time would keep everything new out
   const book: Book = heroes.length && String(b.last) < stamp(Date.now() + 86_400_000) ? { heroes, login: b.login === true, visit: String(b.visit ?? ''), last: String(b.last), same: texts(b.same), ...turn } : EMPTY
   return { book, ...(book === EMPTY && s.ticks ? { old: texts(s.ticks) } : {}), pin: s.pin !== false, fold: s.fold === true, brief: s.brief === true }

@@ -6,6 +6,7 @@ export const CHANGELOG: Release[] = [
   { version: '0.26.1', date: T('22 December 2026', '22 Aralık 2026'), items: [
     T('Fixed: after a lost connection, or leaving the game and coming back, the campaign guide could take you for another of your characters and stop following your progress.', 'Düzeltildi: oyundan düşünce ya da çıkıp girince campaign rehberi seni başka bir karakterin sanıp ilerlemeni takip etmeyi bırakabiliyordu.'),
     T('If the guide still shows the wrong character, click its name. What you did since you logged in moves to the right one.', 'Rehber yine de yanlış karakteri gösterirse adına tıkla. Oyuna girdiğinden beri yaptıkların doğru karaktere taşınır.'),
+    T('Fixed: if you went to town before you were done with an area and came back, the guide took the area as done.', 'Düzeltildi: bir bölgeyi bitirmeden Town\'a gidip dönünce rehber o bölgeyi bitmiş sayıyordu.'),
   ] },
   { version: '0.26.0', date: T('22 December 2026', '22 Aralık 2026'), items: [
     T('When a new version is out, the window says so in place of everything else, with one button that installs it. If your copy can\'t do that, the button opens the download page and you can go on with the version you have.', 'Yeni sürüm çıkınca pencerede her şeyin yerine bunu söyleyen bir ekran ve kuran tek bir düğme gelir. Kopyan kendini güncelleyemiyorsa düğme indirme sayfasını açar, elindeki sürümle de devam edebilirsin.'),

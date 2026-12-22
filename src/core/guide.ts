@@ -48,7 +48,8 @@ export interface Stop { id: string; n: string; tag: 'must' | 'town' | 'skip' | n
 
 /**
  * Where on the way (Guide.order) the player is: the stop they came to last. An area off the way doesn't move it, and the first area the player enters
- * that is further on does. A town only counts if every stop before it was seen, so a trip to sell in the middle of an act doesn't skip half of it. -1: not on the way.
+ * that is further on does. A town only counts if every stop before it was seen, so a trip to sell in the middle of an act doesn't skip half of it. Whoever goes
+ * from there back into the area they came from wasn't done with it (sold something, or lost the connection), and is at that stop again. -1: not on the way.
  */
 export function placeOf(g: Guide, path: readonly string[]): number {
   const order = g.order ?? [], town = new Set(g.areas.filter((a) => a.town).map((a) => a.id)), been = new Set<string>()
@@ -56,7 +57,8 @@ export function placeOf(g: Guide, path: readonly string[]): number {
   for (const id of path) {
     been.add(id)
     if (order[at] === id) continue
-    const j = order.indexOf(id, at + 1)
+    const j = order.indexOf(id, at + 1), from = at >= 0 && town.has(order[at]!) ? order.findLastIndex((x, i) => i < at && !town.has(x)) : -1
+    if (from >= 0 && order[from] === id && (j < 0 || order.slice(at + 1, j).some((x) => !town.has(x) && !been.has(x)))) { at = from; continue }
     if (j < 0 || (at >= 0 && town.has(id) && !order.slice(at + 1, j).every((x) => town.has(x) || been.has(x)))) continue
     at = j
   }

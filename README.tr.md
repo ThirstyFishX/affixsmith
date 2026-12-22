@@ -226,7 +226,7 @@ Yalnızca campaign bölgelerinde ve oyun öndeyken açılır. Uygulama oyunun g�
 
 Günlükte hangi boss'u öldürdüğün ya da hangi bonusu aldığın yazmaz. Bu yüzden rehber kapalıyken geçtiğin bölgelerdeki her şey yapılmış sayılır. Orada bir şey bıraktıysan üstüne tıkla, yeniden açılır.
 
-Günlükte hangi karakterle oynadığın da yazmaz. Uygulama her karakterin en son nerede olduğuna bakar; ikisi aynı kasabada kaldıysa yanlış olanı seçebilir. Rehberin altında **Karakter 1**, **Karakter 2** diye yazar, tıklayınca öbürüne geçer. Ayarlar > Genel'deki **Baştan başla** yalnızca oynadığın karakteri sıfırlar.
+Günlükte hangi karakterle oynadığın da yazmaz. Uygulama her karakterin en son nerede olduğuna bakar; ikisi aynı kasabada kaldıysa yanlış olanı seçebilir. Rehberin altında **Karakter 1**, **Karakter 2** diye yazar, tıklayınca öbürüne geçer. Oyuna girdiğinden beri yaptıkların da doğru karaktere taşınır. Ayarlar > Genel'deki **Baştan başla** yalnızca oynadığın karakteri sıfırlar.
 </details>
 
 <details>
