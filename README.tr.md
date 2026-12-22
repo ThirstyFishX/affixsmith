@@ -61,6 +61,10 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 
 ### Conquerors'ta ordun (prototip)
 
+![Sekiz yerin her birinde bir askerin adı yazan savaş alanı, sol üstte kazanma ve kaybetme oranını gösteren kutu, önce öldürülecek düşmanların altında bir not](docs/army.tr.jpg)
+
+<sub>Örnek bir savaş. Alan bu sayfa için çizildi, etiketler uygulamanın oyunun üstüne yazdıklarıdır.</sub>
+
 > [!WARNING]
 > **Bu bölüm yeni ve henüz tam verimli değil.** Önerdiği diziliş her zaman en iyisi olmayabilir, bir asker yanlış okunabilir. Tavsiye olarak gör, savaşa girmeden kendin de kontrol et. Yanlış bir şey görürsen uygulamadaki **Sorun bildir**'e bas.
 

@@ -57,6 +57,10 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 
 ### Your army in Conquerors (prototype)
 
+![A battlefield with the name of a troop on each of the eight places, a box with the chance to win and to lose at the top left, and a note on the enemies to kill first](docs/army.jpg)
+
+<sub>An example battle. The field is drawn for this page, the labels are the ones the app puts over the game.</sub>
+
 > [!WARNING]
 > **This part is new and doesn't work perfectly yet.** The plan isn't always the best one, and a troop can be read wrong. Take it as advice, check it before you fight, and press **Report a problem** in the app if something is off.
 
