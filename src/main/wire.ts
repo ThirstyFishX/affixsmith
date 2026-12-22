@@ -6,7 +6,7 @@ import { REPO } from '../core/brand.ts'
  * No request carries cookies, and redirects aren't followed. The script that builds the data has its own brake in src/data/source.ts.
  */
 const HOSTS: Record<string, readonly (readonly [max: number, seconds: number])[]> = {
-  'www.pathofexile.com': [[6, 10], [24, 60], [55, 300], [420, 3600], [1300, 21_600]],
+  'www.pathofexile.com': [[10, 10], [30, 60], [62, 300], [560, 3600], [1450, 21_600]],
   'web.poecdn.com': [[20, 60], [40, 600], [80, 3600]],
   'api.poe2scout.com': [[12, 60], [40, 600], [120, 3600]],
   'repoe-fork.github.io': [[900, 60], [2500, 3600]],

@@ -16,9 +16,9 @@ import { T } from '../core/lang.ts'
  *    request counts as a search too: it uses up the same ceiling and doesn't get its own allowance.
  *  - No timer, no refreshing on its own, no retries, no live watching.
  *  - A press on another item doesn't wait for the search before it: that one's listings aren't asked for anymore. No more than two are on their way.
- *  - It stops at three quarters of the limit the site reports, earlier if others on the same connection are searching (core/limits.ts); it also has a ceiling of its own that
+ *  - It stops at nine tenths of the limit the site reports, at three quarters or earlier if others on the same connection are searching (core/limits.ts); it also has a ceiling of its own that
  *    doesn't depend on that limit (core/guard.ts).
- *  - Each time the site refuses, the silence gets longer; a search that was refused is not sent again.
+ *  - Each time the site says no, the silence gets longer; a search that was refused, for whatever reason, is not sent again.
  *  - The same search isn't asked again within a minute, the listings at hand are shown.
  *  - Requests carry the app's own name. If the site wants a browser check, the app doesn't try to get past it, it stops.
  *  - It never sends requests that message a seller or travel to a hideout.

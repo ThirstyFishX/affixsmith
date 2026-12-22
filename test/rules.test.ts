@@ -78,15 +78,15 @@ test('kural: sık aramada site açılmaz; sitenin yazdığı her sınırın bir 
   }
   assert.deepEqual([9, 75, 3_720].map(inWords), ['9 saniye', '1 dakika 15 saniye', '1 saat 2 dakika'])
 })
-test('kural: ekran yalnızca Runeshape ve stash tuşlarıyla, basış başına bir kez ve tek karesi alınır; resim saklanmaz ve gönderilmez', async () => {
+test('kural: ekran yalnızca Runeshape, stash ve ordu tuşlarıyla, basış başına bir kez ve tek karesi alınır; resim saklanmaz ve gönderilmez', async () => {
   const at = (re: RegExp) => code.filter(([, s]) => re.test(s)).map(([f]) => f.replace('\\', '/'))
   assert.deepEqual(at(/getUserMedia|getDisplayMedia|desktopCapturer|MediaStreamTrackProcessor|capturePage/), ['ui/shoot.ts'])
   const shoot = code.find(([f]) => /shoot\.ts$/.test(f))![1]; assert.equal(shoot.match(/getUserMedia\(/g)!.length, 1); assert.equal(shoot.match(/\.read\(\)/g)!.length, 1); assert.match(shoot, /finally \{ track\.stop\(\); void reader\.cancel\(\)/); assert.doesNotMatch(shoot, /while|for \(|setInterval/)
-  assert.deepEqual(at(/await shoot\(source\b/), ['ui/runes.tsx', 'ui/stash.tsx']); for (const f of [/runes\.tsx$/, /ui.stash\.tsx$/]) assert.equal(code.find(([x]) => f.test(x))![1].match(/await shoot\(source\b/g)!.length, 1); assert.deepEqual(at(/shot\.give\(\)/), ['main/main.ts'])
+  assert.deepEqual(at(/await shoot\(source\b/), ['ui/army.tsx', 'ui/runes.tsx', 'ui/stash.tsx']); for (const f of [/runes\.tsx$/, /ui.stash\.tsx$/, /ui.army\.tsx$/]) assert.equal(code.find(([x]) => f.test(x))![1].match(/await shoot\(source\b/g)!.length, 1); assert.deepEqual(at(/shot\.give\(\)/), ['main/main.ts'])
   const main = code.find(([f]) => /main.main\.ts$/.test(f))![1]; assert.equal(main.match(/shot\.give\(\)/g)!.length, 1); assert.equal(main.match(/send\('shoot'/g)!.length, 1)
   assert.match(main, /setPermissionRequestHandler\(\(wc, what, done\) => done\(what === 'display-capture' && wc === win\?\.webContents && shot\.take\(\)\)\)/); assert.match(main, /setPermissionCheckHandler\(\(\) => false\)/)
-  const { PICTURE_KEYS, DEFAULT_KEYS } = await import('../src/core/keys.ts'); assert.deepEqual(PICTURE_KEYS, ['runes', 'stash']); for (const k of PICTURE_KEYS) assert.equal(DEFAULT_KEYS[k], undefined, 'tuşu kullanıcı kendisi seçer')
-  for (const f of [/reader\.ts$/, /ocr-worker\.ts$/, /shoot\.ts$/, /runes\.tsx$/, /ui.stash\.tsx$/, /stash-worker\.ts$/, /core.stash.scan\.ts$/]) assert.doesNotMatch(code.find(([x]) => f.test(x))![1], /\bfs\.(write|append|create)|https?:|\bfetch\(|net\.|localStorage|toDataURL|convertToBlob/, String(f))
+  const { PICTURE_KEYS, DEFAULT_KEYS } = await import('../src/core/keys.ts'); assert.deepEqual(PICTURE_KEYS, ['runes', 'stash', 'army']); for (const k of PICTURE_KEYS) assert.equal(DEFAULT_KEYS[k], undefined, 'tuşu kullanıcı kendisi seçer')
+  for (const f of [/reader\.ts$/, /ocr-worker\.ts$/, /shoot\.ts$/, /runes\.tsx$/, /ui.stash\.tsx$/, /stash-worker\.ts$/, /core.stash.scan\.ts$/, /core.stash.gear\.ts$/, /ui.army\.tsx$/, /army-worker\.ts$/, /core.army.look\.ts$/, /core.army.digits\.ts$/, /core.army.screen\.ts$/, /core.army.board\.ts$/, /core.army.plan\.ts$/, /core.army.fight\.ts$/]) assert.doesNotMatch(code.find(([x]) => f.test(x))![1], /\bfs\.(write|append|create)|https?:|\bfetch\(|net\.|localStorage|toDataURL|convertToBlob/, String(f))
 })
 test('kural: oyunun üstündeki fiyatlara tıklanamaz, klavyeyi almazlar; pencere açan tek yer sayfanın kendi üç boş penceresi', () => {
   const labels = code.find(([f]) => /main.labels\.ts$/.test(f))![1], main = code.find(([f]) => /main.main\.ts$/.test(f))![1]

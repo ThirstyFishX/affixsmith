@@ -40,6 +40,9 @@ export const words = () => {
   // The words of Magic names come from the table that reads a Turkish game (scripts/game-turkish.mjs)
   for (const [tr, list] of Object.entries(JSON.parse(fs.readFileSync(new URL('../../data/game-turkish.json', DIR), 'utf8')).affixes)) for (const en of list) { if (affixes[en]) twice.add(en); affixes[en] = tr.replace(/(^|[ -])(\p{L})/gu, (_, a, b) => a + b.toLocaleUpperCase('tr')).replace(/ Ve /g, ' ve ') }
   for (const en of twice) delete affixes[en]
+  // The troops of Conquerors, as the Turkish game calls them (scripts/troop-looks.mjs)
+  const data = (f) => JSON.parse(fs.readFileSync(new URL(`../../data/${f}.json`, DIR), 'utf8')), looks = data('troop-looks')
+  for (const t of data('craft-data').troops ?? []) if (looks[t.id]?.tr) out[t.n] ??= [looks[t.id].tr]
   return {
     lines: { stats: read('stats.txt'), conditions: read('conditions.txt'), lines: lines(), subjects: read('subjects.txt'), skills: Object.fromEntries((groups.skills ?? []).map((n) => [n, out[n][0]])) },
     names: { names: Object.fromEntries(Object.entries(out).map(([n, [ours]]) => [n, ours])), official: Object.fromEntries(Object.entries(out).filter(([, x]) => x[1]).map(([n, x]) => [n, x[1]])), terms: read('terms.txt', true), whole, affixes },

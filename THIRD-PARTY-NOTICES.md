@@ -8,7 +8,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 
 | Source | What we use | When | Terms |
 |---|---|---|---|
-| [PoE2DB](https://poe2db.tw/us/) | mod weights, guaranteed mods, Runeshape combinations, the base of each Unique, permanent bonuses and bosses of the campaign areas | built into the data file by this repository, once a day at most; the app itself never visits the site | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), see [data/README.md](data/README.md) |
+| [PoE2DB](https://poe2db.tw/us/) | mod weights, guaranteed mods, Runeshape combinations, the base of each Unique, permanent bonuses and bosses of the campaign areas, numbers and Turkish names of the troops in Conquerors, and very small versions of their portraits that the app only uses to recognize them | built into the data file by this repository, once a day at most; the app itself never visits the site | [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/), see [data/README.md](data/README.md) |
 | [RePoE-fork](https://github.com/repoe-fork/poe2) | game data (mods, bases, currency texts, campaign areas) and item pictures | data: like above. Pictures: loaded by the app when an item is shown, or all at once when you pick a key for stash prices, and kept on your disk. Not shipped with the app | game content belongs to Grinding Gear Games |
 | [Path of Exile developer API](https://www.pathofexile.com/developer/docs) | hourly Currency Exchange summary | loaded by the app while it runs | Grinding Gear Games |
 | [poe2scout](https://github.com/poe2scout/poe2scout) | lowest listed price and daily price history of uniques and other items | loaded by the app while it runs, from its public API | code under MIT |

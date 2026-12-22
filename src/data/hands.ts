@@ -12,12 +12,14 @@ import { lineStats } from './trade-lines.ts'
  * filters and categories of the trade site. This says what a patch brought that they don't cover yet. The app leaves such a thing
  * out and never guesses, and the data workflow tells the owner once (scripts/publish-data.mjs).
  */
-export function handsNeeded(prev: Dataset, next: Dataset): string[] {
+export function handsNeeded(prev: Dataset, next: Dataset, /** Troops the app knows by sight (data/troop-looks.json). */ seen: readonly string[] = []): string[] {
   /** Relics have a kind of their own there, and what a Vaal Orb adds is an implicit or an enchant. */
   const onSite = (m: ModDef) => m.id.startsWith('Sanctum') || (m.h ?? []).every((h) => !h || kindsOnSite(h).length > 0) || m.x.split('\n').every((l) => (['implicit', 'enchant'] as const).some((k) => lineStats(template(l), k).length))
   const about: Record<string, (d: Dataset) => string[]> = {
     'campaign guide, src/data/guide-text.ts': (d) => d.guide?.gaps ?? [],
     'no crafting method yet, src/core/actions.ts': (d) => unknownItems(d, buildActions(d)),
+    'no picture of the troop yet, npm run troops': (d) => (seen.length ? (d.troops ?? []).filter((t) => !seen.includes(t.id)).map((t) => t.n) : []),
+    'a troop does something new, src/core/army/troops.ts': (d) => (d.troops ?? []).flatMap((t) => (t.odd ?? []).map((x) => `${t.n}: ${x}`)),
     'no category on the trade site, src/core/market.ts': (d) => Object.values(d.bases).filter((b) => !hasCategory({ baseDef: b } as Item)).map((b) => b.k),
     'no filter on the trade site, scripts/site-lines.mjs': (d) => [
       ...d.mods.filter((m) => !onSite(m)).map((m) => m.x), ...d.augments.flatMap((a) => a.fx.flatMap((f) => f.x)).filter((x) => !lineStats(template(x), 'rune').length),

@@ -52,8 +52,22 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 ![Four pictures: a text for the game's search box made from picked mods, the Uniques an unidentified item could be, a stash tab with the value of each stack, and Runeshape rewards with their prices](docs/find.png)
 
 - **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
-- **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or the Runeshape list open. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price; gear is priced one by one.
+- **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or the Runeshape list open. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. Rare and magic gear is priced one by one.
 - **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
+
+### Your army in Conquerors (prototype)
+
+> [!WARNING]
+> **This part is new and doesn't work perfectly yet.** The plan isn't always the best one, and a troop can be read wrong. Take it as advice, check it before you fight, and press **Report a problem** in the app if something is off.
+
+Press your key on the battlefield, before you place anyone. Every place gets the name of the troop that belongs there, and a box at the top left shows the chance to win and to lose, how many troops you would lose, and whom to kill first.
+
+- **On a mission's card**, before you go in, it says who should go from the army it saw last, and how they would do against those enemies. For that, press the key once in your army window first.
+- **In your army window** it says who should go, reserves included, and where they stand.
+- You place the troops yourself. The app doesn't click or move anything.
+
+> [!NOTE]
+> The chance is an estimate and never says 100%. The game doesn't tell how fast troops strike or whom they go for, so the app plays the battle 160 times with different guesses for that and counts how often your troops win on their own. What you do in the battle comes on top.
 
 ### Campaign guide
 
@@ -87,6 +101,7 @@ Set the game to **Windowed Fullscreen** or **Windowed**, and its language to **E
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
 | hide the window or bring it back | press **Alt+H** |
 | price a stash tab, your inventory, Favours or Runeshape rewards | open them and press *a key you pick* |
+| see where to put your army in a Conquerors battle (prototype) | open the battlefield, a mission or your army and press *a key you pick* |
 | go to your hideout | press *a key you pick* |
 | change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
 
@@ -112,7 +127,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 |---|---|
 | Key presses sent to the game have to be started by hand, do one thing, and be one action in the game | One copy of the item under the mouse, or one `/hideout`, per press of your shortcut. No timers, no chains, no repeats |
 | The clipboard may be read once per key press | One read per press, and only while the game is in front |
-| The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash or the Runeshape key. It's read on your PC, then thrown away. Prices drawn over the game go away with your next click or key. Click an item, and only its own price goes. Move one with Ctrl+click, and the prices of the side it lands in go too |
+| The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash, the Runeshape or the army key. It's read on your PC, then thrown away; only the small pictures of your Conquerors troops stay in memory until you close the app. Prices and plans drawn over the game stay until you press the same key again, and are hidden while another program is in front. Click an item, and its own price goes; open another stash tab, and those of the old one go. Move an item with Ctrl+click, and the prices of the side it lands in go too. The names on the battlefield only tell you where to put someone: nothing is placed for you |
 | The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads three kinds of lines: the area you entered, the passive points you got, and that the game logged in, which is how it notices another character. Chat, names and everything else are ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
 | No changes to the game and its files | The app changes none of the game's files. If you save a loot filter, it adds one of its own, `Affixsmith.filter`, to the folder the game has for filters. Your own filter stays as it is. Apart from that it only asks Windows for window titles: whether the one in front is the game, and before an update whether the game is open at all |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
@@ -126,12 +141,13 @@ That's why the app asks you once before the first search. A request goes out onl
 <details>
 <summary><b>How many searches you have, and what happens if the site says no</b></summary>
 
-- You have **12 searches**. One comes back every 15 seconds, up to 22 searches in five minutes, 150 in an hour and 450 in six hours. There's no limit per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
+- You have **12 searches**. One comes back every 15 seconds, up to 26 searches in five minutes. After 150 searches in six hours they come back more slowly, so that you stay below the site's own limit of 600. There's no limit per hour or per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
 - The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
 - In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too.
 - If the limit of the site is full, the site says how long to wait. The app sends nothing for that long, plus five seconds.
-- If the site refuses a search for another reason, or its limit is full three times in an hour, the app sends nothing for at least 5 minutes, and longer if it happens again the same day: 10 minutes the second time, then up to 6 hours. If the site asks for a longer break, the app keeps to that.
-- It stops well before the limits the site itself sends with every answer. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
+- If the site can't read a search or finds it too complex, the app waits about ten seconds, and ten minutes at most if that keeps happening.
+- If the site blocks a request, or its limit is full three times in an hour, the app sends nothing for at least 5 minutes, and longer if it happens again the same day: 10 minutes the second time, then up to 6 hours. If the site asks for a longer break, the app keeps to that.
+- It stops before the limits the site itself sends with every answer: at nine tenths, or at three quarters if somebody else is searching, too. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.
 </details>
 
@@ -154,7 +170,7 @@ There's no account, no tracking and no server of ours. The app never asks for yo
 |---|---|---|
 | `raw.githubusercontent.com` | new craft data from this repository, and whether there's a new version | every hour, two tiny files. The data itself only if it changed |
 | `github.com`, `release-assets.githubusercontent.com` | a new version of the app, only from this project's releases | once per version, while the game is closed. Only if you used the setup |
-| `repoe-fork.github.io` | item pictures | the first time an item is shown. If you pick a key for stash prices, the pictures of everything with a list price, once (about 4 MB) |
+| `repoe-fork.github.io` | item pictures | the first time an item is shown. If you pick a key for stash prices, the pictures of everything with a list price, uniques included, once (about 12 MB) |
 | `web.poecdn.com` | GGG's public hourly summary of the Currency Exchange | every hour |
 | `api.poe2scout.com` | prices and price history of uniques and other items | while you use the window, every 10 minutes at most |
 | `www.pathofexile.com` | listings | only when you check a price |

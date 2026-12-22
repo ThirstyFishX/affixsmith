@@ -41,7 +41,7 @@ console.log(what)
 // A patch brought something that is kept by hand: the data is published all the same, and the workflow fails once so that GitHub tells the owner what needs a look
 let hands = []
 try {
-  if (!same) hands = handsNeeded(prev, next)
+  if (!same) hands = handsNeeded(prev, next, Object.keys(JSON.parse(fs.readFileSync(path.join(root, 'data', 'troop-looks.json'), 'utf8'))))
   const words = same ? [] : untranslated(prev, next, JSON.parse(fs.readFileSync(path.join(root, 'data', 'game-turkish.json'), 'utf8')))
   if (words.length) console.log(`no Turkish name (scripts/game-turkish.mjs), fine if it's the same in both languages: ${words.join(', ')}`)
 } catch (e) { hands = [`the check itself failed: ${e instanceof Error ? e.message : e}`] }

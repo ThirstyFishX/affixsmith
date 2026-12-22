@@ -48,7 +48,7 @@ const guide = createGuide({
   game: () => { const id = gameWindow(), at = id && boundsOf(id); return at ? screen.screenToDipRect(null, at) : null },
   onEvents: (events) => { if (!quitting) win?.webContents.send('guide', events) }, onState: () => { if (!quitting) win?.webContents.send('keys-changed') },
 })
-const labels = createLabels({ quiet, onGone: () => { if (!quitting) win?.webContents.send('labels-gone') }, onTaken: (at) => win?.webContents.send('label-taken', at) })
+const labels = createLabels({ toDip: (r) => screen.screenToDipRect(null, r), quiet, onTop: () => { for (const w of ownWindows()) w.moveTop() }, onGone: () => { if (!quitting) win?.webContents.send('labels-gone') }, onTaken: (at) => win?.webContents.send('label-taken', at) })
 const loot = createLootFile({ documents: () => app.getPath('documents'), trash: (f) => shell.trashItem(f), now: () => new Date() })
 let tray: Tray | null = null
 let quitting = false
@@ -134,6 +134,9 @@ function createWindow(): void {
  * keyboard is only taken while a text box is in use or a new key is being picked.
  */
 let usingKeyboard = false
+/** The app's windows that are on the screen, without the labels on top of the game. */
+const ownWindows = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible() && !labels.owns(w))
+const mouseOnOwn = (): boolean => { const p = screen.getCursorScreenPoint(); return ownWindows().some((w) => { const b = w.getBounds(); return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height }) }
 const selfFront = (): boolean => !!win && (inFront(win.getNativeWindowHandle()) || !!side?.front() || guide.front())
 const seeFront = () => noteFront([win?.getNativeWindowHandle(), side?.handle(), guide.handle()])
 /** If we have the keyboard when hiding, it goes back to the game first. */
@@ -144,7 +147,7 @@ function typing(on: boolean): void {
   if (on) { seeFront(); win.focus(); setTimeout(() => { if (usingKeyboard && !selfFront()) log("couldn't take the keyboard") }, 300) } else { if (!giveBack()) win.blur(); setTimeout(() => log(`gave the keyboard back, ${foregroundTitle() === GAME_TITLE ? 'the game is in front' : 'the game is not in front'}`), 300) }
 }
 /** Shows the window without taking the focus from the game. */
-const reveal = () => { if (win && !win.isVisible()) win.showInactive() }
+const reveal = () => { if (win && !win.isVisible()) { win.showInactive(); win.moveTop() } }
 const toggle = () => { if (win?.isVisible()) conceal(); else reveal() }
 /** The window doesn't open before the new item is drawn, or the old one would show for a moment. */
 let drawing = false
@@ -238,7 +241,7 @@ else {
     const wire = createWire({ fetch: (url, init) => net.fetch(url, init), hop, now: steady, log })
     // The window itself can never reach the internet; every request goes through wire
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (r, done) => done({ cancel: r.webContentsId !== undefined }))
-    // Permission for a picture of the screen: only when the Runeshape or the stash key is pressed, once for that press. Camera, microphone,
+    // Permission for a picture of the screen: only when the Runeshape, the stash or the army key is pressed, once for that press. Camera, microphone,
     // location and all other permissions are off
     const shot = createTicket(steady, 3000)
     /** The press whose picture is being read; 0: none. */
@@ -378,10 +381,11 @@ else {
         const id = shooting ? null : gameWindow(), at = id && boundsOf(id)
         if (!at || !win) { log(`no picture taken (${shooting ? 'still reading the last one' : "the game's window wasn't found"})`); return }
         const n = shooting = ++presses
-        shot.give(); win.webContents.send('shoot', `window:${id}:0`, labels.begin(at), what)
+        const again = what === 'army' && labels.plan()
+        shot.give(); win.webContents.send('shoot', `window:${id}:0`, labels.begin(at, what), what, again)
         setTimeout(() => { if (shooting === n) shooting = 0 }, 20_000)
       },
-      labelled: labels.shown,
+      closes: labels.closes,
       unlabel: labels.hide,
       onGuide: () => { if (config.guide) win?.webContents.send('guide-key'); else { win?.webContents.send('action', 'guide'); reveal() } },
       onMissed: (why) => win?.webContents.send('missed', why),
@@ -412,7 +416,7 @@ else {
       onTaken: () => { if (!quitting) win?.webContents.send('keys-changed') },
     }, config.keys)
     if (config.guide) void guide.turn(true, config.guideLog)
-    const watch = setInterval(() => { const game = foregroundTitle() === GAME_TITLE; seeFront(); shortcuts.tick(); if (labels.shown() && !game) labels.hide(); guide.tick(game, selfFront()) }, 500)
+    const watch = setInterval(() => { const game = foregroundTitle() === GAME_TITLE; seeFront(); shortcuts.tick(); if (labels.shown()) labels.look(game ? 'game' : selfFront() ? 'self' : 'other', game || gameOpen()); guide.tick(game, selfFront()) }, 500)
     app.on('before-quit', () => clearInterval(watch)) // don't ask a window that is closing
     const useKeys = (keys: Keys) => { config.keys = keys; saveConfig(); shortcuts.set(keys); redrawTray(); win?.webContents.send('keys-changed') }
     ipcMain.handle('game-names', (): GameNames => { const { names, uniques, classes } = gameWords(); return { names, uniques, classes } })
@@ -450,8 +454,8 @@ else {
       log(`runeshape${game === 'tr' ? ' (Turkish)' : ''}: ${'rows' in r ? `${r.rows.length} rows read (${r.rows.filter((x) => x.text.some((l) => /^\W*\d+\s*x/i.test(l))).length} with an amount) in ${Math.round(performance.now() - t)} ms` : r.error}`)
       return 'rows' in r ? { ...r, game } : r
     })
-    ipcMain.on('picture-read', (_e, how: unknown) => { if (!shooting) return; shooting = 0; log(`stash: ${String(how).slice(0, 160)}`) }) // the stash is read in the window's own worker
-    ipcMain.on('labels-at', (_e, box: unknown, places: unknown) => labels.put(box, places))
+    ipcMain.on('picture-read', (_e, how: unknown) => { if (!shooting) return; shooting = 0; log(`picture read: ${String(how).slice(0, 200)}`) }) // it is read in the window's own workers
+    ipcMain.on('labels-at', (_e, box: unknown, places: unknown, how: unknown) => labels.put(box, places, how))
     ipcMain.on('typing', (_e, on: unknown) => typing(on === true))
     ipcMain.handle('keys', shortcuts.state)
     ipcMain.handle('set-key', (_e, action: unknown, keys: unknown): Picked => {
@@ -466,12 +470,14 @@ else {
     ipcMain.on('pause-keys', (_e, on: unknown) => { shortcuts.pause(on === true); typing(on === true) })
     win!.on('blur', () => shortcuts.pause(false))
     win!.on('show', () => void scout.refresh()) // look for new prices when the window opens
-    // The prices on top of the game go with the next thing the player does. Ctrl, Alt, Shift and the shortcut itself don't count: they may still be held
+    // A message on top of the game goes with the next thing the player does. Ctrl, Alt, Shift and the shortcut itself don't count: they may still be held. Prices stay, and what is typed or clicked in the app's own window has nothing to do with them
     const modifiers = new Set<number>([UiohookKey.Ctrl, UiohookKey.CtrlRight, UiohookKey.Alt, UiohookKey.AltRight, UiohookKey.Shift, UiohookKey.ShiftRight])
+    // Taking a screenshot isn't something the player does in the game either: Print Screen, and anything with the Windows key. If another program comes to the front for it, the prices go a moment later (watch)
+    const outside = (e: { keycode: number; metaKey: boolean }) => e.metaKey || e.keycode === UiohookKey.PrintScreen || e.keycode === UiohookKey.Meta || e.keycode === UiohookKey.MetaRight
     // Just after the game came to the front the shortcuts may not be registered yet. Every one of them starts with Ctrl, Alt or Shift (or is an F key), so they are by the time its letter follows, and the letter doesn't reach the game
-    uIOhook.on('keydown', (e) => { if (modifiers.has(e.keycode)) shortcuts.tick(); if (labels.shown() && !modifiers.has(e.keycode) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.hide(); if (!shortcuts.paused()) void listener.keydown(e) })
-    uIOhook.on('mousedown', (e) => { if (labels.shown()) labels.click(e.x, e.y, e.ctrlKey) })
-    uIOhook.on('wheel', () => { if (labels.shown()) labels.hide() })
+    uIOhook.on('keydown', (e) => { if (modifiers.has(e.keycode)) shortcuts.tick(); if (labels.shown() && !modifiers.has(e.keycode) && !outside(e) && !(labels.stays() && selfFront()) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.key(e.keycode === UiohookKey.Escape ? 'escape' : e.keycode === UiohookKey.ArrowLeft || e.keycode === UiohookKey.ArrowRight ? 'page' : 'other'); if (!shortcuts.paused()) void listener.keydown(e) })
+    uIOhook.on('mousedown', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.click(e.x, e.y, e.ctrlKey) })
+    uIOhook.on('wheel', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.wheel(e.x, e.ctrlKey) })
     uIOhook.on('keyup', (e) => listener.keyup(e))
     try {
       uIOhook.start()

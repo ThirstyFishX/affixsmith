@@ -15,7 +15,7 @@ import { BAG, type Spot } from './taken.ts'
 /** Reads an open stash tab, or the Favours window of a Ritual, and the open inventory from a single picture: which item is in which cell and how many there are. Works out everything from the picture, no item is hovered or copied. */
 
 /** An item in the tab or the inventory. The place is in picture heights; names: usually one, several if they share their icon. */
-export interface Seen { x: number; y: number; w: number; h: number; names: string[]; count: number; /** Both readers saw the same amount, or it is something that never stacks. */ sure: boolean; /** It is in the inventory. */ bag?: true }
+export interface Seen { x: number; y: number; w: number; h: number; names: string[]; count: number; /** Both readers saw the same amount, or it is something that never stacks. */ sure: boolean; /** It is in the inventory. */ bag?: true; /** A unique, recognised by its picture (gear.ts). */ unique?: true }
 /** The right side of the same picture, and where it starts, in picture heights. */
 export interface Bag { picture: Picture; x: number }
 export interface StashReading { items: Seen[]; /** Cells with an item that isn't one of the known icons (gear, uniques), in picture heights. */ other: (Spot & { bag?: true })[]; /** Side of a cell, in picture heights. */ cell: number; /** How the colors of the picture were handled, for the log. */ note: string }
@@ -38,7 +38,7 @@ const ONE = /^Omen of |^An Audience with /
  *  the number and a part of the tier mark. Its corners in cells, the share of orange that shows it (other: in the opposite corner, since an icon can be orange in one of them), and where a number starts at the latest; a 4 without its left half looks like a 1. */
 const ORNAMENT = { side: 0.18, share: 0.45, other: 0.25, start: 0.175, one: 0.13 }
 /** The cells of the inventory, in picture heights: always 12 by 5 and in the same place, counted from the right edge of the game. Measured in pictures of the game. */
-const GRID = { right: 0.6, top: 0.5475, step: 0.0487, across: 12, down: 5 }
+export const GRID = { right: 0.6, top: 0.5475, step: 0.0487, across: 12, down: 5 }
 /** A cell with nothing in it is one dark color. This many of them mean that the inventory is open, even if no item in it shows its background. */
 const FLAT = 16, FREE = 12
 
@@ -158,7 +158,7 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Read {
   return { items: out, other: others(unknown), cell: cell / H }
 }
 
-const middle = (v: number[]): number => v.sort((a, b) => a - b)[v.length >> 1] ?? 0
+export const middle = (v: number[]): number => v.sort((a, b) => a - b)[v.length >> 1] ?? 0
 /**
  * The items in the open inventory. An icon can hide so much of the background that its box is off or missing, above all with only a few of them
  * between gear. The cells of the inventory never move, so each one is looked at where it has to be.

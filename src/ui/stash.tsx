@@ -2,22 +2,26 @@ import { useMemo } from 'preact/hooks'
 import type { PriceBook } from '../core/price.ts'
 import { T } from '../core/lang.ts'
 import type { ScoutBook } from '../core/scout.ts'
+import { gearOf, LOOKALIKES, type GearIcon } from '../core/stash/gear.ts'
 import type { IconGroup } from '../core/stash/icons.ts'
 import { ITEM_BG } from '../core/stash/image.ts'
 import { iconOf, mergeSame, type StashReading } from '../core/stash/scan.ts'
 import { BAG } from '../core/stash/taken.ts'
 import type { Dataset } from '../core/types.ts'
+import type { Picture } from '../core/plates.ts'
 import { Labels, notice, type Tag } from './labels.tsx'
 import { Money, artUrl, iconByName } from './parts.tsx'
 import { usePriceList } from './prices.tsx'
 import { shoot } from './shoot.ts'
-import type { StashAsk, StashSaid } from './stash-worker.ts'
+import type { GearAsk, StashAsk, StashSaid } from './stash-worker.ts'
 
 /** The stash tab and the inventory that were read, or what to tell the player instead. */
-export type StashScan = { busy: string } | { error: string } | StashReading
+export type StashScan = { busy: string } | { error: string } | (StashReading & { /** The uniques are still being looked for: what to tell the player. */ more?: string })
 
 /** What the pictures of the items look like when they are small, by picture. Kept while the app runs (about 3 MB); the pictures themselves are on disk (main/art.ts). */
 const seen = new Map<string, IconGroup>()
+/** The same for the uniques and the bases that look like one (about 4 MB). */
+const gear = new Map<string, GearIcon>()
 /** How many are loaded at the same time, how long the first loading may take before the picture of the stash is too old, and the longest a reading may take. */
 const AT_ONCE = 8, STALE_MS = 6000, WAIT_MS = 15_000
 
@@ -28,29 +32,64 @@ function pictures(ds: Dataset, scout: ScoutBook | null, book: PriceBook | null):
   for (const n of names) { const a = n && !unique.has(n) && iconByName(ds, n); if (a) out.set(a, [...out.get(a) ?? [], n]) }
   return out
 }
-async function load(path: string): Promise<void> {
+/** The uniques by their picture, also those without a price, and without a name the bases that look like one. */
+function gearPictures(ds: Dataset, scout: ScoutBook | null): Map<string, string[]> {
+  const out = new Map<string, string[]>(), add = (a: string | undefined, n: string) => { if (a) out.set(a, [...new Set([...out.get(a) ?? [], n])]) }
+  for (const [n, a] of Object.entries(ds.uniqueArt)) add(a, n)
+  for (const q of scout?.quotes ?? []) if (q.k === 'Unique' && !ds.uniqueArt[q.n]) add(q.a, q.n)
+  for (const n of LOOKALIKES) { const a = ds.bases[n]?.a ?? iconByName(ds, n); if (a && !out.has(a)) out.set(a, []) }
+  return out
+}
+/** The pixels of a picture, on this color or see-through. */
+async function pixels(path: string, behind?: readonly number[]): Promise<Picture> {
   const img = new Image()
   img.crossOrigin = 'anonymous'; img.src = artUrl(path)
   await new Promise((ok, no) => { img.onload = ok; img.onerror = no })
   const ctx = new OffscreenCanvas(img.naturalWidth, img.naturalHeight).getContext('2d', { willReadFrequently: true })!
-  ctx.fillStyle = `rgb(${ITEM_BG.join()})`; ctx.fillRect(0, 0, img.naturalWidth, img.naturalHeight); ctx.drawImage(img, 0, 0)
-  seen.set(path, iconOf({ width: img.naturalWidth, height: img.naturalHeight, data: ctx.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data }, []))
+  if (behind) { ctx.fillStyle = `rgb(${behind.join()})`; ctx.fillRect(0, 0, img.naturalWidth, img.naturalHeight) }
+  ctx.drawImage(img, 0, 0)
+  return { width: img.naturalWidth, height: img.naturalHeight, data: ctx.getImageData(0, 0, img.naturalWidth, img.naturalHeight).data }
+}
+/** Loads what isn't in the list yet, a few at a time. One that can't be loaded is left out. */
+async function loadAll(paths: Iterable<string>, have: ReadonlyMap<string, unknown>, one: (path: string) => Promise<void>, tell: (done: number, of: number) => void): Promise<void> {
+  const todo = [...paths].filter((p) => !have.has(p)), of = todo.length
+  let done = 0
+  const next = async () => { for (let p; (p = todo.pop()) !== undefined;) { if (!have.has(p)) await one(p).catch(() => {}); tell(++done, of) } }
+  await Promise.all(Array.from({ length: AT_ONCE }, next))
 }
 /** Gets the pictures of the items ready. Each one is downloaded once; after that they come from the disk. null: too many are missing. */
 export async function readyIcons(ds: Dataset, scout: ScoutBook | null, book: PriceBook | null, tell: (done: number, of: number) => void = () => {}): Promise<IconGroup[] | null> {
-  const all = pictures(ds, scout, book), todo = [...all.keys()].filter((p) => !seen.has(p)), of = todo.length
-  let done = 0
-  const one = async () => { for (let p; (p = todo.pop()) !== undefined;) { if (!seen.has(p)) await load(p).catch(() => {}); tell(++done, of) } }
-  await Promise.all(Array.from({ length: AT_ONCE }, one))
+  const all = pictures(ds, scout, book)
+  await loadAll(all.keys(), seen, async (p) => { seen.set(p, iconOf(await pixels(p, ITEM_BG), [])) }, tell)
   const have = [...all].flatMap(([p, names]) => { const s = seen.get(p); return s ? [{ ...s, names }] : [] })
   return have.length && have.length >= all.size * 0.9 ? mergeSame(have) : null
 }
-const read = (ask: StashAsk, early: (s: StashReading) => void): Promise<StashReading> => new Promise((done, no) => {
-  const w = new Worker('stash-worker.js'), end = () => { clearTimeout(timer); w.terminate() }
-  const timer = setTimeout(() => { end(); no(new Error(T('it took too long', 'okuma uzun sürdü'))) }, WAIT_MS)
-  w.onmessage = ({ data }: MessageEvent<StashSaid>) => { if (!data.done) { early(data.read); return } end(); done(data.read) }
-  w.onerror = () => { end(); no(new Error(T('it stopped halfway', 'okuma yarıda kaldı'))) }
-  w.postMessage(ask, [ask.picture.data.buffer as ArrayBuffer, ask.bag.picture.data.buffer as ArrayBuffer])
+/** The same for the uniques. Without some of them the others are still found; without most of them it isn't worth it. */
+export async function readyGear(ds: Dataset, scout: ScoutBook | null, tell: (done: number, of: number) => void = () => {}): Promise<GearIcon[]> {
+  const all = gearPictures(ds, scout)
+  await loadAll(all.keys(), gear, async (p) => { gear.set(p, gearOf(await pixels(p), [])) }, tell)
+  const have = [...all].flatMap(([p, names]) => { const g = gear.get(p); return g ? [{ ...g, names }] : [] })
+  return have.length >= all.size * 0.8 ? have : []
+}
+/** show: gets what is known so far. The stacks come first; if the uniques can't be looked for, they stay as they are. */
+const read = (ask: StashAsk, uniques: (tell: (text: string) => void) => Promise<GearIcon[]>, show: (s: StashScan) => void): Promise<StashReading> => new Promise((done, no) => {
+  const w = new Worker('stash-worker.js')
+  let timer: ReturnType<typeof setTimeout>, stacks: StashReading | null = null
+  const end = (why?: string) => { clearTimeout(timer); w.terminate(); if (stacks) done(stacks); else no(new Error(why)) }, wait = () => { timer = setTimeout(() => end(T('it took too long', 'okuma uzun sürdü')), WAIT_MS) }
+  const follow = async (read: StashReading) => {
+    const tell = (more: string) => show({ ...read, more })
+    tell(T('Looking for uniques…', 'Unique aranıyor…'))
+    const pictures = await uniques(tell).catch(() => [])
+    if (!pictures.length) { end(); return }
+    wait(); w.postMessage({ gear: pictures } satisfies GearAsk)
+  }
+  w.onmessage = ({ data }: MessageEvent<StashSaid>) => {
+    if (data.has === 'tab') { show(data.read); return }
+    clearTimeout(timer); stacks = data.read
+    if (data.has === 'all') end(); else void follow(data.read)
+  }
+  w.onerror = () => end(T('it stopped halfway', 'okuma yarıda kaldı'))
+  wait(); w.postMessage(ask, [ask.picture.data.buffer as ArrayBuffer, ask.bag.picture.data.buffer as ArrayBuffer])
 })
 
 /** The stash on the left, without reaching into the inventory, and the inventory at the right edge. */
@@ -68,31 +107,33 @@ export async function scanStash(ds: Dataset, scout: ScoutBook | null, book: Pric
   })
   if (!icons) return { error: T("the item pictures couldn't be downloaded", 'item resimleri indirilemedi') }
   if (performance.now() - at > STALE_MS) return { busy: T('Ready. Press the key again.', 'Hazır. Tuşa yeniden bas.') } // the stash may show something else by now
-  return read({ picture, bag: { picture: right, x: wide - right.width / right.height }, icons }, show).catch((e: Error) => ({ error: e.message }))
+  return read({ picture, bag: { picture: right, x: wide - right.width / right.height }, icons }, (tell) => readyGear(ds, scout, (n, of) => { if (of > 50 && n % 10 === 0) tell(T(`Getting the pictures of the uniques, only needed the first time: ${n} of ${of}`, `Unique resimleri alınıyor, yalnızca ilk seferde gerekir: ${n} / ${of}`)) }), show).catch((e: Error) => ({ error: e.message }))
 }
 
 /** The price of every item in the tab and the inventory, on top of the game. taken: the items the player has clicked since then, by their place in the list. */
 export function StashLabels({ ds, scout, scan, taken, priceKey, h }: { ds: Dataset; scout: ScoutBook | null; scan: StashScan; taken: ReadonlySet<number>; /** What prices the item under the mouse, "Ctrl+G". */ priceKey: string | null; h: number }) {
   const rows = usePriceList(ds, scout), spots = useMemo(() => ('items' in scan ? [...scan.items, ...scan.other].map(({ x, y, w, h }) => ({ x, y, w, h })) : undefined), [scan])
   const tags = useMemo((): Tag[] => {
-    if ('busy' in scan) return notice(scan.busy)
+    if ('busy' in scan) return notice(scan.busy, 'busy')
     if ('error' in scan) return notice(T(`Couldn't read it: ${scan.error}. Press the key again.`, `Okunamadı: ${scan.error}. Tuşa yeniden bas.`), 'bad')
-    const by = new Map(rows.filter((r) => r.k !== 'Unique').map((r) => [r.n, r.p]))
+    const more = taken.size ? undefined : scan.more // after a click the rest isn't added anymore: the picture is old
+    const by = new Map(rows.filter((r) => r.k !== 'Unique').map((r) => [r.n, r.p])), uniques = new Map(rows.filter((r) => r.k === 'Unique').map((r) => [r.n, r.p]))
     const all = scan.items.map((i, at) => {
-      const each = i.names.map((n) => by.get(n)).filter((p) => p !== undefined), low = Math.min(...each)
+      const each = i.names.map((n) => (i.unique ? uniques : by).get(n)).filter((p) => p !== undefined), low = Math.min(...each)
       return { ...i, taken: taken.has(at), total: each.length ? low * i.count : null, /** Several items with the same picture: the cheapest one counts. */ more: each.some((p) => p > low) }
     })
-    const priced = all.filter((i) => i.total !== null), left = priced.filter((i) => !i.taken), /** The tab, then the inventory: a total and a best one each. */ sides = [left.filter((i) => !i.bag), left.filter((i) => i.bag)].map((of) => ({ n: of.length, sum: of.reduce((a, i) => a + i.total!, 0), top: Math.max(0, ...of.map((i) => i.total!)), unsure: of.some((i) => !i.sure) })), without = all.filter((i) => i.total === null && !i.taken).length, /** Not counted: the lines of the grid cut a sword into pieces, and it would say 8. */ rest = scan.other.some((_, k) => !taken.has(all.length + k))
+    const priced = all.filter((i) => i.total !== null), left = priced.filter((i) => !i.taken), /** The tab, then the inventory: a total and a best one each. What a unique goes for depends on its rolls, so they have a total of their own. */ sides = [left.filter((i) => !i.bag), left.filter((i) => i.bag)].map((of) => ({ n: of.length, stacks: of.some((i) => !i.unique), sum: of.reduce((a, i) => a + (i.unique ? 0 : i.total!), 0), top: Math.max(0, ...of.map((i) => i.total!)), unsure: of.some((i) => !i.sure) })), unique = left.filter((i) => i.unique), without = all.filter((i) => i.total === null && !i.taken).length, /** Not counted: the lines of the grid cut a sword into pieces, and it would say 8. */ rest = scan.other.some((_, k) => !taken.has(all.length + k))
+    if (more && !priced.length) return notice(more, 'busy')
     if (!all.length && !scan.other.length) return notice(T("There's no open stash tab on the screen, and nothing with a list price in an open inventory. Open one, then press the key again.", 'Ekranda açık bir stash sekmesi ya da envanterde liste fiyatı olan bir şey görünmüyor. Birini aç, sonra tuşa yeniden bas.'), 'bad')
-    if (!priced.length) return notice(priceKey ? T(`Nothing here has a list price. For gear and uniques, hover one and press ${priceKey}.`, `Burada liste fiyatı olan bir şey yok. Ekipman ve unique için birinin üstüne gelip ${priceKey} tuşuna bas.`) : T('Nothing here has a list price. Gear and uniques are priced one by one, with the price check key.', 'Burada liste fiyatı olan bir şey yok. Ekipman ve uniquelerin fiyatına tek tek, fiyat tuşuyla bakılır.'), 'bad')
+    if (!priced.length) return notice(priceKey ? T(`Nothing here has a list price. For rare and magic gear, hover one and press ${priceKey}.`, `Burada liste fiyatı olan bir şey yok. Rare ve Magic ekipman için birinin üstüne gelip ${priceKey} tuşuna bas.`) : T('Nothing here has a list price. Rare and magic gear is priced one by one, with the price check key.', 'Burada liste fiyatı olan bir şey yok. Rare ve Magic ekipmanın fiyatına tek tek, fiyat tuşuyla bakılır.'), 'bad')
     if (!left.length) return [] // all of them were taken
     const unsure = left.some((i) => !i.sure), names = [T('This tab', 'Bu sekme'), T('Inventory', 'Envanter')]
     return [
-      { x: 0.03, y: 0.03, cls: 'note', body: <>{sides.map((s, k) => s.n > 0 && <span class="sum">{names[k]} <Money ex={s.sum} approx={s.unsure} /></span>)}{without > 0 && <small>{T(`${without} without a price`, `${without} item fiyatsız`)}</small>}{unsure && <small>{T('~ amount not certain', '~ adedi kesin değil')}</small>}{rest && <small>{priceKey ? T(`The rest: hover it, press ${priceKey}`, `Kalanı: üstüne gel, ${priceKey} tuşuna bas`) : T('The rest is priced one by one', 'Kalanına tek tek bakılır')}</small>}</> },
-      ...priced.map((i): Tag => ({ x: i.x + i.w / 2, y: i.y + i.h, under: true, cls: !i.sure ? 'unsure' : i.total === sides[i.bag ? 1 : 0]!.top && sides[i.bag ? 1 : 0]!.n > 1 ? 'best' : '', taken: i.taken, body: <>{i.more ? '≥' : ''}<Money ex={i.total!} approx={!i.sure} /></> })),
+      { x: 0.03, y: 0.03, cls: 'note', body: <>{sides.map((s, k) => s.stacks && <span class="sum">{names[k]} <Money ex={s.sum} approx={s.unsure} /></span>)}{unique.length > 0 && <span class="sum">{T('Uniques', 'Unique')} <Money ex={unique.reduce((a, i) => a + i.total!, 0)} approx /></span>}{more && <small>{more}</small>}{without > 0 && <small>{T(`${without} without a price`, `${without} item fiyatsız`)}</small>}{unsure && <small>{T('~ amount not certain', '~ adedi kesin değil')}</small>}{rest && !more && <small>{priceKey ? T(`The rest: hover it, press ${priceKey}`, `Kalanı: üstüne gel, ${priceKey} tuşuna bas`) : T('The rest is priced one by one', 'Kalanına tek tek bakılır')}</small>}</> },
+      ...priced.map((i): Tag => ({ x: i.x + i.w / 2, y: i.y + i.h, under: true, cls: !i.sure ? 'unsure' : i.total === sides[i.bag ? 1 : 0]!.top && sides[i.bag ? 1 : 0]!.n > 1 ? 'best' : '', taken: i.taken, body: <>{i.more ? '≥' : ''}<Money ex={i.total!} approx={!i.sure || !!i.unique} /></> })),
     ]
   }, [scan, rows, taken, priceKey])
   return <Labels h={h} tags={tags} spots={spots} />
 }
 /** A line for the log: what was read, without saying what the player owns. */
-export const stashLog = (s: StashScan): string => ('error' in s ? s.error : 'busy' in s ? 'item pictures downloaded, not read' : `${s.items.length} items read (${s.items.filter((i) => i.bag).length} in the inventory), ${s.items.filter((i) => !i.sure).length} amounts not certain, ${s.other.length} unknown${s.note ? ` (${s.note})` : ''}`)
+export const stashLog = (s: StashScan): string => ('error' in s ? s.error : 'busy' in s ? 'item pictures downloaded, not read' : `${s.items.length} items read (${s.items.filter((i) => i.bag).length} in the inventory, ${s.items.filter((i) => i.unique).length} uniques), ${s.items.filter((i) => !i.sure).length} amounts not certain, ${s.other.length} unknown${s.note ? ` (${s.note})` : ''}`)

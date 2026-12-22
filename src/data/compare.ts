@@ -21,6 +21,7 @@ export function rejectReason(prev: Dataset, next: Dataset): string | null {
     ?? shrunk('anoints', prev.notables.length, next.notables.length, 0.8)
     ?? shrunk('Runeshape combinations', prev.runeshapes?.length ?? 0, next.runeshapes.length, 0.8)
     ?? (next.guide ? shrunk('areas of the campaign guide', prev.guide?.areas.length ?? 0, next.guide.areas.length, 0.8) : null) // data made before 0.17 has none; the one that came with the app stays
+    ?? (next.troops ? shrunk('troops', prev.troops?.length ?? 0, next.troops.length, 0.8) : null)
     ?? (next.pools.some((p) => !p.normal.length) ? 'empty mod pool' : null)
     ?? (knownShare(next) < knownShare(prev) - 0.15 ? `known weights: ${(knownShare(next) * 100).toFixed(0)}% instead of ${(knownShare(prev) * 100).toFixed(0)}%` : null)
 }
@@ -29,7 +30,7 @@ export function rejectReason(prev: Dataset, next: Dataset): string | null {
 export const sameData = (a: Dataset, b: Dataset): boolean => JSON.stringify({ ...a, builtAt: '' }) === JSON.stringify({ ...b, builtAt: '' })
 
 /** What kind of thing was added, renamed or removed. */
-export type Change = 'item' | 'works' | 'renamed' | 'rune' | 'runeWorks' | 'unique' | 'skill' | 'recipe' | 'base' | 'runeshape' | 'mod' | 'changed' | 'lostMod' | 'lostRuneshape' | 'lostItem' | 'guide' | 'guideOld'
+export type Change = 'item' | 'works' | 'renamed' | 'rune' | 'runeWorks' | 'unique' | 'skill' | 'recipe' | 'base' | 'runeshape' | 'mod' | 'changed' | 'lostMod' | 'lostRuneshape' | 'lostItem' | 'guide' | 'guideOld' | 'troop' | 'troopWorks'
 /** What new data brings. Kept as numbers and names, not as a finished sentence, so it can be shown in either language. */
 export interface Changes {
   /** New game version, if there was a patch. */
@@ -51,6 +52,7 @@ export function changesOf(prev: Dataset, next: Dataset): Changes {
   const oldName = (n: string) => was.get(next.currencies[n]!.id)!, left = new Set(moved.map(oldName))
   const shapes = (d: Dataset) => Object.fromEntries((d.runeshapes ?? []).map((x) => [`${x.q}x ${x.n} (${x.r.join(' + ')})`, 1]))
   /** Areas of the campaign guide: what it says about them now, bonuses included. Data without a guide has nothing to compare. */
+  const troops = (d: Dataset) => Object.fromEntries((d.troops ?? []).map((t) => [t.n, JSON.stringify({ ...t, id: '' })])), armies = !!prev.troops && !!next.troops, troopsBefore = troops(prev), troopsNow = troops(next)
   const both = !!prev.guide && !!next.guide, told = (d: Dataset) => new Map((both ? d.guide!.areas : []).map((a) => [`Act ${a.act}: ${a.n}`, JSON.stringify([a.s, a.x, a.s.map((s) => (s.b ? d.guide!.bonuses[s.b] : 0))])])), toldBefore = told(prev)
   const runes = (d: Dataset) => Object.fromEntries(d.augments.map((a) => [a.n, JSON.stringify([a.lim, a.fx])])), uniques = (d: Dataset) => Object.fromEntries(Object.values(d.uniques ?? {}).flat().map((n) => [n, 1]))
   /** The data has some the game doesn't use. */
@@ -64,6 +66,7 @@ export function changesOf(prev: Dataset, next: Dataset): Changes {
       ...(prev.uniques && next.uniques ? line('unique', only(uniques(next), uniques(prev))) : []), ...line('skill', only(skills(next), skills(prev))), ...line('recipe', only(recipes(next), recipes(prev))), ...line('base', only(next.bases, prev.bases)),
       ...line('runeshape', only(shapes(next), shapes(prev))), ...line('mod', text(added)), ...line('changed', text(changed)), ...line('lostMod', text(gone)), ...line('lostRuneshape', only(shapes(prev), shapes(next))), ...line('lostItem', [...only(prev.currencies, next.currencies).filter((n) => !left.has(n)), ...only(runesBefore, runesNow)]),
       ...line('guide', [...told(next)].filter(([a, x]) => toldBefore.get(a) !== x).map(([a]) => a)), ...line('guideOld', both ? oldAreas(next.guide!).filter((a) => !oldAreas(prev.guide!).includes(a)) : []),
+      ...(armies ? [...line('troop', only(troopsNow, troopsBefore)), ...line('troopWorks', Object.keys(troopsNow).filter((n) => troopsBefore[n] && troopsBefore[n] !== troopsNow[n]))] : []),
     ],
   }
 }
@@ -74,6 +77,7 @@ export const changeName = (c: Change): string => ({
   renamed: T('Renamed items', 'Adı değişen eşya'), rune: T('New runes', 'Yeni rune'), base: T('New item bases', 'Yeni item tabanı'), runeshape: T('New Runeshapes', 'Yeni Runeshape'),
   mod: T('New mods', 'Yeni mod'), changed: T('Changed mods', 'Değişen mod'), lostMod: T('Removed mods', 'Kalkan mod'), lostRuneshape: T('Removed Runeshapes', 'Kalkan Runeshape'), lostItem: T('Removed items', 'Kalkan eşya'),
   guide: T('Updated in the campaign guide', 'Yenilenen rehber bölgesi'), guideOld: T('Changed by the patch, steps not rewritten yet', 'Yamayla değişen, adımları henüz yazılmamış rehber bölgesi'),
+  troop: T('New troops', 'Yeni birlik'), troopWorks: T('Troops with new numbers', 'Değerleri değişen birlik'),
 })[c]
 /** "Game version 1.0.1, 3 new mods, 12 mods changed" */
 export function summaryOf(c: Changes): string {
@@ -83,4 +87,4 @@ export function summaryOf(c: Changes): string {
   if (parts.length) return [...parts, ...named(c.lines.filter((l) => l.what === 'guide' || l.what === 'guideOld'))].join(', ')
   return named(c.lines).join(', ') || T('mod odds or descriptions were updated', 'mod şansları veya açıklamalar güncellendi')
 }
-const ONE: Record<Change, string> = { item: 'new item', works: 'changed item', renamed: 'renamed item', rune: 'new rune', runeWorks: 'changed rune', unique: 'new Unique', skill: 'new skill', recipe: 'new recipe', base: 'new item base', runeshape: 'new Runeshape', mod: 'new mod', changed: 'changed mod', lostMod: 'removed mod', lostRuneshape: 'removed Runeshape', lostItem: 'removed item', guide: 'updated guide area', guideOld: 'guide area changed by the patch' }
+const ONE: Record<Change, string> = { troop: 'new troop', troopWorks: 'changed troop', item: 'new item', works: 'changed item', renamed: 'renamed item', rune: 'new rune', runeWorks: 'changed rune', unique: 'new Unique', skill: 'new skill', recipe: 'new recipe', base: 'new item base', runeshape: 'new Runeshape', mod: 'new mod', changed: 'changed mod', lostMod: 'removed mod', lostRuneshape: 'removed Runeshape', lostItem: 'removed item', guide: 'updated guide area', guideOld: 'guide area changed by the patch' }

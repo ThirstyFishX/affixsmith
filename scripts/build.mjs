@@ -14,6 +14,7 @@ await Promise.all([
   esbuild.build({ ...common, entryPoints: ['src/main/preload.ts'], outfile: 'dist/preload.cjs', platform: 'node', format: 'cjs', external: ['electron'] }),
   esbuild.build({ ...common, entryPoints: ['src/ui/route-worker.ts'], outfile: 'dist/route-worker.js', platform: 'browser', format: 'iife', target: 'chrome120', minify: true }),
   esbuild.build({ ...common, entryPoints: ['src/ui/stash-worker.ts'], outfile: 'dist/stash-worker.js', platform: 'browser', format: 'iife', target: 'chrome120', minify: true }),
+  esbuild.build({ ...common, entryPoints: ['src/ui/army-worker.ts'], outfile: 'dist/army-worker.js', platform: 'browser', format: 'iife', target: 'chrome120', minify: true }),
   esbuild.build({ ...common, entryPoints: ['src/ui/app.tsx'], outfile: 'dist/app.js', platform: 'browser', format: 'iife', target: 'chrome120', jsx: 'automatic', jsxImportSource: 'preact', loader: { '.svg': 'text' }, minify: true }),
 ])
 fs.copyFileSync('assets/icon.ico', 'dist/icon.ico')

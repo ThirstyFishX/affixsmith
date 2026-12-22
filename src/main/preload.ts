@@ -41,9 +41,10 @@ contextBridge.exposeInMainWorld('helper', {
   tradeBulk: (league: string, code: string) => ipcRenderer.invoke('trade-bulk', league, code) as Promise<BulkAnswer>,
   tradeOpen: (no: number) => ipcRenderer.send('trade-open', no),
   typing: (on: boolean): void => ipcRenderer.send('typing', on),
-  onShoot: (f: (source: string, h: number, what: PictureKey) => void): void => { ipcRenderer.on('shoot', (_e, source: string, h: number, what: PictureKey) => f(source, h, what)) },
+  /** again: a plan for the army is on the screen already. */
+  onShoot: (f: (source: string, h: number, what: PictureKey, again: boolean) => void): void => { ipcRenderer.on('shoot', (_e, source: string, h: number, what: PictureKey, again: boolean) => f(source, h, what, again)) },
   pictureRead: (how: string): void => ipcRenderer.send('picture-read', how),
-  labelsAt: (box: { x: number; y: number; width: number; height: number }, places: { x: number; y: number; w: number; h: number }[]) => ipcRenderer.send('labels-at', box, places),
+  labelsAt: (box: { x: number; y: number; width: number; height: number }, places: { x: number; y: number; w: number; h: number }[], holds: 'passing' | 'busy' | 'stays') => ipcRenderer.send('labels-at', box, places, holds),
   onLabelsGone: (f: () => void): void => { ipcRenderer.on('labels-gone', () => f()) },
   onLabelTaken: (f: (at: number[]) => void): void => { ipcRenderer.on('label-taken', (_e, at: number[]) => f(at)) },
   /** again: the same picture in the other language a game can run in. */

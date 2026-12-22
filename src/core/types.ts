@@ -101,6 +101,8 @@ export interface Dataset {
   uniques?: Record<string, string[]>
   /** The campaign guide. Missing in data made before 0.17. */
   guide?: Guide
+  /** The troops of Conquerors of Wraeclast. Missing in data made before 0.29, and once the league is gone. */
+  troops?: Troop[]
   /** Pictures of things that have a price but no part in crafting: keys, fragments, splinters, support gems. Missing in data made before 0.14. */
   others?: Record<string, string>
   /** Skill name -> icon ("SkillIcons/..."). */
@@ -159,4 +161,26 @@ export interface Item {
   /** Whether the text has { ... Modifier } headers (advanced copy). */
   detailed: boolean
   mods: ItemMod[]
+}
+
+/** The troops of Conquerors of Wraeclast. */
+export type Element = 'fire' | 'cold' | 'lightning'
+export type Kind = 'Human' | 'Beast' | 'Undead' | 'Gargantuan' | 'Lightweight'
+/** What a troop can do; the texts behind the names are in army/troops.ts. */
+export type Trait =
+  | 'fire' | 'cold' | 'lightning' | 'vsHuman' | 'vsBeast' | 'vsUndead' | 'vsGargantuan' | 'vsLightweight' | 'twice' | 'shield' | 'noShields'
+  | 'sturdy' | 'intangible' | 'frontIntangible' | 'endurance' | 'inspires' | 'invigorates' | 'siphons' | 'givesFire' | 'givesLightning'
+  | 'dazesClose' | 'dazesFar' | 'noDaze' | 'unholy' | 'noUnholy' | 'vampiric' | 'alone' | 'farFirst' | 'shortThrow' | 'stays' | 'leaves' | 'heals'
+  | 'reborn'
+export interface Troop {
+  /** Name of its picture in the game: "Ezomyte/Knight". It stays the same in every language. */
+  id: string; n: string
+  /** The faction that trains it; empty for those that are only recruited. */
+  f: string
+  /** Power, life and damage of one of them. */
+  p: number; l: number; d: number
+  ranged?: 1; kinds: Kind[]; weak?: Element[]; strong?: Element[]
+  has: Trait[]
+  /** Text of the game the app doesn't know yet. It isn't counted, and the page says so. */
+  odd?: string[]
 }

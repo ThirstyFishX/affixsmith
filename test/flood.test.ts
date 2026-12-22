@@ -42,7 +42,8 @@ const query = () => JSON.stringify({ query: { n: n++ } })
 function check(ours: ReturnType<typeof ggg>['ours'], what: string): void {
   for (const kind of ['search', 'fetch'] as const) for (const [max, sec] of CEILING[kind]) { const t = ours.filter((x) => x.kind === kind || (kind === 'search' && x.kind === 'exchange')) /* toplu ilan da aramadır */.map((x) => x.t); for (let i = max; i < t.length; i++) assert.ok(t[i]! - t[i - max]! >= sec * 1000, `${what}: ${kind} ${max}/${sec}s aşıldı`) }
   for (const x of ours) if (x.wait) { const next = ours.find((y) => y.t > x.t); if (next) assert.ok(next.t - x.t > x.wait * 1000, `${what}: site ${x.wait} saniye istemişken istek gitti`) }
-  const bad = ours.filter((x) => x.status >= 400 && x.status < 500 && !x.wait).map((x) => x.t)
+  const bad = ours.filter((x) => x.status > 400 && x.status < 500 && !x.wait).map((x) => x.t), odd = ours.filter((x) => x.status === 400).map((x) => x.t)
+  for (const t of odd) { const next = ours.find((x) => x.t > t); if (next) assert.ok(next.t - t >= 10_000, `${what}: filtre hatasından sonra erken istek`); assert.ok(odd.filter((x) => x <= t && x > t - 3_600_000).length <= 25, `${what}: bir saatte çok fazla filtre hatası`) }
   for (let i = 0; i < bad.length; i++) { const day = bad.filter((t) => t > bad[i]! - 86_400_000 && t <= bad[i]!).length, next = ours.find((x) => x.t > bad[i]!); if (next) assert.ok(next.t - bad[i]! >= LADDER[Math.min(day, LADDER.length) - 1]! * 1000, `${what}: redden sonra erken istek`) }
 }
 
@@ -62,7 +63,7 @@ test('sel: tıklama kilidi de bozulsa, aynı anda binlerce istek istense de tava
     await Promise.all([t.search('Standard', query()), t.search('Standard', query()), t.bulk('Standard', `orb-${i % 500}`), t.more(i % 40)]); if (i % 3 === 0) await t.bulk('Standard', `rune-${i % 500}`); clock.now += 900
   }
   check(g.ours, 'bozuk program'); assert.equal(g.ours.filter((x) => x.status !== 200).length, 0)
-  assert.ok(g.ours.some((x) => x.kind === 'exchange')); const six = g.ours.filter((x) => x.kind !== 'fetch' && x.t < 1e12 + 21_600_000).length; assert.ok(six <= 450 && six > 250, String(six))
+  assert.ok(g.ours.some((x) => x.kind === 'exchange')); const six = g.ours.filter((x) => x.kind !== 'fetch' && x.t < 1e12 + 21_600_000).length; assert.ok(six <= 540 && six > 350, String(six))
 })
 test('sel: site yavaşken itemden iteme geçilirse de tavan aşılmaz, 429 alınmaz, yolda en çok iki istek olur', async () => {
   for (const late of [false, true]) { // late: istek siteye de geç varır, site onu varınca sayar
@@ -85,7 +86,7 @@ test('sel: aynı IP\'de tarayıcı ve başka bir program da ararken, site bozukk
       if (r() < 0.01) t = createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: g.fetch })
       await (r() < 0.7 ? t.search('Standard', query()) : t.more(Math.floor(r() * 50))); clock.now += r() * 4000
     }
-    check(g.ours, `tohum ${seed}`); const refused = g.ours.filter((x) => x.status >= 400 && x.status < 500).length; assert.ok(refused <= 12, `tohum ${seed}: ${refused} ret`)
+    check(g.ours, `tohum ${seed}`); const refused = g.ours.filter((x) => x.status > 400 && x.status < 500).length; assert.ok(refused <= 12, `tohum ${seed}: ${refused} ret`)
   }
 })
 test('sel: site sınırı yanlış veya çok büyük yazsa bile kendi tavanımız geçerli', async () => {
@@ -100,7 +101,7 @@ test('kapı: yalnızca bilinen adresler; tavan dolunca istek ağa hiç çıkmaz,
   for (const u of ['http://www.pathofexile.com/', 'https://evil.example/', 'https://www.pathofexile.com.evil.example/', 'https://www.pathofexile.com:8443/', 'https://poe.ninja/']) await assert.rejects(wire(u))
   assert.equal(out.length, 0); let ok = 0
   for (let i = 0; i < 100_000; i++) { await wire('https://www.pathofexile.com/api', { credentials: 'include', redirect: 'follow' } as RequestInit).then(() => ok++, () => {}); now += 864 }
-  assert.equal(ok, out.length); assert.ok(ok <= 4 * 1300, String(ok)); assert.ok(out.every((x) => x.init.credentials === 'omit' && x.init.redirect === 'error')); assert.ok(log.length > 0 && log.length < 1000)
+  assert.equal(ok, out.length); assert.ok(ok <= 4 * 1450, String(ok)); assert.ok(out.every((x) => x.init.credentials === 'omit' && x.init.redirect === 'error')); assert.ok(log.length > 0 && log.length < 1000)
   const t = out.map((_, i) => i); assert.ok(t.length)
 })
 test('emniyet: okunamayan kayıt "az önce reddedildi" sayılır, ilk çalıştırma beklemez', () => {

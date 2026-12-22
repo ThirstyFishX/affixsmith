@@ -1,49 +1,62 @@
 /**
  * Safety net for the market search. limits.ts follows the limit the site reports; the rules here don't depend on the site or on
  * limits.ts, so even with a bug the number of requests can't go past them:
- *  1. Ceiling: three quarters of what the site allows at most (22 in five minutes instead of 30, 450 in six hours instead of 600;
- *     browsers and other programs on the same connection use up the same counter). Restarting the app doesn't reset it. The user sees
- *     it as searches left: there are 12, and one comes back every 15 seconds until the 22 of the last five minutes are used. When all
- *     are gone, only the next one has to be waited for. There is no limit per day, because the site has none.
+ *  1. Ceiling: nine tenths of what the site allows at most (26 in five minutes instead of 30, 540 in six hours instead of 600). When
+ *     somebody else searches on the same connection, limits.ts stops at three quarters. Restarting the app doesn't reset it. The user sees
+ *     it as searches left: there are 12, and one comes back every 15 seconds. Who searches without a break for hours gets them back more
+ *     slowly (PACE), so that the six hours are never used up and nothing has to be closed. When all are gone, only the next one has to be
+ *     waited for. There is no limit per hour or per day, because the site has none.
  *     A search that finds nothing gives its one back, see free(). The site counts it all the same, so the ceilings do, too.
- *  2. Silence: every time the site refuses a request (4xx) the pause gets longer. GGG wrote that it looks for abuse in refused
+ *  2. Silence: every time the site says no (a block, a check, a closed address) the pause gets longer. GGG wrote that it looks for abuse in refused
  *     requests; it has locked accounts that kept going after being refused. When only its search limit is full, it says how long to
  *     wait, and the app waits exactly that and a little more, see limited().
+ *     A search it can't read or finds too complex is no block: that takes a few seconds, more only if many come one after the other (SOFT).
  *  3. Ticket (createTicket): no search starts without a real click or key press, and one press makes one search at most.
  */
 export type Kind = 'search' | 'fetch'
 const DAY = 86_400_000, LONGEST = 21_600_000
 export const CEILING: Record<Kind, readonly (readonly [max: number, seconds: number])[]> = {
-  search: [[3, 10], [11, 60], [22, 300], [150, 3600], [450, 21_600]],
-  fetch: [[4, 10], [14, 60], [30, 300], [250, 3600], [750, 21_600]],
+  search: [[4, 10], [13, 60], [26, 300], [540, 21_600]],
+  fetch: [[5, 10], [16, 60], [34, 300], [330, 3600], [900, 21_600]],
 }
-/** Seconds of silence after the 1st, 2nd, 3rd... refusal in the last day; the last value repeats. */
+/** Seconds of silence after the 1st, 2nd, 3rd... time in a day that the site said no; the last value repeats. */
 export const LADDER = [30, 120, 900, 3600, 21_600] as const
+/** Pauses (ms) after a search the site didn't understand or found too complex: with more than `over` of them in the time `within`. The first that fits counts. */
+export const SOFT = [{ over: 40, within: DAY, wait: 600_000 }, { over: 10, within: 3_600_000, wait: 240_000 }, { over: 5, within: 600_000, wait: 120_000 }, { over: 2, within: 600_000, wait: 30_000 }, { over: 0, within: 600_000, wait: 10_000 }] as const
+/** What is left at most of such a pause that an older version began. */
+const UNLOCK = 240_000
 /** Searches left: at most `max` add up, one comes back every `every` ms. */
 export const RIGHTS = { max: 12, every: 15_000 } as const
+/** With this many searches in the last six hours they come back more slowly. Without a break that makes about 530 in six hours; the site allows 600. */
+export const PACE = [[150, RIGHTS.every], [250, 20_000], [350, 30_000], [450, 45_000], [Infinity, 120_000]] as const
 /** The shortest silence (ms) after the site said no or wants a break: the first time in a day, and every time after that. If the site itself asks for longer, that counts. */
 export const REFUSED = [300_000, 600_000] as const
 /** Added (ms) to the wait the site asks for when its limit is full, since its clock and ours don't agree to the second. After this many full limits in an hour something is wrong, and it counts as any other refusal. */
 export const FULL = { more: 5000, most: 3, within: 3_600_000 } as const
-/** sent: the searches of the last day, oldest first. Returns what is left right now, with the fraction. */
-export function rightsLeft(sent: readonly number[], now: number): number {
-  let n: number = RIGHTS.max, at = -Infinity
-  for (const t of sent) { n = Math.max(0, Math.min(RIGHTS.max, n + (t - at) / RIGHTS.every) - 1); at = t }
-  return Math.min(RIGHTS.max, n + (now - at) / RIGHTS.every)
+/** What was left after the last search (n, with the fraction), when that was, and how long one takes to come back since then. */
+export interface Mark { n: number; at: number; every: number }
+const leftAt = (m: Mark, now: number): number => Math.min(RIGHTS.max, m.n + Math.max(0, now - m.at) / m.every)
+/** many: the searches of the last six hours, with this one. */
+const spent = (m: Mark, now: number, many: number): Mark => ({ n: Math.max(0, leftAt(m, now) - 1), at: now, every: PACE.find(([below]) => many < below)![1] })
+const FULL_MARK: Mark = { n: RIGHTS.max, at: 0, every: RIGHTS.every }
+/** The same, worked out from the searches alone, oldest first, for a record that has no mark. empty: those of them that found nothing, they use none up. */
+export function markOf(sent: readonly number[], empty: readonly number[] = []): Mark {
+  let m = FULL_MARK, gone = 0
+  sent.forEach((t, i) => { while (empty[gone]! < t) gone++; const free = empty[gone] === t; if (free) gone++; m = spent(m, t, i + 1); if (free) m = { ...m, n: Math.min(RIGHTS.max, m.n + 1) } })
+  return m
 }
-/** The same, but never more than the ceilings for five minutes, an hour and six hours still allow. paid: those of them that found something. */
-function roomAt(sent: readonly number[], paid: readonly number[], now: number): number {
-  const room = CEILING.search.slice(2).map(([max, sec]) => max - sent.filter((t) => t > now - sec * 1000).length)
-  return Math.max(0, Math.min(Math.floor(rightsLeft(paid, now) + 1e-9), ...room))
-}
-export interface Rights { left: number; max: number; back: number[]; /** Usual time between two of them, for the bar. */ every: number }
-/** Why search is closed for longer: the ceiling for an hour or for six hours is reached, others on the same connection need the room (main/trade.ts), or the site refused. */
-export interface Lock { until: number; why: 'hour' | 'long' | 'others' | 'site' }
+/** How many of these times, oldest first, are later than this one. */
+function after(list: readonly number[], t: number): number { let a = 0, b = list.length; while (a < b) { const m = (a + b) >> 1; if (list[m]! > t) b = m; else a = m + 1 } return list.length - a }
+/** Whole searches left at this moment if there are n of them, but never more than the ceilings for five minutes and six hours still allow. */
+const roomAt = (sent: readonly number[], n: number, at: number): number => Math.max(0, Math.min(Math.floor(n + 1e-9), ...CEILING.search.slice(2).map(([max, sec]) => max - after(sent, at - sec * 1000))))
+export interface Rights { left: number; max: number; back: number[]; /** Time between two of them right now, for the bar. */ every: number }
+/** Why search is closed for longer: the ceiling for six hours is reached, others on the same connection need the room (main/trade.ts), or the site refused. */
+export interface Lock { until: number; why: 'long' | 'others' | 'site' }
 /** Seconds to wait when no answer comes (no internet, site down), by how many times in a row. */
 const SILENT = [5, 30, 120, 600] as const
 const step = (l: readonly number[], n: number) => l[Math.min(n, l.length) - 1]! * 1000
 
-export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; /** When the limit of the site was full, in the last hour. */ full?: number[]; silent: number; until: number }
+export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; mark?: Mark; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; /** When the limit of the site was full, in the last hour. */ full?: number[]; silent: number; until: number }
 const times = (x: unknown, now: number, back = LONGEST): number[] => (Array.isArray(x) ? x : []).filter((t): t is number => Number.isFinite(t) && t > now - back).map((t) => Math.min(t, now)).sort((a, b) => a - b)
 
 /** saved: what is on disk. undefined means the first run; a record that can't be read counts as "just refused". */
@@ -53,8 +66,11 @@ export function createGuard(saved: unknown, start: number) {
     sent: { search: times(s.sent?.search, start), fetch: times(s.sent?.fetch, start) }, empty: times(s.empty, start), faults: times(s.faults, start, DAY), firm: times(s.firm, start, DAY), full: times(s.full, start, FULL.within), silent: Number(s.silent) || 0,
     until: broken ? start + 60_000 : Math.min(Number(s.until) || 0, start + DAY), // so it doesn't stay closed forever if the clock was set back
   }
-  /** The searches that used one up: all but the empty ones. */
-  const paid = (sent: readonly number[]): number[] => { const gone = state.empty ?? []; let i = 0; return sent.filter((t) => { while (gone[i]! < t) i++; return gone[i] === t ? !++i : true }) } // both are sorted
+  const m = s.mark, whole = !!m && Number.isFinite(m.at) && m.n >= 0 && m.n <= RIGHTS.max && PACE.some(([, every]) => every === m.every)
+  state.mark = whole ? { n: m.n, at: Math.min(m.at, start), every: m.every } : markOf(state.sent.search, state.empty)
+  // Up to 0.28.0 a search the site didn't understand could close the app for hours. Such a pause ends with the update, but not if a real no or a full limit came at about the same time
+  const last = state.faults.at(-1), real = Math.max(-Infinity, ...state.firm!, ...state.full!)
+  if (last && state.until > start && Array.isArray(s.firm) && !state.silent && real < last - 60_000) state.until = Math.min(state.until, start + UNLOCK)
   const pause = (now: number, ms: number) => { state.until = Math.max(state.until, now + ms) }
   /** When the last refusal came, a full limit too. An answer that comes during the silence after it belongs to it. */
   const refused = (now: number): number => Math.max(state.faults.at(-1) ?? 0, state.full?.at(-1) ?? 0) || now
@@ -64,20 +80,21 @@ export function createGuard(saved: unknown, start: number) {
     readyAt(kind: Kind, now: number): number {
       const sent = times(state.sent[kind], now)
       let at = state.until > now ? state.until : 0
-      if (kind === 'search') { const n = rightsLeft(paid(sent), now); if (n < 1) at = Math.max(at, Math.ceil(now + (1 - n) * RIGHTS.every)) }
-      for (const [max, sec] of CEILING[kind]) { const live = sent.filter((t) => t > now - sec * 1000); if (live.length >= max) at = Math.max(at, live[live.length - max]! + sec * 1000) }
+      if (kind === 'search') { const n = leftAt(state.mark!, now); if (n < 1 - 1e-9) at = Math.max(at, Math.ceil(now + (1 - n) * state.mark!.every)) }
+      for (const [max, sec] of CEILING[kind]) { if (after(sent, now - sec * 1000) >= max) at = Math.max(at, sent[sent.length - max]! + sec * 1000) }
       return at
     },
     /** Called before the request, so it counts even if no answer ever comes. */
-    spend(kind: Kind, now: number): void { state = { ...state, sent: { ...state.sent, [kind]: [...times(state.sent[kind], now), now] } } },
+    spend(kind: Kind, now: number): void { state = { ...state, sent: { ...state.sent, [kind]: [...times(state.sent[kind], now), now] } }; if (kind === 'search') state.mark = spent(state.mark!, now, state.sent.search.length) },
     /** The search sent at this moment found nothing: the player gets it back. Every ceiling still counts it, because the site does. */
-    free(at: number, now: number): void { state.empty = times([...(state.empty ?? []), at], now) },
-    /** The site refused. firm: it said no or wants a break, it didn't just dislike a filter. asked: the wait it asked for. During a silence it counts as well, but as part of the refusal that started it. */
+    free(at: number, now: number): void { state.empty = times([...(state.empty ?? []), at], now); state.mark = { ...state.mark!, n: Math.min(RIGHTS.max, state.mark!.n + 1) } },
+    /** The site refused. firm: it said no or wants a break. Otherwise it only didn't like the search: that never adds up over the day. asked: the wait it asked for. During a silence it counts as well, but as part of the refusal that started it. */
     fault(now: number, firm = false, asked = 0): void {
       const at = since(now), before = times(state.firm, now, DAY).filter((t) => t !== at)
       state.faults = [...times(state.faults, now, DAY), at]; state.silent = 0
-      if (firm) state.firm = [...before, at]
-      pause(now, Math.max(step(LADDER, state.faults.length), firm ? REFUSED[before.length ? 1 : 0] : 0, asked))
+      if (firm) { state.firm = [...before, at]; pause(now, Math.max(step(LADDER, state.firm.length), REFUSED[before.length ? 1 : 0], asked)); return }
+      const hard = new Set(state.firm), soft = state.faults.filter((t) => !hard.has(t))
+      pause(now, Math.max(SOFT.find((x) => soft.filter((t) => t > now - x.within).length > x.over)?.wait ?? 0, asked)) // none: it came during the silence after a real no and belongs to it
     },
     /** The search limit of the site is full, and it said how long to wait (asked). Two searches on their way at the same time are one. */
     limited(now: number, asked: number): void {
@@ -93,15 +110,15 @@ export function createGuard(saved: unknown, start: number) {
     /** Lock of the search screen; short waits (like three searches in ten seconds) are not a lock. */
     lock(now: number): Lock | null {
       if (state.until > now && !state.silent && state.until - refused(now) >= REFUSED[0]) return { until: state.until, why: 'site' } // small refusals, like a filter error, mean a short wait, not a lock
-      const sent = times(state.sent.search, now), full = ([why, i]: ['hour' | 'long', number]): Lock | null => { const [max, sec] = CEILING.search[i]!, live = sent.filter((t) => t > now - sec * 1000); return live.length >= max ? { why, until: live[live.length - max]! + sec * 1000 } : null }
-      return [full(['hour', 3]), full(['long', 4])].filter((x): x is Lock => !!x).sort((a, b) => b.until - a.until)[0] ?? null
+      const [max, sec] = CEILING.search.at(-1)!, live = times(state.sent.search, now).filter((t) => t > now - sec * 1000)
+      return live.length >= max ? { why: 'long', until: live[live.length - max]! + sec * 1000 } : null
     },
     /** Searches left, and the moments at which the used ones come back, one by one. */
     rights(now: number): Rights {
-      const sent = times(state.sent.search, now), used = paid(sent), left = roomAt(sent, used, now), n = rightsLeft(used, now), back: number[] = []
-      const moments = [...Array.from({ length: RIGHTS.max }, (_, k) => Math.ceil(now + (Math.floor(n + 1e-9) + 1 + k - n) * RIGHTS.every)), ...CEILING.search.slice(2).flatMap(([, sec]) => sent.map((t) => t + sec * 1000))]
-      for (const at of moments.filter((t) => t > now).sort((a, b) => a - b)) { if (left + back.length >= RIGHTS.max) break; while (left + back.length < roomAt(sent, used, at)) back.push(at) }
-      return { left, max: RIGHTS.max, back, every: RIGHTS.every }
+      const sent = times(state.sent.search, now), { every } = state.mark!, n = leftAt(state.mark!, now), left = roomAt(sent, n, now), back: number[] = []
+      const moments = [...Array.from({ length: RIGHTS.max }, (_, k) => Math.ceil(now + (Math.floor(n + 1e-9) + 1 + k - n) * every)), ...CEILING.search.slice(2).flatMap(([, sec]) => sent.map((t) => t + sec * 1000))]
+      for (const at of moments.filter((t) => t > now).sort((a, b) => a - b)) { if (left + back.length >= RIGHTS.max) break; const then = roomAt(sent, Math.min(RIGHTS.max, n + (at - now) / every), at); while (left + back.length < then) back.push(at) }
+      return { left, max: RIGHTS.max, back, every }
     },
     /** Is it keeping silent right now (not the same as a full limit). */
     resting: (now: number): boolean => state.until > now,

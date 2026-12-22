@@ -56,8 +56,22 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 ![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](docs/find.tr.png)
 
 - **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
-- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır, ekipmana tek tek bakılır.
+- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Rare ve Magic ekipmana tek tek bakılır.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
+
+### Conquerors'ta ordun (prototip)
+
+> [!WARNING]
+> **Bu bölüm yeni ve henüz tam verimli değil.** Önerdiği diziliş her zaman en iyisi olmayabilir, bir asker yanlış okunabilir. Tavsiye olarak gör, savaşa girmeden kendin de kontrol et. Yanlış bir şey görürsen uygulamadaki **Sorun bildir**'e bas.
+
+Savaş alanında, kimseyi koymadan önce tuşuna bas. Her yerin üstünde oraya koyacağın askerin adı çıkar; sol üstteki kutuda kazanma ve kaybetme oranı, ne kadar asker kaybedeceğin ve önce kimi öldüreceğin yazar.
+
+- **Görev kartında**, savaşa girmeden, en son gördüğü ordudan kimin gitmesi gerektiğini ve o düşmanlara karşı ne yapacaklarını söyler. Bunun için önce bir kez ordu pencerende tuşa bas.
+- **Ordu pencerende** yedekler dahil kimin gitmesi gerektiğini ve nerede duracağını söyler.
+- Askerleri sen koyarsın. Uygulama hiçbir şeye tıklamaz, hiçbir şeyi taşımaz.
+
+> [!NOTE]
+> Oran bir tahmindir, hiçbir zaman %100 yazmaz. Oyun askerlerin ne hızda vurduğunu ve kime saldırdığını söylemiyor. Uygulama bu yüzden savaşı farklı tahminlerle 160 kez oynatır ve askerlerinin kaçını tek başına kazandığını sayar. Savaşta senin yaptıkların bunun üstüne eklenir.
 
 ### Campaign rehberi
 
@@ -85,6 +99,7 @@ Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** 
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
 | Stash sekmesini, envanterini, Favours'u ya da Runeshape ödüllerini fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
+| Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Savaş alanını, bir görevi ya da ordunu aç, *seçtiğin tuşa* bas |
 | Hideout'una gitmek | *Seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 
@@ -110,7 +125,7 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, oyunun kendi dosyalar
 |---|---|
 | Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar ya da bir kez `/hideout` gönderir. Zamanlayıcı, zincirleme, tekrar yok |
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
-| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash ya da Runeshape tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır. Oyunun üstüne yazılan fiyatlar sonraki tıklaman ya da tuşunla kaybolur. Bir iteme tıklarsan yalnızca onun fiyatı gider. Ctrl+tık ile taşırsan, gittiği tarafın fiyatları da gider |
+| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash, Runeshape ya da ordu tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır; yalnızca Conquerors askerlerinin küçük resimleri uygulama kapanana kadar bellekte kalır. Oyunun üstüne yazılan fiyatlar ve plan, aynı tuşa yeniden basana kadar kalır; başka bir program öndeyken gizlenir. Bir iteme tıklarsan onun fiyatı, başka bir stash sekmesine geçersen eski sekmeninkiler gider. Ctrl+tık ile taşırsan, gittiği tarafın fiyatları da gider. Savaş alanındaki adlar yalnızca kimi nereye koyacağını söyler, senin yerine kimse konmaz |
 | Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca üç tür satıra bakar: girdiğin bölge, aldığın passive puanları ve oyunun giriş yaptığı an; karakter değiştirdiğini bundan anlar. Sohbet, adlar ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
 | Oyun ve dosyaları değiştirilmez | Uygulama oyunun hiçbir dosyasını değiştirmez. Loot filter kaydedersen, oyunun filtreler için ayırdığı klasöre kendi dosyasını ekler: `Affixsmith.filter`. Senin filtren olduğu gibi kalır. Bunun dışında yalnızca Windows'a pencere başlığı sorar: öndeki oyun mu, güncellemeden önce de oyun açık mı |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
@@ -124,12 +139,13 @@ Bu yüzden uygulama ilk aramadan önce bir kez sorar. İstek yalnızca **sen** i
 <details>
 <summary><b>Kaç arama hakkın var, site geri çevirirse ne olur</b></summary>
 
-- **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 22, bir saatte 150, altı saatte 450 arama yapılır. Günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
+- **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 26 arama yapılır. Altı saatte 150 aramadan sonra haklar daha yavaş gelir, böylece sitenin 600'lük sınırına takılmazsın. Saatlik ve günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
 - Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
 - Ayarlardan fiyat tuşunun aramasını kapatabilir, Ctrl+Alt+C'nin de aramasını açabilirsin.
 - Sitenin sınırı dolduysa site ne kadar bekleneceğini yazar. Uygulama o süre boyunca, bir de beş saniye fazladan, hiç istek göndermez.
-- Site bir aramayı başka bir nedenle geri çevirirse ya da sınırı bir saatte üç kez dolarsa uygulama en az 5 dakika hiç istek göndermez. Aynı gün yeniden olursa daha uzun bekler: ikincide 10 dakika, sonra 6 saate kadar. Site daha uzun bir ara isterse ona uyar.
-- Sitenin her yanıtta yazdığı sınırların epey öncesinde durur. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
+- Site bir aramayı okuyamazsa ya da fazla karmaşık bulursa uygulama yaklaşık on saniye bekler, bu üst üste olursa en çok on dakika.
+- Site bir isteği engellerse ya da sınırı bir saatte üç kez dolarsa uygulama en az 5 dakika hiç istek göndermez. Aynı gün yeniden olursa daha uzun bekler: ikincide 10 dakika, sonra 6 saate kadar. Site daha uzun bir ara isterse ona uyar.
+- Sitenin her yanıtta yazdığı sınırlara varmadan durur: onda dokuzunda, başkası da arıyorsa dörtte üçünde. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
 - Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.
 </details>
 
@@ -152,7 +168,7 @@ Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini
 |---|---|---|
 | `raw.githubusercontent.com` | bu depodaki yeni craft verisi ve yeni sürüm var mı bilgisi | saatte bir iki küçük dosya; verinin kendisi yalnızca değiştiyse |
 | `github.com`, `release-assets.githubusercontent.com` | uygulamanın yeni sürümü, yalnızca bu projenin sürümlerinden | her sürüm için bir kez, oyun kapalıyken. Yalnızca kurulum dosyasını kullandıysan |
-| `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde. Stash fiyatları için tuş seçersen, liste fiyatı olan her şeyin resmi bir kez (yaklaşık 4 MB) |
+| `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde. Stash fiyatları için tuş seçersen, unique'ler dahil, liste fiyatı olan her şeyin resmi bir kez (yaklaşık 12 MB) |
 | `web.poecdn.com` | GGG'nin herkese açık saatlik Currency Exchange özeti | saatte bir |
 | `api.poe2scout.com` | unique ve öbür eşyaların fiyatı ve geçmişi | pencereyi kullanırken, en sık 10 dakikada bir |
 | `www.pathofexile.com` | ilanlar | yalnızca fiyata baktığında |

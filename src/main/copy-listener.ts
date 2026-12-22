@@ -45,7 +45,7 @@ export interface Deps {
   /** Sends the game's own chat command for the hideout, once. false: nothing was sent. */
   goHome: (a: KeyAction) => boolean
   /** Prices stand on top of the game. */
-  labelled: () => boolean
+  closes: (a: PictureKey, inGame: boolean) => boolean
   unlabel: () => void
   /** The keyboard was left in our window: give it back. */
   release: () => void
@@ -190,8 +190,9 @@ export function createCopyListener(d: Deps) {
 
   /** Runeshape and stash keys: the clipboard isn't read; with the game in front, one press is one picture. While the prices are shown they take them away. */
   function shoot(a: PictureKey): void {
-    if (d.labelled()) { d.unlabel(); d.log(`key ${a}: prices hidden`); return }
-    if (!d.isGameFront()) { d.log(`key ${a}: ignored (the game is not in front)`); return }
+    const inGame = d.isGameFront()
+    if (d.closes(a, inGame)) { d.unlabel(); d.log(`key ${a}: taken away`); return }
+    if (!inGame) { d.log(`key ${a}: ignored (the game is not in front)`); return }
     d.log(`key ${a}: asked for one picture of the game window`)
     d.onShoot(a)
   }

@@ -1,26 +1,33 @@
-import { screen, type BrowserWindow, type BrowserWindowConstructorOptions, type Rectangle } from 'electron'
+import type { BrowserWindow, BrowserWindowConstructorOptions, Rectangle } from 'electron'
 import { T } from '../core/lang.ts'
-import { afterClick, spotsOf, type Spot } from '../core/stash/taken.ts'
+import { afterPlacing } from '../core/army/board.ts'
+import type { PictureKey } from '../core/keys.ts'
+import { afterClick, afterTab, afterWheel, spotsOf, type After, type Spot } from '../core/stash/taken.ts'
 
-/** Longest time the labels stay if nothing else takes them away. */
+/** Longest time a message stays if nothing else takes it away. */
 const STAY_MS = 90_000
+/** passing: a message, it goes with the next click, turn of the wheel or key. busy: something is still being read; keys don't matter to it. stays: prices or a plan. The player takes them away with the key that brought them. */
+export type Holds = 'passing' | 'busy' | 'stays'
 
 /**
- * Prices written on top of the game, next to the rows or items they belong to. A see-through window that clicks go through: it can't be
- * touched, never takes the keyboard and changes nothing in the game. It comes with a key press and goes with the next click, turn of
- * the wheel or key, because after that the prices may no longer stand next to the right things. On a stash tab a click on an item only
- * takes the price of that item away.
+ * Prices and plans written on top of the game, next to the rows or items they belong to. A see-through window that clicks go through: it can't be
+ * touched, never takes the keyboard and changes nothing in the game. It comes with a key press and stays until the player presses that key again, so
+ * they can look at an item, walk or check a price in between. Only a price that may no longer stand next to the right thing goes by itself: that of an item
+ * the player clicks, or those of a stash tab when another one is opened. While another program is in front nothing is shown.
  */
-export function createLabels(d: { quiet: (w: BrowserWindow) => void; /** They are gone; the page stops drawing them. */ onGone: () => void; /** The items at these places of the page's list were taken, or their price may be wrong now. An empty list: something was put down in the inventory. */ onTaken: (at: number[]) => void }) {
-  let w: BrowserWindow | null = null, game: Rectangle | null = null, /** The same in screen pixels. */ pixels: Rectangle | null = null, spots: Spot[] = [], timer: ReturnType<typeof setTimeout> | undefined
+export function createLabels(d: { /** From screen pixels to the units of windows. */ toDip: (r: Rectangle) => Rectangle; quiet: (w: BrowserWindow) => void; /** They came to the front: the app's own windows belong above them. */ onTop: () => void; /** They are gone; the page stops drawing them. */ onGone: () => void; /** The items at these places of the page's list were taken, or their price may be wrong now. An empty list: something was put down in the inventory. */ onTaken: (at: number[]) => void }) {
+  let w: BrowserWindow | null = null, game: Rectangle | null = null, /** The same in screen pixels. */ pixels: Rectangle | null = null, spots: Spot[] = [], what: PictureKey = 'stash', timer: ReturnType<typeof setTimeout> | undefined
+  let holds: Holds = 'busy', /** A part of them is gone because the game shows something else there now. */ old = false, /** Another program is in front. */ asleep = false
   function hide(): void {
     clearTimeout(timer)
-    const old = w, was = game
+    const was = w, had = game
     w = game = pixels = null
-    spots = []
-    if (old && !old.isDestroyed()) old.destroy()
-    if (was) d.onGone()
+    spots = []; holds = 'busy'; old = asleep = false
+    if (was && !was.isDestroyed()) was.destroy()
+    if (had) d.onGone()
   }
+  const show = () => { if (w && !asleep && !w.isVisible()) { w.showInactive(); d.onTop() } }
+  const drop = (a: After) => { if (a === 'gone') hide(); else if (a) { old ||= a.old; d.onTaken(a.gone) } }
   return {
     options: (): BrowserWindowConstructorOptions => ({ transparent: true, backgroundColor: '#00000000', frame: false, show: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, thickFrame: false, title: T('Prices', 'Fiyatlar') }),
     adopt(n: BrowserWindow): void {
@@ -30,33 +37,63 @@ export function createLabels(d: { quiet: (w: BrowserWindow) => void; /** They ar
       d.quiet(n)
     },
     /** The key was pressed. physical: where the game window is, in screen pixels. Returns the height of the game in the units of the page. */
-    begin(physical: Rectangle): number {
+    begin(physical: Rectangle, key: PictureKey): number {
       hide()
-      game = screen.screenToDipRect(null, physical)
+      what = key
+      game = d.toDip(physical)
       pixels = physical
       timer = setTimeout(hide, STAY_MS)
       return game.height
     },
     /** The labels are drawn; box: the part of the game they need, empty if none are left; places: where the items are that they belong to. */
-    put(box: unknown, places: unknown): void {
+    put(box: unknown, places: unknown, how: unknown): void {
       const b = box as Rectangle | null
-      if (!w || !game || !b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return
+      if (!game || !b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return
       const x = Math.max(0, Math.floor(b.x)), y = Math.max(0, Math.floor(b.y)), right = Math.min(game.width, Math.ceil(b.x + b.width)), bottom = Math.min(game.height, Math.ceil(b.y + b.height))
-      if (right <= x || bottom <= y) { if (w.isVisible()) hide(); return }
+      if (right <= x || bottom <= y) { hide(); return }
+      if (!w) return
       spots = spotsOf(places)
+      holds = how === 'stays' || how === 'busy' ? how : 'passing'
+      clearTimeout(timer)
+      if (holds !== 'stays') timer = setTimeout(hide, STAY_MS)
       w.setBounds({ x: Math.round(game.x) + x, y: Math.round(game.y) + y, width: right - x, height: bottom - y })
-      if (!w.isVisible()) w.showInactive()
+      show()
     },
     /** The player clicked in the game, at this place of the screen. The click was theirs and is over; nothing is done with it but this. */
     click(x: number, y: number, ctrl: boolean): void {
-      if (!pixels) return
-      const h = pixels.height, what = afterClick((x - pixels.x) / h, (y - pixels.y) / h, pixels.width / h, spots, ctrl)
-      if (what === 'gone') { hide(); return }
-      clearTimeout(timer)
-      timer = setTimeout(hide, STAY_MS)
-      d.onTaken(what)
+      if (!pixels || asleep) return
+      const h = pixels.height, X = (x - pixels.x) / h, Y = (y - pixels.y) / h
+      if (holds === 'passing' || (holds === 'busy' && what !== 'army')) { hide(); return }
+      if (what !== 'army') { drop(afterClick(X, Y, pixels.width / h, spots, ctrl)); return }
+      const on = afterPlacing(X, Y, spots)
+      if (on !== 'gone') d.onTaken(on)
+    },
+    wheel(x: number, ctrl: boolean): void {
+      if (!pixels || asleep || (what === 'army' && holds !== 'passing')) return
+      if (holds !== 'stays') { hide(); return }
+      drop(afterWheel((x - pixels.x) / pixels.height, pixels.width / pixels.height, spots, ctrl))
+    },
+    /** A key that isn't one of the app's picture keys. page: an arrow, it opens the next stash tab. */
+    key(k: 'escape' | 'page' | 'other'): void {
+      if (!pixels || asleep || holds === 'busy') return
+      if (holds === 'passing') { hide(); return }
+      if (what === 'army') return
+      if (k === 'escape') hide() // it closes the window the prices stand on
+      else if (k === 'page' && spots.length) drop(afterTab(pixels.width / pixels.height, spots))
+    },
+    /** Which program is in front, asked twice a second; open: the game still runs. */
+    look(front: 'game' | 'self' | 'other', open: boolean): void {
+      if (!game) return
+      if (!open || (holds !== 'stays' && front !== 'game')) { hide(); return }
+      if (front === 'other') { asleep = true; if (w?.isVisible()) w.hide() } else if (front === 'game') { asleep = false; show() }
     },
     hide,
     shown: (): boolean => !!game,
+    /** Does another press of this key only take them away? Not if something changed since, and the army key looks whether another screen is open now. */
+    closes: (key: PictureKey, inGame: boolean): boolean => !!game && what === key && holds === 'stays' && (!inGame || (key !== 'army' && !old)),
+    /** A plan for the army is on the screen. */
+    plan: (): boolean => !!game && what === 'army' && holds === 'stays',
+    owns: (n: BrowserWindow): boolean => n === w,
+    stays: (): boolean => !!game && holds === 'stays',
   }
 }

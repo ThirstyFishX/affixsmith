@@ -10,6 +10,7 @@ import { template } from '../core/parse.ts'
 import type { Augment, Dataset } from '../core/types.ts'
 import type { Runeshape } from '../core/rewards.ts'
 import { buildGuide } from './guide.ts'
+import { readTroops } from './troops.ts'
 import { kindsOnSite } from './trade-kinds.ts'
 import { isNegated, tradeHash } from './trade-hash.ts'
 
@@ -411,8 +412,9 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const notables = readNotables(await recipePage('Liquid_Emotions'))
   const runeshapes = readRuneshapes(await recipePage('Runeshape_Combinations'))
   const listed = readUniques(await recipePage('Unique_item'))
+  const troops = readTroops(await recipePage('Conquerors_of_Wraeclast_league'))
   if (!listed.uniques) log('  ! Unique_item: no list')
-  log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Forgemaster's Bench ${bench.length}, anoint ${notables.length}`)
+  log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Forgemaster's Bench ${bench.length}, anoint ${notables.length}, troops ${troops.length}`)
 
   const guide = await buildGuide(await load('world_areas'), get, log)
 
@@ -439,7 +441,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
 
   const named = new Set([...Object.keys(currencies), ...Object.keys(others), ...augs.map((x) => x.n)]), priceIds: Dataset['priceIds'] = {}
   for (const [id, b] of Object.entries<Any>(baseItems)) if (named.has(b.name)) priceIds[id.split('/').pop()!] ??= b.name
-  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, guide, others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
+  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, guide, ...(troops.length ? { troops } : {}), others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
   log(`mods ${outMods.length}, pools ${pools.length}, bases ${Object.keys(bases).length}, currencies ${Object.keys(currencies).length}, runes ${augs.length}`)
   log(`cross-check: ${JSON.stringify(stats)}`)
   for (const m of mismatch) log(`  differs: ${m}`)

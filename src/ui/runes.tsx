@@ -50,7 +50,7 @@ const NO_LIST = () => T("There's no Runeshape Combinations list on the screen. O
 export function RuneLabels({ ds, scout, scan, h }: { ds: Dataset; scout: ScoutBook | null; scan: Scan; h: number }) {
   const price = usePriced(ds, usePriceList(ds, scout))
   const tags = useMemo((): Tag[] => {
-    if ('busy' in scan) return notice(T('Reading the list…', 'Liste okunuyor…'))
+    if ('busy' in scan) return notice(T('Reading the list…', 'Liste okunuyor…'), 'busy')
     if ('error' in scan) return notice(T(`Couldn't read it: ${scan.error}. Press the key again.`, `Okunamadı: ${scan.error}. Tuşa yeniden bas.`), 'bad')
     if (!scan.rows.length) return notice(NO_LIST(), 'bad')
     const all = scan.rows.map((r) => ({ ...r, p: r.is && price(r.is) })), top = Math.max(0, ...all.map((r) => r.p?.total ?? 0)), edge = Math.max(...all.map((r) => r.x)) + 0.008

@@ -34,7 +34,7 @@ export function unknownItems(ds: Dataset, actions: Action[]): string[] {
  */
 export function adoptNames(shipped: Dataset, text: string): string {
   const next: Dataset = JSON.parse(text)
-  if ((!next.uniques && shipped.uniques) || (!next.guide && shipped.guide)) { next.uniques ??= shipped.uniques!; next.guide ??= shipped.guide!; text = JSON.stringify(next) } // made by an older version
+  if ((!next.uniques && shipped.uniques) || (!next.guide && shipped.guide) || (!next.troops && shipped.troops)) { next.uniques ??= shipped.uniques!; next.guide ??= shipped.guide!; next.troops ??= shipped.troops!; text = JSON.stringify(next) } // made by an older version
   const was = new Map(Object.entries(shipped.currencies).map(([n, c]) => [c.id, n])), renamed: Record<string, string> = {}
   for (const [n, c] of Object.entries(next.currencies)) { const old = was.get(c.id); if (old && old !== n && !(old in next.currencies)) renamed[old] = n }
   if (!Object.keys(renamed).length) return text

@@ -14,7 +14,7 @@ function rig(over: Partial<Deps> = {}) {
   const l = createCopyListener({
     keyC: 46, isGameFront: () => true, isSelfFront: () => false, isVisible: () => s.visible, openOnCopy: () => false,
     counter: () => s.counter, readText: async () => { s.reads++; return 'gizli pano metni' }, wait: async () => { s.counter++ }, now: () => s.time,
-    keySearch: () => false, copyThen: () => null, onShoot: () => { s.shots++ }, onGuide: () => { s.guide++ }, labelled: () => s.labels, unlabel: () => { s.labels = false }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
+    keySearch: () => false, copyThen: () => null, onShoot: () => { s.shots++ }, onGuide: () => { s.guide++ }, closes: () => s.labels, unlabel: () => { s.labels = false }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
     copies: () => null, startCopy: () => { throw new Error('ayar kapalıyken oyuna tuş gönderildi') }, tapCopy: () => { throw new Error('ilk yarı olmadan C gönderildi') }, holding: () => true, letGo: () => { throw new Error('basılmayan tuş bırakıldı') }, mouseOnSelf: () => false, codeOf: () => null, letGoOf: () => true, goHome: () => { throw new Error('istenmeden sohbete yazıldı') },
     onItemText: (_t, asked, then) => { s.items.push(asked); s.then.push(then) }, open: () => { s.visible = true }, hide: () => { s.visible = false },
     log: (w) => { s.log.push(w) }, ...over,
@@ -144,6 +144,12 @@ test('Runeshape ve stash tuşları: yalnızca oyun öndeyken, basış başına b
   s.labels = true; s.time += 1200; await l.press(k); assert.deepEqual([s.shots, s.labels], [2, false], 'fiyatlar ekrandayken aynı tuş onları kaldırır, yeni resim almaz')
   game = false; s.time += 1200; await l.press(k); assert.equal(s.shots, 2, 'oyun önde değilken resim alınmaz')
 } })
+test('resim tuşları: ekrandakini yalnız kendi tuşu kapatır; mesaj ya da başka tuşun yazısı ek bir basış istemez', async () => {
+  let on: string | null = 'stash', game = true; const asked: string[] = [], { l, s } = rig({ isGameFront: () => game, closes: (a, inGame) => { asked.push(`${a} ${inGame}`); return on === a }, unlabel: () => { on = null } })
+  const press = async (k: 'stash' | 'army' | 'runes') => { s.time += 1200; await l.press(k) }
+  await press('army'); assert.deepEqual([s.shots, on], [1, 'stash'], 'başka tuş doğrudan kendi resmini alır'); await press('stash'); assert.deepEqual([s.shots, on], [1, null]); await press('stash'); assert.equal(s.shots, 2)
+  on = 'army'; game = false; await press('army'); assert.deepEqual([s.shots, on], [2, null], 'uygulamanın penceresi öndeyken de kapatır, resim almaz'); await press('runes'); assert.equal(s.shots, 2); assert.deepEqual(asked, ['army true', 'stash true', 'stash true', 'army false', 'runes false']); assert.equal(s.reads, 0)
+})
 test('Ctrl+Alt+C yeni item getirince seçilen işi yapar; yeni item gelmezse yapmaz', async () => {
   const a = rig({ copyThen: () => 'search' }); await a.press(BOTH); assert.deepEqual(a.s.then, ['search'])
   const b = rig({ copyThen: () => 'search', wait: async () => {} }); await b.press(BOTH); await b.press(BOTH); assert.deepEqual([b.s.then, b.s.acts], [[null], []]); assert.deepEqual(b.s.missed, ['empty', 'empty'])

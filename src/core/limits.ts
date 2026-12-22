@@ -3,7 +3,7 @@
  *   X-Rate-Limit-Rules: Ip            X-Rate-Limit-Ip: 5:10:60,30:300:1800       (max : seconds : penalty when exceeded)
  *                                     X-Rate-Limit-Ip-State: 1:10:0,4:300:0      (used : seconds : penalty still running)
  * The counter belongs to the IP address, so other programs in the same home use it up too. That's why the site's numbers count
- * and not our own, and we stop at three quarters of each limit: the rest is left for the browser and the other programs.
+ * and not our own. We stop at nine tenths of each limit, and at three quarters as soon as the browser or another program searches, too.
  * What the site counts beyond our own requests was sent by somebody else. They don't know about us and won't stop, and the penalty
  * would hit both, so the next requests at their pace are left room for as well.
  */
@@ -22,7 +22,10 @@ export const BULK_SEED = (): Limits => seed('Ip', [[2, 10], [6, 60], [15, 300], 
 export const FETCH_SEED = (): Limits => seed('Ip', [[12, 4], [16, 12], [50, 300], [1000, 21600]])
 
 const live = (list: readonly number[] | undefined, window: number, now: number): number[] => (list ?? []).filter((h) => h > now - window).map((h) => Math.min(h, now)) // if the clock was set back, a request that is now in the future counts as sent now
-const usable = (max: number) => Math.max(1, Math.min(max - 1, Math.floor(max * 0.75)))
+const usable = (max: number, share: number) => Math.max(1, Math.min(max - 1, Math.floor(max * share)))
+/** Part of a limit we use on our own, and the part when others were heard of in the last minutes (for the limits of hours: in those hours). */
+const ALONE = 0.9, TOGETHER = 0.75, LATELY = 300_000
+const company = (l: Limits, t: Tier, now: number): boolean => l.tiers.some((x) => x.rule === t.rule && live(x.theirs, Math.min(x.window, Math.max(t.window, LATELY)), now).length > 0)
 
 /** The site's clock and ours don't agree to the second: so long (ms) after its window one of our own requests is still recognised. */
 const SLACK = 10_000
@@ -50,7 +53,7 @@ function crowdedUntil(l: Limits, t: Tier, now: number): number {
 export function readyAt(l: Limits, now: number): number {
   let at = l.until > now ? l.until : 0
   for (const t of l.tiers) {
-    const all = [...live(t.hits, t.window, now), ...live(t.theirs, t.window, now)].sort((a, b) => a - b), cap = usable(t.max)
+    const all = [...live(t.hits, t.window, now), ...live(t.theirs, t.window, now)].sort((a, b) => a - b), cap = usable(t.max, company(l, t, now) ? TOGETHER : ALONE)
     if (all.length >= cap) at = Math.max(at, all[all.length - cap]! + t.window)
     if (shared(t)) at = Math.max(at, crowdedUntil(l, t, now))
   }

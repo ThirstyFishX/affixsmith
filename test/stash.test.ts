@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { DIGITS } from '../src/core/stash/digit-shapes.ts'
+import { gearOf, LOOKALIKES, withUniques } from '../src/core/stash/gear.ts'
 import { ITEM_BG } from '../src/core/stash/image.ts'
 import { readAmount, shapesFor } from '../src/core/stash/number.ts'
 import { iconOf, mergeSame, readStash } from '../src/core/stash/scan.ts'
 import { byTier, byTierCovered } from '../src/core/stash/tier.ts'
 import type { Picture } from '../src/core/plates.ts'
-import { BAG, afterClick, spotsOf } from '../src/core/stash/taken.ts'
+import { BAG, afterClick, afterTab, afterWheel, spotsOf } from '../src/core/stash/taken.ts'
 
 const CELL = 69
 const random = (seed: number) => () => (seed = (seed * 48271) % 2147483647) / 2147483647
@@ -154,19 +156,81 @@ test('Favours: köşe süsü Greater ya da Perfect çizgilerini kapatırsa kalan
   for (const n of [0, 1, 2, 3]) { assert.deepEqual(byTierCovered(['A', 'B'], n), ['A', 'B']); assert.deepEqual(byTierCovered(['A'], n), ['A']) }
 })
 
-test('bir item çekilince yalnızca onun fiyatı gider; başka sekmeye veya düğmeye basılınca hepsi', () => {
-  const spots = [{ x: 0.1, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.15, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.3, y: 0.4, w: 0.1, h: 0.15 }], wide = 16 / 9, at = (x: number, y: number) => afterClick(x, y, wide, spots)
-  assert.deepEqual([at(0.12, 0.22), at(0.1501, 0.249), at(0.39, 0.54)], [[0], [1], [2]]); assert.deepEqual(at(0.12, 0.22), [0], 'boşalan yere yeniden basmak da ötekileri götürmez')
-  assert.deepEqual(at(wide - 0.3, 0.65), [], 'fiyatı olmayan envantere bırakmak'); assert.equal(afterClick(wide - 0.3, 0.65, wide, spots, true), 'gone', 'Ctrl ile envanterden stash\'e giden item bir yığını büyütebilir'); assert.deepEqual(afterClick(0.12, 0.22, wide, spots, true), [0], 'Ctrl ile stash\'ten çekmek'); for (const [x, y] of [[0.2, 0.1], [0.45, 0.5], [0.7, 0.3], [wide - 0.3, 0.2], [wide - 0.3, 0.95]] as const) assert.equal(at(x, y), 'gone', `${x} ${y}`)
-  assert.equal(afterClick(0.12, 0.22, wide, []), 'gone', 'Expedition listesi ve mesajlar eskisi gibi ilk tıklamada gider')
-  for (const bad of [null, 5, 'x', { x: 1 }]) assert.deepEqual(spotsOf(bad), []); assert.deepEqual(afterClick(0.5, 0.55, 1, spotsOf([{ x: 'a' }, null])), []); assert.equal(spotsOf(Array(5000).fill(spots[0])).length, 2000)
+test('bir item çekilince yalnızca onun fiyatı gider; başka sekmeye veya düğmeye basılınca sekmeninkilerin hepsi', () => {
+  const spots = [{ x: 0.1, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.15, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.3, y: 0.4, w: 0.1, h: 0.15 }], wide = 16 / 9, at = (x: number, y: number) => afterClick(x, y, wide, spots), only = (...gone: number[]) => ({ gone, old: false })
+  assert.deepEqual([at(0.12, 0.22), at(0.1501, 0.249), at(0.39, 0.54)], [only(0), only(1), only(2)]); assert.deepEqual(at(0.12, 0.22), only(0), 'boşalan yere yeniden basmak da ötekileri götürmez')
+  assert.deepEqual(at(wide - 0.3, 0.65), only(), 'fiyatı olmayan envantere bırakmak'); assert.deepEqual(afterClick(wide - 0.3, 0.65, wide, spots, true), { gone: [0, 1, 2], old: true }, 'Ctrl ile envanterden stash\'e giden item bir yığını büyütebilir'); assert.deepEqual(afterClick(0.12, 0.22, wide, spots, true), only(0), 'Ctrl ile stash\'ten çekmek'); for (const [x, y] of [[0.2, 0.1], [0.45, 0.5], [0.7, 0.3], [wide - 0.3, 0.2], [wide - 0.3, 0.95]] as const) assert.equal(at(x, y), 'gone', `${x} ${y}`)
+  assert.equal(afterClick(0.12, 0.22, wide, []), 'gone', 'Expedition listesi ve mesajlar eskisi gibi ilk tıklamada gider'); assert.equal(afterWheel(0.2, wide, [], false), 'gone')
+  for (const bad of [null, 5, 'x', { x: 1 }]) assert.deepEqual(spotsOf(bad), []); assert.deepEqual(afterClick(0.5, 0.55, 1, spotsOf([{ x: 'a' }, null])), only()); assert.equal(spotsOf(Array(5000).fill(spots[0])).length, 2000)
 })
 
-test('envanterin fiyatları: eşya yer değiştirince yanlış kalabilecek her fiyat gider', () => {
+test('envanterin fiyatları: eşya yer değiştirince yanlış kalabilecek her fiyat gider, sekme değişince envanterinkiler kalır', () => {
   const wide = 16 / 9, b = wide - 0.6, tab = [{ x: 0.1, y: 0.2, w: 0.05, h: 0.05 }, { x: 0.15, y: 0.2, w: 0.05, h: 0.05 }], bag = [{ x: b, y: 0.55, w: 0.048, h: 0.048 }, { x: b + 0.049, y: 0.55, w: 0.048, h: 0.048 }], both = [...tab, ...bag]
-  const click = (x: number, y: number, ctrl = false, spots = both) => afterClick(x, y, wide, spots, ctrl)
-  assert.deepEqual(click(b + 0.02, 0.57), [2], 'envanterden elle almak'); assert.deepEqual(click(b + 0.3, 0.7), [2, 3], 'envantere bir şey bırakmak: toplam artık yanlış, stash doğru')
-  assert.deepEqual(click(0.12, 0.22), [0], 'stash\'ten elle almak'); assert.deepEqual(click(0.12, 0.22, true), [0, 2, 3], 'Ctrl ile envantere giden, oradaki bir yığını büyütebilir')
-  assert.equal(click(b + 0.02, 0.57, true), 'gone', 'Ctrl ile stash\'e giden, oradaki bir yığını büyütebilir'); assert.equal(click(b + 0.3, 0.7, true), 'gone')
-  assert.deepEqual(click(b + 0.02, 0.57, true, bag), [0], 'stash kapalıyken yalnızca o item'); assert.deepEqual(click(b + 0.3, 0.7, true, bag), []); assert.equal(click(0.3, 0.05, false, bag), 'gone')
+  const click = (x: number, y: number, ctrl = false, spots = both) => afterClick(x, y, wide, spots, ctrl), tabGone = { gone: [0, 1], old: true }
+  assert.deepEqual(click(b + 0.02, 0.57), { gone: [2], old: false }, 'envanterden elle almak'); assert.deepEqual(click(b + 0.3, 0.7), { gone: [2, 3], old: true }, 'envantere bir şey bırakmak: toplam artık yanlış, stash doğru')
+  assert.deepEqual(click(0.12, 0.22), { gone: [0], old: false }, 'stash\'ten elle almak'); assert.deepEqual(click(0.12, 0.22, true), { gone: [0, 2, 3], old: true }, 'Ctrl ile envantere giden, oradaki bir yığını büyütebilir')
+  assert.deepEqual(click(b + 0.02, 0.57, true), { gone: [2, 0, 1], old: true }, 'Ctrl ile stash\'e giden, oradaki bir yığını büyütebilir'); assert.deepEqual(click(b + 0.3, 0.7, true), tabGone)
+  assert.deepEqual(click(b + 0.02, 0.57, true, bag), { gone: [0], old: false }, 'stash kapalıyken yalnızca o item'); assert.deepEqual(click(b + 0.3, 0.7, true, bag), { gone: [], old: false }); assert.equal(click(0.3, 0.05, false, bag), null, 'yürümek envanteri değiştirmez')
+  for (const [x, y] of [[0.3, 0.05], [0.45, 0.5], [0.9, 0.5]] as const) assert.deepEqual(click(x, y), tabGone, 'başka sekme'); assert.equal(click(b + 0.2, 0.3), null, 'giyili ekipmana tıklamak')
+  assert.deepEqual(afterWheel(0.3, wide, both, false), tabGone); assert.deepEqual(afterWheel(b + 0.1, wide, both, true), tabGone); assert.equal(afterWheel(b + 0.1, wide, both, false), null); assert.equal(afterTab(wide, tab), 'gone'); assert.equal(afterTab(wide, bag), null)
+})
+
+/** Uydurma ekipman resmi: saydam zeminde, w'ye h hücre, oyunun resimleri gibi 4 piksel kenarlı. */
+function gearDrawing(seed: number, w: number, h: number): Picture {
+  const W = w * 104 + 4, H = h * 104 + 4, p: Picture = { width: W, height: H, data: new Uint8ClampedArray(W * H * 4) }, r = random(seed * 7919 + 13)
+  for (let n = 0; n < 10 * w * h; n++) { const c = [30 + r() * 225, 30 + r() * 225, 30 + r() * 225], cx = 20 + r() * (W - 40), cy = 20 + r() * (H - 40), s = 8 + r() * 16; for (let y = Math.max(0, Math.floor(cy - s)); y < Math.min(H, cy + s); y++) for (let x = Math.max(0, Math.floor(cx - s)); x < Math.min(W, cx + s); x++) if (Math.hypot(x - cx, y - cy) < s) { const o = (y * W + x) * 4; p.data[o] = c[0]!; p.data[o + 1] = c[1]!; p.data[o + 2] = c[2]!; p.data[o + 3] = 255 } }
+  return p
+}
+/** Ekipmanı hücrelerine, item zemininin üstüne çizer. */
+function wear(p: Picture, icon: Picture, X: number, Y: number, w: number, h: number, step: number): void {
+  for (let y = 1; y < h * step - 1; y++) for (let x = 1; x < w * step - 1; x++) { const a = [0, 0, 0]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const o = (Math.floor(2 + (y + (j + .5) / 2) * 104 / step) * icon.width + Math.floor(2 + (x + (i + .5) / 2) * 104 / step)) * 4, s = icon.data[o + 3]! / 255; for (let k = 0; k < 3; k++) a[k]! += (icon.data[o + k]! * s + [6, 6, 30][k]! * (1 - s)) / 4 } dot(p, Math.round(X) + x, Math.round(Y) + y, a) }
+}
+const NONE = { items: [], other: [], cell: 0, note: '' }
+
+test('unique: envanterdeki uniqueler resimlerinden bulunur; benzeyen taban, tanınmayan ekipman ve yığınlar fiyat almaz', () => {
+  const size: [number, number][] = [[2, 2], [2, 3], [1, 1], [2, 1], [1, 2], [2, 4]], art = size.map(([w, h], i) => gearDrawing(i + 1, w, h)), base = gearDrawing(50, 2, 2), rare = gearDrawing(60, 2, 3)
+  const icons = [...art.map((a, i) => gearOf(a, [`U${i}`])), gearOf(base, [])]
+  assert.deepEqual(icons.map((g) => [g.w, g.h]), [...size, [2, 2]])
+  for (const H of [1080, 1440]) for (const pale of [false, true]) {
+    const step = 0.0487 * H, W = Math.round(0.62 * H), bag = blank(W, H, [9, 8, 10]), x0 = W - 0.6 * H, y0 = 0.5475 * H, place: [number, number][] = [[0, 0], [2, 0], [4, 0], [5, 0], [4, 1], [7, 0]]
+    art.forEach((a, i) => wear(bag, a, x0 + place[i]![0] * step, y0 + place[i]![1] * step, ...size[i]!, step)); wear(bag, base, x0 + 9 * step, y0, 2, 2, step); wear(bag, rare, x0 + 9 * step, y0 + 2 * step, 2, 3, step)
+    if (pale) for (let i = 0; i < bag.data.length; i++) if (i % 4 < 3) bag.data[i] = 40 + 200 * (bag.data[i]! / 255) ** 0.7
+    const r = withUniques({ ...NONE, other: [{ x: 1 + (x0 + 3) / H, y: (y0 + 3) / H, w: 0.05, h: 0.05, bag: true }, { x: 1 + (x0 + 9.2 * step) / H, y: (y0 + 2.2 * step) / H, w: 0.05, h: 0.05, bag: true }] }, blank(40, H, [0, 0, 0]), { picture: bag, x: 1 }, icons)
+    assert.deepEqual(r.items.map((i) => [i.names.join(), Math.round((i.x - 1 - x0 / H) / 0.0487), Math.round((i.y - 0.5475) / 0.0487), i.count, i.bag, i.unique]).sort(), place.map(([x, y], i) => [`U${i}`, x, y, 1, true, true]), `${H} ${pale}`)
+    assert.equal(r.other.length, 1, 'uniquein olduğu yer artık bilinmeyen sayılmaz')
+    // Okunmuş bir yığının durduğu hücre başka bir şey olmaz
+    const stack = { x: 1 + (x0 + 4 * step) / H, y: y0 / H, w: 0.0487, h: 0.0487, names: ['Orb'], count: 3, sure: true, bag: true as const }
+    assert.deepEqual(withUniques({ ...NONE, items: [stack] }, blank(40, H, [0, 0, 0]), { picture: bag, x: 1 }, icons).items.filter((i) => i.unique).map((i) => i.names[0]).sort(), ['U0', 'U1', 'U3', 'U4', 'U5'])
+  }
+})
+
+test('unique: sekmede de bulunur, küçük hücreli sekmede ve soketlerin kapattığı resimde de; boş ekranda bir şey uydurulmaz', () => {
+  const art = [gearDrawing(1, 2, 2), gearDrawing(2, 1, 1), gearDrawing(3, 2, 4)], icons = art.map((a, i) => gearOf(a, [`U${i}`])), H = 1440, none = { picture: blank(900, H, [9, 8, 10]), x: 1 }
+  for (const times of [1, 2]) {
+    const tab = blank(900, H, [9, 8, 10]), step = 0.0487 * H / times, x0 = 0.0153 * H + 2, y0 = 0.1174 * H + 1, at = [[3, 2], [8, 11], [10, 4]] as const, size = [[2, 2], [1, 1], [2, 4]] as const
+    at.forEach(([x, y], i) => wear(tab, art[i]!, x0 + x * step, y0 + y * step, size[i]![0], size[i]![1], step))
+    const X = x0 + 4 * step, Y = y0 + 3 * step; for (let y = -step * 0.33; y < step * 0.33; y++) for (let x = -step * 0.33; x < step * 0.33; x++) if (Math.hypot(x, y) < step * 0.33) dot(tab, Math.round(X + x), Math.round(Y + y), [14, 13, 11])
+    const r = withUniques({ ...NONE, cell: 0.0487 / times, other: [{ x: (x0 + 8 * step) / H, y: (y0 + 11 * step) / H, w: step / H, h: step / H }] }, tab, none, icons)
+    assert.deepEqual(r.items.map((i) => [i.names[0], Math.round((i.x * H - x0) / step), Math.round((i.y * H - y0) / step), i.bag]).sort(), at.map(([x, y], i) => [`U${i}`, x, y, undefined])); assert.deepEqual(r.other, [])
+  }
+  const r = random(5), noise = blank(900, H, [40, 44, 38]); for (let i = 0; i < noise.data.length; i += 4) { const v = r() * 60; noise.data[i] = v + 30; noise.data[i + 1] = v + 25; noise.data[i + 2] = v }
+  assert.deepEqual(withUniques({ ...NONE, other: [{ x: 0.1, y: 0.3, w: 0.05, h: 0.05 }] }, noise, { picture: noise, x: 1 }, icons).items, [])
+})
+
+test('unique: flask azaldıkça resmi değişir; yarı dolusu yine bulunur, benzer tabanı ve başka bir flask fiyat almaz', () => {
+  const full = gearDrawing(21, 1, 2), H = 1440, step = 0.0487 * H, W = Math.round(0.62 * H), x0 = W - 0.6 * H, y0 = 0.5475 * H
+  /** Üstten başlayarak sıvısı gitmiş: orada camın koyusu görünür. Tıpası durur. */
+  const drunk = (of: Picture, left: number): Picture => { const p = { ...of, data: new Uint8ClampedArray(of.data) }; for (let y = Math.round(of.height * 0.2); y < of.height * (0.95 - 0.75 * left); y++) for (let x = 0; x < of.width; x++) { const o = (y * of.width + x) * 4; for (let k = 0; k < 3; k++) p.data[o + k] = 22 + p.data[o + k]! * 0.12 } return p }
+  /** Üst kısmı aynı, gövdesi başka: tabanı böyledir. */
+  const like = (share: number): Picture => { const p = { ...full, data: new Uint8ClampedArray(full.data) }, other = gearDrawing(22, 1, 2); for (let i = Math.round(full.height * share) * full.width * 4; i < p.data.length; i++) p.data[i] = other.data[i]!; return p }
+  const base = like(0.2), belt = gearOf(gearDrawing(23, 2, 2), ['Kemer']), icons = [gearOf(full, ['Dolu']), gearOf(base, []), belt], close = [gearOf(full, ['Dolu']), gearOf(like(0.75), []), belt], other = gearDrawing(24, 1, 2)
+  for (const [name, of, found, by] of [['dolu', full, 1, icons], ['yarı', drunk(full, 0.6), 1, icons], ['taban', base, 0, icons], ['yarı taban', drunk(base, 0.6), 0, icons], ['başka', other, 0, icons], ['yarı başka', drunk(other, 0.6), 0, icons], ['tabanı çok benzeyen, dolu', full, 1, close], ['tabanı çok benzeyen, yarı taban', drunk(like(0.75), 0.6), 0, close]] as const) {
+    const bag = blank(W, H, [9, 8, 10]); wear(bag, of, x0 + 3 * step, y0 + step, 1, 2, step)
+    assert.equal(withUniques({ ...NONE, other: [{ x: 1 + (x0 + 3 * step) / H, y: (y0 + step) / H, w: 0.05, h: 0.05, bag: true }] }, blank(40, H, [0, 0, 0]), { picture: bag, x: 1 }, by).items.length, found, name)
+  }
+})
+
+test('unique: benzeyen tabanların hepsi oyunun verisinde var ve resimli', () => {
+  const ds = JSON.parse(readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8')) as { bases: Record<string, { a?: string }>; augments: { n: string; a?: string }[] }
+  assert.deepEqual(LOOKALIKES.filter((n) => !(ds.bases[n]?.a ?? ds.augments.find((a) => a.n === n)?.a)), []); assert.equal(new Set(LOOKALIKES).size, LOOKALIKES.length)
 })
