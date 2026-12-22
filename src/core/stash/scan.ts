@@ -85,13 +85,13 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Omit<Stash
     return { count: b.low >= 0.7 || b.count > a.count * 5 || !seen ? b.count : a.count, sure: false }
   }
   const marks = (at: Box): number => { for (const k of LEVELS) { const n = tierMarks(cal.img, at, cal.white * k); if (n) return n } return 0 }
-  const look = (box: Box) => {
-    const { group, nearest, at } = identify(cal.picture, box, cell, cal.icons), like = byShape(cal.picture, at, nearest) ?? group, byColor = like && real(cal.picture, at, like) ? like : null
+  const look = (box: Box, side = cell) => {
+    const { group, nearest, at } = identify(cal.picture, box, side, cal.icons), like = byShape(cal.picture, at, nearest) ?? group, byColor = like && real(cal.picture, at, like) ? like : null
     const grey = box.w < cell * 1.5 && box.h < cell * 1.5 ? greyed(cal.img, at, byColor) : null
     return { box, at, group: byColor, ...grey, grey: !!grey?.group }
   }
   const put = (f: { group: IconGroup; at: Box; box: Box; grey: boolean }) => { const { group, at, box, grey } = f, names = byTier(group.names, group.names.length > 1 && !grey ? marks(at) : 0); out.push({ x: box.x / H, y: box.y / H, w: box.w / H, h: box.h / H, names, ...(grey ? { count: 1, sure: names.every((n) => ONE.test(n) || SINGLE.test(n)) } : amount(box, group.names)) }) }
-  const found = items.map(look), good = found.filter((f) => f.group).map((f) => f.box)
+  const found = items.map((b) => look(b)), good = found.filter((f) => f.group).map((f) => f.box)
   // An icon that leaves little of the background free can put its box half a cell off: try the rows and columns of the cells around it
   const near = (v: number, all: number[]) => [v, ...new Set(all.filter((x) => x !== v && Math.abs(x - v) < cell * 0.6))], free = (b: Box) => !good.some((g) => Math.abs(g.x - b.x) < cell * 0.7 && Math.abs(g.y - b.y) < cell * 0.7)
   const unknown: Box[] = []
@@ -111,12 +111,14 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Omit<Stash
     const f = look(box)
     if (f.group) put({ ...f, group: f.group })
   }
-  // On small screens the line between two neighbors can blur away, and they look like one wide item: try its cells one by one
+  // On small screens the line between two neighbors can blur away, and they look like one wide item: try its cells one by one. The blur also makes
+  // a single cell look a pixel or two smaller than it is, and side by side they show their real size.
   for (const b of unknown) {
     const across = Math.round(b.w / cell), down = Math.round(b.h / cell)
     if (across * down < 2) continue
+    const side = Math.max(cell, Math.round(b.w / across), Math.round(b.h / down))
     for (let k = 0; k < across * down; k++) {
-      const box = { x: Math.round(b.x + (k % across) * b.w / across), y: Math.round(b.y + Math.floor(k / across) * b.h / down), w: cell, h: cell }, f = taken(box) ? null : look(box)
+      const box = { x: Math.round(b.x + (k % across) * b.w / across), y: Math.round(b.y + Math.floor(k / across) * b.h / down), w: side, h: side }, f = taken(box) ? null : look(box, side)
       if (f?.group) put({ ...f, group: f.group })
     }
   }

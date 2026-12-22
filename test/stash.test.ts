@@ -102,6 +102,16 @@ test('ekipman orb sanılmaz: oyunun ızgara çizgileri büyük itemin içinden g
   }
 })
 
+test('küçük ekran: aradaki çizgi bulanıkken yan yana duran, hücresini dolduran itemler de tanınır', () => {
+  // Hücresini dolduran resim: ince desen, zemin yalnızca köşelerde görünür; bir iki piksel yanlış ölçülen hücreyle eşleşmez
+  const full = (seed: number): Picture => { const p = blank(104, 104, ITEM_BG), r = random(seed * 7919 + 13); for (let y = 0; y < 104; y += 5) for (let x = 0; x < 104; x += 5) { const c = [30 + r() * 225, 30 + r() * 225, 30 + r() * 225]; if (Math.hypot(x - 48, y - 48) < 46) for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) dot(p, x + i, y + j, c) } return p }
+  const names = Array.from({ length: 8 }, (_, i) => `Item ${i}`), pics = names.map((_, i) => i < 4 ? full(i + 1) : drawing(i + 1)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!])))
+  const screen = blank(1440, 1440, [20, 19, 17]), edge = (X: number, Y: number, w: number) => { for (let k = 0; k < 2; k++) { for (let i = 0; i < w; i++) { dot(screen, X + i, Y + k, [20, 19, 24]); dot(screen, X + i, Y + CELL - 1 - k, [20, 19, 24]) } for (let j = 0; j < CELL; j++) { dot(screen, X + k, Y + j, [20, 19, 24]); dot(screen, X + w - 1 - k, Y + j, [20, 19, 24]) } } }
+  for (let i = 4; i < 8; i++) { const X = 120 + i * 90; put(screen, pics[i]!, X, 300); edge(X, 300, CELL) }
+  for (let i = 0; i < 4; i += 2) { const X = 120 + i * 120; put(screen, pics[i]!, X, 500); put(screen, pics[i + 1]!, X + CELL, 500); edge(X, 500, CELL * 2) }
+  const r = readStash(screen, icons); assert.deepEqual(r.items.map((i) => i.names[0]).sort(), names, r.note); assert.equal(r.other.length, 0)
+})
+
 test('envanter: renkleri kaymış ekranda (HDR, parlaklık) stash\'in ayarıyla tek item de okunur', () => {
   const names = Array.from({ length: 12 }, (_, i) => `Item ${i}`), pics = names.map((_, i) => drawing(i + 71)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!]))), left = blank(1440, 1440, [20, 19, 17]), right = blank(892, 1440, [12, 12, 13])
   const shift = (p: Picture) => { for (let i = 0; i < p.data.length; i++) if (i % 4 < 3) p.data[i] = 22 + (p.data[i]! / 255) ** 0.8 * 215 }
