@@ -21,6 +21,7 @@ import { hookCode } from './hook-code.ts'
 import { createLabels } from './labels.ts'
 import { createPrices } from './prices.ts'
 import { readPicture, type GameLang } from './reader.ts'
+import { reportOf } from './report.ts'
 import { createScout } from './scout.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { createSide } from './side.ts'
@@ -311,6 +312,13 @@ else {
     ipcMain.handle('open-trade', (_e, league: unknown, query: unknown) => openTrade(league, query))
     ipcMain.on('planner', (_e, how: unknown) => log(`craft plan: ${String(how).slice(0, 80)}`))
     ipcMain.on('open-repo', (_e, page: unknown) => void shell.openExternal(page === 'releases' ? `${REPO_URL}/releases/latest` : REPO_URL).catch(() => {}))
+    let reported = -Infinity
+    /** open: the button was pressed. Otherwise the window only shows what the form will get. */
+    ipcMain.handle('report', (_e, item: unknown, data: unknown, open: unknown) => {
+      const r = reportOf({ version: app.getVersion(), setup: installed, data, lang: language(), terms: config.terms ?? language(), game: config.game }, item)
+      if (open === true && steady() - reported > 2_000) { reported = steady(); log(`report: the form on GitHub was opened, ${r.cut ? 'the item was too long for it' : 'the page is filled in'}`); void shell.openExternal(r.url).catch(() => {}) } // a double click opens one page
+      return { text: r.text, cut: r.cut }
+    })
     ipcMain.on('lang', (e) => { e.returnValue = language() })
     ipcMain.on('turkish', (e) => { e.returnValue = (config.terms ?? language()) === 'tr' })
     ipcMain.on('open-page', (_e, site: unknown, name: unknown) => { if ((site === 'wiki' || site === 'db') && typeof name === 'string' && name) void shell.openExternal(pageOf(site, name.slice(0, 80), config.terms ?? language())).catch(() => {}) })

@@ -21,7 +21,7 @@ export const hasNews = (): boolean => localStorage.getItem('seen-version') !== L
 const speak = (what: 'lang' | 'terms') => (l: Lang): void => { sessionStorage.setItem('open', 'settings'); window.helper.setOption(what, l) }
 export const cameBack = (): boolean => { const back = sessionStorage.getItem('open') === 'settings'; sessionStorage.removeItem('open'); return back }
 
-const Toggle = ({ on, name, hint, set }: { on: boolean; name: string; hint: string; set: (on: boolean) => void }) => <button class="keyrow option" role="switch" aria-checked={on} onClick={() => set(!on)}>
+export const Toggle = ({ on, name, hint, set }: { on: boolean; name: string; hint: string; set: (on: boolean) => void }) => <button class="keyrow option" role="switch" aria-checked={on} onClick={() => set(!on)}>
   <span class="text"><b>{name}</b><small>{hint}</small></span><i class={`switch ${on ? 'on' : ''}`} /></button>
 
 /** The campaign guide: says exactly which lines of the game's log are read, because the player has to know that before turning it on. */

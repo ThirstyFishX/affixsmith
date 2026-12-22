@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('helper', {
   gameIs: (game: GameLang): void => ipcRenderer.send('game-is', game),
   onMissed: (f: (why: Missed) => void): void => { ipcRenderer.on('missed', (_e, why) => f(why)) },
   openRepo: (page?: 'releases') => ipcRenderer.send('open-repo', page),
+  /** What the form for bugs on GitHub gets. open: opens it in the browser; the app itself sends nothing. */
+  report: (item: string | null, data: string, open = false) => ipcRenderer.invoke('report', item, data, open) as Promise<{ text: string; cut: boolean }>,
   openBuilds: (league: string) => ipcRenderer.send('open-builds', league),
   openPage: (site: 'wiki' | 'db', name: string) => ipcRenderer.send('open-page', site, name),
   planner: (how: string) => ipcRenderer.send('planner', how),
