@@ -242,7 +242,7 @@ Oyunu İngilizce ve Türkçe okur, öbür diller henüz çalışmıyor.
 
 İkisini karıştırabilirsin. **Ayarlar > Genel**'de uygulamanın dili ile oyun terimlerinin dili ayrı seçilir: oyun hangi dilde olursa olsun arayüz Türkçe, modlar İngilizce olabilir, tersi de olur. Türkçe terimler oyunun kendi adlarıdır, üstüne gelince İngilizcesi çıkar. Pazar sitesinde arama hep İngilizce yapılır.
 
-Türkçe oyunu okumak yeni bir özellik; oyunun metinleriyle karşılaştırıldı ama uzun süre oynanarak denenmedi. Bir item ya da Runeshape satırı yanlış çıkarsa kopyalanan metinle bir issue aç.
+Türkçe oyunu okumak yeni bir özellik; oyunun metinleriyle karşılaştırıldı ama uzun süre oynanarak denenmedi. Bir item ya da Runeshape satırı yanlış çıkarsa bildir.
 </details>
 
 <details>
@@ -275,7 +275,7 @@ Her program gibi kaldırılır. Ayarlar da gitsin istersen `%APPDATA%\affixsmith
 Hayır.
 </details>
 
-Hata mı buldun, fikrin mi var? [Issue aç](https://github.com/ThirstyFishX/affixsmith/issues/new/choose), Türkçe yazabilirsin. Kopyalanan item metni çok işe yarar.
+Hata mı buldun? Uygulamanın altındaki **Sorun bildir**'e bas. Sürümü ve son itemin metnini gösterir, sonra GitHub'da ikisi de doldurulmuş bir form açar. Ne olduğunu sen yazar, formu sen gönderirsin; uygulama hiçbir şey göndermez. Türkçe yazabilirsin. Bir fikrin varsa [issue aç](https://github.com/ThirstyFishX/affixsmith/issues/new/choose).
 
 ## Kendin derle
 

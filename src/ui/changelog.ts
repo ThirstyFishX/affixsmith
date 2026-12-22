@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.27.0', date: T('22 December 2026', '22 Aralık 2026'), items: [
+    T('Report a problem: a new button at the bottom opens a form on GitHub, with the version and your last item filled in. You see the text first, and only you send it.', 'Sorun bildir: alttaki yeni düğme GitHub’da, sürümü ve son itemi doldurulmuş bir form açar. Metni önce görürsün, formu yalnızca sen gönderirsin.'),
+    T('No GitHub account? Select the text there, copy it and post it wherever you found the app.', 'GitHub hesabın yok mu? Metni oradan seçip kopyala, uygulamayı bulduğun yerde paylaş.'),
+  ] },
   { version: '0.26.1', date: T('22 December 2026', '22 Aralık 2026'), items: [
     T('Fixed: after a lost connection, or leaving the game and coming back, the campaign guide could take you for another of your characters and stop following your progress.', 'Düzeltildi: oyundan düşünce ya da çıkıp girince campaign rehberi seni başka bir karakterin sanıp ilerlemeni takip etmeyi bırakabiliyordu.'),
     T('If the guide still shows the wrong character, click its name. What you did since you logged in moves to the right one.', 'Rehber yine de yanlış karakteri gösterirse adına tıkla. Oyuna girdiğinden beri yaptıkların doğru karaktere taşınır.'),

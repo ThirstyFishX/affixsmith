@@ -242,7 +242,7 @@ It reads the game in English and in Turkish. The other languages don't work yet.
 
 You can mix the two. **Settings > General** has one language for the app and one for the game's terms, so an English app can show Turkish mods and the other way round, whatever the game is set to. Turkish terms are the game's own names. Point at one to see the English. The trade site is always searched in English.
 
-Reading a Turkish game is new and was checked against the game's texts, not in long play sessions. If an item or a Runeshape row comes out wrong, please open an issue with the copied text.
+Reading a Turkish game is new and was checked against the game's texts, not in long play sessions. If an item or a Runeshape row comes out wrong, please report it.
 </details>
 
 <details>
@@ -275,7 +275,7 @@ Uninstall it like any other program. If you want the settings gone too, delete `
 No.
 </details>
 
-Found a bug or have an idea? [Open an issue](https://github.com/ThirstyFishX/affixsmith/issues/new/choose). The copied item text helps a lot.
+Found a bug? Click **Report a problem** at the bottom of the app. It shows you the version and the text of your last item, and opens a form on GitHub with both filled in. You write what happened and send it yourself, the app sends nothing. For an idea, [open an issue](https://github.com/ThirstyFishX/affixsmith/issues/new/choose).
 
 ## Build it yourself
 

@@ -12,18 +12,18 @@ body:
     id: item
     attributes:
       label: The item, if it is about one
-      description: Hover it in the game, press Ctrl+Alt+C and paste here. The text holds nothing about your account.
+      description: "“Report a problem” at the bottom of the app fills this in. Or hover the item in the game, press Ctrl+Alt+C and paste here. The text holds nothing about your account."
       render: text
   - type: input
     id: version
     attributes:
       label: Version
-      description: It stands next to GitHub at the bottom of the window.
+      description: It stands next to GitHub at the bottom of the window. “Report a problem” fills it in.
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
       label: Log (optional)
-      description: "%APPDATA%\\affixsmith\\log.txt. Have a look at it before you paste it."
+      description: "%APPDATA%\\affixsmith\\log.txt. Have a look at it before you paste it, it can contain the name of a folder on your PC."
       render: text
