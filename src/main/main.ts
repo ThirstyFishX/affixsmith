@@ -19,6 +19,7 @@ import { createGuide, type Spot } from './guide.ts'
 import { goHome, holding, letGo, letGoOf, startCopy, tapCopy } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels } from './labels.ts'
+import { createLootFile } from './loot-file.ts'
 import { createPrices } from './prices.ts'
 import { readPicture, type GameLang } from './reader.ts'
 import { reportOf } from './report.ts'
@@ -48,6 +49,7 @@ const guide = createGuide({
   onEvents: (events) => { if (!quitting) win?.webContents.send('guide', events) }, onState: () => { if (!quitting) win?.webContents.send('keys-changed') },
 })
 const labels = createLabels({ quiet, onGone: () => { if (!quitting) win?.webContents.send('labels-gone') }, onTaken: (at) => win?.webContents.send('label-taken', at) })
+const loot = createLootFile({ documents: () => app.getPath('documents'), trash: (f) => shell.trashItem(f), now: () => new Date() })
 let tray: Tray | null = null
 let quitting = false
 
@@ -58,7 +60,7 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
 let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keySearch: true, altCopy: false, moved: [], copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
@@ -414,6 +416,23 @@ else {
     app.on('before-quit', () => clearInterval(watch)) // don't ask a window that is closing
     const useKeys = (keys: Keys) => { config.keys = keys; saveConfig(); shortcuts.set(keys); redrawTray(); win?.webContents.send('keys-changed') }
     ipcMain.handle('game-names', (): GameNames => { const { names, uniques, classes } = gameWords(); return { names, uniques, classes } })
+    ipcMain.handle('filter-state', () => loot.state(config.lootFilter ?? null, config.lootSounds))
+    ipcMain.handle('filter-sound', (_e, name: unknown) => loot.sound(name, config.lootSounds ?? []))
+    ipcMain.handle('filter-pick-sound', async (): Promise<string | null> => {
+      const r = await dialog.showOpenDialog(win!, { title: T('Pick a sound', 'Ses dosyası seç'), defaultPath: loot.folder(), filters: [{ name: T('Sounds', 'Sesler'), extensions: ['mp3', 'wav', 'ogg'] }], properties: ['openFile'] }), file = r.filePaths[0], name = !r.canceled && file ? loot.soundName(file) : null
+      if (name && name === file) { config.lootSounds = [...(config.lootSounds ?? []).filter((x) => x !== name), name].slice(-30); saveConfig() }
+      return name
+    })
+    ipcMain.handle('filter-pick', async (): Promise<string | null> => {
+      const r = await dialog.showOpenDialog(win!, { title: T('Pick your loot filter', 'Loot filter dosyanı seç'), defaultPath: loot.folder(), filters: [{ name: T('Loot filters', 'Loot filterlar'), extensions: ['filter'] }, { name: T('All files', 'Bütün dosyalar'), extensions: ['*'] }], properties: ['openFile'] }), file = r.filePaths[0]
+      if (r.canceled || !file) return null
+      const no = loot.refuse(file); if (no) return no
+      config.lootFilter = file; saveConfig()
+      return null
+    })
+    ipcMain.handle('filter-none', () => { delete config.lootFilter; saveConfig() })
+    ipcMain.handle('filter-save', (_e, order: unknown) => { const bad = loot.save(config.lootFilter ?? null, order); log(bad ? 'loot filter: not saved' : 'loot filter: saved'); return bad })
+    ipcMain.handle('filter-remove', () => loot.remove())
     ipcMain.handle('game-lines', () => {
       const game: GameLang = config.game ?? config.terms ?? language(), { lines, texts, unsure } = game === 'tr' ? gameWords() : {} as Partial<GameTurkish>
       return { game, words: lines ? { lines, texts, unsure } : null }

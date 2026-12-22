@@ -50,14 +50,18 @@ Yalnızca sen fiyata bakınca gider. İçinde hesabın ya da karakterin yok, ç�
 
 | Dosya | İçinde ne var |
 |---|---|
-| `config.json` | ayarların, kısayolların ve pencerelerin yeri |
+| `config.json` | ayarların, kısayolların, pencerelerin yeri ve seçtiysen kendi loot filterının ve seslerinin nerede durduğu |
 | `trade-limit.json` | aramalarının saatleri; sınır, uygulama yeniden açılınca da saymaya devam etsin diye. Ne aradığın yazmaz |
 | `log.txt` | açtığından beri uygulamanın ne yaptığı, "key search: Alt+C sent once" gibi. Item yazısı ve ad yoktur |
 | `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | oyun verisi, herkese açık fiyatlar ve item resimleri |
 | `update` | uygulamanın yeni sürümü, kurulana kadar |
-| `Local Storage` ve öbür klasörler | uygulamanın penceresi küçük bir tarayıcıdır, bunları burada tutar: arama ayarların, bir item türünde hep açıp kapattığın modlar, stash araması için seçtiklerin, kendi yazdığın fiyatlar ve karakterlerinin campaign rehberinde nerede kaldığı, adları olmadan |
+| `Local Storage` ve öbür klasörler | uygulamanın penceresi küçük bir tarayıcıdır, bunları burada tutar: arama ayarların, bir item türünde hep açıp kapattığın modlar, stash araması için seçtiklerin, loot filter için sınırların, görünüm ve ses ayarların, kendi yazdığın fiyatlar ve karakterlerinin campaign rehberinde nerede kaldığı, adları olmadan |
 
-Klasörü silersen hepsi gider. Ne aradığın, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca kaybolur.
+Klasörü silersen hepsi gider.
+
+Bu klasörün dışında tek bir dosya var, o da yalnızca **Filtreyi kaydet**'e basarsan: oyunun loot filter klasöründeki (`Documents\My Games\Path of Exile 2`) `Affixsmith.filter`. Uygulama seçtiğin filtreyi ve oradaki ses dosyalarının adlarını okur, hiçbirini değiştirmez. **Kaldır** düğmesi kendi dosyasını Geri Dönüşüm Kutusu'na taşır. Bunların hiçbiri bir yere gönderilmez. Kodda bunların hepsini [tek bir dosya](../src/main/loot-file.ts) yapar, bir test de uygulamanın kendi klasörü dışına başka hiçbir yerden yazılmadığını denetler.
+
+Ne aradığın, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca kaybolur.
 
 ## Neden giriş yok
 

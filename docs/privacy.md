@@ -50,14 +50,18 @@ Press <kbd>Win</kbd>+<kbd>R</kbd> and open `%APPDATA%\affixsmith`. The files wit
 
 | File | What's in it |
 |---|---|
-| `config.json` | your settings, your shortcuts and where the windows stand |
+| `config.json` | your settings, your shortcuts, where the windows stand, and if you picked them, where your own loot filter and its sounds are |
 | `trade-limit.json` | the times of your searches and which of them found nothing, so that the limit still counts after a restart. Not what you searched for |
 | `log.txt` | what the app did since you started it, like "key search: Alt+C sent once". No item texts, no names |
 | `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | game data, public prices and pictures of items |
 | `update` | a new version of the app, until it's installed |
-| `Local Storage` and the other folders | the app's window is a small browser, and this is where it keeps things: your search settings, which mods you always switch on or off for a kind of item, what you picked for the stash search, prices you typed in, and how far your characters are in the campaign guide, without their names |
+| `Local Storage` and the other folders | the app's window is a small browser, and this is where it keeps things: your search settings, which mods you always switch on or off for a kind of item, what you picked for the stash search, your limits, looks and sounds for the loot filter, prices you typed in, and how far your characters are in the campaign guide, without their names |
 
-Delete the folder and all of it is gone. What you searched for, the listings and the names of sellers are only in memory until you close the app.
+Delete the folder and all of it is gone.
+
+There's one file outside that folder, and only if you press **Save the filter**: `Affixsmith.filter` in the game's folder for loot filters, `Documents\My Games\Path of Exile 2`. The app reads the filter you picked and the names of the sound files there, and never changes any of them. The button **Remove** moves its own file to the Recycle Bin. None of this is sent anywhere. [One file](../src/main/loot-file.ts) in the code does all of it, and a test makes sure that nothing else writes outside the app's own folder.
+
+What you searched for, the listings and the names of sellers are only in memory until you close the app.
 
 ## Why there's no login
 

@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { CopyThen, Go, KeyAction, Keys, Moved, Picked, PictureKey } from '../core/keys.ts'
 import type { GameNames } from '../core/game-names.ts'
 import type { Event } from '../core/guide.ts'
+import type { Order } from '../core/loot-filter.ts'
 import type { Lang } from '../core/lang.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Picture } from '../core/plates.ts'
@@ -48,6 +49,7 @@ contextBridge.exposeInMainWorld('helper', {
   /** again: the same picture in the other language a game can run in. */
   readPicture: (picture: Picture | null, again = false) => ipcRenderer.invoke('read-picture', picture, again) as Promise<Reading & { game?: GameLang }>,
   gameNames: () => ipcRenderer.invoke('game-names') as Promise<GameNames>,
+  lootFilter: { state: () => ipcRenderer.invoke('filter-state') as Promise<unknown>, pick: () => ipcRenderer.invoke('filter-pick') as Promise<string | null>, none: () => ipcRenderer.invoke('filter-none') as Promise<void>, sound: (name: string) => ipcRenderer.invoke('filter-sound', name) as Promise<Uint8Array | null>, pickSound: () => ipcRenderer.invoke('filter-pick-sound') as Promise<string | null>, save: (order: Order) => ipcRenderer.invoke('filter-save', order) as Promise<string | null>, remove: () => ipcRenderer.invoke('filter-remove') as Promise<string | null> },
   gameLines: () => ipcRenderer.invoke('game-lines') as Promise<unknown>,
   gameIs: (game: GameLang): void => ipcRenderer.send('game-is', game),
   onMissed: (f: (why: Missed) => void): void => { ipcRenderer.on('missed', (_e, why) => f(why)) },

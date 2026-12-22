@@ -130,7 +130,7 @@ You set the keys in **Settings > Shortcuts**. If you press one that is already t
 
 Read this part before you install any tool for the game, this one included.
 
-Affixsmith never plays for you. It doesn't read the game's memory, doesn't change its files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
+Affixsmith never plays for you. It doesn't read the game's memory, doesn't change the game's own files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
 
 **There are two things it can press in the game.** The first completes the game's own copy key, Ctrl+Alt+C. You hold Ctrl for the price check, the app adds Alt+C once, and the game copies the item under the mouse. So you don't have to copy first. One press of yours is one copy. It never repeats the copy, never does it on a timer, and never clicks. If you don't want even that, switch off **The price key copies the item itself** under Settings > Shortcuts. Then you copy with Ctrl+Alt+C yourself.
 
@@ -146,7 +146,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 | The clipboard may be read once per key press | One read per press, and only while the game is in front |
 | The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash or the Runeshape key. It's read on your PC, then thrown away. Prices drawn over the game go away with your next click or key. Click an item in the stash, and only its own price goes |
 | The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads three kinds of lines: the area you entered, the passive points you got, and that the game logged in, which is how it notices another character. Chat, names and everything else are ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
-| No changes to the game and its files | None. It only asks Windows for window titles: whether the one in front is the game, and before an update whether the game is open at all |
+| No changes to the game and its files | None. If you save a loot filter, the app adds one file of its own, `Affixsmith.filter`, to the folder the game has for filters. Your own filter stays as it is. Apart from that it only asks Windows for window titles: whether the one in front is the game, and before an update whether the game is open at all |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
 | Only documented APIs are supported | **The list of listings doesn't meet this one.** See below |
 
@@ -173,7 +173,7 @@ There's no account, no tracking and no server of ours. The app never asks for yo
 
 **[Check it yourself](docs/privacy.md):** what a price check sends, what's on your disk, and a [public check on GitHub](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml) that opens the app and writes down every address it connects to.
 
-**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
+**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, your choices for the loot filter, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
 
 <details>
 <summary><b>Every address the app connects to, and when</b></summary>
