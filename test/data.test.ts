@@ -9,6 +9,7 @@ import { P2DB, REPOE } from '../src/data/build.ts'
 import { buildActions } from '../src/core/actions.ts'
 import { OUT_OF_SCOPE, adoptNames, unknownItems } from '../src/core/coverage.ts'
 import { changesOf, rejectReason, sameData, summaryOf } from '../src/data/compare.ts'
+import { handsNeeded } from '../src/data/hands.ts'
 import { createSource } from '../src/data/source.ts'
 
 const load = (): Dataset => JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8'))
@@ -33,6 +34,22 @@ test('güncelleme bildirimi: yeni eşya, rün ve taban adıyla yazılır', () =>
   // Uygulamanın tanımadığı eşya sessizce kaybolmaz: pencere "henüz önerilmez" diye yazar
   assert.deepEqual(unknownItems(b, buildActions(b)), ['Orb of Tests'])
   assert.equal(summaryOf(changesOf(a, { ...a, pools: a.pools.map((p) => ({ ...p, wq: [1, 1, 1] as [number, number, number] })) })), 'mod şansları veya açıklamalar güncellendi')
+})
+test('güncelleme bildirimi: işlevi değişen eşya ve rün, yeni unique, skill ve tarif de adıyla yazılır', () => {
+  const a = load(), b = load(), of = (w: string) => c.lines.find((l) => l.what === w)?.names
+  b.currencies['Chaos Orb']!.d = 'Bambaşka bir şey yapar'; b.currencies['Divine Orb']!.d = `${b.currencies['Divine Orb']!.d} `; const rune = b.augments[0]!; rune.fx[0]!.x = ['+1 to Tests']
+  b.uniques![Object.keys(b.uniques!)[0]!]!.push('Yeni Unique'); b.skillArt['Yeni Skill'] = 'x'; b.skillArt['[DNT] Kullanılmayan'] = 'x'; b.bench[0]!.i[0]![1] += 1
+  const c = changesOf(a, b); assert.deepEqual(of('works'), ['Chaos Orb'], 'yalnızca boşluğu değişen sayılmaz'); assert.deepEqual(of('runeWorks'), [rune.n]); assert.deepEqual(of('unique'), ['Yeni Unique']); assert.deepEqual(of('skill'), ['Yeni Skill']); assert.equal(of('recipe')?.length, 1); assert.ok(of('recipe')![0]!.startsWith(`${b.bench[0]!.r}: `))
+  assert.equal(summaryOf(c), '1 işlevi değişen eşya, 1 etkisi değişen rune, 1 yeni unique, 1 yeni skill, 1 yeni veya değişen tarif')
+})
+test('yama elle tutulan bir şeyi eksik bırakınca sahibine bir kez haber verilir', () => {
+  const a = load(), b = load(), tr = JSON.parse(fs.readFileSync(new URL('../data/game-turkish.json', import.meta.url), 'utf8'))
+  assert.deepEqual(handsNeeded(a, load(), tr), []); b.gameVersion = '9.9.9'; assert.deepEqual(handsNeeded(a, b, tr), [])
+  b.currencies['Orb of Tests'] = { ...b.currencies['Chaos Orb']!, id: 'CurrencyTests' }; b.currencies['Chaos Orb']!.d = 'Bambaşka bir şey yapar'; b.guide!.gaps = ['G1_3: Mud Burrow has changed']
+  b.bases['Test Whip'] = { ...Object.values(b.bases)[0]!, k: 'Whip' }; b.mods.push({ ...b.mods[0]!, id: 'YeniMod', x: 'Hiç görülmemiş 5 satır', h: [123456789] }); b.mods.push({ ...b.mods[0]!, id: 'SanctumYeni', x: 'Relic satırı', h: [123456789] })
+  const said = handsNeeded(a, b, tr), has = (what: string, x: string) => assert.ok(said.some((l) => l.startsWith(what) && l.includes(x)), `${what}: ${x}\n${said.join('\n')}`)
+  has('campaign guide', 'Mud Burrow'); has('no crafting method', 'Orb of Tests'); has('no category', 'Whip'); has('no filter', 'Hiç görülmemiş 5 satır'); has('no Turkish name', 'Test Whip'); has('works differently', 'Chaos Orb ("Bambaşka'); assert.ok(!said.join().includes('Relic satırı')); assert.equal(said.length, 6)
+  assert.deepEqual(handsNeeded(b, b, tr), [], 'aynı şey için ikinci kez haber verilmez')
 })
 test('oyun bir eşyanın adını değiştirince yöntem çalışmaya devam eder, bildirim bunu söyler', () => {
   const a = load(), text = JSON.stringify(a).split('"Fracturing Orb"').join('"Orb of Locks"'), b = JSON.parse(text) as Dataset

@@ -53,14 +53,16 @@ export interface Stop { id: string; n: string; tag: 'must' | 'town' | 'skip' | n
  */
 export function placeOf(g: Guide, path: readonly string[]): number {
   const order = g.order ?? [], town = new Set(g.areas.filter((a) => a.town).map((a) => a.id)), been = new Set<string>()
-  let at = -1
+  /** stop: the last one that isn't a town. since: areas entered after it was reached. */
+  let at = -1, stop = -1, since = new Set<string>()
   for (const id of path) {
-    been.add(id)
+    been.add(id); since.add(id)
     if (order[at] === id) continue
-    const j = order.indexOf(id, at + 1), from = at >= 0 && town.has(order[at]!) ? order.findLastIndex((x, i) => i < at && !town.has(x)) : -1
-    if (from >= 0 && order[from] === id && (j < 0 || order.slice(at + 1, j).some((x) => !town.has(x) && !been.has(x)))) { at = from; continue }
+    const j = order.indexOf(id, at + 1)
+    if (stop >= 0 && stop < at && order[stop] === id && (j < 0 || order.slice(stop + 1, j).some((x) => !town.has(x) && !since.has(x)))) { at = stop; continue }
     if (j < 0 || (at >= 0 && town.has(id) && !order.slice(at + 1, j).every((x) => town.has(x) || been.has(x)))) continue
     at = j
+    if (!town.has(id)) { stop = j; since = new Set() }
   }
   return at
 }

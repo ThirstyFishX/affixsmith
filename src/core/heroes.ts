@@ -32,7 +32,7 @@ const MOST = 24
 const TRAIL = 800
 
 const blank = (id: string, whole: boolean): Hero => ({ id, whole, seen: [], trail: [], got: [], sum: 0, at: '', ticks: [], past: [], left: [] })
-/** The stops ahead that a character can be at after a login. The connection may be lost while the next area loads, and then the log has nothing about it. */
+/** The stops ahead that a character can be at after a login, besides the other areas of its act. The connection may be lost while the next area loads, and then the log has nothing about it. */
 const AHEAD = 3
 
 /** What stands for the time in Book.turn: before the guide was turned on, and after. Both compare with a real time the way they should. */
@@ -53,7 +53,7 @@ export function record(g: Guide, book: Book, events: readonly Event[], start: st
     if (id === FIRST) return [now, ...others].find((h) => h?.whole && h.seen.length === 1 && h.at === FIRST) // nobody comes back to the first area later on
     if (b.login) {
       // The one who was playing comes first: a lost connection is far more common than another character, and that one may be waiting in the same town
-      const home = (h: Hero) => h.home ?? h.seen.filter((x) => area(x)?.town).at(-1), next = (h: Hero) => (g.order ?? []).slice(placeOf(g, h.trail ?? h.seen) + 1).slice(0, AHEAD).includes(id)
+      const home = (h: Hero) => h.home ?? h.seen.filter((x) => area(x)?.town).at(-1), next = (h: Hero) => (!!act(id) && act(id) === act(h.at) && !area(id)?.town) || (g.order ?? []).slice(placeOf(g, h.trail ?? h.seen) + 1).slice(0, AHEAD).includes(id)
       const fit = (h: Hero) => (h.at === id ? 3 : home(h) === id ? (h === now ? 3 : 2) : !id ? 1 : h === now && next(h) ? 2 : h.seen.includes(id) ? 1 : 0), best = Math.max(0, ...b.heroes.map(fit))
       return best ? [now!, ...others].find((h) => fit(h) === best) : undefined
     }

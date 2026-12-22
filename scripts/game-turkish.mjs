@@ -95,6 +95,9 @@ for (const [k, m] of [...lines].sort()) out.lines[k] = best(m)
 for (const [t, e] of table.names.item.concat(table.names.gem)) if (t !== e) count(names, foldTurkish(t), e, ds.bases[e] ? 10 : 1)
 for (const [k, m] of [...names].sort()) out.names[k] = best(m)
 for (const [t, e] of table.names.unique) if (t !== e) out.uniques[foldTurkish(t)] = e
+// Uniques the table doesn't have: the Turkish page links to them by their English name
+const slug = (n) => n.replace(/ /g, '_').replace(/'/g, ''), bySlug = new Map(Object.keys(ds.uniqueArt).map((n) => [slug(n), n])), had = new Set(table.names.unique.map(([, e]) => e))
+for (const f of fs.readdirSync(TR)) for (const m of (read(TR + f) ?? '').matchAll(/href="(?:\/tr\/)?([^"#?]+)"[^>]*><span class="uniqueName">([^<]+)<\/span>/g)) { const e = bySlug.get(plain(decodeURIComponent(m[1]))), t = plain(m[2]).trim(); if (e && !had.has(e) && t && t !== e) out.uniques[foldTurkish(t)] ??= e }
 for (const [k, m] of [...affixes].sort()) if (![...m.keys()].every((x) => foldTurkish(x) === k)) out.affixes[k] = [...m.keys()].sort()
 const link = (s) => new Map([...s.matchAll(/<a[^>]*class="[^"]*ItemClasses[^"]*"[^>]*href="(?:\/\w+\/)?([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], plain(m[2])])), enItems = link(read(`${EN2}Items.html`) ?? ''), trItems = link(read(`${TR}Items.html`) ?? '')
 for (const [k, t] of trItems) { const e = enItems.get(k); if (e && e !== t) out.classes[foldTurkish(t)] = e }

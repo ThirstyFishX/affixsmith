@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { REPOE, buildDataset } from '../src/data/build.ts'
 import { changesOf, rejectReason, sameData, summaryOf } from '../src/data/compare.ts'
+import { handsNeeded } from '../src/data/hands.ts'
 import { DATA_FILE, VERSION_FILE, readVersion, sha256 } from '../src/data/remote.ts'
 import { createSource } from '../src/data/source.ts'
 
@@ -37,8 +38,9 @@ if (!same) fs.writeFileSync(dataFile, gzipSync(JSON.stringify(next), { level: 9 
 fs.writeFileSync(versionFile, `${JSON.stringify({ schema: next.schema, builtAt: same ? old.version.builtAt : next.builtAt, gameVersion: next.gameVersion, sha256: sha256(fs.readFileSync(dataFile)), app }, null, 2)}\n`)
 const what = same ? `app ${app}` : old ? summaryOf(changesOf(prev, next)) : 'first version'
 console.log(what)
-// A patch changed the campaign: the data is published all the same, and the workflow fails once so that GitHub tells the owner that the guide's words need a look
-const gaps = (next.guide?.gaps ?? []).filter((g) => !(prev.guide?.gaps ?? []).includes(g))
-for (const g of gaps) console.log(`guide: ${g}`)
-if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `guide=${gaps.join(' | ').replace(/\s+/g, ' ').slice(0, 2000)}\n`)
+// A patch brought something that is kept by hand: the data is published all the same, and the workflow fails once so that GitHub tells the owner what needs a look
+let hands = []
+try { hands = same ? [] : handsNeeded(prev, next, JSON.parse(fs.readFileSync(path.join(root, 'data', 'game-turkish.json'), 'utf8'))) } catch (e) { hands = [`the check itself failed: ${e instanceof Error ? e.message : e}`] }
+for (const h of hands) console.log(`by hand: ${h}`)
+if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `hands=${hands.join(' | ').replace(/\s+/g, ' ').slice(0, 3000)}\n`)
 if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `message=${what.replace(/\s+/g, ' ')}\n`)

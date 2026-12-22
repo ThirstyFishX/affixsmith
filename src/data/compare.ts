@@ -29,7 +29,7 @@ export function rejectReason(prev: Dataset, next: Dataset): string | null {
 export const sameData = (a: Dataset, b: Dataset): boolean => JSON.stringify({ ...a, builtAt: '' }) === JSON.stringify({ ...b, builtAt: '' })
 
 /** What kind of thing was added, renamed or removed. */
-export type Change = 'item' | 'renamed' | 'rune' | 'base' | 'runeshape' | 'mod' | 'changed' | 'lostMod' | 'lostRuneshape' | 'lostItem' | 'guide' | 'guideOld'
+export type Change = 'item' | 'works' | 'renamed' | 'rune' | 'runeWorks' | 'unique' | 'skill' | 'recipe' | 'base' | 'runeshape' | 'mod' | 'changed' | 'lostMod' | 'lostRuneshape' | 'lostItem' | 'guide' | 'guideOld'
 /** What new data brings. Kept as numbers and names, not as a finished sentence, so it can be shown in either language. */
 export interface Changes {
   /** New game version, if there was a patch. */
@@ -40,6 +40,7 @@ export interface Changes {
   lines: { what: Change; names: string[]; total: number }[]
 }
 const NAMED = 12
+const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 export function changesOf(prev: Dataset, next: Dataset): Changes {
   const old = new Map(prev.mods.map((m) => [m.id, JSON.stringify(m)])), fresh = new Set(next.mods.map((m) => m.id))
   const added = next.mods.filter((m) => !old.has(m.id)), gone = prev.mods.filter((m) => !fresh.has(m.id))
@@ -51,12 +52,17 @@ export function changesOf(prev: Dataset, next: Dataset): Changes {
   const shapes = (d: Dataset) => Object.fromEntries((d.runeshapes ?? []).map((x) => [`${x.q}x ${x.n} (${x.r.join(' + ')})`, 1]))
   /** Areas of the campaign guide: what it says about them now, bonuses included. Data without a guide has nothing to compare. */
   const both = !!prev.guide && !!next.guide, told = (d: Dataset) => new Map((both ? d.guide!.areas : []).map((a) => [`Act ${a.act}: ${a.n}`, JSON.stringify([a.s, a.x, a.s.map((s) => (s.b ? d.guide!.bonuses[s.b] : 0))])])), toldBefore = told(prev)
-  const runes = (d: Dataset) => Object.fromEntries(d.augments.map((a) => [a.n, 1]))
+  const runes = (d: Dataset) => Object.fromEntries(d.augments.map((a) => [a.n, JSON.stringify([a.lim, a.fx])])), uniques = (d: Dataset) => Object.fromEntries(Object.values(d.uniques ?? {}).flat().map((n) => [n, 1]))
+  /** The data has some the game doesn't use. */
+  const skills = (d: Dataset) => Object.fromEntries(Object.keys(d.skillArt).filter((n) => !/DNT|UNUSED/.test(n)).map((n) => [n, 1])), now = new Map(moved.map((n) => [oldName(n), n])), called = (n: string) => now.get(n) ?? n, sum = (l: [string, number][]) => l.map(([n, k]) => `${k}x ${called(n)}`).join(' + ')
+  const recipes = (d: Dataset) => Object.fromEntries([...d.forge.map((f) => `${f.u ?? f.r}: ${f.b} + ${sum(f.c)}`), ...d.bench.map((x) => `${called(x.r)}: ${sum(x.i)}`), ...d.notables.map((x) => `${x.n}: ${x.e.map(called).join(' + ')}`)].map((x) => [x, 1]))
+  const same = (n: string) => was.get(next.currencies[n]!.id) ?? n, runesBefore = runes(prev), runesNow = runes(next)
   return {
     version: prev.gameVersion === next.gameVersion ? null : next.gameVersion, added: added.length, changed: changed.length, gone: gone.length, renamed: moved.length,
     lines: [
-      ...line('item', only(next.currencies, prev.currencies).filter((n) => !moved.includes(n))), ...line('renamed', moved.map((n) => `${oldName(n)} → ${n}`)), ...line('rune', only(runes(next), runes(prev))), ...line('base', only(next.bases, prev.bases)),
-      ...line('runeshape', only(shapes(next), shapes(prev))), ...line('mod', text(added)), ...line('changed', text(changed)), ...line('lostMod', text(gone)), ...line('lostRuneshape', only(shapes(prev), shapes(next))), ...line('lostItem', only(prev.currencies, next.currencies).filter((n) => !left.has(n))),
+      ...line('item', only(next.currencies, prev.currencies).filter((n) => !moved.includes(n))), ...line('works', Object.keys(next.currencies).filter((n) => { const p = prev.currencies[same(n)]; return p && clean(p.d) !== clean(next.currencies[n]!.d) })), ...line('renamed', moved.map((n) => `${oldName(n)} → ${n}`)), ...line('rune', only(runesNow, runesBefore)), ...line('runeWorks', Object.keys(runesNow).filter((n) => n in runesBefore && runesBefore[n] !== runesNow[n])),
+      ...(prev.uniques && next.uniques ? line('unique', only(uniques(next), uniques(prev))) : []), ...line('skill', only(skills(next), skills(prev))), ...line('recipe', only(recipes(next), recipes(prev))), ...line('base', only(next.bases, prev.bases)),
+      ...line('runeshape', only(shapes(next), shapes(prev))), ...line('mod', text(added)), ...line('changed', text(changed)), ...line('lostMod', text(gone)), ...line('lostRuneshape', only(shapes(prev), shapes(next))), ...line('lostItem', [...only(prev.currencies, next.currencies).filter((n) => !left.has(n)), ...only(runesBefore, runesNow)]),
       ...line('guide', [...told(next)].filter(([a, x]) => toldBefore.get(a) !== x).map(([a]) => a)), ...line('guideOld', both ? oldAreas(next.guide!).filter((a) => !oldAreas(prev.guide!).includes(a)) : []),
     ],
   }
@@ -64,7 +70,8 @@ export function changesOf(prev: Dataset, next: Dataset): Changes {
 
 /** Headings of the list. */
 export const changeName = (c: Change): string => ({
-  item: T('New items', 'Yeni eşya'), renamed: T('Renamed items', 'Adı değişen eşya'), rune: T('New runes', 'Yeni rune'), base: T('New item bases', 'Yeni item tabanı'), runeshape: T('New Runeshapes', 'Yeni Runeshape'),
+  item: T('New items', 'Yeni eşya'), works: T('Items that work differently now', 'İşlevi değişen eşya'), runeWorks: T('Runes with a different effect', 'Etkisi değişen rune'), unique: T('New Uniques', 'Yeni unique'), skill: T('New skills', 'Yeni skill'), recipe: T('New or changed recipes', 'Yeni veya değişen tarif'),
+  renamed: T('Renamed items', 'Adı değişen eşya'), rune: T('New runes', 'Yeni rune'), base: T('New item bases', 'Yeni item tabanı'), runeshape: T('New Runeshapes', 'Yeni Runeshape'),
   mod: T('New mods', 'Yeni mod'), changed: T('Changed mods', 'Değişen mod'), lostMod: T('Removed mods', 'Kalkan mod'), lostRuneshape: T('Removed Runeshapes', 'Kalkan Runeshape'), lostItem: T('Removed items', 'Kalkan eşya'),
   guide: T('Updated in the campaign guide', 'Yenilenen rehber bölgesi'), guideOld: T('Changed by the patch, steps not rewritten yet', 'Yamayla değişen, adımları henüz yazılmamış rehber bölgesi'),
 })[c]
@@ -76,4 +83,4 @@ export function summaryOf(c: Changes): string {
   if (parts.length) return [...parts, ...named(c.lines.filter((l) => l.what === 'guide' || l.what === 'guideOld'))].join(', ')
   return named(c.lines).join(', ') || T('mod odds or descriptions were updated', 'mod şansları veya açıklamalar güncellendi')
 }
-const ONE: Record<Change, string> = { item: 'new item', renamed: 'renamed item', rune: 'new rune', base: 'new item base', runeshape: 'new Runeshape', mod: 'new mod', changed: 'changed mod', lostMod: 'removed mod', lostRuneshape: 'removed Runeshape', lostItem: 'removed item', guide: 'updated guide area', guideOld: 'guide area changed by the patch' }
+const ONE: Record<Change, string> = { item: 'new item', works: 'changed item', renamed: 'renamed item', rune: 'new rune', runeWorks: 'changed rune', unique: 'new Unique', skill: 'new skill', recipe: 'new recipe', base: 'new item base', runeshape: 'new Runeshape', mod: 'new mod', changed: 'changed mod', lostMod: 'removed mod', lostRuneshape: 'removed Runeshape', lostItem: 'removed item', guide: 'updated guide area', guideOld: 'guide area changed by the patch' }

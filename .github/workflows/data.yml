@@ -61,10 +61,10 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Craft data: ${MESSAGE:-update}"
           git push origin HEAD:data
       # The data is out already. This only makes the run fail, so that GitHub writes to the owner
-      - name: The campaign guide still fits the game
-        if: steps.build.outputs.guide != ''
+      - name: What is kept by hand still fits the game
+        if: steps.build.outputs.hands != ''
         env:
-          GUIDE: ${{ steps.build.outputs.guide }}
+          HANDS: ${{ steps.build.outputs.hands }}
         run: |
-          echo "::error::The last patch changed the campaign. Check src/data/guide-text.ts: $GUIDE"
+          echo "::error::The last patch brought something that is kept by hand. $HANDS"
           exit 1

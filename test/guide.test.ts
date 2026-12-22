@@ -128,6 +128,18 @@ test('büyük günlük: parçaların sınırına denk gelen satırlar kaybolmaz,
   for (let i = 0; i < 50 && seen.length < 2; i++) { await log.read(); await new Promise((r) => setTimeout(r, 10)) } // a read of its own may still have been running
   assert.deepEqual(seen.map((e) => e.map((x) => x[1])), [['G1_1'], ['G1_1', 'G1_2']]); log.follow(null); fs.rmSync(dir, { recursive: true })
 })
+test('oyun kapanıp açılınca günlük okunmaya devam eder: aynı karakter, aynı durak, sonra ilerler', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-')), f = path.join(dir, 'Client.txt'); let n = 0, seen: Event[] = []
+  const at = () => `2026/12/20 10:${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n++ % 60).padStart(2, '0')} 1234567 0a1b2c3d [DEBUG Client 4321] `, area = (id: string) => `${at()}Generating level 2 area "${id}" with seed 1\r\n`, off = () => `${at()}Abnormal disconnect: An unexpected disconnection occurred.\r\n`, on = () => `2026/12/20 10:09:00 ***** LOG FILE OPENING *****\r\n${at()}Async connecting to fra01.login.pathofexile2.com:20481\r\n`
+  const line = (e: Event[]) => record(g, EMPTY, e, ''), where = () => { const b = line(seen), h = b.heroes.at(-1)!; return [b.heroes.length, h.at, placeOf(g, h.trail!)] }
+  fs.writeFileSync(f, `${on()}${area('G1_1')}${area('G1_town')}${area('G1_2')}`); const log = createGameLog({ onEvents: (e) => { seen = e }, log: () => {} })
+  /** Okuma sürerken gelen istek atlanır (uygulama saniyede iki kez bakar), o yüzden son satır görülene kadar bakılır. */
+  const until = async (n: number) => { for (let i = 0; i < 200 && seen.length < n; i++) { await log.read(); await new Promise((r) => setTimeout(r, 5)) } assert.equal(seen.length, n) }
+  log.follow(f); await until(4)
+  const was = where(); assert.deepEqual(was.slice(0, 2), [1, 'G1_2'])
+  for (const back of [['G1_2'], ['G1_town', 'G1_2']]) { let n = seen.length + 1; fs.appendFileSync(f, `${off()}${on()}`); await until(n); for (const id of back) { fs.appendFileSync(f, area(id)); await until(++n) } assert.deepEqual(where(), was) }
+  const last = seen.length + 1; fs.appendFileSync(f, area('G1_4')); await until(last); assert.deepEqual([where()[0], where()[1], (where()[2] as number) > (was[2] as number)], [1, 'G1_4', true]); log.follow(null); fs.rmSync(dir, { recursive: true })
+})
 test('günlük yeri: Steam kütüphanesi listesinden bulunur; başka adlı dosya kabul edilmez', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-')), lib = path.join(dir, 'oyunlar'), logs = path.join(lib, 'steamapps', 'common', 'Path of Exile 2', 'logs')
   fs.mkdirSync(path.join(dir, 'Steam', 'steamapps'), { recursive: true }); fs.writeFileSync(path.join(dir, 'Steam', 'steamapps', 'libraryfolders.vdf'), `"libraryfolders" { "1" { "path"  "${lib.replaceAll('\\', '\\\\')}" } }`)
