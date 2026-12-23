@@ -1,9 +1,11 @@
-<p align="center"><img src="docs/logo.png" alt="Affixsmith" width="420"></p>
+<p align="center"><a href="https://thirstyfishx.github.io/affixsmith/"><img src="docs/logo.png" alt="Affixsmith" width="420"></a></p>
 
 <p align="center"><b>Path of Exile 2 için craft yardımcısı ve fiyat kontrolü.</b><br>Oyunda bir itemin üstüne gel, tuşa bas. Kaç ettiğini, ondan ne çıkabileceğini ve oraya nasıl varılacağını gör.</p>
 
 <p align="center">
-  <a href="https://github.com/ThirstyFishX/affixsmith/releases/latest"><img src="https://img.shields.io/badge/%C4%B0ndir-son_s%C3%BCr%C3%BCm-c8963e?style=for-the-badge" alt="Son sürümü indir"></a>
+  <a href="https://github.com/ThirstyFishX/affixsmith/releases/latest"><img src="https://img.shields.io/github/v/release/ThirstyFishX/affixsmith?style=for-the-badge&label=%C4%B0ndir&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOCAydjhNNC41MDAgNyA4IDEwLjUwMCAxMS41MDAgN00yLjUwMCAxMy41MDBoMTEiLz48L3N2Zz4%3D&labelColor=8a6424&color=c8963e" alt="Son sürümü indir"></a>
+  <a href="https://thirstyfishx.github.io/affixsmith/"><img src="https://img.shields.io/badge/Site-2f2719?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTJiNTY2IiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOCAxLjhhNi4yIDYuMiAwIDEgMCAwIDEyLjRBNi4yIDYuMiAwIDEgMCA4IDEuOHpNMiA4aDEyTTggMS44Yy0zLjQgMy42LTMuNCA4LjgwMCAwIDEyLjQwME04IDEuODAwYzMuNDAwIDMuNjAwIDMuNDAwIDguODAwIDAgMTIuNDAwIi8%2BPC9zdmc%2B" alt="Affixsmith sitesi (İngilizce)"></a>
+  <a href="https://www.instagram.com/tf.affixsmith"><img src="https://img.shields.io/badge/Instagram-c13584?style=for-the-badge&logo=instagram&logoColor=white" alt="Instagram'da Affixsmith"></a>
 </p>
 
 <p align="center">
@@ -12,91 +14,67 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-MIT-4a4234" alt="MIT lisansı"></a>
 </p>
 
-<p align="center"><a href="https://thirstyfishx.github.io/affixsmith/">Site (İngilizce)</a> · <a href="#özellikler">Özellikler</a> · <a href="#i̇ndir">İndir</a> · <a href="#i̇lk-adımlar">İlk adımlar</a> · <a href="#i̇zin-var-mı">İzin var mı?</a> · <a href="#verilerin">Verilerin</a> · <a href="#sorular">Sorular</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="#özellikler">Özellikler</a> · <a href="#i̇ndir">İndir</a> · <a href="#i̇lk-adımlar">İlk adımlar</a> · <a href="#i̇zin-var-mı">İzin var mı?</a> · <a href="#verilerin">Verilerin</a> · <a href="#sorular">Sorular</a> · <a href="README.md">English</a></p>
 
 <p align="center"><img src="docs/hero.png" alt="Affixsmith içinde açılmış bir ilan ve yanında kendi itemin" width="820"><br><sub>Uygulamanın içinde açılmış bir ilan. Kendi itemin yanında durur, aradaki fark satır satır yazar.</sub></p>
 
 ## Özellikler
 
-### Türkçe, İngilizce ya da ikisi birden
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#fiyat-kontrolü"><img src="docs/cards/price.tr.jpg" alt="Fiyatlarıyla ilan listesi, biri açılmış" width="420"></a>
+<p><img src="docs/icons/price.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#fiyat-kontrolü">Fiyat kontrolü</a></b><br><sub>itemin üstünde <kbd>Ctrl</kbd>+<kbd>G</kbd></sub></p>
+<p>İtemin için en ucuz ilanlar, değerleri seninkiyle yan yana.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#craft-yardımı"><img src="docs/cards/craft.tr.jpg" alt="Bir itemin nasıl yapıldığı, adım adım" width="420"></a>
+<p><img src="docs/icons/craft.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#craft-yardımı">Craft yardımı</a></b><br><sub>itemin üstünde <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd></sub></p>
+<p>En olası yapılışı, aynısını yapmanın bütün yolları ve her adımın masrafı.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#kendin-craft-et"><img src="docs/cards/make.tr.jpg" alt="Bir itemin modları, Kaldır, Değiştir ve Değerini yenile düğmeleri" width="420"></a>
+<p><img src="docs/icons/make.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#kendin-craft-et">Kendin craft et</a></b><br><sub>craft penceresinde</sub></p>
+<p>İtemi kendi kartının üstünde değiştir. Yapılıp yapılamayacağını, nasıl yapılacağını ve ortalama masrafını uygulama söyler.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#stashinde"><img src="docs/cards/stash.tr.jpg" alt="Her itemin üstünde fiyatı, yukarıda toplamları yazan bir envanter" width="420"></a>
+<p><img src="docs/icons/stash.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#stashinde">Fiyatlar itemlerin üstünde</a></b><br><sub>seçtiğin tuş</sub></p>
+<p>Stash sekmen, envanterin, Favours ya da Runeshape ödülleri. Liste fiyatı olan her şeyin fiyatı üstünde yazar.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#stashinde"><img src="docs/cards/search.tr.jpg" alt="Olsun ve Olmasın düğmeleriyle modlar, altta arama kutusu için metin" width="420"></a>
+<p><img src="docs/icons/search.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#stashinde">Stash araması</a></b><br><sub>uygulamadaki büyüteç</sub></p>
+<p>İstediğin ve istemediğin modları seç, stashin ya da bir dükkânın arama kutusu için kısa metni al.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#loot-filter"><img src="docs/cards/loot.tr.jpg" alt="Divine Orb ayarları: göster ya da gizle, renkler, ses ve ses düzeyi" width="420"></a>
+<p><img src="docs/icons/loot.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#loot-filter">Loot filter</a></b><br><sub>uygulamadaki huni</sub></p>
+<p>Oynadığın filtrenin seslerini, renklerini, boyutlarını değiştir ya da ucuz currency'yi gizle. Kendi dosyan hiç değişmez.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#campaign-rehberi"><img src="docs/cards/guide.tr.jpg" alt="İki bölgede campaign rehberi" width="420"></a>
+<p><img src="docs/icons/guide.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#campaign-rehberi">Campaign rehberi</a></b><br><sub>Ayarlar &gt; Genel</sub></p>
+<p>Act 1'den 6'ya kadar her bölgede sırayla ne yapacağın ve hangi bonusların kalıcı olduğu.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#conquerorsta-ordun-prototip"><img src="docs/cards/army.tr.jpg" alt="Askerlerin yerleri numaralı bir savaş alanı ve plan kutusu" width="420"></a>
+<p><img src="docs/icons/army.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#conquerorsta-ordun-prototip">Conquerors'ta ordun</a></b><br><sub>seçtiğin tuş · <b>prototip</b></sub></p>
+<p>Kazanma oranın ve hangi askerin nereye gideceği. Yeni bir bölüm, yanılabilir; savaştan önce kendin de kontrol et.</p>
+</td>
+</tr>
+</table>
 
-![Aynı item üç kez: her şey Türkçe, arayüz Türkçe ve terimler İngilizce, arayüz İngilizce ve terimler Türkçe](docs/languages.tr.png)
-
-Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı seçersin. Türkçe bir adın üstüne gelince İngilizcesi çıkar. Oyunun kendisi Türkçe de olsa İngilizce de olsa itemini okur.
-
-### Fiyat kontrolü
-
-![Üç ekran: itemin modları ve yanlarında işaret kutuları, senin değerlerinle karşılaştırılan açık bir ilan, fiyat listesi](docs/price.tr.png)
-
-İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
-
-### Craft yardımı
-
-![Üç ekran: itemin nasıl yapıldığı ve aynısını yapmanın yolları, üstüne gelebilecek modlar, adımlarıyla bir craft yolu](docs/craft.tr.png)
-
-İtemin üstünde **Ctrl+Alt+C**'ye bas. En olası yapılışını, aynısını yapmanın bütün yollarını ucuzdan pahalıya, her adımın masrafını, şansını ve olmazsa ne yapacağını görürsün. Orb ve essence'tan Abyss'e, rünlere, Forgemaster's Bench'e ve Verisium Anvil'e kadar bütün yollar içinde.
-
-### Kendin craft et
-
-![Üç ekran: bir modun üstünde Kaldır ve Değiştir düğmeleri, yeni modların listesi, oraya götüren adımlar](docs/make.tr.png)
-
-İtemi kendi kartının üstünde değiştir; yapılıp yapılamayacağını, nasıl yapılacağını ve ortalama masrafını uygulama söyler. Her adımı önce bir kopyada deneyebilirsin. Ekipman, jewel, flask, charm, Tablet, Waystone ve Relic'te çalışır.
+**[Bütün özellikler, daha çok resimle](docs/features.tr.md)**: açılmamış uniqueler, bütün tuşlar, oyun terimlerinin Türkçesi ve İngilizcesi de orada.
 
 > [!NOTE]
 > Craft yardımı başlangıç seviyesi için hazırlandı. Eksiği olabilir; şanslar ve masraflar tahminidir. Değerli bir şey harcamadan önce adımı oyunda kontrol et, pahalı craftlar için oyunu çok iyi bilen oyunculardan yardım al.
-
-### Loot filter
-
-![Üç ekran: fiyata göre gizlenen ve öne çıkan currency, kendi rengi ve sesi olan bir Divine Orb, bir filtrenin grupları ve açılmış bir grup](docs/loot.tr.png)
-
-Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu, ışını, haritadaki simgesi, hiç görünüp görünmeyeceği. Kendi seslerini mp3, wav ya da ogg olarak ekle. İstersen ucuz currency maplerde kaybolur, değerli düşenler öne çıkar; fiyatlar oynadığın ligden gelir. Kendi filtre dosyan hiç değişmez, uygulama bir kopya kaydeder.
-
-### Stash'inde
-
-![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](docs/find.tr.png)
-
-- **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
-- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin ya da Ritual'daki Favours açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
-- **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
-
-![Her unique'in ve her currency yığınının üstünde fiyatı yazan bir envanter, üstünde yığınların toplamı ve unique'lerin toplamı](docs/uniques.tr.jpg)
-
-<sub>Örnek bir envanter, bu sayfa için çizildi. Fiyatları, onu okuyan uygulama yazdı. Üstünde ? olan eldiven rare, ona tek tek bakılır.</sub>
-
-### Conquerors'ta ordun (prototip)
-
-> [!WARNING]
-> **Bu bölüm yeni ve henüz tam verimli değil.** Önerdiği diziliş her zaman en iyisi olmayabilir, bir asker yanlış okunabilir. Tavsiye olarak gör, savaşa girmeden kendin de kontrol et. Yanlış bir şey görürsen uygulamadaki **Sorun bildir**'e bas.
-
-Bunun için bir tuş seç ve bir kez ordu pencerende bas ki uygulama askerlerini tanısın. Sonra üç yerde yardım eder:
-
-**1. Haritada.** Bir göreve tıkla ve tuşa bas. Ordun o rakiple karşılaştırılır: iki tarafın Güç'ü, kazanma ve kaybetme oranı, ne kadar asker kaybedeceğin, önce kimi öldüreceğin ve yedekten birinin gelmesi gerekip gerekmediği yazar.
-
-![Bir görev kartı, yanında iki ordunun Güç'ünü, kazanma oranını çubuk olarak, gidecek sekiz askeri ve yapılacak iki değişikliği gösteren kutu](docs/army-mission.tr.jpg)
-
-**2. Ordu pencerende.** Yeniden bas, o görevin düşmanlarını kendi askerlerinin yanında gör. Yedekten kimin geleceğini ve kimin çıkacağını kartların üstündeki çerçeveler ve oklar gösterir.
-
-![Her kartında kendi renginde bir numara olan ordu penceresi, yedekten yerlerine giden iki ok, sağdaki kutuda rakip, oranlar ve plan](docs/army-window.tr.jpg)
-
-**3. Savaş alanında.** Kimseyi koymadan önce bas. Yerdeki her yerin bir numarası ve rengi olur, oraya gidecek kartta da aynısı yazar.
-
-![Sekiz renkli yeri olan savaş alanı, her yerde bir numara, askerin resmi ve adı, köşedeki kartlarda aynı numaralar ve renkler](docs/army.tr.jpg)
-
-<sub>Üç örnek. Ekranlar bu sayfa için çizildi, etiketler uygulamanın oyunun üstüne yazdıklarıdır.</sub>
-
-- Sen tıklarken, kart taşırken ve asker koyarken hepsi yerinde kalır. O ekranı kapatınca, savaşı başlatınca ya da tuşa yeniden basınca gider. O sırada başka bir ekran açıksa onun planı gelir.
-- Plan kutusu önünü kapatıyorsa üst kısmından tutup sürükle. Bir dahaki sefere orada açılır. × planı kaldırır.
-- Bazı görevler mancınık ister. Plan ona bir yer ayırır ve yedi birlik kullanır. Önce mancınığı koy, sonra tuşa yeniden bas.
-- Askerleri sen koyarsın. Uygulama oyunda hiçbir şeye tıklamaz, hiçbir şeyi taşımaz.
-
-> [!NOTE]
-> Oran bir tahmindir, hiçbir zaman %100 yazmaz. Oyun askerlerin ne hızda vurduğunu ve kime saldırdığını söylemiyor. Uygulama bu yüzden savaşı farklı tahminlerle 160 kez oynatır ve askerlerinin kaçında tek başına kazandığını sayar. Savaşta senin yaptıkların bunun üstüne eklenir.
-
-### Campaign rehberi
-
-![Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar](docs/guide.tr.png)
-
-Act 1'den 6'ya kadar her bölgede sırayla ne yapacağını ve sıradaki üç durağı küçük bir pencere gösterir. Passive puanı, Spirit ve öbür kalıcı bonuslarda **Önemli** yazar; gitmeden geçtiğin durak, oraya gidene ya da act bitene kadar başta kalır. Her karakterin ilerlemesi ayrı tutulur. **Ayarlar > Genel**'den açarsın.
 
 ## İndir
 
@@ -117,15 +95,10 @@ Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** 
 | Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
-| Stash sekmesini, envanterini ya da Favours'u fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
-| Runeshape ödüllerini fiyatlamak | Listeyi aç, *seçtiğin başka bir tuşa* bas |
-| Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Bir görevi, ordunu ya da savaş alanını aç, *seçtiğin tuşa* bas |
-| Hideout'una gitmek | *Seçtiğin tuşa* bas |
+| Stash sekmesini ya da Runeshape ödüllerini fiyatlamak, ordunu nereye koyacağını görmek (prototip), hideout'una gitmek | *Seçtiğin tuşa* bas (**Ayarlar > Tuşlar**) |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 
-Tuşları **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
-
-Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda takip ettiklerin açık kalır: craft planı, ordun, Runeshape ödülleri ve stash araması. Bunu **Ayarlar > Genel**'den değiştirirsin: her zaman gizlensin ya da hiç gizlenmesin.
+[Bütün tuşlar ve oynarken pencerenin nasıl davrandığı](docs/features.tr.md#tuşlar-ve-pencere)
 
 > [!IMPORTANT]
 > Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz.
@@ -136,10 +109,17 @@ Oyun için bir araç kurmadan önce bu bölümü oku. Buna bu uygulama da dahil.
 
 Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, oyunun kendi dosyalarını değiştirmez, giriş bilgini istemez. Bir item kopyalandığında oyunun panoya kendisinin yazdığı metinle çalışır.
 
-**Oyunda basabildiği iki şey var.** İkisi de senin her basışında bir kez olur; zamanlayıcıyla çalışmaz, hiç tıklamaz:
+**Oyunda basabildiği iki şey var.** İkisi de senin her basışında bir kez olur; zamanlayıcıyla çalışmaz, hiç tıklamaz: farenin altındaki itemin kopyasını tamamlar, bir de bunun için tuş seçtiysen sohbete `/hideout` yazar.
+
+<details>
+<summary><b>Bu ikisi nasıl çalışır, nasıl kapatılır</b></summary>
 
 1. **Kopyayı tamamlar.** Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Fiyat tuşun Alt'lıysa bunun yerine Ctrl+C eklemek zorunda, çünkü oyunun Ctrl'siz bir kopyalama tuşu yok. Bunu yalnızca sen Alt'ı tutarken ve hiçbir fare tuşu basılı değilken yapar, saniyenin onda birinden kısa sürede Ctrl'yi bırakır. Hiçbirini istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat, itemi Ctrl+Alt+C ile sen kopyala.
 2. **Sohbete `/hideout` yazar**, bunun için bir tuş seçtiysen. Başka hiçbir şey yazamaz. GGG tuş başına bir sohbet komutuna izin veriyor, ama böyle araçları teşvik etmediğini de yazıyor. Tuş Enter'a basar; Enter sohbette yarım kalmış yazını da gönderir ve ekrandaki bir soruyu onaylayabilir, önce onları bitir.
+</details>
+
+<details>
+<summary><b>GGG'nin kuralları tek tek, uygulama ne yapar</b></summary>
 
 [GGG'nin üçüncü parti araç kurallarıyla](https://www.pathofexile.com/developer/docs) karşılaştırması:
 
@@ -151,7 +131,8 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, oyunun kendi dosyalar
 | Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca üç tür satıra bakar: girdiğin bölge, aldığın passive puanları ve oyunun giriş yaptığı an; karakter değiştirdiğini bundan anlar. Sohbet, adlar ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
 | Oyun ve dosyaları değiştirilmez | Uygulama oyunun hiçbir dosyasını değiştirmez. Loot filter kaydedersen, oyunun filtreler için ayırdığı klasöre kendi dosyasını ekler: `Affixsmith.filter`. Senin filtren olduğu gibi kalır. Bunun dışında yalnızca Windows'a pencere başlığı sorar: öndeki ya da tıkladığın oyun mu, güncellemeden önce de oyun açık mı |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
-| Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Aşağıda anlatılıyor |
+| Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Bu tablonun altında anlatılıyor |
+</details>
 
 > [!IMPORTANT]
 > **Bilmen gereken tek şey: uygulamanın içindeki ilanlar.** Bunları göstermek için uygulama GGG'nin pazar servisine, pazar sitesinin gönderdiği türden bir istek gönderir. GGG bu servisi başka programlar için belgelemedi. Bilinen öbür fiyat araçları da aynısını kullanıyor, ama bu onu resmen izinli yapmaz. Riske düşük derim. Sıfır diyemem; dürüst konuşan kimse de diyemez.
@@ -177,13 +158,17 @@ Bunları istemiyorsan **Sitede aç**'ı seç. Yalnızca [resmi pazar sitesini](h
 
 Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini hiçbir zaman istemez; isteyen hiçbir programa da verme.
 
-<p align="center"><a href="docs/privacy.tr.md"><img src="docs/privacy.tr.png" alt="Uygulamanın gidebildiği altı adres, her birine ne sorduğu ve ne zaman sorduğu, bir de hiç gönderilmeyen ve kaydedilmeyenler" width="720"></a></p>
+Ne yaptığının günlüğü tutulmaz. Uygulama kısayollarını fark etmek için klavyeyi ve fareyi dinler, ama yazdıkların hiç kaydedilmez, hiçbir yere gönderilmez.
 
 **[Kendin kontrol et](docs/privacy.tr.md):** fiyata bakınca ne gönderildiği, diskinde ne durduğu, bir de uygulamayı açıp bağlandığı bütün adresleri yazan [GitHub'daki herkese açık kontrol](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml).
+
+<details>
+<summary><b>Bilgisayarında ne kalır, tuşlar ve tıklamalarla ne yapılır</b></summary>
 
 **Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde her karakterinin nerede kaldığı (adı olmadan), hep açıp kapattığın modlar, loot filter ve stash araması için seçtiklerin. Ne yaptığının günlüğü tutulmaz. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
 
 **Tuşlar ve fare.** Uygulama kısayollarını fark etmek için açıkken klavyeyi ve fareyi dinler. Basılanın Ctrl+C ya da kendi tuşlarından biri olup olmadığına, tıklamanın da oyuna gidip gitmediğine bakar. Başka bir tuş yalnızca oyunun üstündeki bir mesajı kapatır. Yazdıkların hiç kaydedilmez, hiçbir yere gönderilmez.
+</details>
 
 <details>
 <summary><b>Uygulamanın bağlandığı bütün adresler</b></summary>
@@ -289,7 +274,11 @@ Her program gibi kaldırılır. Ayarlar da gitsin istersen `%APPDATA%\affixsmith
 Hayır.
 </details>
 
-Hata mı buldun? Uygulamanın altındaki **Sorun bildir**'e bas. Sürümü ve son itemin metnini gösterir, sonra GitHub'da ikisi de doldurulmuş bir form açar. Ne olduğunu sen yazar, formu sen gönderirsin; uygulama hiçbir şey göndermez. Türkçe yazabilirsin. Bir fikrin varsa [issue aç](https://github.com/ThirstyFishX/affixsmith/issues/new/choose).
+## İletişim
+
+- **Hata:** uygulamanın altındaki **Sorun bildir**'e bas. Sürümü ve son itemin metnini gösterir, sonra GitHub'da ikisi de doldurulmuş bir form açar. Ne olduğunu sen yazar, formu sen gönderirsin; uygulama hiçbir şey göndermez. Türkçe yazabilirsin.
+- **Fikir ya da soru:** [issue aç](https://github.com/ThirstyFishX/affixsmith/issues/new/choose).
+- **Haberler ve kısa videolar (İngilizce):** [Instagram'da @tf.affixsmith](https://www.instagram.com/tf.affixsmith).
 
 ## Kendin derle
 

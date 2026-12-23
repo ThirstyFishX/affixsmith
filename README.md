@@ -1,9 +1,11 @@
-<p align="center"><img src="docs/logo.png" alt="Affixsmith" width="420"></p>
+<p align="center"><a href="https://thirstyfishx.github.io/affixsmith/"><img src="docs/logo.png" alt="Affixsmith" width="420"></a></p>
 
 <p align="center"><b>Crafting helper and price checker for Path of Exile 2.</b><br>Hover an item in the game and press a key. See what it's worth, what it can become and how to get there.</p>
 
 <p align="center">
-  <a href="https://github.com/ThirstyFishX/affixsmith/releases/latest"><img src="https://img.shields.io/badge/Download-latest_version-c8963e?style=for-the-badge" alt="Download the latest version"></a>
+  <a href="https://github.com/ThirstyFishX/affixsmith/releases/latest"><img src="https://img.shields.io/github/v/release/ThirstyFishX/affixsmith?style=for-the-badge&label=Download&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmZmZmIiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOCAydjhNNC41MDAgNyA4IDEwLjUwMCAxMS41MDAgN00yLjUwMCAxMy41MDBoMTEiLz48L3N2Zz4%3D&labelColor=8a6424&color=c8963e" alt="Download the latest version"></a>
+  <a href="https://thirstyfishx.github.io/affixsmith/"><img src="https://img.shields.io/badge/Website-2f2719?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTJiNTY2IiBzdHJva2Utd2lkdGg9IjEuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNOCAxLjhhNi4yIDYuMiAwIDEgMCAwIDEyLjRBNi4yIDYuMiAwIDEgMCA4IDEuOHpNMiA4aDEyTTggMS44Yy0zLjQgMy42LTMuNCA4LjgwMCAwIDEyLjQwME04IDEuODAwYzMuNDAwIDMuNjAwIDMuNDAwIDguODAwIDAgMTIuNDAwIi8%2BPC9zdmc%2B" alt="Website of Affixsmith"></a>
+  <a href="https://www.instagram.com/tf.affixsmith"><img src="https://img.shields.io/badge/Instagram-c13584?style=for-the-badge&logo=instagram&logoColor=white" alt="Affixsmith on Instagram"></a>
 </p>
 
 <p align="center">
@@ -12,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-4a4234" alt="MIT license"></a>
 </p>
 
-<p align="center"><a href="https://thirstyfishx.github.io/affixsmith/">Website</a> · <a href="#features">Features</a> · <a href="#download">Download</a> · <a href="#first-steps">First steps</a> · <a href="#is-it-allowed">Is it allowed?</a> · <a href="#your-data">Your data</a> · <a href="#questions">Questions</a> · <a href="README.tr.md">Türkçe</a></p>
+<p align="center"><a href="#features">Features</a> · <a href="#download">Download</a> · <a href="#first-steps">First steps</a> · <a href="#is-it-allowed">Is it allowed?</a> · <a href="#your-data">Your data</a> · <a href="#questions">Questions</a> · <a href="README.tr.md">Türkçe</a></p>
 
 <p align="center"><img src="docs/hero.png" alt="A listing opened in Affixsmith, with your own item next to it" width="820"><br><sub>A listing, opened inside the app. Your own item stands next to it, with the difference on every line.</sub></p>
 
@@ -20,85 +22,61 @@
 
 ## Features
 
-### Price check
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.md#price-check"><img src="docs/cards/price.jpg" alt="A list of listings with their prices, and one of them opened" width="420"></a>
+<p><img src="docs/icons/price.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#price-check">Price check</a></b><br><sub><kbd>Ctrl</kbd>+<kbd>G</kbd> on an item</sub></p>
+<p>The cheapest listings for your item, with their values next to yours.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.md#crafting-help"><img src="docs/cards/craft.jpg" alt="How an item was made, step by step" width="420"></a>
+<p><img src="docs/icons/craft.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#crafting-help">Crafting help</a></b><br><sub><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>C</kbd> on an item</sub></p>
+<p>How it was most likely made, every way to make one like it, and what each step costs.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.md#craft-it-yourself"><img src="docs/cards/make.jpg" alt="The mods of an item with the buttons Remove, Replace and Reroll value" width="420"></a>
+<p><img src="docs/icons/make.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#craft-it-yourself">Craft it yourself</a></b><br><sub>in the craft window</sub></p>
+<p>Change the item on its own card. The app tells you whether that can be done, how, and what it costs on average.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.md#in-your-stash"><img src="docs/cards/stash.jpg" alt="An inventory with a price on each item and the totals above it" width="420"></a>
+<p><img src="docs/icons/stash.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#in-your-stash">Prices on your items</a></b><br><sub>a key you pick</sub></p>
+<p>Your stash tab, inventory, Favours or Runeshape rewards, with the price on everything that has a list price.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.md#in-your-stash"><img src="docs/cards/search.jpg" alt="A list of mods with the buttons Want and Avoid, and the text for the search box" width="420"></a>
+<p><img src="docs/icons/search.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#in-your-stash">Stash search</a></b><br><sub>the magnifier in the app</sub></p>
+<p>Pick the mods you want and the ones you don't, and get a short text for the search box of your stash or a shop.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.md#loot-filter"><img src="docs/cards/loot.jpg" alt="The settings for a Divine Orb: show or hide, colors, sound and volume" width="420"></a>
+<p><img src="docs/icons/loot.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#loot-filter">Loot filter</a></b><br><sub>the funnel in the app</sub></p>
+<p>Change the sounds, colors and sizes of the filter you play with, or hide cheap currency. Your own file is never changed.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.md#campaign-guide"><img src="docs/cards/guide.jpg" alt="The campaign guide in two areas" width="420"></a>
+<p><img src="docs/icons/guide.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#campaign-guide">Campaign guide</a></b><br><sub>Settings &gt; General</sub></p>
+<p>What to do in each area of acts 1 to 6, in order, and which bonuses are permanent.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.md#your-army-in-conquerors-prototype"><img src="docs/cards/army.jpg" alt="A battlefield with numbered places for the troops and the plan in a box" width="420"></a>
+<p><img src="docs/icons/army.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#your-army-in-conquerors-prototype">Your army in Conquerors</a></b><br><sub>a key you pick · <b>prototype</b></sub></p>
+<p>Your chance to win, and where each troop goes. It's new and can be wrong, so check it before you fight.</p>
+</td>
+</tr>
+</table>
 
-![Three screens: the mods of an item with a box to tick for each, an opened listing next to your own values, and the price list](docs/price.png)
-
-Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has without using a search. It remembers what you always switch on or off.
-
-### Crafting help
-
-![Three screens: how the item was made and the ways to make one like it, the mods that can still land on it, and a crafting method with its steps](docs/craft.png)
-
-Press **Ctrl+Alt+C** on an item. You see how it was most likely made, every way to make one like it with the cheapest first, and what each step costs, how likely it is and what to do if it goes wrong. All methods are in there, from orbs and essences to Abyss, runes, the Forgemaster's Bench and the Verisium Anvil.
-
-### Craft it yourself
-
-![Three screens: the item with the buttons Remove and Replace on a mod, the list of new mods, and the steps that get there](docs/make.png)
-
-Change the item on its own card, and the app tells you whether that can be done, how, and what it costs on average. Try every step on a copy first. It works for gear, jewels, flasks, charms, Tablets, Waystones and Relics.
+**[Every feature in detail, with more pictures](docs/features.md)**: also unidentified Uniques, all keys, and the game's terms in English or Turkish.
 
 > [!NOTE]
 > The crafting help is made for beginners. It can have gaps, and its chances and costs are estimates. Check a step in the game before you spend something valuable, and for expensive crafts ask players who know the game very well.
-
-### Loot filter
-
-![Three screens: currency hidden and highlighted by price, a Divine Orb with its own colors and sound, and the groups of a filter with one of them opened](docs/loot.png)
-
-Take the filter you play with and change any group in it: sound, colors, size, beam and map icon, or whether it shows at all. Add your own sounds as mp3, wav or ogg. If you like, cheap currency disappears in maps and valuable drops stand out, by the prices of your league. Your own filter file is never changed, the app saves a copy.
-
-### In your stash
-
-![Four pictures: a text for the game's search box made from picked mods, the Uniques an unidentified item could be, a stash tab with the value of each stack, and Runeshape rewards with their prices](docs/find.png)
-
-- **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
-- **Prices on the items:** press your key with a stash tab, your inventory or the Favours of a Ritual open. The Runeshape list has a key of its own. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. What has no list price gets a **?**, like tablets, waystones, rare and magic gear: hover it and press your price key.
-- **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
-
-![An inventory with a price on each Unique and each stack of currency, and above it the total of the stacks and the total of the Uniques](docs/uniques.jpg)
-
-<sub>An example inventory, drawn for this page. The app read it and put the prices on it. The gloves with the ? are rare, so they are priced one by one.</sub>
-
-### Your army in Conquerors (prototype)
-
-> [!WARNING]
-> **This part is new and doesn't work perfectly yet.** The plan isn't always the best one, and a troop can be read wrong. Take it as advice, check it before you fight, and press **Report a problem** in the app if something is off.
-
-Pick a key for it, and press that key once in your army window, so that the app knows your troops. After that it helps in three places:
-
-**1. On the map.** Click a mission and press the key. Your army stands next to that enemy: the Power of both, the chance to win and to lose, how many troops you would lose, whom to kill first, and whether somebody from the reserve should come along.
-
-![The card of a mission, and next to it a box with both armies' Power, the chance to win as a bar, the eight troops to take and two changes to make](docs/army-mission.jpg)
-
-**2. In your army window.** Press it again to see the enemies of that mission next to your own troops. Frames and arrows on the cards show who comes in from the reserve and who goes out.
-
-![An army window with a number in its own color on every card, two arrows from the reserve to the places they belong to, and the enemy, the chances and the plan in a box on the right](docs/army-window.jpg)
-
-**3. On the battlefield.** Press it before you place anyone. Every place on the ground has a number and a color, and the card that belongs there has the same two.
-
-![A battlefield with eight colored places, each with a number, a picture and the name of a troop, and the same numbers and colors on the cards in the corner](docs/army.jpg)
-
-<sub>Three examples. The screens are drawn for this page, the labels are the ones the app puts over the game.</sub>
-
-- Everything stays while you click, move cards and place troops. It goes when you close that screen or start the battle, or when you press the key again. If another screen is open by then, you get the plan for that one instead.
-- If the box with the plan is in your way, drag it by its head. It opens there the next time. The × takes the plan away.
-- Some missions need a siege weapon. The plan leaves a place free for it and uses seven troops. Put the weapon down first, then press the key again.
-- You place the troops yourself. The app doesn't click or move anything in the game.
-
-> [!NOTE]
-> The chance is an estimate and never says 100%. The game doesn't tell how fast troops strike or whom they go for, so the app plays the battle 160 times with different guesses for that and counts how often your troops win on their own. What you do in the battle comes on top.
-
-### Campaign guide
-
-![The campaign guide in three areas: one with a permanent bonus, one to skip and a town in act 4, each with the next stops on the way](docs/guide.png)
-
-A small window shows what to do in each area of acts 1 to 6, in order, and the next three stops. Passive points, Spirit and other permanent bonuses are marked **Important**, and a stop you walked past stays on top until you go there or the act ends. Every character has its own progress. Turn it on in **Settings > General**.
-
-### English or Turkish, or both
-
-![The same item three times: English app with Turkish game terms, Turkish app with English game terms, and everything in Turkish](docs/languages.png)
-
-The app and the game's terms each have a language of their own, under **Settings > General**. Point at a Turkish name to see the English one. It reads the game in both.
 
 ## Download
 
@@ -119,15 +97,10 @@ Set the game to **Windowed Fullscreen** or **Windowed**, and its language to **E
 | see what an item is worth | hover it and press **Ctrl+G** |
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
 | hide the window or bring it back | press **Alt+H** |
-| price a stash tab, your inventory or Favours | open them and press *a key you pick* |
-| price the Runeshape rewards | open the list and press *another key you pick* |
-| see where to put your army in a Conquerors battle (prototype) | open a mission, your army or the battlefield and press *a key you pick* |
-| go to your hideout | press *a key you pick* |
+| price a stash tab or Runeshape rewards, see where to put your army (prototype), or go to your hideout | press *a key you pick* (**Settings > Shortcuts**) |
 | change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
 
-You pick and change the keys in **Settings > Shortcuts**. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the price key it never picks Alt by itself. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
-
-A click back into the game hides the window, and your key brings it back as it was. What you follow in the game stays open: a crafting plan, your army, Runeshape rewards and the stash search. **Settings > General** changes that: always hide it, or never.
+[All keys, and how the window behaves while you play](docs/features.md#keys-and-the-window)
 
 > [!IMPORTANT]
 > In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Let go of Ctrl before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy.
@@ -138,10 +111,17 @@ Read this part before you install any tool for the game, this one included.
 
 Affixsmith never plays for you. It doesn't read the game's memory, doesn't change the game's own files and never asks for your login. It works with the text the game itself puts on your clipboard when an item is copied.
 
-**There are two things it can press in the game**, each once per press of yours, never on a timer and never a click:
+**There are two things it can press in the game**, each once per press of yours, never on a timer and never a click: it finishes the copy of the item under your mouse, and it writes `/hideout` in the chat, if you picked a key for that.
+
+<details>
+<summary><b>How these two work, and how to switch them off</b></summary>
 
 1. **It finishes the copy.** You hold Ctrl for the price check, the app adds Alt+C, and the game copies the item under the mouse. With a price key that has Alt in it, the app has to add Ctrl+C instead, because the game has no copy key without Ctrl. It does that only while you hold Alt and no mouse button is down, and lets go of Ctrl after less than a tenth of a second. If you don't want any of this, switch off **The price key copies the item itself** in Settings > Shortcuts and copy with Ctrl+Alt+C yourself.
 2. **It writes `/hideout` in the chat**, if you picked a key for that. It can't write anything else. GGG allows one chat command per key press, but says it doesn't encourage tools like that. The key presses Enter, which also sends what you have half typed and can say yes to a question on the screen, so finish those first.
+</details>
+
+<details>
+<summary><b>GGG's rules one by one, and what the app does</b></summary>
 
 This is how it lines up with [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs):
 
@@ -153,7 +133,8 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 | The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads three kinds of lines: the area you entered, the passive points you got, and that the game logged in, which is how it notices another character. Chat, names and everything else are ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
 | No changes to the game and its files | The app changes none of the game's files. If you save a loot filter, it adds one of its own, `Affixsmith.filter`, to the folder the game has for filters. Your own filter stays as it is. Apart from that it only asks Windows for window titles: whether the one in front or the one you clicked is the game, and before an update whether the game is open at all |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
-| Only documented APIs are supported | **The list of listings doesn't meet this one.** See below |
+| Only documented APIs are supported | **The list of listings doesn't meet this one.** See below this table |
+</details>
 
 > [!IMPORTANT]
 > **The one thing you should know about: listings inside the app.** To show them, the app sends GGG's trade service the same kind of request the trade site sends. GGG hasn't documented that service for other programs. Other well-known price checkers use it too, but that doesn't make it officially allowed. I'd call the risk low. I can't call it zero, and nobody else honestly can.
@@ -179,13 +160,17 @@ If you don't want any of this, choose **Open on the site**. It only opens the [o
 
 There's no account, no tracking and no server of ours. The app never asks for your Path of Exile login, and you shouldn't give it to any program that does.
 
-<p align="center"><a href="docs/privacy.md"><img src="docs/privacy.png" alt="The six addresses the app can reach, what it asks each of them for and when, and what is never sent or saved" width="720"></a></p>
+The app keeps no log of what you do. It listens to the keyboard and the mouse to notice its shortcuts, but what you type is never saved and never sent.
 
 **[Check it yourself](docs/privacy.md):** what a price check sends, what's on your disk, and a [public check on GitHub](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml) that opens the app and writes down every address it connects to.
+
+<details>
+<summary><b>What stays on your PC, and what the app does with keys and clicks</b></summary>
 
 **What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, the mods you always switch on or off, and your choices for the loot filter and the stash search. There's no log of what you do. Searches, listings and seller names are only kept in memory and are gone when you close the app.
 
 **Keys and mouse.** To notice its shortcuts, the app listens to the keyboard and the mouse while it runs. It checks whether a press was Ctrl+C or one of its own keys, and whether a click went into the game. Any other press only makes a message over the game go away. What you type is never saved and never sent.
+</details>
 
 <details>
 <summary><b>Every address the app connects to, and when</b></summary>
@@ -291,7 +276,11 @@ Uninstall it like any other program. If you want the settings gone too, delete `
 No.
 </details>
 
-Found a bug? Click **Report a problem** at the bottom of the app. It shows you the version and the text of your last item, and opens a form on GitHub with both filled in. You write what happened and send it yourself, the app sends nothing. For an idea, [open an issue](https://github.com/ThirstyFishX/affixsmith/issues/new/choose).
+## Contact
+
+- **A bug:** click **Report a problem** at the bottom of the app. It shows you the version and the text of your last item, and opens a form on GitHub with both filled in. You write what happened and send it yourself, the app sends nothing.
+- **An idea or a question:** [open an issue](https://github.com/ThirstyFishX/affixsmith/issues/new/choose).
+- **News and short videos:** [@tf.affixsmith on Instagram](https://www.instagram.com/tf.affixsmith).
 
 ## Build it yourself
 

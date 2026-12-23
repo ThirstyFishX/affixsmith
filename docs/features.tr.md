@@ -1,0 +1,117 @@
+<p align="center"><a href="../README.tr.md"><img src="logo.png" alt="Affixsmith" width="320"></a></p>
+
+# Affixsmith neler yapar
+
+[Ana sayfaya dön](../README.tr.md) · [English](features.md)
+
+- [Fiyat kontrolü](#fiyat-kontrolü)
+- [Craft yardımı](#craft-yardımı)
+- [Kendin craft et](#kendin-craft-et)
+- [Loot filter](#loot-filter)
+- [Stash'inde](#stashinde): arama, itemlerin üstünde fiyat, açılmamış uniqueler
+- [Conquerors'ta ordun (prototip)](#conquerorsta-ordun-prototip)
+- [Campaign rehberi](#campaign-rehberi)
+- [Türkçe, İngilizce ya da ikisi birden](#türkçe-i̇ngilizce-ya-da-ikisi-birden)
+- [Tuşlar ve pencere](#tuşlar-ve-pencere)
+
+## Fiyat kontrolü
+
+![Üç ekran: itemin modları ve yanlarında işaret kutuları, senin değerlerinle karşılaştırılan açık bir ilan, fiyat listesi](price.tr.png)
+
+İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
+
+## Craft yardımı
+
+![Üç ekran: itemin nasıl yapıldığı ve aynısını yapmanın yolları, üstüne gelebilecek modlar, adımlarıyla bir craft yolu](craft.tr.png)
+
+İtemin üstünde **Ctrl+Alt+C**'ye bas. En olası yapılışını, aynısını yapmanın bütün yollarını ucuzdan pahalıya, her adımın masrafını, şansını ve olmazsa ne yapacağını görürsün. Orb ve essence'tan Abyss'e, rünlere, Forgemaster's Bench'e ve Verisium Anvil'e kadar bütün yollar içinde.
+
+## Kendin craft et
+
+![Üç ekran: bir modun üstünde Kaldır ve Değiştir düğmeleri, yeni modların listesi, oraya götüren adımlar](make.tr.png)
+
+İtemi kendi kartının üstünde değiştir; yapılıp yapılamayacağını, nasıl yapılacağını ve ortalama masrafını uygulama söyler. Her adımı önce bir kopyada deneyebilirsin. Ekipman, jewel, flask, charm, Tablet, Waystone ve Relic'te çalışır.
+
+> [!NOTE]
+> Craft yardımı başlangıç seviyesi için hazırlandı. Eksiği olabilir; şanslar ve masraflar tahminidir. Değerli bir şey harcamadan önce adımı oyunda kontrol et, pahalı craftlar için oyunu çok iyi bilen oyunculardan yardım al.
+
+## Loot filter
+
+![Üç ekran: fiyata göre gizlenen ve öne çıkan currency, kendi rengi ve sesi olan bir Divine Orb, bir filtrenin grupları ve açılmış bir grup](loot.tr.png)
+
+Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu, ışını, haritadaki simgesi, hiç görünüp görünmeyeceği. Kendi seslerini mp3, wav ya da ogg olarak ekle. İstersen ucuz currency maplerde kaybolur, değerli düşenler öne çıkar; fiyatlar oynadığın ligden gelir. Kendi filtre dosyan hiç değişmez, uygulama bir kopya kaydeder.
+
+## Stash'inde
+
+![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](find.tr.png)
+
+- **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
+- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin ya da Ritual'daki Favours açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
+- **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
+
+![Her unique'in ve her currency yığınının üstünde fiyatı yazan bir envanter, üstünde yığınların toplamı ve unique'lerin toplamı](uniques.tr.jpg)
+
+<sub>Örnek bir envanter, bu sayfa için çizildi. Fiyatları, onu okuyan uygulama yazdı. Üstünde ? olan eldiven rare, ona tek tek bakılır.</sub>
+
+## Conquerors'ta ordun (prototip)
+
+> [!WARNING]
+> **Bu bölüm yeni ve henüz tam verimli değil.** Önerdiği diziliş her zaman en iyisi olmayabilir, bir asker yanlış okunabilir. Tavsiye olarak gör, savaşa girmeden kendin de kontrol et. Yanlış bir şey görürsen uygulamadaki **Sorun bildir**'e bas.
+
+Bunun için bir tuş seç ve bir kez ordu pencerende bas ki uygulama askerlerini tanısın. Sonra üç yerde yardım eder:
+
+**1. Haritada.** Bir göreve tıkla ve tuşa bas. Ordun o rakiple karşılaştırılır: iki tarafın Güç'ü, kazanma ve kaybetme oranı, ne kadar asker kaybedeceğin, önce kimi öldüreceğin ve yedekten birinin gelmesi gerekip gerekmediği yazar.
+
+![Bir görev kartı, yanında iki ordunun Güç'ünü, kazanma oranını çubuk olarak, gidecek sekiz askeri ve yapılacak iki değişikliği gösteren kutu](army-mission.tr.jpg)
+
+**2. Ordu pencerende.** Yeniden bas, o görevin düşmanlarını kendi askerlerinin yanında gör. Yedekten kimin geleceğini ve kimin çıkacağını kartların üstündeki çerçeveler ve oklar gösterir.
+
+![Her kartında kendi renginde bir numara olan ordu penceresi, yedekten yerlerine giden iki ok, sağdaki kutuda rakip, oranlar ve plan](army-window.tr.jpg)
+
+**3. Savaş alanında.** Kimseyi koymadan önce bas. Yerdeki her yerin bir numarası ve rengi olur, oraya gidecek kartta da aynısı yazar.
+
+![Sekiz renkli yeri olan savaş alanı, her yerde bir numara, askerin resmi ve adı, köşedeki kartlarda aynı numaralar ve renkler](army.tr.jpg)
+
+<sub>Üç örnek. Ekranlar bu sayfa için çizildi, etiketler uygulamanın oyunun üstüne yazdıklarıdır.</sub>
+
+- Sen tıklarken, kart taşırken ve asker koyarken hepsi yerinde kalır. O ekranı kapatınca, savaşı başlatınca ya da tuşa yeniden basınca gider. O sırada başka bir ekran açıksa onun planı gelir.
+- Plan kutusu önünü kapatıyorsa üst kısmından tutup sürükle. Bir dahaki sefere orada açılır. × planı kaldırır.
+- Bazı görevler mancınık ister. Plan ona bir yer ayırır ve yedi birlik kullanır. Önce mancınığı koy, sonra tuşa yeniden bas.
+- Askerleri sen koyarsın. Uygulama oyunda hiçbir şeye tıklamaz, hiçbir şeyi taşımaz.
+
+> [!NOTE]
+> Oran bir tahmindir, hiçbir zaman %100 yazmaz. Oyun askerlerin ne hızda vurduğunu ve kime saldırdığını söylemiyor. Uygulama bu yüzden savaşı farklı tahminlerle 160 kez oynatır ve askerlerinin kaçında tek başına kazandığını sayar. Savaşta senin yaptıkların bunun üstüne eklenir.
+
+## Campaign rehberi
+
+![Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar](guide.tr.png)
+
+Act 1'den 6'ya kadar her bölgede sırayla ne yapacağını ve sıradaki üç durağı küçük bir pencere gösterir. Passive puanı, Spirit ve öbür kalıcı bonuslarda **Önemli** yazar; gitmeden geçtiğin durak, oraya gidene ya da act bitene kadar başta kalır. Her karakterin ilerlemesi ayrı tutulur. **Ayarlar > Genel**'den açarsın.
+
+## Türkçe, İngilizce ya da ikisi birden
+
+![Aynı item üç kez: her şey Türkçe, arayüz Türkçe ve terimler İngilizce, arayüz İngilizce ve terimler Türkçe](languages.tr.png)
+
+Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı seçersin. Türkçe bir adın üstüne gelince İngilizcesi çıkar. Oyunun kendisi Türkçe de olsa İngilizce de olsa itemini okur.
+
+## Tuşlar ve pencere
+
+| Ne istiyorsun | Ne yapacaksın |
+|---|---|
+| Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
+| Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
+| Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
+| Stash sekmesini, envanterini ya da Favours'u fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
+| Runeshape ödüllerini fiyatlamak | Listeyi aç, *seçtiğin başka bir tuşa* bas |
+| Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Bir görevi, ordunu ya da savaş alanını aç, *seçtiğin tuşa* bas |
+| Hideout'una gitmek | *Seçtiğin tuşa* bas |
+| Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
+
+Tuşları **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
+
+Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda takip ettiklerin açık kalır: craft planı, ordun, Runeshape ödülleri ve stash araması. Bunu **Ayarlar > Genel**'den değiştirirsin: her zaman gizlensin ya da hiç gizlenmesin.
+
+> [!IMPORTANT]
+> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz.
+
+Uygulamanın oyunda neye bastığı ve bunun kurallara nasıl uyduğu ana sayfada: [İzin var mı?](../README.tr.md#i̇zin-var-mı)
