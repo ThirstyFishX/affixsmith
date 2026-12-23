@@ -65,21 +65,30 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 
 ### Conquerors'ta ordun (prototip)
 
-![Sekiz yerin her birinde bir askerin adı yazan savaş alanı, sol üstte kazanma ve kaybetme oranını gösteren kutu, önce öldürülecek düşmanların altında bir not](docs/army.tr.jpg)
-
-<sub>Örnek bir savaş. Alan bu sayfa için çizildi, etiketler uygulamanın oyunun üstüne yazdıklarıdır.</sub>
-
 > [!WARNING]
 > **Bu bölüm yeni ve henüz tam verimli değil.** Önerdiği diziliş her zaman en iyisi olmayabilir, bir asker yanlış okunabilir. Tavsiye olarak gör, savaşa girmeden kendin de kontrol et. Yanlış bir şey görürsen uygulamadaki **Sorun bildir**'e bas.
 
-Savaş alanında, kimseyi koymadan önce tuşuna bas. Her yerin üstünde oraya koyacağın askerin adı çıkar; sol üstteki kutuda kazanma ve kaybetme oranı, ne kadar asker kaybedeceğin ve önce kimi öldüreceğin yazar.
+Bunun için bir tuş seç ve bir kez ordu pencerende bas ki uygulama askerlerini tanısın. Sonra üç yerde yardım eder:
 
-- **Görev kartında**, savaşa girmeden, en son gördüğü ordudan kimin gitmesi gerektiğini ve o düşmanlara karşı ne yapacaklarını söyler. Bunun için önce bir kez ordu pencerende tuşa bas.
-- **Ordu pencerende** yedekler dahil kimin gitmesi gerektiğini ve nerede duracağını söyler.
+**1. Haritada.** Bir göreve tıkla ve tuşa bas. Ordun o rakiple karşılaştırılır: iki tarafın Güç'ü, kazanma ve kaybetme oranı, ne kadar asker kaybedeceğin, önce kimi öldüreceğin ve yedekten birinin gelmesi gerekip gerekmediği yazar.
+
+![Bir görev kartı, yanında iki ordunun Güç'ünü, kazanma oranını çubuk olarak, gidecek sekiz askeri ve yapılacak iki değişikliği gösteren kutu](docs/army-mission.tr.jpg)
+
+**2. Ordu pencerende.** Yeniden bas, o görevin düşmanlarını kendi askerlerinin yanında gör. Yedekten kimin geleceğini ve kimin çıkacağını kartların üstündeki çerçeveler ve oklar gösterir.
+
+![Her kartında kendi renginde bir numara olan ordu penceresi, yedekten yerlerine giden iki ok, sağdaki kutuda rakip, oranlar ve plan](docs/army-window.tr.jpg)
+
+**3. Savaş alanında.** Kimseyi koymadan önce bas. Yerdeki her yerin bir numarası ve rengi olur, oraya gidecek kartta da aynısı yazar.
+
+![Sekiz renkli yeri olan savaş alanı, her yerde bir numara, askerin resmi ve adı, köşedeki kartlarda aynı numaralar ve renkler](docs/army.tr.jpg)
+
+<sub>Üç örnek. Ekranlar bu sayfa için çizildi, etiketler uygulamanın oyunun üstüne yazdıklarıdır.</sub>
+
+- Sen tıklarken, kart taşırken ve asker koyarken hepsi yerinde kalır. Kaldırmak için tuşa yeniden bas. O sırada başka bir ekran açıksa onun planı gelir.
 - Askerleri sen koyarsın. Uygulama hiçbir şeye tıklamaz, hiçbir şeyi taşımaz.
 
 > [!NOTE]
-> Oran bir tahmindir, hiçbir zaman %100 yazmaz. Oyun askerlerin ne hızda vurduğunu ve kime saldırdığını söylemiyor. Uygulama bu yüzden savaşı farklı tahminlerle 160 kez oynatır ve askerlerinin kaçını tek başına kazandığını sayar. Savaşta senin yaptıkların bunun üstüne eklenir.
+> Oran bir tahmindir, hiçbir zaman %100 yazmaz. Oyun askerlerin ne hızda vurduğunu ve kime saldırdığını söylemiyor. Uygulama bu yüzden savaşı farklı tahminlerle 160 kez oynatır ve askerlerinin kaçında tek başına kazandığını sayar. Savaşta senin yaptıkların bunun üstüne eklenir.
 
 ### Campaign rehberi
 
@@ -107,11 +116,13 @@ Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** 
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
 | Stash sekmesini, envanterini, Favours'u ya da Runeshape ödüllerini fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
-| Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Savaş alanını, bir görevi ya da ordunu aç, *seçtiğin tuşa* bas |
+| Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Bir görevi, ordunu ya da savaş alanını aç, *seçtiğin tuşa* bas |
 | Hideout'una gitmek | *Seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 
 Tuşları **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
+
+Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda takip ettiklerin açık kalır: craft planı, ordun, Runeshape ödülleri ve stash araması. Bunu **Ayarlar > Genel**'den değiştirirsin: her zaman gizlensin ya da hiç gizlenmesin.
 
 > [!IMPORTANT]
 > Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz.
@@ -135,7 +146,7 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, oyunun kendi dosyalar
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
 | Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash, Runeshape ya da ordu tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır; yalnızca Conquerors askerlerinin küçük resimleri uygulama kapanana kadar bellekte kalır. Oyunun üstüne yazılan fiyatlar ve plan, aynı tuşa yeniden basana kadar kalır; başka bir program öndeyken gizlenir. Bir iteme tıklarsan onun fiyatı, başka bir stash sekmesine geçersen eski sekmeninkiler gider. Ctrl+tık ile taşırsan, gittiği tarafın fiyatları da gider. Savaş alanındaki adlar yalnızca kimi nereye koyacağını söyler, senin yerine kimse konmaz |
 | Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca üç tür satıra bakar: girdiğin bölge, aldığın passive puanları ve oyunun giriş yaptığı an; karakter değiştirdiğini bundan anlar. Sohbet, adlar ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
-| Oyun ve dosyaları değiştirilmez | Uygulama oyunun hiçbir dosyasını değiştirmez. Loot filter kaydedersen, oyunun filtreler için ayırdığı klasöre kendi dosyasını ekler: `Affixsmith.filter`. Senin filtren olduğu gibi kalır. Bunun dışında yalnızca Windows'a pencere başlığı sorar: öndeki oyun mu, güncellemeden önce de oyun açık mı |
+| Oyun ve dosyaları değiştirilmez | Uygulama oyunun hiçbir dosyasını değiştirmez. Loot filter kaydedersen, oyunun filtreler için ayırdığı klasöre kendi dosyasını ekler: `Affixsmith.filter`. Senin filtren olduğu gibi kalır. Bunun dışında yalnızca Windows'a pencere başlığı sorar: öndeki ya da tıkladığın oyun mu, güncellemeden önce de oyun açık mı |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
 | Yalnızca belgelenmiş API'ler desteklenir | **İlan listesi bunu karşılamıyor.** Aşağıda anlatılıyor |
 

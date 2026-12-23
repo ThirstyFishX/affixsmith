@@ -20,6 +20,8 @@ export interface Plan {
 const SEARCH = guesses(14, 1), QUICK = SEARCH.slice(0, 6), PROOF = guesses(160, 2), SURE = 0.9
 /** Troops that are worth more than their own Power because of what they do for the others. */
 const HELPS: ReadonlySet<Trait> = new Set<Trait>(['endurance', 'inspires', 'invigorates', 'siphons', 'givesFire', 'givesLightning', 'dazesClose', 'dazesFar', 'frontIntangible', 'noShields'])
+/** What calling someone up from the reserve has to bring: a little more winning, or a few losses less. Nobody should have to move troops around for nothing. */
+const CALL_UP = 0.03
 /** With a full reserve only these many are tried: the strongest ones, and some of the helpers. */
 const POOL = { strong: 12, help: 5 }
 const powerOf = (s: Stack | null) => (s ? s.n * s.t.p : 0)
@@ -56,13 +58,13 @@ function needed(army: Army, enemy: Army): number | null {
   return high
 }
 
-/** stacks: what may be sent, in the order it was read; at most eight of them are used. enemy: as it stands on the battlefield. */
-export function planArmy(stacks: readonly Stack[], enemy: Army): Plan {
+/** stacks: what may be sent, in the order it was read; at most eight of them are used. enemy: as it stands on the battlefield. there: how many of the stacks, from the first one on, are in the army already; the others wait in the reserve. */
+export function planArmy(stacks: readonly Stack[], enemy: Army, there = stacks.length): Plan {
   let played = 0, rules: readonly Rules[] = stacks.length > PLACES ? QUICK : SEARCH
   const ranked = stacks.map((_, i) => i).sort((a, b) => powerOf(stacks[b]!) - powerOf(stacks[a]!)), help = ranked.filter((i) => stacks[i]!.t.has.some((x) => HELPS.has(x)))
   const pool = stacks.length > POOL.strong + POOL.help ? [...new Set([...ranked.slice(0, POOL.strong), ...help.slice(0, POOL.help)])] : ranked
   const known = new Map<string, number>(), at = (p: readonly (number | null)[]) => p.map((i) => (i === null ? null : stacks[i]!))
-  const score = (p: readonly (number | null)[]) => { const a = at(p), key = a.map((s) => (s ? `${s.t.id}*${s.n}` : '')).join(); let v = known.get(key); if (v === undefined) { v = worth(a, enemy, rules); played += rules.length; known.set(key, v) } return v }
+  const score = (p: readonly (number | null)[]) => { const a = at(p), calls = p.filter((i) => i !== null && i >= there).length, key = `${a.map((s) => (s ? `${s.t.id}*${s.n}` : '')).join()} ${calls}`; let v = known.get(key); if (v === undefined) { v = worth(a, enemy, rules) - calls * CALL_UP; played += rules.length; known.set(key, v) } return v }
   // Where to start: strong bodies in front, shooters and helpers behind; then the same with other columns
   const strong = ranked.slice(0, PLACES), body = (i: number) => (stacks[i]!.t.ranged ? 0 : 1e6) + stacks[i]!.n * stacks[i]!.t.l
   const line = [...strong].sort((a, b) => body(b) - body(a)), front = line.slice(0, Math.min(COLUMNS, Math.max(Math.ceil(line.length / 2), line.filter((i) => !stacks[i]!.t.ranged).length))), back = line.slice(front.length)
@@ -82,6 +84,8 @@ export function planArmy(stacks: readonly Stack[], enemy: Army): Plan {
     }
     return { p, v }
   }
+  // The army as it is, in the order it was read: with a good army nothing has to change
+  if (there < stacks.length && there >= Math.min(PLACES, stacks.length)) starts.unshift(Array.from({ length: PLACES }, (_, i) => (i < there ? i : null)))
   let best = { p: starts[0]!, v: -Infinity }
   for (const s of stacks.length > PLACES ? starts.slice(0, 2) : starts) { const r = climb(s, stacks.length > PLACES); if (r.v > best.v) best = r }
   // Who comes along was found with few guesses; where they stand is settled with all of them

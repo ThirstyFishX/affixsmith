@@ -91,8 +91,9 @@ const APART = { score: 0.72, gap: 0.24 }
 export const isFound = (f: { score: number; gap: number }): boolean => (f.score >= FOUND.score && f.gap >= FOUND.gap) || (f.score >= APART.score && f.gap >= APART.gap)
 
 export interface Finder { /** Everything in the picture that looks like a troop. At the smallest size a troop can fall between two pixels; right, down: 1 looks half a pixel further that way. */ all(right?: 0 | 1, down?: 0 | 1): Found[]; /** The most alike troop with its corner near this place, however little that is. slack: how far around it, in game heights. */ near(x: number, y: number, slack?: number): Found | null; /** The same if something stands over its upper part: only the lower half is compared. */ below(x: number, y: number, slack?: number): Found | null }
-export function createFinder(img: Picture, looks: readonly Look[], kind: 'card' | 'round'): Finder {
-  const size = kind === 'card' ? CARD : ROUND, real = kind === 'card' ? CARD_AT : ROUND_AT, k = size.w / (real.w * img.height), of = levels(looks, kind), every = looks.map((_, i) => i), score = new Float32Array(looks.length)
+/** scale: how large the troops are drawn, next to the size they have in the army window. The map of the endgame draws them smaller. */
+export function createFinder(img: Picture, looks: readonly Look[], kind: 'card' | 'round', scale = 1): Finder {
+  const size = kind === 'card' ? CARD : ROUND, real = kind === 'card' ? CARD_AT : ROUND_AT, k = size.w / (real.w * scale * img.height), of = levels(looks, kind), every = looks.map((_, i) => i), score = new Float32Array(looks.length)
   const full = shrink(img, k), mid = shrink(img, k / 2)
   const around = (s: Small, l: Level, x0: number, y0: number, r: number, which: readonly number[]) => {
     let x = 0, y = 0, b = 0, who = -1

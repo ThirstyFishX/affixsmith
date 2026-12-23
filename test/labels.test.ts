@@ -30,5 +30,7 @@ test('etiketler: sekme değişince yalnız sekmenin fiyatları gider ve tuş yen
 })
 test('etiketler: ordu planını tık, tekerlek ve Esc götürmez; boş çizim bitirir', () => {
   const { l, s } = rig('army', 'stays', [tab]); l.click(2000, 1300, false); l.wheel(500, true); l.key('escape'); l.key('page'); assert.ok(s.visible); assert.deepEqual(s.taken, []); l.click(0.12 * H, 0.22 * H, false); assert.deepEqual(s.taken, [[0]], 'hangi karta tıklandığı bilinir')
+  for (let i = 0; i < 40; i++) l.click(50 * i, 30 * i, i % 2 > 0); assert.ok(s.visible && l.plan(), 'kaç kez tıklanırsa tıklansın plan kalır')
+  const m = rig('army', 'passing'); m.l.click(9, 9, false); m.l.wheel(9, false); m.l.key('other'); assert.ok(m.s.visible, 'sıradaki adımı söyleyen mesaj da tıkla gitmez'); m.l.key('escape'); assert.ok(m.s.dead)
   l.put({ x: 0, y: 0, width: 0, height: 0 }, [], 'passing'); assert.ok(s.dead && !l.shown()); const e = createLabels({ toDip: (r) => r, quiet: () => {}, onTop: () => {}, onGone: () => {}, onTaken: () => {} }); e.begin({ x: 0, y: 0, width: 100, height: 100 }, 'army'); e.put({ x: 0, y: 0, width: 0, height: 0 }, [], 'passing'); assert.ok(!e.shown(), 'pencere hiç açılmadan da')
 })

@@ -23,6 +23,12 @@ export const KEY_ACTIONS = () => [
 export const COPY_THEN = () => [['stay', T('The page I was on', 'Kaldığım sayfa')], ['market', T('Price screen', 'Fiyat ekranı')], ['search', T('Price screen, search listings too', 'Fiyat ekranı, ilanları da ara')]] as const
 export type CopyThen = ReturnType<typeof COPY_THEN>[number][0]
 export const isCopyThen = (x: unknown): x is CopyThen => COPY_THEN().some(([id]) => id === x)
+/** What a click back into the game does to the window. A crafting plan and the army are followed while clicking in the game, so by default those stay. */
+export const CLICK_AWAY = () => [['auto', T('Hide it, but keep a plan open', 'Kapansın, plan açık kalsın')], ['always', T('Always hide it', 'Her zaman kapansın')], ['never', T('Leave it open', 'Açık kalsın')]] as const
+export type ClickAway = ReturnType<typeof CLICK_AWAY>[number][0]
+export const isClickAway = (x: unknown): x is ClickAway => CLICK_AWAY().some(([id]) => id === x)
+/** plan: the window shows something to follow in the game; own: the click was on one of the app's own windows. */
+export const goesWithClick = (how: ClickAway, { visible, plan, own }: { visible: boolean; plan: boolean; own: boolean }): boolean => visible && !own && (how === 'always' || (how === 'auto' && !plan))
 export type KeyAction = ReturnType<typeof KEY_ACTIONS>[number][0]
 /** What the window is told to do: a key, or the Price screen without a search. */
 export type Go = KeyAction | 'market'

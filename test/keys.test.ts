@@ -1,7 +1,7 @@
 import './tr.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DEFAULT_KEYS, KEY_ACTIONS, altNote, canCopy, holdsOf, needsItem, pickKey, readMoved, swapped, upgradeKeys, caps, fromPress, keyProblem, readKeys, split } from '../src/core/keys.ts'
+import { CLICK_AWAY, DEFAULT_KEYS, KEY_ACTIONS, altNote, canCopy, goesWithClick, holdsOf, isClickAway, needsItem, pickKey, readMoved, swapped, upgradeKeys, caps, fromPress, keyProblem, readKeys, split } from '../src/core/keys.ts'
 
 const press = (keyCode: number, m = '') => fromPress({ keyCode, ctrlKey: m.includes('c'), altKey: m.includes('a'), shiftKey: m.includes('s'), metaKey: m.includes('w') })
 test('tuş adı: basılan tuştan okunur, yalnızca Ctrl/Alt beklenir, bilinmeyen tuş reddedilir', () => {
@@ -66,4 +66,10 @@ test('kayıtlı tuşlar: ayar yoksa varsayılan, kaldırılan tuş geri gelmez, 
   assert.deepEqual([readKeys(undefined), readKeys({}), readKeys('x')], [DEFAULT_KEYS, {}, DEFAULT_KEYS])
   assert.deepEqual(readKeys({ toggle: 'Ctrl+J', search: 'Ctrl+J', prices: 5, runes: 'Ctrl+C', stash: 'Ctrl+F8', hideout: 'F5' }), { toggle: 'Ctrl+J', stash: 'Ctrl+F8' })
   assert.deepEqual(readKeys({ open: 'Ctrl+K', search: 'Ctrl+K' }), { search: 'Ctrl+K' }) // 0.20.1'e kadar "itemi göster" tuşu vardı: kalkar, yerini başka tuşa bırakır
+})
+test('oyuna tıklayınca pencere gizlenir, takip edilen plan kalır; kendi penceremize tıklamak sayılmaz', () => {
+  const at = { visible: true, plan: false, own: false }, plan = { ...at, plan: true }
+  assert.deepEqual((['auto', 'always', 'never'] as const).map((h) => [goesWithClick(h, at), goesWithClick(h, plan)]), [[true, false], [true, true], [false, false]])
+  for (const [how] of CLICK_AWAY()) { assert.ok(!goesWithClick(how, { ...at, own: true })); assert.ok(!goesWithClick(how, { ...at, visible: false })); assert.ok(isClickAway(how)) }
+  for (const x of ['', 'often', null, true, undefined]) assert.ok(!isClickAway(x))
 })

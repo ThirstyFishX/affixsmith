@@ -61,17 +61,26 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 
 ### Your army in Conquerors (prototype)
 
-![A battlefield with the name of a troop on each of the eight places, a box with the chance to win and to lose at the top left, and a note on the enemies to kill first](docs/army.jpg)
-
-<sub>An example battle. The field is drawn for this page, the labels are the ones the app puts over the game.</sub>
-
 > [!WARNING]
 > **This part is new and doesn't work perfectly yet.** The plan isn't always the best one, and a troop can be read wrong. Take it as advice, check it before you fight, and press **Report a problem** in the app if something is off.
 
-Press your key on the battlefield, before you place anyone. Every place gets the name of the troop that belongs there, and a box at the top left shows the chance to win and to lose, how many troops you would lose, and whom to kill first.
+Pick a key for it, and press that key once in your army window, so that the app knows your troops. After that it helps in three places:
 
-- **On a mission's card**, before you go in, it says who should go from the army it saw last, and how they would do against those enemies. For that, press the key once in your army window first.
-- **In your army window** it says who should go, reserves included, and where they stand.
+**1. On the map.** Click a mission and press the key. Your army stands next to that enemy: the Power of both, the chance to win and to lose, how many troops you would lose, whom to kill first, and whether somebody from the reserve should come along.
+
+![The card of a mission, and next to it a box with both armies' Power, the chance to win as a bar, the eight troops to take and two changes to make](docs/army-mission.jpg)
+
+**2. In your army window.** Press it again to see the enemies of that mission next to your own troops. Frames and arrows on the cards show who comes in from the reserve and who goes out.
+
+![An army window with a number in its own color on every card, two arrows from the reserve to the places they belong to, and the enemy, the chances and the plan in a box on the right](docs/army-window.jpg)
+
+**3. On the battlefield.** Press it before you place anyone. Every place on the ground has a number and a color, and the card that belongs there has the same two.
+
+![A battlefield with eight colored places, each with a number, a picture and the name of a troop, and the same numbers and colors on the cards in the corner](docs/army.jpg)
+
+<sub>Three examples. The screens are drawn for this page, the labels are the ones the app puts over the game.</sub>
+
+- Everything stays while you click, move cards and place troops. Press the key again to take it away. If another screen is open by then, you get the plan for that one instead.
 - You place the troops yourself. The app doesn't click or move anything.
 
 > [!NOTE]
@@ -109,11 +118,13 @@ Set the game to **Windowed Fullscreen** or **Windowed**, and its language to **E
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
 | hide the window or bring it back | press **Alt+H** |
 | price a stash tab, your inventory, Favours or Runeshape rewards | open them and press *a key you pick* |
-| see where to put your army in a Conquerors battle (prototype) | open the battlefield, a mission or your army and press *a key you pick* |
+| see where to put your army in a Conquerors battle (prototype) | open a mission, your army or the battlefield and press *a key you pick* |
 | go to your hideout | press *a key you pick* |
 | change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
 
 You pick and change the keys in **Settings > Shortcuts**. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the price key it never picks Alt by itself. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
+
+A click back into the game hides the window, and your key brings it back as it was. What you follow in the game stays open: a crafting plan, your army, Runeshape rewards and the stash search. **Settings > General** changes that: always hide it, or never.
 
 > [!IMPORTANT]
 > In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Let go of Ctrl before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy.
@@ -137,7 +148,7 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 | The clipboard may be read once per key press | One read per press, and only while the game is in front |
 | The screen may be read once per key press, and the user has to know | One picture of the game window, only when you press the stash, the Runeshape or the army key. It's read on your PC, then thrown away; only the small pictures of your Conquerors troops stay in memory until you close the app. Prices and plans drawn over the game stay until you press the same key again, and are hidden while another program is in front. Click an item, and its own price goes; open another stash tab, and those of the old one go. Move an item with Ctrl+click, and the prices of the side it lands in go too. The names on the battlefield only tell you where to put someone: nothing is placed for you |
 | The game's log may be read if the user knows what is done with it | Off until you turn on the campaign guide. Then the app reads three kinds of lines: the area you entered, the passive points you got, and that the game logged in, which is how it notices another character. Chat, names and everything else are ignored, and nothing is sent. It only changes what the guide shows. It never leads to a key press, a picture or a search |
-| No changes to the game and its files | The app changes none of the game's files. If you save a loot filter, it adds one of its own, `Affixsmith.filter`, to the folder the game has for filters. Your own filter stays as it is. Apart from that it only asks Windows for window titles: whether the one in front is the game, and before an update whether the game is open at all |
+| No changes to the game and its files | The app changes none of the game's files. If you save a loot filter, it adds one of its own, `Affixsmith.filter`, to the folder the game has for filters. Your own filter stays as it is. Apart from that it only asks Windows for window titles: whether the one in front or the one you clicked is the game, and before an update whether the game is open at all |
 | Must not look like a GGG product | The notice stands at the bottom of the window |
 | Only documented APIs are supported | **The list of listings doesn't meet this one.** See below |
 

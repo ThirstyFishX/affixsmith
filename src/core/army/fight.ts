@@ -16,8 +16,10 @@ export interface Rules {
   pace: (id: string) => number
   /** Turns until the front rows meet. Ranged troops shoot from the start. */
   approach: number
-  /** How many of a melee stack can reach the enemy at once. */
+  /** How many of a melee stack can reach the enemy at once, as long as it isn't larger than a crowd. */
   wide: number
+  /** From this size on a stack fights like a crowd: twice as many soldiers also have twice as many of them in front. Otherwise an army of thousands would never get to strike. */
+  crowd: number
   /** What a melee stack in row II does while someone stands in front of it (1: as much as in front). */
   behind: number
   /** How much a troop prefers the nearest enemy (0: it goes for all of them alike). */
@@ -141,10 +143,10 @@ export function fight(own: Army, enemy: Army, rules: Rules): Outcome {
     for (let s = 0; s < 2; s++) for (let i = 0; i < PLACES; i++) {
       let n = power[s]![i]!
       if (!n) continue
-      const t = armies[s]![i]!.t, melee = !t.ranged && !t.has.includes('farFirst')
+      const x = armies[s]![i]!, t = x.t, melee = !t.ranged && !t.has.includes('farFirst')
       if (melee) {
         if (turn < rules.approach) continue
-        n = Math.min(n, rules.wide / (t.kinds.includes('Gargantuan') ? 2.5 : 1))
+        n = Math.min(n, rules.wide * Math.max(1, x.n / rules.crowd) / (t.kinds.includes('Gargantuan') ? 2.5 : 1))
         if (i >= COLUMNS && now[s]![i - COLUMNS]! > 0 && !t.has.includes('shortThrow')) n *= rules.behind
       }
       const out = n * sides[s]!.hit[i]! * (1 - Math.min(0.85, slow[s]![i]!))
@@ -169,6 +171,6 @@ export function guesses(count: number, seed: number): Rules[] {
   return Array.from({ length: count }, (_, k): Rules => {
     const r = random(seed * 7919 + k * 104729), from = (a: number, b: number) => a + r() * (b - a), own = Math.floor(r() * 1e9), known = new Map<string, number>()
     const pace = (id: string) => { let p = known.get(id); if (p === undefined) { let h = own; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const q = random(h); p = Math.exp(0.28 * Math.sqrt(-2 * Math.log(1 - q() * 0.98)) * Math.cos(2 * Math.PI * q())); known.set(id, p) } return p }
-    return { pace, approach: from(1, 5), wide: from(20, 110), behind: from(0, 0.7), near: from(0.6, 2.4), far: from(0.2, 1.4), daze: from(0.12, 0.6), given: from(0.15, 0.6), heal: from(0.2, 1.5), fall: from(0.55, 1) }
+    return { pace, approach: from(1, 5), wide: from(20, 110), behind: from(0, 0.7), near: from(0.6, 2.4), far: from(0.2, 1.4), daze: from(0.12, 0.6), given: from(0.15, 0.6), heal: from(0.2, 1.5), fall: from(0.55, 1), crowd: from(60, 160) }
   })
 }

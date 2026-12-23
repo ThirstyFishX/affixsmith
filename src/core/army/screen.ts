@@ -3,15 +3,16 @@ import { readNumber, type Num } from './digits.ts'
 import { createFinder, isFound, type Finder, type Found, type Look } from './look.ts'
 
 /**
- * Makes sense of a picture of the game for the army helper. Three screens matter:
+ * Makes sense of a picture of the game for the army helper. Four screens matter:
  *  - the battlefield before the battle: the enemy's round marks, eight outlined places on the ground, the own army in the corner at the bottom left;
- *  - the card of a mission on the map: the enemy army, row II above row I;
+ *  - the card of a mission on the map: the enemy army, row II above row I. The map of the endgame draws it smaller, and the own army stands in a strip below;
+ *  - the map of the endgame without a mission: only that strip;
  *  - the army window: the own army at the top left, everyone who waits in reserve at the right.
  * All places are in game heights from the top left corner of the game.
  */
 export interface Seen { /** null: someone stands there, but it isn't sure who. */ id: string | null; /** 0: the number couldn't be read. */ n: number; sure: boolean; x: number; y: number; w: number; h: number }
 export interface Screen {
-  kind: 'field' | 'mission' | 'army'
+  kind: 'field' | 'mission' | 'map' | 'army'
   /** Row I from left to right, then row II. */
   enemy: (Seen | null)[] | null; own: (Seen | null)[] | null
   reserve: Seen[]
@@ -21,6 +22,10 @@ export interface Screen {
   places: { x: number; y: number }[] | null
   /** The eight places of the own army in the army window. */
   slots: { x: number; y: number; w: number; h: number }[] | null
+  /** The card of a mission: the middle of it, where it starts, and its name, cut out of the picture. */
+  card?: { x: number; y: number; title: Picture | null }
+  /** Own troops that can be seen in the strip below the card of a mission; the card stands over the others. */
+  strip?: Seen[]
 }
 const H = 1440
 /** From one card to the next, in pixels at a game height of 1440, and where the number is on a card. */
@@ -42,10 +47,17 @@ const MARKS = { front: { x: 245.5, y: -276.5 }, back: { x: 391, y: -382 } }
 /** Share of the outline that has to be there. */
 const OUTLINE = 0.42
 
-const num = (img: Picture, x: number, y: number, a: { x: number; y: number; w: number; h: number; tall: number }, loose = false): Num | null => { const k = img.height / H; return readNumber(img, x + a.x * k, y + a.y * k, a.w * k, a.h * k, a.tall * k, loose) }
+/** How large the troops of a card are drawn: 1 in the army window and the campaign. */
+const SMALL = 0.8, STRIP = 0.75, /** Other sizes are only tried when nothing was found. */ OTHERS = [0.9, 0.7, 1.12, 0.62]
+/** Pixels of the picture for one pixel of a card at a game height of 1440. */
+const unitOf = (f: Found): number => f.w / 126
+/** The Power above the strip, from its first card. */
+const STRIP_POWER = { x: 426, y: -46, w: 110, h: 36, tall: 19 }
+
+const num = (img: Picture, x: number, y: number, a: { x: number; y: number; w: number; h: number; tall: number }, loose = false, k = img.height / H): Num | null => { return readNumber(img, x + a.x * k, y + a.y * k, a.w * k, a.h * k, a.tall * k, loose) }
 const clear = (n: Num | null): boolean => !!n && n.low >= 0.42 && n.gap >= 0.05
 function seen(img: Picture, f: Found, at: typeof NUMBER): Seen {
-  const n = num(img, f.x, f.y, at), known = isFound(f), h = img.height
+  const n = num(img, f.x, f.y, at, false, at === NUMBER ? unitOf(f) : undefined), known = isFound(f), h = img.height
   return { id: known ? f.id : null, n: n?.n ?? 0, sure: known && clear(n), x: f.x / h, y: f.y / h, w: f.w / h, h: f.h / h * (at === NUMBER ? 1.5 : 1) }
 }
 /** Is there a frame of an enemy around this card? Theirs is red, the others are the color of metal. Green and blue are compared with each other, so a pale or a dark screen gives the same answer. */
@@ -115,34 +127,134 @@ function grid(cards: readonly Found[], first: { x: number; y: number }, columns:
 /** How dark and how light this screen is: the black and the white of the number on a card. */
 function toneOf(img: Picture, f: Found | null | undefined): { black: number; white: number } {
   if (!f) return { black: 8, white: 238 }
-  const k = img.height / H, all: number[] = []
+  const k = unitOf(f), all: number[] = []
   for (let y = Math.round(f.y + NUMBER.y * k); y < f.y + (NUMBER.y + NUMBER.h) * k; y++) for (let x = Math.round(f.x + NUMBER.x * k); x < f.x + (NUMBER.x + NUMBER.w) * k; x++) { const o = (y * img.width + x) * 4; if (o >= 0 && o + 2 < img.data.length) all.push(Math.max(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!)) }
   all.sort((a, b) => a - b)
   return { black: all[Math.floor(all.length * 0.1)] ?? 8, white: all.at(-1) ?? 238 }
 }
 /** Is something drawn on this card, or is it an empty place (nearly black, with a faint sword or bow)? */
-function filled(img: Picture, x: number, y: number, { black, white }: { black: number; white: number }): boolean {
-  const k = img.height / H, x0 = Math.max(0, Math.round(x + 10 * k)), y0 = Math.max(0, Math.round(y + 8 * k)), x1 = Math.min(img.width, Math.round(x + 116 * k)), y1 = Math.min(img.height, Math.round(y + 70 * k))
+function filled(img: Picture, x: number, y: number, { black, white }: { black: number; white: number }, k: number): boolean {
+  const x0 = Math.max(0, Math.round(x + 10 * k)), y0 = Math.max(0, Math.round(y + 8 * k)), x1 = Math.min(img.width, Math.round(x + 116 * k)), y1 = Math.min(img.height, Math.round(y + 70 * k))
   let s = 0, n = 0
   for (let j = y0; j < y1; j += 2) for (let i = x0; i < x1; i += 2) { const o = (j * img.width + i) * 4; s += Math.max(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!); n++ }
   return n > 0 && s / n > black + 0.235 * (white - black)
 }
 
-/** tell: hears what was found if it is none of the three. */
-export function readScreen(img: Picture, looks: readonly Look[], tell?: (what: string) => void): Screen | null {
-  const k = img.height / H, finder = createFinder(img, looks, 'card')
-  let cards = withNeighbours(finder, finder.all(), k)
-  /** Every place of a block: what was found, or, where a card is but nobody was recognized, the most alike one without a name. */
-  const block = (of: readonly Found[], first: { x: number; y: number }, rows: number): (Seen | null)[] => { const tone = toneOf(img, of[0]); return grid(of, first, 4, rows, k).map((f, i) => {
+/** All troops of one size in the picture. */
+interface Cards { finder: Finder; all: Found[]; /** Pixels of the picture for one pixel of a card at a game height of 1440. */ k: number }
+/** scale: about how large they are drawn. The distance between two cards in a row tells it exactly; if it is another one than thought, they are read again with that. */
+function cardsOf(img: Picture, looks: readonly Look[], scale: number, more: readonly (readonly [0 | 1, 0 | 1])[] = []): Cards {
+  const finder = createFinder(img, looks, 'card', scale), k = img.height / H * scale
+  let found = finder.all()
+  for (const [right, down] of more) if (!found.length) found = finder.all(right, down)
+  const all = withNeighbours(finder, found, k)
+  if (scale === 1) return { finder, all, k }
+  const wide = all.flatMap((a, i) => all.slice(i + 1).flatMap((b) => { const n = Math.round(Math.abs(a.x - b.x) / (STEP.x * k)); return n > 0 && n < 4 && Math.abs(a.y - b.y) < 6 * k ? [Math.abs(a.x - b.x) / (n * STEP.x)] : [] })).sort((a, b) => a - b), real = wide[wide.length >> 1]
+  if (!real || Math.abs(real / k - 1) < 0.012 || Math.abs(real / k - 1) > 0.12) return { finder, all, k }
+  const better = createFinder(img, looks, 'card', scale * real / k)
+  return { finder: better, k: real, all: all.flatMap((f) => { const g = better.near(f.x, f.y, 0.008); return g && isFound(g) ? [g] : [] }) }
+}
+/** Every place of a block of cards: what was found, or, where a card is but nobody was recognized, the most alike one without a name. */
+function blockOf(img: Picture, { finder, k }: Cards, of: readonly Found[], first: { x: number; y: number }, rows: number): (Seen | null)[] {
+  const tone = toneOf(img, of[0])
+  return grid(of, first, 4, rows, k).map((f, i) => {
     if (f) return seen(img, f, NUMBER)
     const x = first.x + (i % 4) * STEP.x * k, y = first.y + Math.floor(i / 4) * STEP.y * k
-    if (!filled(img, x, y, tone)) return null
+    if (!filled(img, x, y, tone, k)) return null
     const g = finder.near(x, y)
     return g ? seen(img, g, NUMBER) : null
-  }) }
-  const tray = cards.filter((f) => f.x < (TRAY.x + 3.5 * STEP.x) * k && f.y > (TRAY.y - 20) * k && !red(img, f)), places = findPlaces(img)
+  })
+}
+const NOTHING = { enemy: null, own: null, reserve: [], power: { own: null, enemy: null, placed: null }, places: null, slots: null }
+
+/** The card of a mission: cards with a red frame in two rows. */
+function missionOf(img: Picture, looks: readonly Look[], c: Cards): Screen | null {
+  const { k } = c, foes = c.all.filter((f) => red(img, f))
+  if (!foes.length) return null
+  const x0 = Math.min(...foes.map((f) => f.x)), y0 = Math.min(...foes.map((f) => f.y)), right = Math.max(...foes.map((f) => f.x)), low = Math.max(...foes.map((f) => f.y))
+  // The own army can stand in a strip below, but nobody else stands next to an enemy
+  if (c.all.filter((f) => !foes.includes(f) && f.y < low + STEP.y * k * 1.5).length >= foes.length) return null
+  // The upper row on the card is row II, the one that stands behind. "Enemy Power" is written above the first column: where its number can be read, the first place is certain
+  const across = Math.round((right - x0) / (STEP.x * k)), one = foes.every((f) => f.y < y0 + STEP.y * k * 0.5), first = { x: x0, y: y0 }
+  let best = 0
+  for (let r = 0; r <= (one ? 1 : 0); r++) for (let n = 0; n <= 3 - across; n++) { const x = x0 - n * STEP.x * k, y = y0 - r * STEP.y * k, p = num(img, x, y, CARD_POWER, true, k); if (clear(p) && p!.low > best) { best = p!.low; first.x = x; first.y = y } }
+  if (!best) {
+    if (foes.length < 2) return null
+    // Otherwise the frames tell: that of the first column is there even if nobody is, and so is that of the other row
+    while (first.x - STEP.x * k > 0 && right - first.x < 2.5 * STEP.x * k && framed(img, first.x - STEP.x * k, first.y, k)) first.x -= STEP.x * k
+    if (one && !framed(img, first.x, first.y + STEP.y * k, k)) first.y -= STEP.y * k
+  }
+  const b = blockOf(img, c, foes, first, 2), total = num(img, first.x, first.y, CARD_POWER, true, k), h = img.height, name = titleOf(img, first, k)
+  return { ...NOTHING, kind: 'mission', enemy: [...b.slice(4), ...b.slice(0, 4)], power: { own: null, enemy: clear(total) ? total!.n : null, placed: null }, card: { x: (first.x + MIDDLE * k) / h, y: (name ? name.y - 28 * k : first.y - 330 * k) / h, title: name?.picture ?? null }, strip: stripOf(img, looks, c, low + STEP.y * k) }
+}
+/** The own troops in the strip at the bottom of the endgame map. below: only what stands lower than this. */
+function stripOf(img: Picture, looks: readonly Look[], c: Cards, below: number): Seen[] {
+  if (c.k > img.height / H * 0.95) return []
+  const near = c.all.filter((f) => f.y > Math.max(below, img.height * 0.6) && !red(img, f))
+  if (!near.length) return []
+  const finder = createFinder(img, looks, 'card', STRIP)
+  return near.flatMap((f) => { const g = finder.near(f.x, f.y, 0.01); return g && isFound(g) ? [seen(img, g, NUMBER)] : [] })
+}
+/** The middle of the card of a mission, from its first place. */
+const MIDDLE = 284
+/** The name of a mission is written at the top of its card in the color of old gold, larger than everything else above the troops. */
+function titleOf(img: Picture, first: { x: number; y: number }, k: number): { picture: Picture; y: number } | null {
+  const cx = first.x + MIDDLE * k, x0 = Math.max(0, Math.round(cx - 290 * k)), x1 = Math.min(img.width, Math.round(cx + 290 * k)), top = Math.max(0, Math.round(first.y - 400 * k)), end = Math.round(first.y - 90 * k), W = img.width, d = img.data
+  if (x1 - x0 < 100 * k || end - top < 40 * k) return null
+  const gold = (x: number, y: number) => { const o = (y * W + x) * 4, r = d[o]!, g = d[o + 1]!, b = d[o + 2]!; return r > 130 && r >= g && r - g < 42 && g - b > 22 && r - b < 120 }
+  const rows = Array.from({ length: end - top }, (_, j) => { let n = 0; for (let x = x0; x < x1; x++) if (gold(x, top + j)) n++; return n })
+  let best: { a: number; b: number; l: number; r: number; n: number } | null = null
+  for (let j = 0, from = -1; j <= rows.length; j++) {
+    const on = j < rows.length && rows[j]! >= 5
+    if (on && from < 0) from = j
+    if (on || from < 0) continue
+    const a = from, b = j, tall = b - a; from = -1
+    if (tall < 13 * k || tall > 40 * k) continue
+    let l = x1, r = x0, n = 0, dark = 0, all = 0
+    for (let y = top + a; y < top + b; y++) for (let x = x0; x < x1; x++) { const o = (y * W + x) * 4; all++; if (Math.max(d[o]!, d[o + 1]!, d[o + 2]!) < 75) dark++; if (gold(x, y)) { n++; if (x < l) l = x; if (x > r) r = x } }
+    // Letters: spread around the middle of the card, on a dark ground
+    if (r - l < 70 * k || Math.abs((l + r) / 2 - cx) > 22 * k || dark < all * 0.6 || (best && best.n >= n)) continue
+    best = { a: top + a, b: top + b, l, r, n }
+  }
+  if (!best) return null
+  const pad = Math.round(4 * k), X = Math.max(0, best.l - 2 * pad), Y = Math.max(0, best.a - pad), w = Math.min(W, best.r + 2 * pad) - X, h = Math.min(img.height, best.b + pad) - Y
+  return { picture: part(img, X, Y, w, h), y: best.a }
+}
+function part(img: Picture, x: number, y: number, w: number, h: number): Picture {
+  const data = new Uint8ClampedArray(w * h * 4)
+  for (let j = 0; j < h; j++) { const from = ((y + j) * img.width + x) * 4; data.set(img.data.subarray(from, from + w * 4), j * w * 4) }
+  return { width: w, height: h, data }
+}
+/** The map of the endgame: the own army in the strip at the bottom, and nobody else. */
+function mapOf(img: Picture, looks: readonly Look[]): Screen | null {
+  const c = cardsOf(img, looks, STRIP), { k } = c, mine = c.all.filter((f) => f.y > img.height * 0.6 && !red(img, f))
+  if (mine.length < 2 || mine.length < c.all.length) return null
+  const first = { x: Math.min(...mine.map((f) => f.x)), y: Math.min(...mine.map((f) => f.y)) }, in2 = grid(mine, first, 4, 2, k).filter(Boolean).length
+  if (in2 < mine.length) return null
+  const total = num(img, first.x, first.y, STRIP_POWER, true, k)
+  return { ...NOTHING, kind: 'map', own: blockOf(img, c, mine, first, 2), power: { own: clear(total) ? total!.n : null, enemy: null, placed: null } }
+}
+/** The army window: the own army at the top left; the reserve is a second block of columns, further right than the next card would be. */
+function windowOf(img: Picture, c: Cards): Screen | null {
+  const { k, all: cards } = c
+  if (cards.length < 2) return null
+  const left = Math.min(...cards.map((f) => f.x)), top = Math.min(...cards.map((f) => f.y)), right = cards.filter((f) => { const n = (f.x - left) / (STEP.x * k); return Math.abs(n - Math.round(n)) > 0.25 || n > 3.5 })
+  // With an empty reserve only the place on the screen tells it from other cards
+  const near = right.length ? Math.min(...right.map((f) => f.x)) : null, x = near === null ? WINDOW.army * k : near - WINDOW.reserve * k
+  if (near === null && (cards.length < 3 || cards.some((f) => { const n = (f.x - x) / (STEP.x * k); return Math.abs(n - Math.round(n)) > 0.12 || n < -0.2 }))) return null
+  const first = { x, y: top }, army = cards.filter((f) => near === null || f.x < near - STEP.x * k * 0.5)
+  const own = blockOf(img, c, army, first, 2), reserve = right.sort((a, b) => a.y - b.y || a.x - b.x).map((f) => seen(img, f, NUMBER))
+  const slots = Array.from({ length: 8 }, (_, i) => ({ x: first.x / img.height + (i % 4) * STEP.x / H, y: first.y / img.height + Math.floor(i / 4) * STEP.y / H, w: 126 / H, h: 108 / H }))
+  return { ...NOTHING, kind: 'army', own, reserve, slots }
+}
+
+/** tell: hears what was found if it is none of them. */
+export function readScreen(img: Picture, looks: readonly Look[], tell?: (what: string) => void): Screen | null {
+  const k = img.height / H
+  let c = cardsOf(img, looks, 1)
+  const tray = c.all.filter((f) => f.x < (TRAY.x + 3.5 * STEP.x) * k && f.y > (TRAY.y - 20) * k && !red(img, f)), places = findPlaces(img)
   if (places || tray.length >= 3) {
-    const own = block(tray, { x: TRAY.x * k, y: TRAY.y * k }, 2), h = img.height, marks = createFinder(img, looks, 'round')
+    const own = blockOf(img, c, tray, { x: TRAY.x * k, y: TRAY.y * k }, 2), h = img.height, marks = createFinder(img, looks, 'round')
     let enemy: (Seen | null)[] | null = null
     if (places) enemy = places.map((p, i) => {
       const m = i < 4 ? MARKS.front : MARKS.back, own = i < 4 ? p : places[i - 4]!, x = own.x * h + (m.x - 29.5) * k, y = own.y * h + (m.y - 29.5) * k, f = marks.near(x, y, 0.012)
@@ -155,37 +267,20 @@ export function readScreen(img: Picture, looks: readonly Look[], tell?: (what: s
       return { id: who, n: n.n, sure: !!who, x: x / h, y: y / h, w: 59 / H, h: 59 / H }
     })
     const mine = num(img, 0, 0, TRAY_POWER, true), theirs = num(img, img.width / 2, 0, ENEMY_POWER, true), placed = num(img, img.width / 2, 0, PLACED_POWER, true), value = (n: Num | null) => (clear(n) ? n!.n : null)
-    if (places || own.some(Boolean)) return { kind: 'field', enemy, own, reserve: [], power: { own: value(mine), enemy: value(theirs), placed: value(placed) }, places, slots: null }
+    if (places || own.some(Boolean)) return { ...NOTHING, kind: 'field', enemy, own, power: { own: value(mine), enemy: value(theirs), placed: value(placed) }, places }
   }
+  // The campaign and the army window draw the troops as large as here, the map of the endgame draws them smaller
+  let s = missionOf(img, looks, c) ?? windowOf(img, c)
+  if (s) return s
+  const counts = [`${c.all.length} cards`], small = cardsOf(img, looks, SMALL)
+  s = missionOf(img, looks, small) ?? mapOf(img, looks)
+  if (s) return s
+  counts.push(`${small.all.length} small`)
   // A mission can have a single enemy, and that one may have been missed
-  for (const [right, down] of [[1, 1], [1, 0], [0, 1]] as const) if (!cards.length) cards = withNeighbours(finder, finder.all(right, down), k)
-  const foes = cards.filter((f) => red(img, f))
-  /** Why nothing came of it, for the log. */
-  const lost = () => { tell?.(`${cards.length} cards, ${foes.length} of an enemy`); return null }
-  if (foes.length && foes.length > cards.length / 2) {
-    // The upper row on the card is row II, the one that stands behind. "Enemy Power" is written above the first column: where its number can be read, the first place is certain
-    const x0 = Math.min(...foes.map((f) => f.x)), y0 = Math.min(...foes.map((f) => f.y)), across = Math.round((Math.max(...foes.map((f) => f.x)) - x0) / (STEP.x * k)), one = foes.every((f) => f.y < y0 + STEP.y * k * 0.5), first = { x: x0, y: y0 }
-    let best = 0
-    for (let r = 0; r <= (one ? 1 : 0); r++) for (let c = 0; c <= 3 - across; c++) { const x = x0 - c * STEP.x * k, y = y0 - r * STEP.y * k, n = num(img, x, y, CARD_POWER, true); if (clear(n) && n!.low > best) { best = n!.low; first.x = x; first.y = y } }
-    if (!best) {
-      if (foes.length < 2) return lost()
-      // Otherwise the frames tell: that of the first column is there even if nobody is, and so is that of the other row
-      while (first.x - STEP.x * k > 0 && Math.max(...foes.map((f) => f.x)) - first.x < 2.5 * STEP.x * k && framed(img, first.x - STEP.x * k, first.y)) first.x -= STEP.x * k
-      if (one && !framed(img, first.x, first.y + STEP.y * k)) first.y -= STEP.y * k
-    }
-    const b = block(foes, first, 2)
-    const total = num(img, first.x, first.y, CARD_POWER, true)
-    return { kind: 'mission', enemy: [...b.slice(4), ...b.slice(0, 4)], own: null, reserve: [], power: { own: null, enemy: clear(total) ? total!.n : null, placed: null }, places: null, slots: null }
-  }
-  // The army window: the reserve is a second block of columns, further right than the next card would be
-  if (cards.length < 2) return lost()
-  const xs = [...new Set(cards.map((f) => Math.round(f.x / (STEP.x * k * 0.25))))].sort((a, b) => a - b), left = Math.min(...cards.map((f) => f.x)), right = cards.filter((f) => { const c = (f.x - left) / (STEP.x * k); return Math.abs(c - Math.round(c)) > 0.25 || c > 3.5 })
-  if (!right.length || xs.length < 2) return lost()
-  const near = Math.min(...right.map((f) => f.x)), army = cards.filter((f) => f.x < near - STEP.x * k * 0.5), top = Math.min(...cards.map((f) => f.y))
-  const first = { x: near - WINDOW.reserve * k, y: top }
-  const own = block(army, first, 2), reserve = right.sort((a, b) => a.y - b.y || a.x - b.x).map((f) => seen(img, f, NUMBER))
-  const slots = Array.from({ length: 8 }, (_, i) => ({ x: first.x / img.height + (i % 4) * STEP.x / H, y: first.y / img.height + Math.floor(i / 4) * STEP.y / H, w: 126 / H, h: 108 / H }))
-  return { kind: 'army', enemy: null, own, reserve, power: { own: null, enemy: null, placed: null }, places: null, slots }
+  for (const scale of [1, SMALL]) { c = cardsOf(img, looks, scale, [[1, 1], [1, 0], [0, 1]]); s = missionOf(img, looks, c); if (s) return s }
+  for (const scale of OTHERS) { c = cardsOf(img, looks, scale); s = missionOf(img, looks, c); if (s) return s; counts.push(`${c.all.length} at ${scale}`) }
+  tell?.(counts.join(', '))
+  return null
 }
 /** How much of a card shows only the troop, in pixels at a game height of 1440. */
 const FACE = 66
@@ -194,21 +289,19 @@ export interface Face { id: string; round: boolean; picture: Picture }
 /** The faces of the troops that were recognised, one of each, without the frame around them and the box with the number below. */
 export function facesOf(img: Picture, s: Screen): Face[] {
   const out = new Map<string, Face>(), k = img.height
-  for (const c of [...s.own ?? [], ...s.reserve, ...s.enemy ?? []]) {
+  for (const c of [...s.own ?? [], ...s.reserve, ...s.enemy ?? [], ...s.strip ?? []]) {
     if (!c?.id) continue
-    const round = c.w < 0.06, id = `${round} ${c.id}`, edge = round ? 0 : 2 * k / H, x = Math.round(c.x * k + edge), y = Math.round(c.y * k + edge), w = Math.round(c.w * k - 2 * edge), h = Math.round((round ? c.h : FACE / H) * k - 2 * edge)
+    const round = c.h > c.w * 0.95, id = `${round} ${c.id}`, u = c.w * k / 126, edge = round ? 0 : 2 * u, x = Math.round(c.x * k + edge), y = Math.round(c.y * k + edge), w = Math.round(c.w * k - 2 * edge), h = Math.round((round ? c.h * k : FACE * u) - 2 * edge)
     if (out.has(id) || x < 0 || y < 0 || w < 8 || h < 8 || x + w > img.width || y + h > img.height) continue
-    const data = new Uint8ClampedArray(w * h * 4)
-    for (let j = 0; j < h; j++) { const from = ((y + j) * img.width + x) * 4; data.set(img.data.subarray(from, from + w * 4), j * w * 4) }
-    out.set(id, { id: c.id, round, picture: { width: w, height: h, data } })
+    out.set(id, { id: c.id, round, picture: part(img, x, y, w, h) })
   }
   return [...out.values()]
 }
-/** From the first place of the own army to the first one of the reserve in the army window. */
-const WINDOW = { reserve: 614 }
+/** From the first place of the own army to the first one of the reserve in the army window, and where that window stands on the screen. */
+const WINDOW = { reserve: 614, army: 370 }
 /** Is there the frame of a card here, with or without anyone on it? */
-function framed(img: Picture, x: number, y: number): boolean {
-  const k = img.height / H, light = (px: number, py: number) => { const o = (Math.round(py) * img.width + Math.round(px)) * 4; return px < 0 || py < 0 || px >= img.width || py >= img.height ? 0 : Math.max(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!) }
+function framed(img: Picture, x: number, y: number, k: number): boolean {
+  const light = (px: number, py: number) => { const o = (Math.round(py) * img.width + Math.round(px)) * 4; return px < 0 || py < 0 || px >= img.width || py >= img.height ? 0 : Math.max(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!) }
   let n = 0
   for (let i = 4; i < 36; i++) { const px = x + 126 * k * i / 40; if (Math.max(light(px, y - 2 * k), light(px, y - k), light(px, y - 3 * k)) > Math.max(light(px, y + 5 * k), 12) * 1.3) n++ }
   return n > 16

@@ -1,8 +1,8 @@
 import koffi from 'koffi'
 
 /**
- * Only a few things are asked from the window manager: the title and place of the window in front, whether there is a window with the
- * game's title, and the change counter of the clipboard.
+ * Only a few things are asked from the window manager: the title and place of the window in front, the title of the window that was
+ * clicked, whether there is a window with the game's title, and the change counter of the clipboard.
  * The game's process isn't touched (no OpenProcess, no memory reading). What the app can press in the game is in game-keys.ts.
  */
 const user32 = koffi.load('user32.dll')
@@ -13,11 +13,18 @@ const GetClipboardSequenceNumber = user32.func('uint32_t __stdcall GetClipboardS
 
 export const GAME_TITLE = 'Path of Exile 2'
 
-export function foregroundTitle(): string {
+function titleOf(id: number | bigint): string {
   const buf = Buffer.alloc(512)
-  const n = GetWindowTextW(GetForegroundWindow(), buf, 256)
+  const n = GetWindowTextW(id, buf, 256)
   return buf.toString('utf16le', 0, n * 2)
 }
+export const foregroundTitle = (): string => titleOf(GetForegroundWindow())
+koffi.struct('POINT', { x: 'int32_t', y: 'int32_t' })
+const WindowFromPoint = user32.func('uintptr_t __stdcall WindowFromPoint(POINT at)')
+const GetAncestor = user32.func('uintptr_t __stdcall GetAncestor(uintptr_t hWnd, uint32_t flags)')
+const GA_ROOT = 2
+/** Title of the window at a place on the screen, in pixels; empty if there is none. Windows that let clicks through, like the labels over the game, don't count. */
+export const titleAt = (x: number, y: number): string => { const w = WindowFromPoint({ x, y }); return Number(w) ? titleOf(GetAncestor(w, GA_ROOT)) : '' }
 /** Is there a window with the game's title, in front or not? New versions of the app wait until there is none. Asked from the window manager, not from the game. */
 export const gameOpen = (): boolean => Number(FindWindowW(null, GAME_TITLE)) !== 0
 /** Number of the front window if it is the game. Nothing is sent to that window; the number is only used to ask Windows for a picture of it. */

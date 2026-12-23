@@ -11,10 +11,10 @@ import type { GameNames } from '../core/game-names.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { pageOf } from '../core/pages.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
-import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, holdsOf, isAction, isCopyThen, needsItem, pickKey, readMoved, split, upgradeKeys, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
+import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, goesWithClick, holdsOf, isAction, isClickAway, isCopyThen, needsItem, pickKey, readMoved, split, upgradeKeys, type ClickAway, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
-import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive } from './foreground.ts'
+import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive, titleAt } from './foreground.ts'
 import { createGuide, type Spot } from './guide.ts'
 import { goHome, holding, letGo, letGoOf, startCopy, tapCopy } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
@@ -60,9 +60,9 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
-let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keySearch: true, altCopy: false, moved: [], copyThen: 'stay', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
+let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keySearch: true, altCopy: false, moved: [], copyThen: 'stay', clickAway: 'auto', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
 const installed = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), `Uninstall ${NAME}.exe`)) && canWrite(path.dirname(process.execPath))
 function canWrite(dir: string): boolean {
@@ -71,7 +71,7 @@ function canWrite(dir: string): boolean {
 }
 function loadConfig(): void {
   let upgraded = false
-  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); const up = upgradeKeys(c.keys, c.altCopy === true); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', keys: up.keys, moved: [...readMoved(c.moved).filter(([a]) => !up.moved.some(([x]) => x === a)), ...up.moved], pressCopy: c.pressCopy !== false, keySearch: c.keySearch !== false, altCopy: c.altCopy === true, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish; delete (config as { keyset?: unknown }).keyset; upgraded = up.moved.length > 0 } catch { /* first run */ }
+  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); const up = upgradeKeys(c.keys, c.altCopy === true); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', clickAway: isClickAway(c.clickAway) ? c.clickAway : 'auto', keys: up.keys, moved: [...readMoved(c.moved).filter(([a]) => !up.moved.some(([x]) => x === a)), ...up.moved], pressCopy: c.pressCopy !== false, keySearch: c.keySearch !== false, altCopy: c.altCopy === true, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish; delete (config as { keyset?: unknown }).keyset; upgraded = up.moved.length > 0 } catch { /* first run */ }
   // In the older builds the open key also hid the window; now that takes a key of its own
   if (movedIn && !config.keys.toggle && !Object.values(config.keys).includes(DEFAULT_TOGGLE)) config.keys.toggle = DEFAULT_TOGGLE
   setLanguage(config.lang)
@@ -149,6 +149,16 @@ function typing(on: boolean): void {
 /** Shows the window without taking the focus from the game. */
 const reveal = () => { if (win && !win.isVisible()) { win.showInactive(); win.moveTop() } }
 const toggle = () => { if (win?.isVisible()) conceal(); else reveal() }
+/** The window shows something the player follows in the game, a crafting plan or the army for example. */
+let planView = true
+/** The player clicked back into the game. The click was theirs and is over; the window only gets out of the way. x, y: in screen pixels. */
+function clickedAway(x: number, y: number): void {
+  // The window under the mouse has to be the game: a color picker or a list of ours can reach beyond our window
+  if (!goesWithClick(config.clickAway, { visible: !!win?.isVisible(), plan: planView, own: mouseOnOwn() }) || titleAt(x, y) !== GAME_TITLE) return
+  const go = (): boolean => { if (!gameWindow()) return false; conceal(); return true }
+  // A text box of ours had the keyboard: the game only comes to the front with this click
+  if (!go() && selfFront()) setTimeout(go, 150)
+}
 /** The window doesn't open before the new item is drawn, or the old one would show for a moment. */
 let drawing = false
 function revealDrawn(): void { if (!drawing || win?.isVisible()) reveal(); else setTimeout(reveal, 250) }
@@ -188,7 +198,7 @@ async function openTrade(league: unknown, query: unknown): Promise<string | null
 }
 
 /** Options shared by the settings page and the tray menu. */
-const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, keySearch: config.keySearch, moved: config.moved, copyThen: config.copyThen, lang: language(), terms: config.terms ?? language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
+const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, keySearch: config.keySearch, moved: config.moved, copyThen: config.copyThen, clickAway: config.clickAway, lang: language(), terms: config.terms ?? language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
 let setOption: (name: unknown, on: unknown) => void = () => {}
 
 function createTray(checkData: () => void): () => void {
@@ -332,6 +342,7 @@ else {
     ipcMain.on('open-page', (_e, site: unknown, name: unknown) => { if ((site === 'wiki' || site === 'db') && typeof name === 'string' && name) void shell.openExternal(pageOf(site, name.slice(0, 80), config.terms ?? language())).catch(() => {}) })
     ipcMain.on('open-builds', (_e, league: unknown) => void shell.openExternal(buildsUrl(String(league).slice(0, 60))).catch(() => {}))
     ipcMain.on('hide', conceal)
+    ipcMain.on('plan-view', (_e, on: unknown) => { planView = on === true })
     ipcMain.handle('guide', guide.events)
     ipcMain.on('guide-size', (_e, height: unknown) => guide.fit(height))
     ipcMain.handle('pick-log', async (): Promise<string | null> => {
@@ -350,6 +361,7 @@ else {
       if (name === 'lang' && isLang(on)) { config.lang = on; setLanguage(on); saveConfig(); redrawTray(); win?.webContents.reload(); return } // the window starts over in the new language
       if (name === 'terms' && isLang(on)) { config.terms = on; saveConfig(); win?.webContents.reload(); return }
       if (name === 'copyThen' && isCopyThen(on)) config.copyThen = on
+      else if (name === 'clickAway' && isClickAway(on)) config.clickAway = on
       else if (typeof on !== 'boolean') return
       else if (name === 'autoStart' && app.isPackaged) app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] })
       else if (name === 'prices') { config.prices = on; prices.enable(on); scout.enable(on) }
@@ -476,7 +488,7 @@ else {
     const outside = (e: { keycode: number; metaKey: boolean }) => e.metaKey || e.keycode === UiohookKey.PrintScreen || e.keycode === UiohookKey.Meta || e.keycode === UiohookKey.MetaRight
     // Just after the game came to the front the shortcuts may not be registered yet. Every one of them starts with Ctrl, Alt or Shift (or is an F key), so they are by the time its letter follows, and the letter doesn't reach the game
     uIOhook.on('keydown', (e) => { if (modifiers.has(e.keycode)) shortcuts.tick(); if (labels.shown() && !modifiers.has(e.keycode) && !outside(e) && !(labels.stays() && selfFront()) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.key(e.keycode === UiohookKey.Escape ? 'escape' : e.keycode === UiohookKey.ArrowLeft || e.keycode === UiohookKey.ArrowRight ? 'page' : 'other'); if (!shortcuts.paused()) void listener.keydown(e) })
-    uIOhook.on('mousedown', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.click(e.x, e.y, e.ctrlKey) })
+    uIOhook.on('mousedown', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.click(e.x, e.y, e.ctrlKey); clickedAway(e.x, e.y) })
     uIOhook.on('wheel', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.wheel(e.x, e.ctrlKey) })
     uIOhook.on('keyup', (e) => listener.keyup(e))
     try {

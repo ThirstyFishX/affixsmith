@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { EMPTY, afterPlacing, fit, isSameBattle, isSameEnemy, join, powerOf, steps, taskOf, type Board, type Cell } from '../src/core/army/board.ts'
+import { EMPTY, afterPlacing, changesOf, fit, isSameArmy, isSameBattle, isSameEnemy, join, powerOf, steps, taskOf, type Board, type Cell } from '../src/core/army/board.ts'
 import { readNumber } from '../src/core/army/digits.ts'
 import { fight, guesses, type Army, type Stack } from '../src/core/army/fight.ts'
 import { createFinder, unpackLooks, type Look } from '../src/core/army/look.ts'
@@ -45,8 +45,8 @@ function digits(p: Picture, n: number, cx: number, y: number, tall: number): voi
 }
 const look = (id: string): Look => looks.find((l) => l.id === id)!
 const GOLD = [206, 185, 129], RED = [230, 65, 53]
-function card(p: Picture, id: string | null, n: number, x: number, y: number, frame = GOLD): void {
-  const k = p.height / 1440, w = Math.round(126 * k), h = Math.round(72 * k), all = Math.round(108 * k)
+function card(p: Picture, id: string | null, n: number, x: number, y: number, frame = GOLD, size = 1): void {
+  const k = p.height / 1440 * size, w = Math.round(126 * k), h = Math.round(72 * k), all = Math.round(108 * k)
   box(p, x - 2, y - 2, w + 4, all + 4, frame); box(p, x - 1, y - 1, w + 2, all + 2, [6, 6, 6]); box(p, x, y, w, all, [30, 28, 26])
   if (id) { blow(p, look(id).card, 28, 16, x, y, w, h); box(p, x + 40 * k, y + 79 * k, 48 * k, 21 * k, [8, 8, 8]); digits(p, n, x + 63 * k, y + 83 * k, 13.5 * k) } else box(p, x, y, w, all, [16, 15, 15])
 }
@@ -146,7 +146,7 @@ test('ordu: sahaya asker konunca eski plan sürer, başka ordu ya da başka dü�
 })
 test('ordu: kendi kartına ya da yerlere tıklayınca etiketler kalır, başka her tıklama hepsini götürür', () => {
   const spots = [{ x: 0.1, y: 0.8, w: 0.09, h: 0.07 }, { x: 0.5, y: 0.3, w: 0.2, h: 0.15 }]
-  assert.deepEqual(afterPlacing(0.12, 0.82, spots), [0]); assert.deepEqual(afterPlacing(0.6, 0.4, spots), [1]); assert.equal(afterPlacing(0.88, 0.95, spots), 'gone'); assert.equal(afterPlacing(0.12, 0.82, []), 'gone')
+  assert.equal(afterPlacing(0.12, 0.82, spots), 0); assert.equal(afterPlacing(0.6, 0.4, spots), 1); assert.equal(afterPlacing(0.88, 0.95, spots), null); assert.equal(afterPlacing(0.12, 0.82, []), null)
 })
 
 const troop = (more: Partial<Troop>): Troop => ({ id: `Test/${JSON.stringify(more)}`, n: 'Test', f: '', p: 10, l: 100, d: 10, kinds: ['Human'], has: [], ...more }), army = (...l: (Stack | null)[]): Army => [...l, ...Array<null>(8 - l.length).fill(null)], win = (a: Army, b: Army) => chanceOf(a, b).win
@@ -183,9 +183,9 @@ test('ordu: her tanınan askerin resmi ekrandan bir kez kesilir, sayı kutusu ve
   assert.deepEqual(facesOf(p, { ...s, own: [{ ...c, id: null }, { ...c, x: 5 }], enemy: null }), [], 'kimliği belirsiz olan ve resmin dışına taşan alınmaz')
 })
 /** Uydurma görev kartı, sol üst köşesi x, y. tone: ekranın soluk ya da karanlık hâli. */
-function mission(enemy: Who[], x: number, y: number, tone = (v: number) => v): Picture {
+function mission(enemy: Who[], x: number, y: number, tone = (v: number) => v, size = 1): Picture {
   const p = ground(1500, 1440, [24, 20, 18]), rows = [enemy.slice(4), enemy.slice(0, 4)]
-  rows.forEach((r, j) => r.forEach((c, i) => card(p, c?.[0] ?? null, c?.[1] ?? 0, x + i * 135, y + j * 117, RED))); digits(p, powerOf(enemy.map((c) => c && { id: c[0], n: c[1], sure: true }), by), x + 397, y - 44, 20)
+  rows.forEach((r, j) => r.forEach((c, i) => card(p, c?.[0] ?? null, c?.[1] ?? 0, Math.round(x + i * 135 * size), Math.round(y + j * 117 * size), RED, size))); digits(p, powerOf(enemy.map((c) => c && { id: c[0], n: c[1], sure: true }), by), x + 397 * size, y - 44 * size, 20 * size)
   for (let i = 0; i < p.data.length; i++) if (i % 4 < 3) p.data[i] = tone(p.data[i]!)
   return p
 }
@@ -196,10 +196,53 @@ test('ordu: görev kartı ekranın neresinde durursa dursun ve ekran soluk ya da
 })
 test('ordu: tek birlikli görev de okunur ve birlik doğru yere konur; güç yazısı yoksa uydurulmaz', () => {
   for (const at of [0, 2, 3, 5, 7]) { const l: Who[] = Array(8).fill(null); l[at] = [id('Lost Men Brute'), 18]; const m = readScreen(mission(l, 520, 420), looks); assert.equal(m?.kind, 'mission', `${at}`); assert.deepEqual(told(m!.enemy), sure(l), `${at}`) }
-  const p = ground(1500, 1440, [24, 20, 18]); card(p, id('Lost Men Brute'), 18, 520, 420, RED); let why = ''; assert.equal(readScreen(p, looks, (s) => { why = s }), null); assert.equal(why, '1 cards, 1 of an enemy')
+  const p = ground(1500, 1440, [24, 20, 18]); card(p, id('Lost Men Brute'), 18, 520, 420, RED); let why = ''; assert.equal(readScreen(p, looks, (s) => { why = s }), null); assert.match(why, /^1 cards, 0 small/)
 })
 test('ordu: yedekler savaş alanından sonra unutulmaz, sonraki görevde yeniden sayılır', () => {
   const wait = seen([[id('Karui Warrior'), 10]]) as Screen['reserve'], a = join(EMPTY, screen('army', { own: seen(OWN), reserve: wait }), by), b = join(a, screen('field', { own: seen(OWN), enemy: seen(FOES) }), by)
   assert.deepEqual(b.reserve, []); const c = join(join(b, screen('field', { own: seen(OWN), enemy: seen(FOES) }), by), screen('mission', { enemy: seen(FOES) }), by); assert.deepEqual(c.reserve, a.reserve); assert.equal(c.away, undefined); assert.equal(taskOf(c, by)!.stacks.length, 9)
   assert.deepEqual(join(b, screen('army', { own: seen(OWN) }), by).reserve, [], 'ordu penceresi ne gösteriyorsa odur'); assert.ok(isSameEnemy(b, c)); assert.ok(!isSameEnemy(a, c)); assert.ok(!isSameEnemy(c, { ...c, enemy: c.enemy!.map((x, i) => (i ? x : null)) }))
+})
+const cell = (c: Who, sure = true): Cell | null => c && { id: c[0], n: c[1], sure }
+test('ordu: son haritadaki görev kartı askerleri küçük çizer; yine okunur, görevin adı da kesilip alınır', () => {
+  const big: Who[] = [[id('Faridun Spearwoman'), 914], [id('Bewitching Serpent'), 205], [id('Serpent Clan'), 615], [id('Faridun Impaler'), 448], [id('Cultist Archer'), 417], [id('Serpent Clan'), 815], [id('Serpent Clan'), 428], [id('Bewitching Serpent'), 393]]
+  for (const l of [big, FOES]) {
+    const p = mission(l, 520, 760, undefined, 0.8); for (let i = 0; i < 14; i++) if (i !== 7) box(p, 640 + i * 17, 528, 11, 23, [214, 194, 140])
+    const s = readScreen(p, looks); assert.equal(s?.kind, 'mission'); assert.deepEqual(told(s!.enemy), sure(l)); assert.equal(s!.power.enemy, powerOf(l.map((c) => cell(c)), by))
+    assert.ok(Math.abs(s!.card!.x * 1440 - (520 + 284 * 0.8)) < 6 && s!.card!.y * 1440 < 528 && s!.card!.y * 1440 > 480, 'kartın ortası ve üstü'); const t = s!.card!.title!; assert.ok(t && t.height >= 23 && t.height < 40 && t.width > 230 && t.width < 270, `${t?.width} ${t?.height}`)
+  }
+  assert.equal(readScreen(mission(FOES, 520, 760, undefined, 0.8), looks)!.card!.title, null, 'ad yoksa uydurulmaz')
+})
+test('ordu: görev açık değilken haritadaki şeritten kendi ordun okunur; kartın altındaki şerit yeni sayıları verir', () => {
+  const strip = (p: Picture, only: (i: number) => boolean, l = OWN) => { l.forEach((c, i) => { if (only(i)) card(p, c![0], c![1], Math.round(900 + (i % 4) * 135 * 0.75), Math.round(1240 + Math.floor(i / 4) * 117 * 0.75), GOLD, 0.75) }); return p }
+  const m = readScreen(strip(ground(1800, 1440, [44, 50, 46]), () => true), looks); assert.equal(m?.kind, 'map'); assert.deepEqual(m!.own!.map((c) => c?.id), OWN.map((c) => c![0]))
+  const now = OWN.map((c, i): Who => (i === 7 ? [c![0], 61] : c)), s = readScreen(strip(mission(FOES, 420, 500, undefined, 0.8), (i) => i % 4 === 3, now), looks); assert.equal(s?.kind, 'mission'); assert.deepEqual(told(s!.enemy), sure(FOES)); assert.deepEqual(s!.strip!.map((c) => c.id).sort(), [OWN[3]![0], OWN[7]![0]].sort())
+  const had = join(EMPTY, screen('army', { own: seen(OWN) }), by), b = join(had, screen('mission', { enemy: seen(FOES), strip: seen([now[3]!, now[7]!]) as Screen['strip'] }), by); assert.equal(b.own[7]!.n, 61); assert.equal(b.own[3]!.n, OWN[3]![1]); assert.ok(!b.stale)
+  assert.ok(join(had, screen('mission', { enemy: seen(FOES), strip: seen([[id('Karui Warrior'), 5]]) as Screen['strip'] }), by).stale, 'orada başkası duruyorsa ordu yeniden okunmalı')
+  const away = join(b, screen('map', { own: seen(now) }), by); assert.equal(away.enemy, null, 'görev kapandı: eski düşmana karşı plan yapılmaz'); assert.equal(taskOf(away, by), null)
+})
+test('ordu: ordu penceresi yedek boşken de tanınır ve hangi düşmana karşı olduğu unutulmaz', () => {
+  const p = ground(2000, 1440, [30, 28, 26]); OWN.forEach((c, i) => card(p, c![0], c![1], 370 + (i % 4) * 135, 160 + Math.floor(i / 4) * 117)); const s = readScreen(p, looks); assert.equal(s?.kind, 'army'); assert.deepEqual(told(s!.own), sure(OWN)); assert.deepEqual(s!.reserve, []); assert.equal(s!.slots!.length, 8)
+  const b = join(join(EMPTY, screen('mission', { enemy: seen(FOES) }), by), s!, by); assert.equal(b.met, 'mission'); assert.deepEqual(b.enemy, join(EMPTY, screen('mission', { enemy: seen(FOES) }), by).enemy); assert.ok(taskOf(b, by))
+})
+test('ordu: tek rakamı belirsiz sayı, yazan güç tek yolla açıklıyorsa düzeltilir; yoksa soru işareti kalır', () => {
+  const sum = powerOf(FOES.map((c) => cell(c)), by), wrong = (at: number, n: number) => seen(FOES).map((c, i) => (i === at ? { ...c!, n, sure: false } : c)), read = (e: Screen['enemy']) => join(EMPTY, screen('mission', { enemy: e, power: { own: null, enemy: sum, placed: null } }), by).enemy!
+  assert.deepEqual(read(wrong(5, 89))[5], cell(FOES[5]!)); assert.deepEqual(read(wrong(5, 71))[5], { ...cell(FOES[5]!, false)!, near: true }, 'iki rakam yanlışsa güçten bulunur ama soru işareti kalır'); assert.equal(read(seen(FOES).map((c, i) => (i === 5 ? { ...c!, n: 89 } : c)))[5]!.n, 89, 'açık okunan sayı değişmez')
+})
+test('ordu: değişiklik listesi boş yeri önce doldurur, kimseyi iki kez saymaz', () => {
+  const b: Board = { ...EMPTY, own: [...OWN.slice(0, 6).map((c) => cell(c)), { id: null, n: 4, sure: false }, null], reserve: [cell([id('Karui Warrior'), 10])!, cell([id('Gargoyle Demon'), 9])!, cell([id('Hedge Knight'), 8])!] }
+  assert.deepEqual(changesOf(b, [0, 1, 2, 3, 4, 5, null, null]), []); assert.deepEqual(changesOf(b, [8, 1, 2, 3, 4, 5, 0, null]), [{ in: 8, out: 7 }]); assert.deepEqual(changesOf(b, [8, 9, 10, 3, 4, 5, 2, 1]), [{ in: 8, out: 7 }, { in: 9, out: 0 }, { in: 10, out: 6 }], 'tanınmayan en son çıkar')
+  const same: Board = { ...b, own: [...b.own].reverse() }; assert.ok(isSameArmy(b, same)); assert.ok(!isSameArmy(b, { ...b, reserve: b.reserve.slice(1) }))
+})
+test('ordu: büyük ordularda da güçlü olan kazanır, savaş yarıda kalmaz; iş gören ordu değiştirilmez', () => {
+  const own = OWN.map((c) => ({ t: by.get(c![0])!, n: c![1] })), foe = FOES.map((c) => c && { t: by.get(c[0])!, n: c[1] }), up = (a: Army, k: number): Army => a.map((s) => s && { ...s, n: Math.round(s.n * k) })
+  for (const k of [1, 10, 40]) { assert.ok(win(up(foe, 3 * k), up(foe, k)) > 0.95, `üç katı, ${k}`); assert.ok(win(up(foe, k), up(foe, 3 * k)) < 0.05) }
+  for (const r of [0.8, 1, 1.2]) { const all = [5, 10, 20, 40].map((k) => win(up(foe, k * r), up(own, k))); assert.ok(Math.max(...all) - Math.min(...all) < 0.2, `aynı oran, dört boy: ${r}: ${all.join()}`) }
+  const strong = own.map((s) => ({ ...s, n: s.n * 4 })), plan = planArmy([...strong, { t: named('Karui Warrior'), n: 30 }, { t: named('Gargoyle Demon'), n: 20 }], foe, 8); assert.ok(plan.chance.win > 0.95); assert.ok(plan.from.every((i) => i === null || i < 8), 'zaten kazanan orduya yedekten asker alınmaz')
+})
+test('ordu: askerler belli, sayıların birkaçı belirsizse toplam güçle plan yine yapılır; kim olduğu ya da güç belirsizse yapılmaz', () => {
+  const sum = powerOf(FOES.map((c) => cell(c)), by), vague = (more: Partial<Cell>, ...at: number[]) => seen(FOES).map((c, i) => (at.includes(i) ? { ...c!, sure: false, ...more } : c)), read = (e: Screen['enemy'], power: number | null = sum) => join(join(EMPTY, screen('army', { own: seen(OWN) }), by), screen('mission', { enemy: e, power: { own: null, enemy: power, placed: null } }), by)
+  for (const n of [0, 21]) { const b = read(vague({ n }, 0, 2, 5)); assert.ok(b.enemy!.every((c, i) => !c || !!c.near === [0, 2, 5].includes(i))); assert.equal(fit(b.enemy!, sum, by), 'fits', `${n}`); assert.ok(taskOf(b, by), `${n}`) }
+  assert.equal(taskOf(read(vague({ n: 21 }, 0, 2, 5), null), by), null, 'toplam güç okunamadı'); assert.equal(taskOf(read(vague({ id: null }, 2)), by), null, 'kim olduğu belli değil'); assert.equal(taskOf(read(vague({ n: 30 }, 5), sum * 6), by), null, 'güç çok başka: sayılar uydurulmaz')
+  assert.ok(isSameEnemy(read(vague({ n: 21 }, 0, 2)), read(vague({ n: 21 }, 0, 2))))
 })

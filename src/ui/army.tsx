@@ -1,11 +1,12 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import { EMPTY, isSameBattle, isSameEnemy, join, powerOf, steps, taskOf, type Board, type Cell, type Task, type Troops } from '../core/army/board.ts'
+import { EMPTY, changesOf, isSameArmy, isSameBattle, isSameEnemy, join, powerOf, steps, taskOf, type Board, type Cell, type Change, type Task, type Troops } from '../core/army/board.ts'
 import { COLUMNS, PLACES } from '../core/army/fight.ts'
 import type { Plan } from '../core/army/plan.ts'
 import type { Face, Screen } from '../core/army/screen.ts'
 import { caps, type Keys } from '../core/keys.ts'
 import { T, s as plural } from '../core/lang.ts'
+import type { Picture } from '../core/plates.ts'
 import type { Spot } from '../core/stash/taken.ts'
 import { finder } from '../core/turkish-names.ts'
 import type { Dataset } from '../core/types.ts'
@@ -23,6 +24,9 @@ interface Where {
   /** The own cards, and which stack of the board each of them is. */ cards: { at: number; spot: Spot }[]
   /** The eight places the troops belong to. */ places: Spot[]
   marks: (Spot | null)[]
+  /** The card of a mission: its middle and where it starts. */ card: { x: number; y: number } | null
+  /** Own troops in sight, as they were read: another press looks whether they are still the same. */ mine: number
+  /** How wide the game is, in game heights. */ wide: number
 }
 /** late: some troops stood on the field before the first press, so the army isn't known as a whole. */
 export type ArmyScan = { busy: string } | { error: string; /** None of the three screens; what was found instead. */ why?: string } | { where: Where | null; board: Board; planned: Planned | null; late?: boolean }
@@ -30,9 +34,13 @@ export type ArmyScan = { busy: string } | { error: string; /** None of the three
 export const troopsOf = (ds: Dataset): Troops => new Map((ds.troops ?? []).map((t) => [t.id, t]))
 /** Only in memory: gone when the app closes. */
 let board: Board = EMPTY, planned: Planned | null = null, /** The plan was made on the battlefield itself, with exactly the troops that are there. */ onField = false
+/** The name of the mission the enemy belongs to, as the game writes it: a small piece of the picture. Only in memory, like the faces. */
+let title: ImageData | null = null
+const pixels = ({ width, height, data }: Picture): ImageData => new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width, height)
+const Title = () => (title ? <canvas class="title" width={title.width} height={title.height} aria-hidden="true" ref={(c) => c?.getContext('2d')?.putImageData(title!, 0, 0)} /> : null)
 /** What the troops look like, cut out of the pictures of the game that were read since the app started. Only in memory too, as plain pixels. */
 const faces = new Map<string, ImageData>()
-const keepFaces = (all: readonly Face[]): void => { for (const { id, round, picture: { width, height, data } } of all) faces.set(`${round ? 'round' : 'card'} ${id}`, new ImageData(data as Uint8ClampedArray<ArrayBuffer>, width, height)) }
+const keepFaces = (all: readonly Face[]): void => { for (const { id, round, picture } of all) faces.set(`${round ? 'round' : 'card'} ${id}`, pixels(picture)) }
 /** The picture of a troop as the game draws it: its card if one was on the screen, else its round mark. Nothing if it was never seen. */
 const Portrait = ({ id, first = 'card' }: { id: string | null; first?: 'card' | 'round' }) => {
   const kind = ([first, first === 'card' ? 'round' : 'card'] as const).find((k) => faces.has(`${k} ${id}`)), face = kind && faces.get(`${kind} ${id}`)
@@ -46,7 +54,7 @@ const ask = (w: Worker, m: ArmyAsk, hand: Transferable[] = []): Promise<ArmySaid
   w.postMessage(m, hand)
 })
 async function plan(w: Worker, b: Board, by: Troops): Promise<Planned | null> {
-  const task = taskOf(b, by), said = task && await ask(w, { stacks: task.stacks, enemy: task.enemy })
+  const task = taskOf(b, by), said = task && await ask(w, { stacks: task.stacks, enemy: task.enemy, there: task.there })
   return said && 'plan' in said ? { task: task!, plan: said.plan } : null
 }
 /** The player put something right in the window: a new plan, without a picture. */
@@ -60,7 +68,7 @@ async function planAgain(b: Board, by: Troops): Promise<Planned | null> {
 /** The ground places are slanted; this box around the middle is what a click on them hits. */
 const GROUND = { w: 0.2, h: 0.15 }
 /** was: the troops the plan was made with, if some of them have left the corner since. */
-function whereOf(s: Screen, was: Board | null): Where {
+function whereOf(s: Screen, was: Board | null, wide: number): Where {
   const free = was?.own.map((c, at) => ({ c, at })).filter((x) => x.c) ?? [], cards: Where['cards'] = [];
   [...s.own ?? [], ...s.own ? s.reserve : []].forEach((c, i) => {
     if (!c) return
@@ -69,7 +77,8 @@ function whereOf(s: Screen, was: Board | null): Where {
     const k = free.findIndex((x) => x.c!.id === c.id && x.c!.n === c.n)
     if (k >= 0) cards.push({ at: free.splice(k, 1)[0]!.at, spot })
   })
-  return { kind: s.kind, cards, places: s.places?.map((p) => ({ x: p.x - GROUND.w / 2, y: p.y - GROUND.h / 2, ...GROUND })) ?? s.slots ?? [], marks: s.enemy?.map((c) => c && { x: c.x, y: c.y, w: c.w, h: c.h }) ?? [] }
+  // The labels on the ground stand on the middle of a place
+  return { kind: s.kind, cards, places: s.places?.map((p) => ({ x: p.x - GROUND.w / 2, y: p.y - GROUND.h / 2, ...GROUND })) ?? s.slots ?? [], marks: s.enemy?.map((c) => c && { x: c.x, y: c.y, w: c.w, h: c.h }) ?? [], card: s.card ? { x: s.card.x, y: s.card.y } : null, mine: s.own?.filter(Boolean).length ?? 0, wide }
 }
 /** The key was pressed: one picture of the game is taken and read on this computer, then it is dropped; only the faces of the troops are kept, in memory. shown: the plan that was on the screen until this press. If the game still shows the same, the player only wanted it away: null. */
 export async function scanArmy(ds: Dataset, source: string, show: (s: ArmyScan) => void, shown: ArmyScan | null = null): Promise<ArmyScan | null> {
@@ -77,17 +86,21 @@ export async function scanArmy(ds: Dataset, source: string, show: (s: ArmyScan) 
   if (!by.size) return { error: T('the troops are not in the data yet', 'asker bilgileri henüz gelmedi') }
   const [picture] = await shoot(source, 1600, (w) => [{ x: 0, w }]).catch(() => [])
   if (!picture) return { error: T('no picture of the game window', 'resim alınamadı') }
-  const w = new Worker('army-worker.js')
+  const w = new Worker('army-worker.js'), wide = picture.width / picture.height
   try {
     const said = await ask(w, { picture }, [picture.data.buffer as ArrayBuffer]), s = 'screen' in said ? said.screen : null
     if ('faces' in said) keepFaces(said.faces)
-    if (!s) return { error: T('no battlefield, mission or army window on the screen', 'ekranda savaş alanı, görev ya da ordu penceresi yok'), why: 'why' in said ? said.why : '' }
-    const now = join(board, s, by), field = s.kind === 'field', before = board
-    if (shown && 'where' in shown && shown.where?.kind === s.kind && (s.kind !== 'mission' || isSameEnemy(shown.board, now))) return null
+    if (!s) return { error: T('no battlefield, mission, map or army window on the screen', 'ekranda savaş alanı, görev, harita ya da ordu penceresi yok'), why: 'why' in said ? said.why : '' }
+    const before = board, now = join(board, s, by), field = s.kind === 'field'
+    // Another mission, or troops that moved since: the player wants to see the new plan, not an empty screen
+    const last = shown && 'where' in shown && shown.where?.kind === s.kind ? shown : null
+    if (last && (s.kind === 'mission' ? isSameEnemy(last.board, now) : s.kind === 'field' ? last.where!.mine === (s.own?.filter(Boolean).length ?? 0) : isSameArmy(last.board, now))) return null
+    if (s.card) title = s.card.title && pixels(s.card.title)
+    else if (!now.enemy || (field && !isSameEnemy(before, now))) title = null
     // Troops that stand on the field already are missing in the corner: the plan from before still holds
-    if (field && planned && onField && isSameBattle(board, now)) return { where: whereOf(s, board), board, planned }
+    if (field && planned && onField && isSameBattle(board, now)) return { where: whereOf(s, board, wide), board, planned }
     board = now; planned = null; onField = field
-    const where = whereOf(s, null)
+    const where = whereOf(s, null, wide)
     if (field && s.power.placed) {
       onField = false
       // Who stands on the field already is missing here, so the army from before is the better one for the next mission
@@ -103,12 +116,13 @@ export async function scanArmy(ds: Dataset, source: string, show: (s: ArmyScan) 
 export const armyLog = (s: ArmyScan): string => ('error' in s ? `${s.error}${s.why ? ` (${s.why})` : ''}` : 'busy' in s ? s.busy : `${s.where?.kind}: ${s.board.enemy?.filter(Boolean).length ?? 0} enemy stacks (${s.board.enemy?.filter((c) => c && !c.sure).length ?? 0} not certain), ${s.board.own.filter(Boolean).length} own, ${s.board.reserve.length} in reserve, ${s.planned ? `planned with ${s.planned.plan.played} battles` : 'no plan'}`)
 
 const percent = (n: number) => T(`${n}%`, `%${n}`)
-/** The three numbers everyone asks for, and the first of them as a bar. */
-const Rates = ({ p }: { p: Planned }) => { const win = steps(p.plan.chance.win); return <div class="rates">
+/** Both armies' Power around the chance to win as a bar, and the three numbers everyone asks for. */
+const Rates = ({ p, own, enemy }: { p: Planned; own: number; enemy: number }) => { const win = steps(p.plan.chance.win); return <div class="rates">
+  <div class="powers"><span>{T('You', 'Sen')} <b>{number(own)}</b></span><small>{T('Power', 'Güç')}</small><span><b>{number(enemy)}</b> {T('Enemy', 'Rakip')}</span></div>
   <div class="bar"><i style={{ width: `${win}%` }} /></div>
-  <div class="three"><span class="win">{T('Win', 'Kazanma')} <b>~{percent(win)}</b></span>{p.plan.chance.win > 0.05 && <span>{T('Troops lost', 'Asker kaybı')} <b>~{percent(steps(p.plan.chance.lost))}</b></span>}<span class="lose">{T('Lose', 'Kaybetme')} <b>~{percent(100 - win)}</b></span></div></div> }
+  <div class="three"><span class="win"><b>~{percent(win)}</b>{T('win', 'kazanma')}</span><span><b>{p.plan.chance.win > 0.05 ? <>~{percent(steps(p.plan.chance.lost))}</> : '–'}</b>{T('troops lost', 'asker kaybı')}</span><span class="lose"><b>~{percent(100 - win)}</b>{T('lose', 'kaybetme')}</span></div></div> }
 /** A troop as a small card, like the game's own: its number, its picture, how many there are and its name. */
-const Card = ({ n, id, name, many }: { n: number; id: string; name: string; many: string }) => <><i>{n}</i><Portrait id={id} /><b>{many}</b><u>{name}</u></>
+const Card = ({ n, id, name, many }: { n?: number; id: string; name: string; many: string }) => <>{n !== undefined && <i>{n}</i>}<Portrait id={id} /><b>{many}</b><u>{name}</u></>
 /** The enemy stack to take out first, if that makes a real difference. */
 export const firstOf = ({ chance, first }: Plan) => { const f = first[0]; return f && (f.win >= chance.win + 0.1 || (f.win >= chance.win && f.lost <= chance.lost - 0.06)) ? f : null }
 /** What killing them first brings: a better chance, or fewer losses if the chance is good already. */
@@ -117,64 +131,114 @@ const gain = (f: Plan['first'][number], { chance }: Plan) => (steps(f.win) > ste
 function doubts({ task: t, plan }: Planned, b: Board): string[] {
   const all = [...b.own, ...b.reserve]
   return [
-    plan.from.some((i) => i !== null && !all[t.from[i]!]?.sure) && T('a number with ? may be wrong: check it in the app', 'yanında ? olan sayı yanlış olabilir: uygulamada kontrol et'),
+    b.stale && T('your army has changed since: press the key in your army window', 'ordun değişmiş: ordu pencerende tuşa yeniden bas'),
+    plan.from.some((i) => i !== null && !all[t.from[i]!]?.sure) || b.enemy?.some((c) => c?.near) ? T('a number with ? may be wrong: check it in the app', 'yanında ? olan sayı yanlış olabilir: uygulamada kontrol et') : null,
     t.left > 0 && T(`${t.left} of your troops not recognised, left out`, `${t.left} askerin tanınmadı, plana girmedi`),
     (t.foe === 'more' || t.own === 'more') && T('Veterans or Elites are in it: rough', 'Veteran ya da Elite var: kaba tahmin'),
     (t.foe === 'off' || t.own === 'off') && T("the Power shown doesn't match: check the numbers in the app", 'Güç toplamı tutmuyor: sayıları uygulamada kontrol et'),
     t.odd.length > 0 && T(`not counted yet: what ${t.odd.join(', ')} can do`, `henüz hesaba katılmayan özellik: ${t.odd.join(', ')}`),
-  ].filter((x) => x !== false)
+  ].filter((x) => typeof x === 'string')
 }
 /** A number that wasn't read clearly says so. */
 const count = (c: Cell | null | undefined): string => (c ? `×${c.n}${c.sure ? '' : '?'}` : '')
 const nameOf = (id: string | null, by: Troops): string => (id && by.get(id)?.n) || T('Who is it?', 'Kim bu?')
-const unsure = (b: Board): number => b.enemy?.filter((c) => c && (!c.id || !c.sure)).length ?? 0
+const unsure = (b: Board): number => b.enemy?.filter((c) => c && (!c.id || !(c.sure || c.near))).length ?? 0
 const number = (n: number) => Math.round(n).toLocaleString(T('en', 'tr'))
 
-/** How wide the box with the plan is, in game heights. */
-const BOX = 0.385
-/** What to do, on top of the game: a number on every own card, and the same number with the name on the place it belongs to. taken: the cards and places the player clicked since then. */
+/** How wide the boxes are, in game heights: next to a card or a window, and on the battlefield, where it must not reach the first place on the ground. */
+const BOX = 0.385, NARROW = 0.305
+/** How high the box is above the card of a mission: as it is, with the enemy to kill first, and for every change in the army. And how far that card reaches to both sides. */
+const TALL = { box: 0.33, kill: 0.052, change: 0.04 }, CARD_HALF = 0.215
+/** From the first card in the army window to the right end of that window. */
+const WINDOW_END = 0.866
+/** The slanted places on the ground: half of the long and half of the short side, in game heights. */
+const ALONG = { x: 251 / 2880, y: 194 / 2880 }, ACROSS = { x: -93 / 2880, y: 70 / 2880 }
+const middle = (s: Spot) => ({ x: s.x + s.w / 2, y: s.y + s.h / 2 })
+/** A drawing on top of the game that covers these points; every shape is given in game heights. */
+function drawing(points: readonly { x: number; y: number }[], body: (at: (p: { x: number; y: number }) => string) => ComponentChildren, cls = ''): Tag {
+  const x = Math.min(...points.map((p) => p.x)) - 0.01, y = Math.min(...points.map((p) => p.y)) - 0.01, w = Math.max(...points.map((p) => p.x)) + 0.01 - x, h = Math.max(...points.map((p) => p.y)) + 0.01 - y
+  return { x, y, size: { w, h }, cls: `draw ${cls}`, body: <svg viewBox={`0 0 ${w * 1000} ${h * 1000}`} aria-hidden="true">{body((p) => `${((p.x - x) * 1000).toFixed(1)} ${((p.y - y) * 1000).toFixed(1)}`)}</svg> }
+}
+/** What to do, on top of the game: a number on every own card, and the same number with the name on the place it belongs to. It all stays while the player follows it. taken: the cards and places they clicked since then; those count as done. */
 export function ArmyLabels({ ds, scan, taken, windowKey, h }: { ds: Dataset; scan: ArmyScan; taken: ReadonlySet<number>; /** What opens the app's window. */ windowKey: string | null; h: number }) {
-  const spots = useMemo(() => ('where' in scan && scan.where && scan.where.kind !== 'mission' ? [...scan.where.cards.map((c) => c.spot), ...scan.where.places] : undefined), [scan])
+  const spots = useMemo(() => ('where' in scan && scan.where && scan.where.kind !== 'mission' && scan.where.kind !== 'map' ? [...scan.where.cards.map((c) => c.spot), ...scan.where.places] : undefined), [scan])
   const tags = useMemo((): Tag[] => {
     if ('busy' in scan) return notice(scan.busy, 'busy')
     if ('error' in scan && scan.why !== undefined) return notice(T('Nothing to read here. On the map, click a mission so that its enemies show, or open your army window or the battlefield. Then press the key.', 'Burada okunacak bir şey yok. Haritada bir göreve tıkla ki düşmanları görünsün, ya da ordu pencereni veya savaş alanını aç. Sonra tuşa bas.'), 'bad')
     if ('error' in scan) return notice(T(`Couldn't read it: ${scan.error}. Press the key again.`, `Okunamadı: ${scan.error}. Tuşa yeniden bas.`), 'bad')
     const { where, board: b, planned: p } = scan, by = troopsOf(ds), app = windowKey ? T(`in the app (${windowKey})`, `uygulamada (${windowKey})`) : T('in the app', 'uygulamada')
     if (!where) return []
+    const { kind, card, wide } = where, foePower = b.enemy ? b.shown.enemy ?? powerOf(b.enemy, by) : 0
+    /** Next to the card of the mission: above it if something as tall as this has room there, else on the side that has more. */
+    const beside = (tall: number): Pick<Tag, 'x' | 'y' | 'cls'> => { if (!card) return { x: 0.03, y: 0.03 }; if (card.y - 0.01 >= tall) return { x: Math.max(BOX / 2 + 0.01, Math.min(wide - BOX / 2 - 0.01, card.x)), y: card.y - 0.006, cls: 'over' }; const right = card.x + CARD_HALF; return { x: right + BOX < wide - 0.005 ? right : Math.max(0.01, card.x - CARD_HALF - BOX), y: Math.max(0.02, Math.min(card.y, 0.98 - tall)) } }
+    /** A message where the player looks. */
+    const say = (text: string, cls = '') => notice(text, cls).map((t) => { const at = beside(0.12); return card ? { ...t, ...at, cls: `${t.cls} ${at.cls ?? ''} tell`, size: { w: BOX } } : t })
     if (scan.late) return notice(T('Some troops stand on the field already. Take them back, then press the key: I need to see the whole army.', 'Sahaya asker konmuş bile. Onları geri al, sonra tuşa bas: ordunun tamamını görmem gerek.'), 'bad')
     if (!p) {
       const n = unsure(b)
-      if (!b.enemy) return where.kind === 'field' ? notice(T("Your army is read, but the enemy isn't. Press the key again, or press it on the mission's card first.", 'Ordun okundu ama düşman okunamadı. Tuşa yeniden bas ya da önce görev kartında bas.'), 'bad') : notice(T('Your army is read. Now open a mission on the map and press the key there.', 'Ordun okundu. Şimdi haritada bir görev aç ve tuşa orada bas.'))
-      if (n) return notice(T(`${n} enemy stack${plural(n)} not certain. Pick who it is ${app}, then press again.`, `${n} düşman birliği kesin okunamadı. Kim olduğunu ${app} seç, sonra yeniden bas.`), 'bad')
-      return notice(T(`Enemy read: ${number(b.shown.enemy ?? powerOf(b.enemy, by))} Power. Now open your army window and press the key there.`, `Düşman okundu: ${number(b.shown.enemy ?? powerOf(b.enemy, by))} Güç. Şimdi ordu pencereni aç ve tuşa orada bas.`))
+      if (!b.enemy) return kind === 'field' ? notice(T("Your army is read, but the enemy isn't. Press the key again, or press it on the mission's card first.", 'Ordun okundu ama düşman okunamadı. Tuşa yeniden bas ya da önce görev kartında bas.'), 'bad') : notice(T(`Your army is read: ${number(powerOf(b.own, by))} Power. Now click a mission on the map and press the key there.`, `Ordun okundu: ${number(powerOf(b.own, by))} Güç. Şimdi haritada bir göreve tıkla ve tuşa orada bas.`))
+      if (n) return say(T(`${n} enemy stack${plural(n)} not certain. Pick who it is ${app}, then press again.`, `${n} düşman birliği kesin okunamadı. Kim olduğunu ${app} seç, sonra yeniden bas.`), 'bad')
+      return say(T(`Enemy read: ${number(foePower)} Power. I don't know your army yet. Open your army window once and press the key there, then come back here.`, `Rakip okundu: ${number(foePower)} Güç. Ordunu henüz bilmiyorum. Bir kez ordu pencereni aç, tuşa orada bas, sonra buraya dön.`))
     }
-    const { plan } = p, moved = [...taken].some((i) => i < where.cards.length), best = where.kind === 'field' ? firstOf(plan) : null, mark = best && where.marks[best.at], weak = plan.chance.win < 0.5
-    const small = [...(where.kind === 'mission' ? [T('your army as last read', 'ordun en son okunduğu hâliyle')] : []), ...(where.kind !== 'field' ? [T(`against ${number(b.shown.enemy ?? powerOf(b.enemy!, by))} Power`, `rakip ${number(b.shown.enemy ?? powerOf(b.enemy!, by))} Güç`)] : []), T('troops alone, estimated', 'yalnız askerler, tahmini'), ...doubts(p, b), ...(weak && plan.need ? [T(`about ${plan.need.toFixed(1)}x this army would do`, `bu ordunun yaklaşık ${plan.need.toFixed(1).replace('.', ',')} katı yeter`)] : [])]
-    const kill = firstOf(plan), all = [...b.own, ...b.reserve], at = (i: number) => T(`row ${i < COLUMNS ? 'I' : 'II'}, column ${i % COLUMNS + 1}`, `${i < COLUMNS ? 'I' : 'II'}. sıra, ${i % COLUMNS + 1}. sütun`)
-    /** Everything the player needs hangs under the rates, so nobody has to leave the game for it. */
-    const out: Tag[] = [{ x: 0.03, y: 0.03, cls: 'note army', body: <>
-      <Rates p={p} />
-      {kill && <div class="first"><Portrait id={b.enemy![kill.at]!.id} first={where.kind === 'field' ? 'round' : 'card'} /><p>{T('Kill first:', 'Önce öldür:')} <b class="foe">{nameOf(b.enemy![kill.at]!.id, by)} ×{b.enemy![kill.at]!.n}</b><br /><small>{/* On the battlefield the enemy itself is marked */}{where.kind === 'field' ? '' : <>{at(kill.at)} · </>}{gain(kill, plan)}</small></p></div>}
-      {/* In the army window the troops stand on the places themselves, and the box must not cover them */}
-      {where.kind !== 'army' && <div class="plan">{plan.army.map((t, i) => <>{i % COLUMNS === 0 && <em>{i ? 'II' : 'I'}</em>}<span class={`troop ${t ? '' : 'none'}`}>{t ? <Card n={i + 1} id={t.t.id} name={t.t.n} many={count(all[p.task.from[plan.from[i]!]!])} /> : '–'}</span></>)}</div>}
-      <small><b class="proto">{T('Prototype, it can be wrong', 'Prototip, yanılabilir')}</b> · {small.join(' · ')}</small></>, ...(where.kind === 'army' && where.places[0] ? { wide: Math.max(0.2, where.places[0].x - 0.045) } : { size: { w: BOX } }) }]
-    if (where.kind === 'mission') return out
-    /** Where the box ends: the label of the first place starts right of it if it would be under it. */
-    const edge = 0.03 + BOX
+    const { plan } = p, all = [...b.own, ...b.reserve], kill = firstOf(plan), mark = kill && where.marks[kill.at], weak = plan.chance.win < 0.5
     /** Which stack of the board stands on every place. */
-    const from = plan.from.map((i) => (i === null ? null : p.task.from[i]!))
-    if (!moved) for (const c of where.cards) { const at = from.indexOf(c.at); if (at >= 0) out.push({ x: c.spot.x + 0.004, y: c.spot.y + 0.004, cls: 'nth', body: at + 1 }) }
-    where.places.forEach((s, i) => {
-      const t = plan.army[i], on = from[i]
+    const from = plan.from.map((i) => (i === null ? null : p.task.from[i]!)), changes = changesOf(b, from), own = from.reduce<number>((a, i) => a + (i === null ? 0 : powerOf([all[i]!], by)), 0)
+    /** Which cards were clicked. In the army window the cards and the places are the same eight, on the battlefield the places are the ground. */
+    const hit = new Set([...taken].flatMap((i) => (i < where.cards.length ? [where.cards[i]!.at] : kind === 'army' ? [i - where.cards.length] : []))), done = (c: Change) => hit.has(c.in)
+    const nameAt = (i: number | null) => (i === null ? '' : `${nameOf(all[i]?.id ?? null, by)} ${count(all[i])}`)
+    const small = [kind === 'field' ? T('estimated', 'tahmini') : T('troops alone, estimated', 'yalnız askerler, tahmini'), ...doubts(p, b), ...(weak && plan.need ? [T(`about ${plan.need.toFixed(1)}x this army would do`, `bu ordunun yaklaşık ${plan.need.toFixed(1).replace('.', ',')} katı yeter`)] : [])]
+    const Squad = ({ names }: { names: boolean }) => <div class={`plan ${names ? '' : 'bare'}`}>{plan.army.map((t, i) => <>{i % COLUMNS === 0 && <em>{i ? 'II' : 'I'}</em>}<span class={`troop c${i + 1} ${t ? '' : 'none'}`}>{t ? <Card n={i + 1} id={t.t.id} name={t.t.n} many={count(all[from[i]!])} /> : '–'}</span></>)}</div>
+    const body = <>
+      {kind === 'army' && <><h4>{T('Against', 'Rakip')} {b.met === 'mission' ? title ? <Title /> : T('the mission you last read', 'son baktığın görev') : T('your last battlefield', 'son savaş alanın')}</h4>
+        <div class="plan foes">{[...b.enemy!.slice(COLUMNS), ...b.enemy!.slice(0, COLUMNS)].map((c, i) => <>{i % COLUMNS === 0 && <em>{i ? 'I' : 'II'}</em>}<span class={`troop ${c ? '' : 'none'} ${kill && c && c === b.enemy![kill.at] ? 'kill' : ''}`}>{c ? <Card id={c.id!} name={nameOf(c.id, by)} many={count(c)} /> : '–'}</span></>)}</div></>}
+      <Rates p={p} own={own} enemy={foePower} />
+      {kill && <div class="first"><Portrait id={b.enemy![kill.at]!.id} first={kind === 'field' ? 'round' : 'card'} /><p>{T('Kill first', 'Önce öldür')}: <small>{gain(kill, plan)}</small><br /><b class="foe">{nameOf(b.enemy![kill.at]!.id, by)} {count(b.enemy![kill.at])}</b></p></div>}
+      {kind === 'army' && <h4>{T('On the battlefield, put them like this', 'Savaş alanında böyle diz')}</h4>}
+      {kind === 'mission' && <h4>{title ? <>{T('Your army for', 'Bu görev için ordun:')} <Title /></> : T('Your army for this fight', 'Bu savaşa gidecek ordun')}</h4>}
+      <Squad names={kind !== 'field'} />
+      {kind !== 'field' && (changes.length ? <div class="swaps"><h4>{T(`${changes.length} change${plural(changes.length)} in your army window`, `Ordu pencerende ${changes.length} değişiklik yap`)}</h4>{changes.map((c) => <p class={done(c) ? 'done' : ''}><span>{done(c) && '✓ '}<span class="in">{T('In', 'Al')}</span> {nameAt(c.in)}</span>{c.out !== null && b.own[c.out] && <span><span class="out">{T('Out', 'Çıkar')}</span> {nameAt(c.out)}</span>}</p>)}</div> : <p class="ready">{T('✓ Your army is right as it is', '✓ Ordun hazır, kimseyi değiştirme')}</p>)}
+      {kind === 'army' && b.met === 'field' && <small>{T('For another fight, click its mission on the map and press the key there first.', 'Başka bir savaş için önce haritada o göreve tıkla ve tuşa orada bas.')}</small>}
+      <small><b class="proto">{T('Prototype, it can be wrong', 'Prototip, yanılabilir')}</b> · {small.join(' · ')}</small></>
+    const box = (t: Pick<Tag, 'x' | 'y' | 'cls'>, w: number): Tag => ({ ...t, cls: `note army ${t.cls ?? ''}`, body, size: { w } })
+    /** The enemy to kill first, framed on the card of the mission. */
+    const framed: Tag[] = mark && kind === 'mission' ? [{ x: mark.x, y: mark.y, size: { w: mark.w, h: mark.h }, cls: 'slot hunt', body: <span>{T('Kill first', 'Önce öldür')}</span> }] : []
+    if (kind === 'mission') return [box(beside(TALL.box + (kill ? TALL.kill : 0) + changes.length * TALL.change), BOX), ...framed]
+
+    const cardAt = (i: number) => where.cards.find((c) => c.at === i)?.spot
+    if (kind === 'army') {
+      const first = where.places[0]!, end = first.x + WINDOW_END, room = end + BOX <= wide - 0.004
+      // Right of the window; on a narrow screen over the armies of the others, below the own one
+      const out: Tag[] = [box(room ? { x: end, y: 0.03 } : { x: 0.01, y: first.y + 0.18 }, BOX)]
+      for (const [i, c] of b.own.entries()) { const s = c && cardAt(i), n = from.indexOf(i); if (s && n >= 0) out.push({ x: s.x, y: s.y, size: { w: s.w, h: s.h }, cls: `slot stay c${n + 1}`, body: <i>{n + 1}</i> }) }
+      const arrows: { a: Spot; z: Spot; n: number }[] = []
+      for (const c of changes) {
+        const z = c.out === null ? undefined : where.places[c.out], n = from.indexOf(c.in) + 1
+        if (done(c)) { if (z) out.push({ x: z.x, y: z.y, size: { w: z.w, h: z.h }, cls: `slot stay c${n}`, body: <i>{n}</i> }); continue }
+        // Somebody from the reserve went to an empty place: the ones behind them have moved up, and a frame would be around the wrong card
+        const a = changes.some((o) => done(o) && o.in < c.in && o.out !== null && !b.own[o.out]) ? undefined : cardAt(c.in)
+        if (a) out.push({ x: a.x, y: a.y, size: { w: a.w, h: a.h }, cls: `slot come c${n}`, body: <><i>{n}</i><b>{T('Bring in', 'Al')}</b></> })
+        if (z) out.push({ x: z.x, y: z.y, size: { w: z.w, h: z.h }, cls: `slot leave c${n}`, body: <><i>{n}</i><b>{b.own[c.out!] && !hit.has(c.out!) ? T('Take out', 'Çıkar') : T('Put here', 'Buraya')}</b></> })
+        if (a && z) arrows.push({ a, z, n })
+      }
+      for (const { a, z, n } of arrows) {
+        const s = { x: a.x, y: a.y + a.h * 0.5 }, e = { x: z.x + z.w - 0.006, y: z.y + z.h * 0.5 }, m = { x: (s.x + e.x) / 2, y: Math.min(s.y, e.y) - 0.03 }
+        out.splice(1, 0, drawing([s, e, m], (q) => <><path class="back" d={`M${q(s)}Q${q(m)} ${q({ x: e.x + 0.008, y: e.y })}`} /><path d={`M${q(s)}Q${q(m)} ${q({ x: e.x + 0.008, y: e.y })}`} /><path class="tip" d={`M${q(e)}L${q({ x: e.x + 0.016, y: e.y - 0.009 })}L${q({ x: e.x + 0.016, y: e.y + 0.007 })}Z`} /></>, `c${n}`))
+      }
+      return out
+    }
+
+    // The battlefield: the place on the ground is painted in the color of its number, and so is the frame of the card that belongs there
+    const out: Tag[] = [], corners = (s: Spot) => { const m = middle(s), at = (u: number, v: number) => ({ x: m.x + u * ALONG.x + v * ACROSS.x, y: m.y + u * ALONG.y + v * ACROSS.y }); return [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)] }
+    const used = where.places.flatMap((s, i) => (plan.army[i] ? [{ s, i }] : []))
+    if (used.length) out.push(drawing(used.flatMap(({ s }) => corners(s)), (q) => used.map(({ s, i }) => <path class={`ground c${i + 1}`} d={`M${corners(s).map(q).join('L')}Z`} />)))
+    out.push(box({ x: 0.03, y: 0.03 }, NARROW))
+    for (const c of where.cards) { const n = from.indexOf(c.at); if (n >= 0) out.push({ x: c.spot.x, y: c.spot.y, size: { w: c.spot.w, h: c.spot.h }, cls: `slot stay c${n + 1} ${hit.has(c.at) ? 'done' : ''}`, body: <i>{n + 1}</i> }) }
+    for (const { s, i } of used) {
       // The last place lies under the game's Power bar: its label starts where the bar ends
-      const under = where.kind === 'field' && i === 0 && s.x + s.w / 2 - 0.13 < edge, aside = under || (where.kind === 'field' && i === PLACES - 1)
-      if (!t) return
-      if (where.kind !== 'army') { out.push({ x: under ? edge + 0.008 : s.x + s.w / 2 + (aside ? 0.008 : 0), y: s.y + s.h / 2, cls: aside ? 'spot aside' : 'spot', body: <><i>{i + 1}</i><Portrait id={t.t.id} /><span>{t.t.n} <b>{count(all[on!])}</b></span></> }); return }
-      // In the army window the place shows who belongs there, or that it's right already
-      const right = on === i && !moved
-      out.push({ x: s.x, y: s.y, size: { w: s.w, h: s.h }, cls: right ? 'slot right' : 'slot troop', body: right ? <b class="ok">✓</b> : <Card n={i + 1} id={t.t.id} name={t.t.n} many={count(all[on!])} /> })
-    })
-    if (mark) out.push({ x: mark.x + mark.w / 2, y: mark.y + mark.h * 1.87, cls: 'spot kill', body: <span>{T('Kill these first:', 'Önce bunları öldür:')} {gain(best, plan)}</span> })
+      const t = plan.army[i]!, m = middle(s), aside = i === PLACES - 1
+      out.push({ x: m.x + (aside ? 0.008 : 0), y: m.y, cls: `spot c${i + 1} ${aside ? 'aside' : ''}`, body: <><i>{i + 1}</i><Portrait id={t.t.id} /><span>{t.t.n}<b>{count(all[from[i]!])}</b></span></> })
+    }
+    if (mark) out.push({ x: mark.x + mark.w / 2, y: mark.y + mark.h * 1.87, cls: 'spot kill', body: <span>{T('Kill these first:', 'Önce bunları öldür:')} {gain(kill, plan)}</span> })
     return out
   }, [scan, taken, ds, windowKey])
   return <Labels h={h} tags={tags} spots={spots} />
@@ -222,7 +286,7 @@ export function ArmyPanel({ ds, keys, scan, set, back, toKeys }: { ds: Dataset; 
     {scan && 'error' in scan && <p class="warn">{T(`Couldn't read it: ${scan.error}.`, `Okunamadı: ${scan.error}.`)}</p>}
     {!by.size ? <p class="warn">{T('The troops are not in the data yet. They come with the next data update.', 'Asker bilgileri henüz gelmedi. Bir sonraki veri güncellemesiyle gelir.')}</p> : <>
     {(empty || !keys.army) && <section class="scan"><p><b>{T('In the game', 'Oyunda')}</b></p>
-      {key ? <ol class="ar-how"><li>{T(<>Open a mission on the map and press {key}. The app remembers the enemy.</>, <>Haritada bir görev aç ve {key} bas. Uygulama düşmanı aklında tutar.</>)}</li><li>{T('Open your army window and press again: it says who should go.', 'Ordu pencereni aç ve yeniden bas: kimin gitmesi gerektiğini yazar.')}</li><li>{T('On the battlefield, before you place anyone, press again: every place gets the name of the troop that belongs there.', 'Savaş alanında, kimseyi koymadan önce yeniden bas: her yerin üstünde oraya koyacağın askerin adı çıkar.')}</li></ol>
+      {key ? <ol class="ar-how"><li>{T(<>Open your army window once and press {key}, so that the app knows your troops.</>, <>Bir kez ordu pencereni aç ve {key} bas ki uygulama askerlerini tanısın.</>)}</li><li>{T('Click a mission on the map and press again: your army stands next to that enemy, with the chance to win and what to change.', 'Haritada bir göreve tıkla ve yeniden bas: ordun o rakiple karşılaştırılır, kazanma oranı ve neyi değiştireceğin yazar.')}</li><li>{T('In your army window, press again: it shows on the cards who comes in and who goes out for that mission.', 'Ordu pencerende yeniden bas: o görev için kimi alıp kimi çıkaracağın kartların üstünde görünür.')}</li><li>{T('On the battlefield, before you place anyone, press again: every place and the card that belongs there get the same number and color. It all stays while you click.', 'Savaş alanında, kimseyi koymadan önce yeniden bas: her yer ile oraya gidecek kart aynı numarayı ve rengi alır. Sen tıklarken hepsi yerinde kalır.')}</li></ol>
         : <><p>{T('Pick a key for this first.', 'Önce bu iş için bir tuş seç.')}</p><button class="chip" onClick={toKeys}>{T('Pick a key', 'Tuş seç')}</button></>}</section>}
     {win !== null && p && <section class="ar-odds"><div class="ar-bar" role="img" aria-label={T(`Win about ${win}%`, `Kazanma yaklaşık %${win}`)}><i style={{ width: `${win}%` }} /></div>
       <p><span class="win">{T('Win', 'Kazanma')} <b>~{percent(win)}</b></span>{p.plan.chance.win > 0.05 && <span>{T('Troops lost', 'Asker kaybı')} <b>~{percent(steps(p.plan.chance.lost))}</b></span>}<span class="lose">{T('Lose', 'Kaybetme')} <b>~{percent(100 - win)}</b></span></p>

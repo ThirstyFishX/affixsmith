@@ -6,7 +6,9 @@ import { afterClick, afterTab, afterWheel, spotsOf, type After, type Spot } from
 
 /** Longest time a message stays if nothing else takes it away. */
 const STAY_MS = 90_000
-/** passing: a message, it goes with the next click, turn of the wheel or key. busy: something is still being read; keys don't matter to it. stays: prices or a plan. The player takes them away with the key that brought them. */
+/** The same for a message of the army help: it says what to open next, so a click doesn't take it away. */
+const ARMY_MS = 30_000
+/** passing: a message, it goes with the next click, turn of the wheel or key (one about the army only with Esc, or after a while). busy: something is still being read; keys don't matter to it. stays: prices or a plan. The player takes them away with the key that brought them. */
 export type Holds = 'passing' | 'busy' | 'stays'
 
 /**
@@ -55,7 +57,7 @@ export function createLabels(d: { /** From screen pixels to the units of windows
       spots = spotsOf(places)
       holds = how === 'stays' || how === 'busy' ? how : 'passing'
       clearTimeout(timer)
-      if (holds !== 'stays') timer = setTimeout(hide, STAY_MS)
+      if (holds !== 'stays') timer = setTimeout(hide, holds === 'passing' && what === 'army' ? ARMY_MS : STAY_MS)
       w.setBounds({ x: Math.round(game.x) + x, y: Math.round(game.y) + y, width: right - x, height: bottom - y })
       show()
     },
@@ -63,21 +65,19 @@ export function createLabels(d: { /** From screen pixels to the units of windows
     click(x: number, y: number, ctrl: boolean): void {
       if (!pixels || asleep) return
       const h = pixels.height, X = (x - pixels.x) / h, Y = (y - pixels.y) / h
-      if (holds === 'passing' || (holds === 'busy' && what !== 'army')) { hide(); return }
-      if (what !== 'army') { drop(afterClick(X, Y, pixels.width / h, spots, ctrl)); return }
-      const on = afterPlacing(X, Y, spots)
-      if (on !== 'gone') d.onTaken(on)
+      if (what === 'army') { const on = afterPlacing(X, Y, spots); if (holds === 'stays' && on !== null) d.onTaken([on]); return } // a plan is followed click by click: it never goes with one
+      if (holds !== 'stays') hide(); else drop(afterClick(X, Y, pixels.width / h, spots, ctrl))
     },
     wheel(x: number, ctrl: boolean): void {
-      if (!pixels || asleep || (what === 'army' && holds !== 'passing')) return
+      if (!pixels || asleep || what === 'army') return
       if (holds !== 'stays') { hide(); return }
       drop(afterWheel((x - pixels.x) / pixels.height, pixels.width / pixels.height, spots, ctrl))
     },
     /** A key that isn't one of the app's picture keys. page: an arrow, it opens the next stash tab. */
     key(k: 'escape' | 'page' | 'other'): void {
       if (!pixels || asleep || holds === 'busy') return
+      if (what === 'army') { if (holds === 'passing' && k === 'escape') hide(); return }
       if (holds === 'passing') { hide(); return }
-      if (what === 'army') return
       if (k === 'escape') hide() // it closes the window the prices stand on
       else if (k === 'page' && spots.length) drop(afterTab(pixels.width / pixels.height, spots))
     },

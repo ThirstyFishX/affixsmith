@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { CopyThen, Go, KeyAction, Keys, Moved, Picked, PictureKey } from '../core/keys.ts'
+import type { ClickAway, CopyThen, Go, KeyAction, Keys, Moved, Picked, PictureKey } from '../core/keys.ts'
 import type { GameNames } from '../core/game-names.ts'
 import type { Event } from '../core/guide.ts'
 import type { Order } from '../core/loot-filter.ts'
@@ -62,14 +62,16 @@ contextBridge.exposeInMainWorld('helper', {
   planner: (how: string) => ipcRenderer.send('planner', how),
   prices: (league: string) => ipcRenderer.invoke('prices', league) as Promise<unknown>,
   onPrices: (f: () => void) => { ipcRenderer.on('prices-changed', () => f()) },
+  /** Does the window show something the player follows in the game? It stays open then when they click there. */
+  planView: (on: boolean) => ipcRenderer.send('plan-view', on),
   itemShown: (now = false) => ipcRenderer.send('item-shown', now),
   marketPrices: (league: string) => ipcRenderer.invoke('market-prices', league) as Promise<unknown>,
   priceDays: (league: string, id: number) => ipcRenderer.invoke('price-days', league, id) as Promise<unknown>,
   onItemText: (f: (text: string, asked: boolean, then: Go | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: Go | null) => f(t, asked, then ?? null)) },
   onAction: (f: (a: Go | 'settings') => void) => { ipcRenderer.on('action', (_e, a: Go | 'settings') => f(a)) },
   keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
-  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; keySearch: boolean; moved: Moved[]; copyThen: CopyThen; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
-  setOption: (name: string, on: boolean | CopyThen | Lang) => ipcRenderer.send('set-option', name, on),
+  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; keySearch: boolean; moved: Moved[]; copyThen: CopyThen; clickAway: ClickAway; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
+  setOption: (name: string, on: boolean | CopyThen | ClickAway | Lang) => ipcRenderer.send('set-option', name, on),
   setKey: (action: KeyAction, keys: string | null) => ipcRenderer.invoke('set-key', action, keys) as Promise<Picked>,
   resetKeys: () => ipcRenderer.send('reset-keys'),
   pauseKeys: (on: boolean) => ipcRenderer.send('pause-keys', on),

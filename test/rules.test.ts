@@ -62,7 +62,7 @@ test('kural: oyuna yalnızca tek yerden, yalnızca kopyalama tuşu ve hideout ko
   const { DEFAULT_KEYS } = await import('../src/core/keys.ts'); assert.equal(DEFAULT_KEYS.home, undefined, 'tuşu kullanıcı kendisi seçer')
   const writes = code.flatMap(([f, s]) => s.split('\n').filter((l) => /writeText|clipboard\.write/.test(l)).map((l) => [f, l] as const)); assert.deepEqual(writes, [], 'uygulama panoya hiçbir şey yazmaz')
   const native = code.flatMap(([, s]) => [...s.matchAll(/\.func\('([^']+)'/g)].map((m) => m[1]!.match(/(\w+)\(/)![1]))
-  assert.deepEqual(native.sort(), ['DwmGetWindowAttribute', 'FindWindowW', 'GetAsyncKeyState', 'GetClipboardSequenceNumber', 'GetForegroundWindow', 'GetWindowLongPtrW', 'GetWindowTextW', 'MapVirtualKeyW', 'SendInput', 'SetForegroundWindow', 'SetWindowLongPtrW'], 'oyunun penceresini değiştiren çağrı yok; SetForegroundWindow yalnızca klavyeyi önceki pencereye geri verir')
+  assert.deepEqual(native.sort(), ['DwmGetWindowAttribute', 'FindWindowW', 'GetAncestor', 'GetAsyncKeyState', 'GetClipboardSequenceNumber', 'GetForegroundWindow', 'GetWindowLongPtrW', 'GetWindowTextW', 'MapVirtualKeyW', 'SendInput', 'SetForegroundWindow', 'SetWindowLongPtrW', 'WindowFromPoint'], 'oyunun penceresini değiştiren çağrı yok, GetAncestor ve WindowFromPoint yalnızca tıklanan pencerenin başlığını bulmak içindir; SetForegroundWindow yalnızca klavyeyi önceki pencereye geri verir')
   assert.equal(code.flatMap(([, s]) => s.match(/SetForegroundWindow\(/g) ?? []).length, 2) // tanımı ve giveBack
 })
 test('kural: sık aramada site açılmaz; sitenin yazdığı her sınırın bir altında durulur', () => {
