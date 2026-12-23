@@ -19,12 +19,14 @@ permissions:
   contents: write
   attestations: read
 
+# Not the group of the craft data: GitHub keeps only one run waiting in a group, and an announcement must not be thrown away for an hourly one
 concurrency:
-  group: craft-data # writes to the same branch
+  group: announce
 
 jobs:
   announce:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # A pre-release changes nothing here. Without this it would announce the newest real one again, even if that one is on hold
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && !contains(github.event.workflow_run.head_branch, '-'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -44,11 +46,19 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: Tell the app
         run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --depth=1 origin data
           git worktree add published FETCH_HEAD
-          node scripts/announce.mjs published "${TAG#v}" new/Affixsmith-Setup.exe $HOLD
-          cd published
-          git add app.json
-          git diff --cached --quiet && exit 0
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "App: $TAG ${HOLD#--}"
-          git push origin HEAD:data
+          for try in 1 2 3 4 5; do
+            git fetch --depth=1 origin data
+            git -C published reset -q --hard "$(git rev-parse FETCH_HEAD)"
+            node scripts/announce.mjs published "${TAG#v}" new/Affixsmith-Setup.exe $HOLD
+            git -C published add app.json
+            git -C published diff --cached --quiet && exit 0
+            git -C published commit -q -m "App: $TAG ${HOLD#--}"
+            # The craft data may have been published in the same moment
+            git -C published push origin HEAD:data && exit 0
+            sleep 5
+          done
+          exit 1

@@ -4,7 +4,8 @@ name: Craft data
 
 on:
   schedule:
-    - cron: '17 */3 * * *'
+    # GitHub drops most of the starts when it is busy: with one every three hours only about three a day really ran. If nothing changed, a run takes half a minute
+    - cron: '23 * * * *'
   workflow_dispatch:
     inputs:
       force:
@@ -58,8 +59,17 @@ jobs:
           cd published
           git add -A
           git diff --cached --quiet && exit 0
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Craft data: ${MESSAGE:-update}"
-          git push origin HEAD:data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Craft data: ${MESSAGE:-update}"
+          for try in 1 2 3 4 5; do
+            git push origin HEAD:data && exit 0
+            # A new version of the app was announced in the same moment: that is another file
+            sleep 5
+            git fetch origin data
+            git rebase -q FETCH_HEAD
+          done
+          exit 1
       # The data is out already. This only makes the run fail, so that GitHub writes to the owner
       - name: What is kept by hand still fits the game
         if: steps.build.outputs.hands != ''
