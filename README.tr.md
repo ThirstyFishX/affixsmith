@@ -178,7 +178,9 @@ Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini
 
 **[Kendin kontrol et](docs/privacy.tr.md):** fiyata bakınca ne gönderildiği, diskinde ne durduğu, bir de uygulamayı açıp bağlandığı bütün adresleri yazan [GitHub'daki herkese açık kontrol](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml).
 
-**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde her karakterinin nerede kaldığı (adı olmadan), hep açıp kapattığın modlar, loot filter ve stash araması için seçtiklerin, bir de her açılışta baştan başlayan kısa bir günlük. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
+**Bilgisayarında kalanlar** (`%APPDATA%\affixsmith`): ayarların, oyun verisi, fiyatlar, item resimleri, kendi yazdığın fiyatlar, sınır için aramalarının saatleri, campaign rehberinde her karakterinin nerede kaldığı (adı olmadan), hep açıp kapattığın modlar, loot filter ve stash araması için seçtiklerin. Ne yaptığının günlüğü tutulmaz. Aramalar, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca gider.
+
+**Tuşlar ve fare.** Uygulama kısayollarını fark etmek için açıkken klavyeyi ve fareyi dinler. Basılanın Ctrl+C ya da kendi tuşlarından biri olup olmadığına, tıklamanın da oyuna gidip gitmediğine bakar. Başka bir tuş yalnızca oyunun üstündeki bir mesajı kapatır. Yazdıkların hiç kaydedilmez, hiçbir yere gönderilmez.
 
 <details>
 <summary><b>Uygulamanın bağlandığı bütün adresler</b></summary>
@@ -243,7 +245,7 @@ Günlükte hangi karakterle oynadığın da yazmaz. Uygulama her karakterin en s
 <details>
 <summary><b>Tuşa basınca bir şey olmuyor</b></summary>
 
-Oyunu Windowed Fullscreen, dilini İngilizce ya da Türkçe yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'yi kullanır. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa `%APPDATA%\affixsmith\log.txt` her basışta ne olduğunu yazar. Kopyalanan metin orada hiç yazmaz.
+Oyunu Windowed Fullscreen, dilini İngilizce ya da Türkçe yap ve tuşa basarken fareyi itemin üstünde tut. Oyunun kopyalama tuşunu değiştirdiysen uygulama itemi kopyalayamaz, çünkü hep Ctrl+Alt+C'yi kullanır. Oyun yönetici olarak çalışıyorsa Affixsmith'i de yönetici olarak başlat. Yine olmazsa pencerenin altındaki **Sorun bildir**'e bas, hangi tuş olduğunu ve oyunda neyin açık olduğunu yaz.
 </details>
 
 <details>

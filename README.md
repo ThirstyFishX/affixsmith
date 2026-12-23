@@ -180,7 +180,9 @@ There's no account, no tracking and no server of ours. The app never asks for yo
 
 **[Check it yourself](docs/privacy.md):** what a price check sends, what's on your disk, and a [public check on GitHub](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml) that opens the app and writes down every address it connects to.
 
-**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, the mods you always switch on or off, your choices for the loot filter and the stash search, and a short log that starts over with every launch. Searches, listings and seller names are only kept in memory and are gone when you close the app.
+**What stays on your PC** (in `%APPDATA%\affixsmith`): your settings, the game data, prices, pictures of items, prices you typed in yourself, the times of your searches for the limit, how far each of your characters is in the campaign guide, without their names, the mods you always switch on or off, and your choices for the loot filter and the stash search. There's no log of what you do. Searches, listings and seller names are only kept in memory and are gone when you close the app.
+
+**Keys and mouse.** To notice its shortcuts, the app listens to the keyboard and the mouse while it runs. It checks whether a press was Ctrl+C or one of its own keys, and whether a click went into the game. Any other press only makes a message over the game go away. What you type is never saved and never sent.
 
 <details>
 <summary><b>Every address the app connects to, and when</b></summary>
@@ -245,7 +247,7 @@ The log doesn't say which character you're playing either. The app goes by where
 <details>
 <summary><b>Nothing happens when I press the key</b></summary>
 
-Set the game to Windowed Fullscreen and its language to English or Turkish, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always uses Ctrl+Alt+C. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, `%APPDATA%\affixsmith\log.txt` says what happened at each key press. It never contains the copied text.
+Set the game to Windowed Fullscreen and its language to English or Turkish, and keep the mouse on the item while you press. If you changed the game's copy key, the app can't copy for you: it always uses Ctrl+Alt+C. If the game runs as administrator, start Affixsmith as administrator too. If it still doesn't react, press **Report a problem** at the bottom of the window and write which key it is and what was open in the game.
 </details>
 
 <details>

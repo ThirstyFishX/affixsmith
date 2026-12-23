@@ -20,6 +20,6 @@ export function ReportPanel({ item, data, back }: { item: string | null; data: s
     <div class="acts"><button class="primary" disabled={!report} onClick={() => void window.helper.report(own, data, true)}>{T('Open the form', 'Formu aç')}</button>
       <button class="chip" disabled={!report} onClick={pick}>{picked ? T('Now press Ctrl+C', 'Şimdi Ctrl+C bas') : T('Select the text', 'Metni seç')}</button></div>
     <p class="hint">{T('The form needs a GitHub account. Without one, select the text, copy it and post it where you found the app.', 'Form için GitHub hesabı gerekir. Hesabın yoksa metni seç, kopyala ve uygulamayı bulduğun yerde paylaş.')}</p>
-    <p class="hint">{T(<>If a key does nothing, the log helps too: <span class="path">%APPDATA%\affixsmith\log.txt</span>. Read it before you post it, it can contain the name of a folder on your PC.</>, <>Bir tuş çalışmıyorsa günlük de işe yarar: <span class="path">%APPDATA%\affixsmith\log.txt</span>. Paylaşmadan önce oku, içinde bilgisayarındaki bir klasörün adı geçebilir.</>)}</p>
+    <p class="hint">{T('If a key does nothing, write which key it is and what was open in the game when you pressed it.', 'Bir tuş çalışmıyorsa hangi tuş olduğunu ve bastığında oyunda neyin açık olduğunu yaz.')}</p>
   </div>
 }

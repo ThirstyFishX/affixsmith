@@ -94,6 +94,12 @@ test('kural: oyunun üstündeki fiyatlara tıklanamaz, klavyeyi almazlar; pencer
   assert.deepEqual(code.flatMap(([, s]) => [...s.matchAll(/\bopen\('([^']*)', '([^']*)'/g)].map((m) => `${m[1]} ${m[2]}`)).sort(), ['about:blank guide', 'about:blank labels', 'about:blank side']); assert.equal(main.match(/action: 'allow'/g)!.length, 1)
   const guide = code.find(([f]) => /main.guide\.ts$/.test(f))![1]; assert.doesNotMatch(guide, /\.focus\(|\.show\(\)/); assert.match(guide, /showInactive\(\)/) // rehber de oyunun önüne geçmez, klavyeyi almaz
 })
+test('kural: yayındaki uygulama günlük tutmaz, eskisini siler; yalnızca koddan çalışan kopya yazar', () => {
+  const main = fs.readFileSync('src/main/main.ts', 'utf8'), at = main.indexOf('function log('), body = main.slice(at, main.indexOf('\n}\n', at))
+  assert.ok(at > 0 && body.indexOf('if (app.isPackaged) return') > 0 && body.indexOf('if (app.isPackaged) return') < body.search(/writeFile|appendFile/)); assert.match(main, /const LEFTOVER = \[[^\]]*'log\.txt'/)
+  assert.equal(main.match(/logFile\(\)/g)!.length, 2, 'dosyaya yalnızca log() yazar'); for (const [f, s] of code) { assert.doesNotMatch(s, /createWriteStream/, f); if (!/main.main\.ts$/.test(f)) assert.doesNotMatch(s, /appendFile|log\.txt/, f) }
+  for (const f of ['README.md', 'README.tr.md', 'docs/privacy.md', 'docs/privacy.tr.md', '.github/ISSUE_TEMPLATE/bug.yml']) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /log\.txt/, f)
+})
 test('kural: yenilik notları sürümle aynı', async () => {
   const { CHANGELOG } = await import('../src/ui/changelog.ts'), version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version
   assert.equal(CHANGELOG[0]!.version, version); for (const r of CHANGELOG) { assert.ok(r.items.length); for (const x of r.items) assert.ok(x.length < 260, x) }

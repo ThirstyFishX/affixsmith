@@ -23,11 +23,14 @@ Assert-That (Test-Path (Join-Path $dir 'resources\app.asar')) 'the update replac
 Assert-That (-not (Test-Path $desktop)) 'a shortcut the user deleted stays deleted'
 Assert-That ((Get-Content $settings) -eq 'kept') 'the settings are still there'
 if (-not $NoStart) {
-  $log = Join-Path $env:APPDATA "$Data\log.txt"; Remove-Item $log -ErrorAction SilentlyContinue
-  $app = Start-Process $exe '--hidden --no-update' -PassThru; Start-Sleep 12
-  $alive = -not $app.HasExited; $said = if (Test-Path $log) { Get-Content $log -Raw } else { '' }; $said
+  $log = Join-Path $env:APPDATA "$Data\log.txt"; Set-Content $log 'from an older version'
+  $out = Join-Path ([IO.Path]::GetTempPath()) "try setup $PID.txt"
+  $app = Start-Process $exe '--hidden --no-update --print' -PassThru -RedirectStandardOutput $out; Start-Sleep 12
+  $alive = -not $app.HasExited; $said = "$(Get-Content $out -Raw)"; $said
   if ($alive) { Stop-Process -Id $app.Id -Force; Start-Sleep 2 }
   Assert-That ($alive -and $said -match 'started' -and $said -match 'key listener') 'the installed app starts and keeps running'
+  Assert-That (-not (Test-Path $log)) 'it keeps no log, and the one of an older version is gone'
+  Remove-Item $out -ErrorAction SilentlyContinue
 }
 Remove-Item $settings
 Invoke-Setup $gone '/S'

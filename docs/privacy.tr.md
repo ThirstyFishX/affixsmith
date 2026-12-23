@@ -52,7 +52,6 @@ Yalnızca sen fiyata bakınca gider. İçinde hesabın ya da karakterin yok, ç�
 |---|---|
 | `config.json` | ayarların, kısayolların, pencerelerin yeri ve seçtiysen kendi loot filterının ve seslerinin nerede durduğu |
 | `trade-limit.json` | aramalarının saatleri; sınır, uygulama yeniden açılınca da saymaya devam etsin diye. Ne aradığın yazmaz |
-| `log.txt` | açtığından beri uygulamanın ne yaptığı, "key search: Alt+C sent once" gibi. Item yazısı ve ad yoktur |
 | `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | oyun verisi, herkese açık fiyatlar ve item resimleri |
 | `update` | uygulamanın yeni sürümü, kurulana kadar |
 | `Local Storage` ve öbür klasörler | uygulamanın penceresi küçük bir tarayıcıdır, bunları burada tutar: arama ayarların, bir item türünde hep açıp kapattığın modlar, stash araması için seçtiklerin, loot filter için sınırların, görünüm ve ses ayarların, filtrende yaptığın değişiklikler, kendi yazdığın fiyatlar ve karakterlerinin campaign rehberinde nerede kaldığı, adları olmadan |
@@ -60,6 +59,8 @@ Yalnızca sen fiyata bakınca gider. İçinde hesabın ya da karakterin yok, ç�
 Klasörü silersen hepsi gider.
 
 Bu klasörün dışında tek bir dosya var, o da yalnızca **Filtreyi kaydet**'e basarsan: oyunun loot filter klasöründeki (`Documents\My Games\Path of Exile 2`) `Affixsmith.filter`. İçinde seçtiğin filtrenin bir kopyası, uygulamada yaptığın değişikliklerle birlikte durur. Kendi filtren ve ses dosyaların yalnızca okunur, hiç değiştirilmez. **Kaldır** düğmesi kendi dosyasını Geri Dönüşüm Kutusu'na taşır. Bunların hiçbiri bir yere gönderilmez. Kodda bunların hepsini [tek bir dosya](../src/main/loot-file.ts) yapar, bir test de uygulamanın kendi klasörü dışına başka hiçbir yerden yazılmadığını denetler.
+
+Ne yaptığının günlüğü tutulmaz. Uygulama kısayollarını fark etmek için açıkken klavyeyi ve fareyi dinler. Basılanın Ctrl+C ya da kendi tuşlarından biri olup olmadığına, tıklamanın da oyuna gidip gitmediğine bakar. Başka bir tuş yalnızca oyunun üstündeki bir mesajı kapatır. Yazdıkların hiç kaydedilmez, hiçbir yere gönderilmez.
 
 Ne aradığın, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamayı kapatınca kaybolur.
 

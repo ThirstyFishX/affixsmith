@@ -39,6 +39,7 @@ const DEMO = process.argv.includes('--demo')
 const ITEM_FILE = process.argv.find((a) => a.startsWith('--item='))?.slice(7)
 const HIDDEN = process.argv.includes('--hidden') || process.argv.includes('--updated') // started with Windows or by the setup of a new version: waits in the tray, no window
 const NO_UPDATE = process.argv.includes('--no-update')
+const PRINT = process.argv.includes('--print') // says in the terminal what it does; the setup test listens to that
 const root = app.getAppPath(), ICON = path.join(root, 'dist', 'icon.ico')
 let win: BrowserWindow | null = null
 let side: ReturnType<typeof createSide> | null = null
@@ -81,9 +82,14 @@ function saveConfig(): void {
   try { fs.writeFileSync(configFile(), JSON.stringify(config)) } catch (e) { console.error("couldn't save the settings", e) }
 }
 
-/** Short log to look at when something goes wrong; starts over at every launch. Clipboard contents and the names of other windows are never written. */
+/**
+ * What the app is doing. The released app keeps no log: only a copy that runs from the source code writes one, for whoever works on it, and it starts
+ * over at every launch. Clipboard contents and the names of other windows aren't in it either way.
+ */
 const logFile = () => path.join(app.getPath('userData'), 'log.txt')
 function log(what: string, fresh = false): void {
+  if (PRINT) console.log(what)
+  if (app.isPackaged) return
   const line = `${new Date().toLocaleTimeString(locale())} ${what}\n`
   try { if (fresh) fs.writeFileSync(logFile(), line); else fs.appendFileSync(logFile(), line) } catch { /* the app keeps working without a log */ }
 }
@@ -214,7 +220,7 @@ function createTray(checkData: () => void): () => void {
     { label: T('Start with Windows', 'Windows açılınca başlat'), type: 'checkbox', enabled: app.isPackaged, checked: options().autoStart === true, click: (i) => setOption('autoStart', i.checked) },
     { type: 'separator' },
     { label: T('Update data now', 'Veriyi şimdi güncelle'), click: () => { checkData(); reveal() } },
-    { label: T('Open log folder', 'Günlük klasörünü aç'), click: () => void shell.openPath(app.getPath('userData')) },
+    { label: T("Open the app's folder", 'Uygulamanın klasörünü aç'), click: () => void shell.openPath(app.getPath('userData')) },
     { type: 'separator' },
     { label: T('Quit', 'Çıkış'), click: () => { quitting = true; app.quit() } },
   ]))
@@ -228,8 +234,8 @@ function createTray(checkData: () => void): () => void {
 app.disableHardwareAcceleration()
 app.commandLine.appendSwitch('disable-http-cache')
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache')
-/** Chromium caches left behind by old versions and no longer used; only the names written here are deleted. */
-const LEFTOVER = ['Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'ShaderCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'GPUPersistentCache']
+/** Chromium caches left behind by old versions and no longer used, and the log that versions up to 0.30.0 kept; only the names written here are deleted. */
+const LEFTOVER = ['Cache', 'Code Cache', 'GPUCache', 'GrShaderCache', 'ShaderCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'GPUPersistentCache', 'log.txt']
 function dropLeftovers(): void {
   for (const n of LEFTOVER) try { fs.rmSync(path.join(app.getPath('userData'), n), { recursive: true, force: true }) } catch { /* in use: next time */ }
 }

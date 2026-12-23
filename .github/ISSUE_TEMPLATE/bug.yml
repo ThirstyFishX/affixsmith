@@ -21,9 +21,3 @@ body:
       description: It stands next to GitHub at the bottom of the window. “Report a problem” fills it in.
     validations:
       required: true
-  - type: textarea
-    id: log
-    attributes:
-      label: Log (optional)
-      description: "%APPDATA%\\affixsmith\\log.txt. Have a look at it before you paste it, it can contain the name of a folder on your PC."
-      render: text
