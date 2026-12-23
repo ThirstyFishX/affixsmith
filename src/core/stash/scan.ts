@@ -146,11 +146,24 @@ function oneEach(boxes: Box[], cell: number): Box[] {
   }
   return out
 }
+/** Where else a cell can be: in the rows and columns of the cells that are known, or one step further along a row. */
+function besides(known: Box[], cell: number): Box[] {
+  const lines = (all: number[]): number[] => { const out: number[] = []; for (const v of all.sort((a, b) => a - b)) if (!out.length || v - out[out.length - 1]! > cell * 0.12) out.push(v); return out }
+  const rows = lines(known.map((b) => b.y)), across = known.map((b) => b.x)
+  for (const a of known) for (const b of known) { const step = b.x - a.x; if (Math.abs(a.y - b.y) <= cell * 0.12 && step > cell * 0.9 && step < cell * 1.5) across.push(a.x - step, b.x + step) }
+  return rows.flatMap((y) => lines(across).filter((x) => x >= 0).map((x) => ({ x, y, w: cell, h: cell })))
+}
+/** Is there some of an item's background in this cell, even with the golden light of the Currency tab over it? The carvings of a tab have none. */
+function backed(img: Picture, b: Box): boolean {
+  let some = 0, all = 0; const step = Math.max(2, Math.round(b.w / 17))
+  for (let y = b.y + 2; y < b.y + b.h - 2; y += step) for (let x = b.x + 2; x < b.x + b.w - 2; x += step) { const o = (y * img.width + x) * 4, l = img.data[o + 2]!; all++; if (l >= 16 && l <= 60 && l - img.data[o + 1]! >= 6 && img.data[o]! <= 40) some++ }
+  return some > all * 0.1
+}
 /** The items in one window. whole: where to look for items that hide the lines between them. */
 function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Read {
   const H = cal.img.height, { cell } = cal.cells, items = oneEach(cal.cells.items, cell)
   if (!items.length) return NOTHING
-  const { out, look, put, taken, others, favours } = createLooks(cal, icons, cell)
+  const { out, look, put, taken, others, doubtful, favours } = createLooks(cal, icons, cell)
   const found = items.map((b) => look(b)), good = found.filter((f) => f.group).map((f) => f.box)
   // An icon that leaves little of the background free can put its box half a cell off: try the rows and columns of the cells around it
   const near = (v: number, all: number[]) => [v, ...new Set(all.filter((x) => x !== v && Math.abs(x - v) < cell * 0.6))], free = (b: Box) => !good.some((g) => Math.abs(g.x - b.x) < cell * 0.7 && Math.abs(g.y - b.y) < cell * 0.7)
@@ -169,6 +182,19 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box): Read {
     if (Math.abs(box.w - cell) > cell * 0.2 || Math.abs(box.h - cell) > cell * 0.2 || taken(box)) continue
     const f = look(box)
     if (f.group) put({ ...f, group: f.group })
+  }
+  // The Currency tab gives its better orbs a golden frame and a reddish background (since 1.0.1), so nothing shows where their cells are. Whatever is found this way needs its number too
+  if (out.length > 3 && !favours(unknown)) {
+    const large = unknown.filter((b) => b.w > cell * 1.5 || b.h > cell * 1.5), looked = (b: Box) => items.some((o) => Math.abs(o.x - b.x) <= 2 && Math.abs(o.y - b.y) <= 2)
+    for (const box of besides(out.map((o) => ({ x: Math.round(o.x * H), y: Math.round(o.y * H), w: cell, h: cell })), cell)) {
+      if (box.x + cell > cal.img.width || box.y + cell > H || taken(box) || looked(box) || large.some((o) => box.x < o.x + o.w && box.x + cell > o.x && box.y < o.y + o.h && box.y + cell > o.y)) continue
+      if (!backed(cal.picture, box)) continue
+      const s = signature(cal.picture, box.x, box.y, cell, cell), f = Math.max(...s) - Math.min(...s) > FLAT ? look(box, cell, false) : null
+      if (!f?.group || doubtful(f)) continue
+      put({ ...f, group: f.group })
+      const half = unknown.findIndex((o) => Math.abs(o.x - box.x) < cell * 0.8 && Math.abs(o.y - box.y) < cell * 0.8) // what was seen of this cell before
+      if (half >= 0) unknown.splice(half, 1)
+    }
   }
   // On small screens the line between two neighbors can blur away, and they look like one wide item: try its cells one by one. The blur also makes
   // a single cell look a pixel or two smaller than it is, and side by side they show their real size.

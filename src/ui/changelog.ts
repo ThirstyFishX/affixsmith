@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.31.1', date: T('24 December 2026', '24 Aralık 2026'), items: [
+    T('Patch 1.0.1 gave the Currency stash tab a new look, and your stash key missed some of the Greater and Perfect orbs in it. They have their prices again.', '1.0.1 yaması Currency stash sekmesinin görünümünü değiştirdi, stash tuşun oradaki bazı Greater ve Perfect orb\'ları kaçırıyordu. Fiyatları yine çıkıyor.'),
+    T('The same helps in the Runes tab, where a rune in a golden frame could be missed.', 'Aynı düzeltme Runes sekmesinde de işe yarıyor: altın çerçeveli bir rune orada da kaçabiliyordu.'),
+  ] },
   { version: '0.31.0', date: T('23 December 2026', '23 Aralık 2026'), items: [
     T('Favours: next to the prices on the items there is a list now. It adds up everything with a list price and names it, the best first. Take an item, and it leaves the list.', 'Favours: itemlerin üstündeki fiyatların yanında artık bir liste var. Liste fiyatı olan her şeyi toplar ve en değerlisinden başlayarak yazar. Bir item alınca listeden çıkar.'),
     T('Favours: Uniques are found there too, also the gray ones you can\'t afford yet. The prices go when you close the window, reroll or walk away.', 'Favours: Unique\'ler orada da bulunur, henüz paran yetmediği için gri duranlar da. Pencereyi kapatınca, yenileyince ya da yürüyünce fiyatlar gider.'),

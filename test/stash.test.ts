@@ -44,6 +44,21 @@ test('stash: tek resimden itemler ve adetleri okunur, tanınmayan item ayrı say
   assert.ok(r.items.filter((x) => x.sure).length >= 9, `emin: ${r.items.filter((x) => x.sure).length}`)
 })
 
+test('stash: altın çerçeveli, zemini kızıla kaymış hücreler (1.0.1 Currency sekmesi) komşularının hizasından bulunur; boş hücreye ve süslemeye fiyat çıkmaz', () => {
+  const names = Array.from({ length: 12 }, (_, i) => `Item ${i}`), pics = names.map((_, i) => drawing(i + 1)), icons = mergeSame(pics.map((p, i) => iconOf(p, [names[i]!])))
+  const screen = blank(1440, 1440, [20, 19, 17]), at = (i: number): [number, number] => [120 + (i % 3) * 82, 300 + Math.floor(i / 3) * 90]
+  for (let i = 0; i < 12; i++) {
+    const [X, Y] = at(i), gold = i % 3 === 2; if (i === 11) { for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) dot(screen, X + x, Y + y, Math.hypot(x - 34, y - 34) < 22 ? [24, 24, 26] : [12, 11, 11]); continue } // boş, soluk resimli
+    put(screen, pics[i]!, X, Y)
+    if (gold) for (let y = -4; y < CELL + 4; y++) for (let x = -4; x < CELL + 4; x++) { const o = ((Y + y) * 1440 + X + x) * 4, edge = x < 0 || y < 0 || x >= CELL || y >= CELL; if (edge) dot(screen, X + x, Y + y, [120, 92, 44]); else if (Math.max(screen.data[o]!, screen.data[o + 1]!) < 14) dot(screen, X + x, Y + y, [24, 13, 29]) }
+    write(screen, 7, X, Y)
+  }
+  for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) dot(screen, 366 + x, 300 + y, (x + y) % 9 < 4 ? [70, 62, 40] : [28, 26, 20]) // sütunun bir adım sağında oyma süs
+  const r = readStash(screen, icons)
+  assert.deepEqual(r.items.map((i) => i.names[0]).sort(), names.slice(0, 11).sort()); assert.equal(r.other.length, 0)
+  for (let i = 0; i < 11; i++) { const [X, Y] = at(i), s = r.items.find((o) => Math.abs(o.x * 1440 - X) < 6 && Math.abs(o.y * 1440 - Y) < 6); assert.deepEqual([s?.names[0], s?.count], [names[i], 7]) }
+})
+
 test('stash: ekranda sekme yoksa hiçbir şey okunmaz', () => {
   const r = random(5), noise = blank(1440, 1440, [40, 44, 38]); for (let i = 0; i < noise.data.length; i += 4) { const v = r() * 60; noise.data[i] = v + 30; noise.data[i + 1] = v + 25; noise.data[i + 2] = v }
   const out = readStash(noise, [iconOf(drawing(1), ['Item'])]); assert.deepEqual([out.items, out.other], [[], []])

@@ -1,6 +1,6 @@
 {
   "name": "affixsmith",
-  "version": "0.31.0",
+  "version": "0.31.1",
   "description": "Crafting helper and price checker for Path of Exile 2. Hover an item, press a key: see what it's worth, what it can become and how to get there.",
   "private": true,
   "type": "module",
