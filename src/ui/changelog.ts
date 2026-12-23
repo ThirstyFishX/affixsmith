@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.30.1', date: T('23 December 2026', '23 Aralık 2026'), items: [
+    T('Hotfix for the army help in Conquerors: after a battle with losses, the chance to win on the next mission could be far too high. Your army still counted with the Power it had before. Now it counts with the troops you have left.', 'Conquerors ordu yardımı için hotfix: kayıp verdiğin bir savaştan sonra, sonraki görevde kazanma oranı olduğundan çok yüksek çıkabiliyordu. Ordun hâlâ eski Güç\'üyle sayılıyordu. Artık elinde kalan askerlerle sayılıyor.'),
+    T('It also no longer says that Veterans or Elites are in your army just because some of your troops fell. The army help is still a prototype, so check the plan before you fight.', 'Askerlerinin bir kısmı öldü diye ordunda Veteran ya da Elite olduğunu da artık söylemiyor. Ordu yardımı hâlâ bir prototip, savaşmadan önce planı kontrol et.'),
+  ] },
   { version: '0.30.0', date: T('23 December 2026', '23 Aralık 2026'), items: [
     T('Conquerors, on the map: click a mission and press your army key. Your army stands next to that enemy, with both Powers, the chance to win and who should come along.', 'Conquerors, haritada: bir göreve tıkla, ordu tuşuna bas. Ordun o rakiple karşılaştırılır: iki tarafın Güç\'ü, kazanma oranı ve kimin gelmesi gerektiği yazar.'),
     T('In your army window the key shows the enemies of that mission by name, and frames and arrows on the cards for who comes in and who goes out.', 'Ordu pencerende tuş, o görevin düşmanlarını adıyla gösterir. Kimin gelip kimin çıkacağını kartların üstündeki çerçeveler ve oklar gösterir.'),

@@ -204,6 +204,14 @@ test('ordu: yedekler savaş alanından sonra unutulmaz, sonraki görevde yeniden
   assert.deepEqual(join(b, screen('army', { own: seen(OWN) }), by).reserve, [], 'ordu penceresi ne gösteriyorsa odur'); assert.ok(isSameEnemy(b, c)); assert.ok(!isSameEnemy(a, c)); assert.ok(!isSameEnemy(c, { ...c, enemy: c.enemy!.map((x, i) => (i ? x : null)) }))
 })
 const cell = (c: Who, sure = true): Cell | null => c && { id: c[0], n: c[1], sure }
+test('ordu: savaşta ölenler sonraki görevde sayılmaz: haritadaki yeni sayılarla Güç de iner, eksik asker Veteran sanılmaz', () => {
+  const fought = join(EMPTY, screen('field', { own: seen(OWN), enemy: seen(FOES), power: { own: powerOf(cells(OWN), by), enemy: powerOf(cells(FOES), by), placed: null } }), by), now = OWN.map((c, i): Who => (i === 5 ? [c![0], 90] : i === 7 ? [c![0], 40] : c))
+  const next = (b: Board, l: Who[]) => join(b, screen('mission', { enemy: seen(FOES), strip: seen([l[5]!, l[7]!]) as Screen['strip'] }), by), b = next(fought, now), t = taskOf(b, by)!
+  assert.equal(b.own[5]!.n, 90); assert.equal(t.own, 'fits'); assert.deepEqual(t.stacks.map((x) => x.n), now.map((c) => c![1])); assert.equal(Math.round(b.shown.own!), powerOf(cells(now), by))
+  assert.equal(next(fought, OWN).shown.own, fought.shown.own, 'kimse ölmediyse Güç aynı kalır')
+  // Gerçekten Veteran varsa fazlası kalanlarda da aynı oranda sayılır
+  const more = taskOf(next({ ...fought, shown: { ...fought.shown, own: fought.shown.own! * 1.4 } }, now), by)!; assert.equal(more.own, 'more'); assert.ok(Math.abs(more.stacks[0]!.n - 7 * 1.4) < 1e-9)
+})
 test('ordu: son haritadaki görev kartı askerleri küçük çizer; yine okunur, görevin adı da kesilip alınır', () => {
   const big: Who[] = [[id('Faridun Spearwoman'), 914], [id('Bewitching Serpent'), 205], [id('Serpent Clan'), 615], [id('Faridun Impaler'), 448], [id('Cultist Archer'), 417], [id('Serpent Clan'), 815], [id('Serpent Clan'), 428], [id('Bewitching Serpent'), 393]]
   for (const l of [big, FOES]) {

@@ -29,7 +29,11 @@ export function join(old: Board, s: Screen, by: Troops): Board {
   /** An enemy only counts as the one from before if all of it does. The own troops are always the player's. */
   const fixed = (now: (Cell | null)[], was: (Cell | null)[] | null, whole: boolean) => (was && (!whole || now.every((c, i) => same(c, was[i]!) || still(c, was[i]))) ? now.map((c, i) => ((c || whole) && still(c, was[i]) ? was[i]! : c)) : now)
   const { away, stale: _, ...rest } = old
-  if (s.kind === 'mission') return { ...rest, ...recount(old, s.strip ?? []), reserve: away ?? old.reserve, enemy: settle(fixed(enemy!, old.enemy, true), s.power.enemy, by), shown: { ...old.shown, enemy: s.power.enemy }, met: 'mission' }
+  if (s.kind === 'mission') {
+    // The own Power is from the last battlefield. Whoever fell there is missing in it now, or the army would count as larger than it is
+    const mine = recount(old, s.strip ?? []), was = powerOf(old.own, by), now = powerOf(mine.own, by), power = old.shown.own === null || !was || was === now ? old.shown.own : old.shown.own * now / was
+    return { ...rest, ...mine, reserve: away ?? old.reserve, enemy: settle(fixed(enemy!, old.enemy, true), s.power.enemy, by), shown: { own: power, enemy: s.power.enemy }, met: 'mission' }
+  }
   // The map without a mission: whoever was fought last isn't the enemy any more
   if (s.kind === 'map') { const { met: _m, ...now } = rest, mine = settle(fixed(own!, old.own, false), s.power.own, by); return { ...now, own: mine, reserve: away ?? old.reserve, enemy: null, shown: { enemy: null, own: null } } }
   if (s.kind === 'army') return { ...rest, own: fixed(own!, old.own, false), reserve: s.reserve.map((r) => cell(r)!), shown: { ...old.shown, own: null } }
