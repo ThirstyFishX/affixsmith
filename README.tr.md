@@ -12,7 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lisans-MIT-4a4234" alt="MIT lisansı"></a>
 </p>
 
-<p align="center"><a href="#özellikler">Özellikler</a> · <a href="#i̇ndir">İndir</a> · <a href="#i̇lk-adımlar">İlk adımlar</a> · <a href="#i̇zin-var-mı">İzin var mı?</a> · <a href="#verilerin">Verilerin</a> · <a href="#sorular">Sorular</a> · <a href="README.md">English</a></p>
+<p align="center"><a href="https://thirstyfishx.github.io/affixsmith/">Site (İngilizce)</a> · <a href="#özellikler">Özellikler</a> · <a href="#i̇ndir">İndir</a> · <a href="#i̇lk-adımlar">İlk adımlar</a> · <a href="#i̇zin-var-mı">İzin var mı?</a> · <a href="#verilerin">Verilerin</a> · <a href="#sorular">Sorular</a> · <a href="README.md">English</a></p>
 
 <p align="center"><img src="docs/hero.png" alt="Affixsmith içinde açılmış bir ilan ve yanında kendi itemin" width="820"><br><sub>Uygulamanın içinde açılmış bir ilan. Kendi itemin yanında durur, aradaki fark satır satır yazar.</sub></p>
 
@@ -28,7 +28,7 @@ Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı
 
 ![Üç ekran: itemin modları ve yanlarında işaret kutuları, senin değerlerinle karşılaştırılan açık bir ilan, fiyat listesi](docs/price.tr.png)
 
-İtemin üstünde **Ctrl+G**'ye bas. Alıcıların para verdiği modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
+İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
 
 ### Craft yardımı
 
@@ -56,7 +56,7 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 ![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](docs/find.tr.png)
 
 - **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
-- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
+- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin ya da Ritual'daki Favours açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
 ![Her unique'in ve her currency yığınının üstünde fiyatı yazan bir envanter, üstünde yığınların toplamı ve unique'lerin toplamı](docs/uniques.tr.jpg)
@@ -84,7 +84,7 @@ Bunun için bir tuş seç ve bir kez ordu pencerende bas ki uygulama askerlerini
 
 <sub>Üç örnek. Ekranlar bu sayfa için çizildi, etiketler uygulamanın oyunun üstüne yazdıklarıdır.</sub>
 
-- Sen tıklarken, kart taşırken ve asker koyarken hepsi yerinde kalır. Kaldırmak için tuşa yeniden bas. O sırada başka bir ekran açıksa onun planı gelir.
+- Sen tıklarken, kart taşırken ve asker koyarken hepsi yerinde kalır. O ekranı kapatınca, savaşı başlatınca ya da tuşa yeniden basınca gider. O sırada başka bir ekran açıksa onun planı gelir.
 - Plan kutusu önünü kapatıyorsa üst kısmından tutup sürükle. Bir dahaki sefere orada açılır. × planı kaldırır.
 - Bazı görevler mancınık ister. Plan ona bir yer ayırır ve yedi birlik kullanır. Önce mancınığı koy, sonra tuşa yeniden bas.
 - Askerleri sen koyarsın. Uygulama oyunda hiçbir şeye tıklamaz, hiçbir şeyi taşımaz.
@@ -96,7 +96,7 @@ Bunun için bir tuş seç ve bir kez ordu pencerende bas ki uygulama askerlerini
 
 ![Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar](docs/guide.tr.png)
 
-Act 1'den 6'ya kadar her bölgede sırayla ne yapacağını ve sıradaki üç durağı küçük bir pencere gösterir. Passive puanı, Spirit ve öbür kalıcı bonuslarda **Önemli** yazar; gitmeden geçtiğin durak, oraya gidene kadar başta kalır. Her karakterin ilerlemesi ayrı tutulur. **Ayarlar > Genel**'den açarsın.
+Act 1'den 6'ya kadar her bölgede sırayla ne yapacağını ve sıradaki üç durağı küçük bir pencere gösterir. Passive puanı, Spirit ve öbür kalıcı bonuslarda **Önemli** yazar; gitmeden geçtiğin durak, oraya gidene ya da act bitene kadar başta kalır. Her karakterin ilerlemesi ayrı tutulur. **Ayarlar > Genel**'den açarsın.
 
 ## İndir
 
@@ -117,7 +117,8 @@ Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** 
 | Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
-| Stash sekmesini, envanterini, Favours'u ya da Runeshape ödüllerini fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
+| Stash sekmesini, envanterini ya da Favours'u fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
+| Runeshape ödüllerini fiyatlamak | Listeyi aç, *seçtiğin başka bir tuşa* bas |
 | Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Bir görevi, ordunu ya da savaş alanını aç, *seçtiğin tuşa* bas |
 | Hideout'una gitmek | *Seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
@@ -146,7 +147,7 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, oyunun kendi dosyalar
 |---|---|
 | Oyuna gönderilen tuş elle başlatılmalı, tek iş yapmalı ve oyunda tek işlem olmalı | Kısayolun her basışında farenin altındaki itemi bir kez kopyalar ya da bir kez `/hideout` gönderir. Zamanlayıcı, zincirleme, tekrar yok |
 | Pano her tuş basışında bir kez okunabilir | Her basışta bir kez okur, o da yalnızca oyun öndeyken |
-| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash, Runeshape ya da ordu tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır; yalnızca Conquerors askerlerinin küçük resimleri uygulama kapanana kadar bellekte kalır. Oyunun üstüne yazılan fiyatlar ve plan, aynı tuşa yeniden basana kadar kalır; başka bir program öndeyken gizlenir. Bir iteme tıklarsan onun fiyatı, başka bir stash sekmesine geçersen eski sekmeninkiler gider. Ctrl+tık ile taşırsan, gittiği tarafın fiyatları da gider. Savaş alanındaki adlar yalnızca kimi nereye koyacağını söyler, senin yerine kimse konmaz |
+| Ekran her tuş basışında bir kez okunabilir ve kullanıcının haberi olmalı | Yalnızca stash, Runeshape ya da ordu tuşuna bastığında oyun penceresinin tek resmi alınır. Bilgisayarında okunur ve atılır; yalnızca Conquerors askerlerinin ve görevin adının küçük resimleri uygulama kapanana kadar bellekte kalır. Oyunun üstüne yazılan fiyatlar ve plan, aynı tuşa yeniden basana kadar kalır; başka bir program öndeyken gizlenir. Bir iteme tıklarsan onun fiyatı, başka bir stash sekmesine geçersen eski sekmeninkiler gider. Ctrl+tık ile taşırsan, gittiği tarafın fiyatları da gider. Ordu planı, görevi ya da ordu pencereni kapatınca ve savaşı başlatınca da gider. Savaş alanındaki adlar yalnızca kimi nereye koyacağını söyler, senin yerine kimse konmaz |
 | Oyunun günlüğü, kullanıcı ne için okunduğunu biliyorsa okunabilir | Campaign rehberini sen açana kadar okunmaz. Açınca üç tür satıra bakar: girdiğin bölge, aldığın passive puanları ve oyunun giriş yaptığı an; karakter değiştirdiğini bundan anlar. Sohbet, adlar ve geri kalanı kullanılmaz, hiçbir şey gönderilmez. Yalnızca rehberde yazanı değiştirir; hiçbir zaman tuşa basmaz, resim almaz, arama yapmaz |
 | Oyun ve dosyaları değiştirilmez | Uygulama oyunun hiçbir dosyasını değiştirmez. Loot filter kaydedersen, oyunun filtreler için ayırdığı klasöre kendi dosyasını ekler: `Affixsmith.filter`. Senin filtren olduğu gibi kalır. Bunun dışında yalnızca Windows'a pencere başlığı sorar: öndeki ya da tıkladığın oyun mu, güncellemeden önce de oyun açık mı |
 | GGG ürünü gibi görünmemeli | Uyarı pencerenin altında yazar |
@@ -220,7 +221,7 @@ Bu depodaki bir iş günde birkaç kez oyunun yeni sürümüne bakar ve veriyi h
 <details>
 <summary><b>Bunun yüzünden ban yer miyim?</b></summary>
 
-Yemezsin diye kimse söz veremez, çünkü GGG hiçbir üçüncü parti aracı onaylamıyor. Uygulamanın ne yapıp ne yapmadığı yukarıda yazıyor, kodu da açık. Hiç şüphe istemiyorsan ilanlar yerine *Sitede aç*'ı kullan ve *Fiyat tuşu itemi kendisi kopyalasın* seçeneğini kapat.
+Yemezsin diye kimse söz veremez. GGG bu uygulamayı onaylamadı. Uygulamanın ne yapıp ne yapmadığı yukarıda yazıyor, kodu da açık. Hiç şüphe istemiyorsan ilanlar yerine *Sitede aç*'ı kullan ve *Fiyat tuşu itemi kendisi kopyalasın* seçeneğini kapat.
 </details>
 
 <details>
@@ -305,7 +306,7 @@ npm start
 
 ## Lisans ve teşekkür
 
-Kod [MIT lisanslıdır](LICENSE). `data/craft-data.json` dosyası değildir: içinde PoE2DB'den gelen içerik vardır ve [CC BY-NC-SA 3.0](data/README.md) ile paylaşılır, yani ticari olarak kullanılamaz.
+Kod [MIT lisanslıdır](LICENSE). `data/` içindeki veri dosyaları değildir: içlerinde PoE2DB'den gelen içerik vardır ve [CC BY-NC-SA 3.0](data/README.md) ile paylaşılırlar, yani ticari olarak kullanılamazlar.
 
 Affixsmith'in kullandığı her şey [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) içinde yazar. RePoE-fork, PoE2DB, poe2scout, Path of Building ve Exiled Exchange 2'nin arkasındaki insanlara teşekkürler.
 
