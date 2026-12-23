@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { readListing } from '../src/core/listings.ts'
 import { addable, buildQuery, marketRows, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
 import { parseItem } from '../src/core/parse.ts'
-import { DEAD, dragged, unitOf } from '../src/core/scrub.ts'
+import { DEAD, GRIP, dragged, gripSide, stepped, unitOf } from '../src/core/scrub.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { skillStats } from '../src/data/trade-lines.ts'
 import * as S from './samples.ts'
@@ -60,4 +60,10 @@ test('sayıyı kaydırmak: sağa artar, sola azalır; küçük kıpırtı deği�
   assert.equal(dragged(10, -500, o), 0); assert.equal(dragged(100, 500, { ...o, max: 120 }), 120); assert.equal(dragged(100, -500, { ...o, min: 90 }), 90)
   assert.ok(dragged(500, 60, { size: 500, unit: 1, slow: true }) - 500 < 12, 'Shift ile yavaş'); assert.ok(dragged(3, 12, { size: 3, unit: 1 }) <= 5, 'küçük sayı fırlamaz')
   assert.deepEqual([unitOf(110), unitOf(1.35), unitOf(247.3), unitOf(0)], [1, 0.01, 1, 1]); assert.equal(dragged(1.35, 26, { size: 1.35, unit: 0.01 }), 1.49)
+})
+
+test('sayı kutusu: sağ ucundaki ‹ › işareti tıklayınca birer birer değiştirir, karşı sınırı geçmez', () => {
+  assert.deepEqual([gripSide(10, 50), gripSide(50 - GRIP - 1, 50), gripSide(50 - GRIP, 50), gripSide(50 - GRIP / 2 - 1, 50), gripSide(50 - GRIP / 2, 50), gripSide(49, 50)], [0, 0, -1, -1, 1, 1])
+  assert.deepEqual([stepped(13, 1, { unit: 1 }), stepped(13, -1, { unit: 1 }), stepped(1.35, 1, { unit: 0.01 }), stepped(1.35, -1, { unit: 0.01 })], [14, 12, 1.36, 1.34])
+  assert.deepEqual([stepped(0, -1, { unit: 1 }), stepped(-10, -1, { unit: 1 }), stepped(20, 1, { unit: 1, max: 20 }), stepped(5, -1, { unit: 1, min: 5 })], [0, -11, 20, 5])
 })

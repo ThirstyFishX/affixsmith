@@ -20,6 +20,10 @@
 
 İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
 
+**Itemin verdiği skill.** Oyun, o skillin kaç support gem aldığını kopyalamaz. Oyunda skillin adının üstünde Alt'ı basılı tutup sayıyı gör, uygulamada o kadar yuvarlağa tıkla: yalnızca aynı sayıda olan ilanlar kalır, arama hakkın gitmez.
+
+**Skills penceresindeki support gem'ler.** Oyun bunları da kopyalamaz. **Ayarlar > Tuşlar**'dan *Fiyat tuşu support gem'leri ekrandan okusun* seçeneğini aç, fiyat tuşun onlarda da çalışsın. Basışta hiçbir şey kopyalanmazsa uygulama oyun penceresinin tek bir resmini alır, gem'in adını bilgisayarında okur ve resmi atar.
+
 ## Craft yardımı
 
 ![Üç ekran: itemin nasıl yapıldığı ve aynısını yapmanın yolları, üstüne gelebilecek modlar, adımlarıyla bir craft yolu](craft.tr.png)
@@ -47,6 +51,7 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 
 - **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
 - **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin ya da Ritual'daki Favours açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
+- **Ritual'daki Favours** fiyatların yanında bir liste de alır: liste fiyatı olan her şey, en değerlisinden başlayarak, ve toplamı. Henüz paran yetmediği için gri duranlar da içindedir. Bir item alınca listeden çıkar; pencereyi kapatınca ya da yürüyünce fiyatlar gider.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
 ![Her unique'in ve her currency yığınının üstünde fiyatı yazan bir envanter, üstünde yığınların toplamı ve unique'lerin toplamı](uniques.tr.jpg)

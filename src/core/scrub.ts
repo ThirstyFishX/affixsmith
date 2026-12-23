@@ -11,6 +11,12 @@ export function dragged(from: number, dx: number, o: { /** What the number usual
   const n = Math.round((from + way * step) / o.unit) * o.unit, low = o.min ?? (from < 0 ? -Infinity : 0)
   return Number(Math.max(low, Math.min(o.max ?? Infinity, n)).toFixed(2))
 }
+/** The handle at the right end of a number, this many pixels wide: held it drags the number, a click on its left half takes one step down, on its right half one up. */
+export const GRIP = 16
+/** Which way a click there goes; 0: it was on the number itself. x: from the left edge of the box. */
+export const gripSide = (x: number, width: number): -1 | 0 | 1 => (x < width - GRIP ? 0 : x < width - GRIP / 2 ? -1 : 1)
+export const stepped = (from: number, way: -1 | 1, o: { unit: number; min?: number | undefined; max?: number | undefined }): number =>
+  Number(Math.max(o.min ?? (from < 0 ? -Infinity : 0), Math.min(o.max ?? Infinity, from + way * o.unit)).toFixed(2))
 /** A number as people type it: a comma works like a point, and "1,500" and "1.500" are both fifteen hundred. */
 export function typed(s: string): number | undefined {
   const t = s.trim(), n = Number(/^[+-]?[1-9]\d{0,2}(?:,\d{3}|\.\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.'))

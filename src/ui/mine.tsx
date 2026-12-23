@@ -17,11 +17,17 @@ export const Head = ({ a, flags, figure, page, children }: { a: About; flags: st
 export const Pill = ({ on, press, title, field, open, children }: { on: boolean; press: () => void; title?: string | undefined; field?: ComponentChildren; /** It opens a panel, and whether that's open. */ open?: boolean; children: ComponentChildren }) => <span class={`pill ${on ? 'on' : ''}`}>
   <button title={title} {...(open === undefined ? { role: 'checkbox', 'aria-checked': on } : { 'aria-expanded': open })} onClick={press}>{children}{open !== undefined && <i class="chev" />}</button>{on && field}</span>
 
+/** Something an item is or isn't: Yes, only such items; No, none of them; without either it doesn't matter. */
+export const YesNo = ({ name, v, title, press }: { name: string; v: boolean | null; title: string; press: () => void }) => <Pill on={v !== null} title={title} press={press}><span lang="en" class={v ? name : ''}>{name}</span>{v !== null && <b class={v ? 'yes' : 'no'}>{v ? T('Yes', 'Evet') : T('No', 'Hayır')}</b>}</Pill>
+
+/** Lines of one kind under their name. The name is left out where an item has a single kind of line. */
+export const Group = ({ name, bare = false, children }: { name: string; bare?: boolean; children: ComponentChildren }) => <section>{!bare && <h5 lang={T('en', 'tr')}>{name}</h5>}{children}</section>
+
 /** A line: the box to tick, the tier or range with the picture of what added it, the text, and the fields once it's picked. Without `x` it can't be searched for. */
-export const MineRow = ({ kind, side, affix, tip, came, lines, after, x }: { kind?: string; side?: string | undefined; affix?: 'p' | 's' | null | undefined; tip?: string | undefined; came?: ComponentChildren; lines: string[]; /** Right after the text. */ after?: ComponentChildren; x?: Extra | undefined }) => {
+export const MineRow = ({ kind, side, affix, tip, came, lines, after, tell, x }: { kind?: string; side?: string | undefined; affix?: 'p' | 's' | null | undefined; tip?: string | undefined; came?: ComponentChildren; lines: string[]; /** Right after the text. */ after?: ComponentChildren; /** Before the fields: something else to pick on this line. */ tell?: ComponentChildren; x?: Extra | undefined }) => {
   const text = lines.map((l, i) => <span class="ln">{clean(l)}{i === lines.length - 1 && after}</span>)
   return <div class={`mine-row k-${kind ?? 'explicit'} ${x ? `can ${x.on ? 'on' : x.part ? 'part' : ''}` : ''}`} onClick={x?.press}>
     <i class={x ? 'tickbox' : ''} /><small class={affix ?? ''}>{side && <span title={tip || undefined}>{side}</span>}{came}</small>
-    {x ? <button role="checkbox" aria-checked={!!x.on} title={x.title}>{text}</button> : <span>{text}</span>}{x?.on && x.range}
+    {x ? <button role="checkbox" aria-checked={!!x.on} title={x.title}>{text}</button> : <span>{text}</span>}{tell}{x?.on && x.range}
   </div>
 }

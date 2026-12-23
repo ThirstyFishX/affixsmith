@@ -3,8 +3,9 @@ import { createContext } from 'preact'
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Action } from '../core/actions.ts'
 import { evenOdds, type Family, type Slots } from '../core/engine.ts'
+import type { Sockets as Runes } from '../core/sockets.ts'
 import { originOf, type Line, type On, type Origin } from '../core/origin.ts'
-import { skillOf, type Sockets } from '../core/skill.ts'
+import { MOST_SOCKETS, skillOf, type Sockets } from '../core/skill.ts'
 import { costOf, money, type Cost, type PriceBook, sameUnit } from '../core/price.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 
@@ -78,6 +79,9 @@ export function Came({ ds, on, line, note }: { ds: Dataset; on: On; line: Line; 
   return <span class="came tipped" role="img" aria-label={known ? `${o.names.map(shown).join(', ')}: ${how}` : how}>{(o.by === 'craft' ? o.art.slice(0, 1) : o.art.slice(0, 3)).map((a) => <Art class="from" a={a} />)}
     <Tip items={known ? o.names.map((n, i) => [n, o.art[i]]) : []} how={o.by === 'rune' && note ? `${how}. ${note}` : how} /></span>
 }
+const countNames = (list: { n: string }[]) => [...new Set(list.map((a) => a.n))].map((n) => { const c = list.filter((a) => a.n === n).length; return c > 1 ? `${c}× ${n}` : n }).join(' + ')
+/** What the text of an item leaves open about its runes. */
+export const runeNote = (sk: Runes): string | undefined => sk.options.length > 1 ? T(`The text also fits ${sk.options.slice(1, 3).map(countNames).join(' or ')}`, `Metin şuna da uyuyor: ${sk.options.slice(1, 3).map(countNames).join(' ya da ')}`) : sk.options.length ? undefined : T("The text doesn't show which rune it is", 'Hangi rune olduğu metinden çıkarılamadı')
 /** The small card that opens at once while the mouse is on a picture: what it is, with its name. Its parent needs the class "tipped". */
 export const Tip = ({ items = [], how, right }: { items?: [name: string, art: string | null | undefined][]; how?: string | undefined; /** Opens to the right instead of above. */ right?: boolean }) => <span class={`tip ${right ? 'right' : ''}`} role="tooltip">
   {items.map(([n, a]) => <span class="tip-item"><Art class="ico" a={a} /><b lang="en">{shown(n)}</b></span>)}{how && <small lang={T('en', 'tr')}>{how}</small>}</span>
@@ -93,6 +97,13 @@ export function Links({ s }: { s: Sockets | null | undefined }) {
   if (!s) return null
   const tip = s.sure ? T(`This skill has ${s.n} support gem sockets`, `Bu skill'de ${s.n} support gem socket'i var`) : T(`This skill has at least ${s.n} support gem sockets. The game doesn't include the number when it copies an item, so this is worked out from the skill's level. A Jeweller's Orb may have added more. For the exact number, press Alt over the skill's name in the game.`, `Bu skill'de en az ${s.n} support gem socket'i var. Oyun kopyalanan metne sayıyı yazmaz; bu, skill'in level'ından hesaplandı. Jeweller's Orb ile artırılmış olabilir. Kesin sayı için oyunda skill'in adının üstünde Alt'a bas.`)
   return <Holes n={s.n} title={tip} more={!s.sure} />
+}
+/** The same on the price screen, to click on: how many the skill really has. The same number again takes it back. */
+export function TellSockets({ s, told, on }: { s: Sockets; told: number | null; on: (n: number | null) => void }) {
+  const known = told ? T(`Only listings with ${told} support gem sockets on this skill are shown. Click ${told} again if it doesn't matter.`, `Yalnızca bu skill'de ${told} support gem socket'i olan ilanlar gösteriliyor. Fark etmiyorsa ${told}. daireye yeniden tıkla.`)
+    : T(`At least ${s.n} support gem sockets: the game doesn't copy the number, so it is worked out from the skill's level. Click how many it really has, and only listings with as many are shown. In the game, Alt over the skill's name shows it.`, `En az ${s.n} support gem socket'i var: oyun sayıyı kopyalamıyor, skill'in level'ından hesaplandı. Gerçekte kaç tane olduğuna tıkla, yalnızca o kadar socket'i olan ilanlar kalsın. Oyunda skill'in adının üstünde Alt'a basınca görünür.`)
+  return <span class={`links tell ${told ? 'told' : ''}`} role="group" aria-label={T('Support gem sockets of the skill', "Skill'in support gem socket'leri")} title={known} onClick={(e) => e.stopPropagation()}>
+    {Array.from({ length: MOST_SOCKETS }, (_, i) => <button class={i < (told ?? s.n) ? 'full' : ''} aria-pressed={told === i + 1} aria-label={String(i + 1)} onClick={() => on(told === i + 1 ? null : i + 1)}><i /></button>)}</span>
 }
 /** The "Grants Skill" line: the skill's picture, name and support gem sockets. */
 export function Skill({ ds, line, sockets }: { ds: Dataset; line: string; sockets: Sockets | null | undefined }) {

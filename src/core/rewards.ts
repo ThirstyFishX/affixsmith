@@ -43,8 +43,10 @@ export function gemIn(text: string): string | null {
 }
 /** Is there a word in it at all? Otherwise it was only a pattern in the picture. */
 export const wordy = (readings: readonly string[]): boolean => readings.some((r) => /[a-z]{4}/.test(plain(r)))
+/** Is there an amount in front? Every reward has one, except skills. The thin 1 of "1x" gets lost easily, and the reader is sure of what is left all the same. */
+const counted = (text: string): boolean => /^\W*[0-9ilItoObGSsZzA|]{1,3}\s?[xX×%]\s/.test(text) || gemIn(text) !== null
 /** Is a second look at this row worth it? sure: how certain the reader was, 0 to 100. */
-export const unsure = (text: string, sure: number): boolean => sure < 85 || (/l[ec]ve[l1i|]|sev[iı]ye/i.test(text) && !/(?:ve[l1i|]|ye)\s*\d\d(?:\)?\W*$|:)/i.test(text))
+export const unsure = (text: string, sure: number): boolean => sure < 85 || !counted(text) || (/l[ec]ve[l1i|]|sev[iı]ye/i.test(text) && !/(?:ve[l1i|]|ye)\s*\d\d(?:\)?\W*$|:)/i.test(text))
 /**
  * Finds the known name closest to the text; if two names are about equally close it doesn't guess. names: all possible names.
  * called: what the game calls a thing in its own language, if that isn't English; the result is always the English name.
@@ -91,7 +93,7 @@ export function createMatcher(names: Iterable<string>, known: Runeshape[] = [], 
       if (counted) return counted
     }
     // Signs from an icon in front of the count ("[5] 3x Name"): what comes after them is read, if the game gives that many of it
-    for (const r of all) { const m = /.*[^0-9a-z](\d{1,2}\s?[xX×]\s.+)$/i.exec(r), x = m && find(m[1]!, true); if (usual(x)) return x }
+    for (const r of all) { const m = /.*[^0-9a-z]((?:\d{1,2}|[il|])\s?[xX×]\s.+)$/i.exec(r), x = m && find(m[1]!, true); if (usual(x)) return x }
     return some
   }
 }

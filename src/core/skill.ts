@@ -17,5 +17,10 @@ export function atLeast(line: string): Sockets | null {
   return level ? { n: level >= 15 ? 4 : level >= 10 ? 3 : 2, sure: false } : null
 }
 
+/** The most support gem sockets a skill can have. */
+export const MOST_SOCKETS = 5
+/** Support gem sockets by the name of the skill, as the player counted them in the game. */
+export type Told = Record<string, number>
+
 /** A listed gem, by what the site says about it or by the name of a skill. A base this version doesn't know yet is not a gem. */
 export const gemOn = (ds: Pick<Dataset, 'bases' | 'skillArt'>, l: { gem?: boolean; base: string; rarity: string }): boolean => l.gem ?? (l.rarity !== 'Unique' && !ds.bases[l.base] && l.base in ds.skillArt)

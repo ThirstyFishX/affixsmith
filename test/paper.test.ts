@@ -142,6 +142,12 @@ test('ödül adı: önünde simge kırıntısı olan satır da okunur, kısa bir
   // Oyunun vermediği bir adet uydurulmaz
   assert.equal(m('IES ky AF [5] 77x Greater Orb of Transmutation'), null); assert.equal(m('IES ky AF [5] 3x bambaşka bir şey'), null)
 })
+test("ödül adedi: ince 1 kaybolduysa satıra ikinci kez bakılır; oyunun vermediği adet yazılmaz", () => {
+  const m = createMatcher([...ds.runeshapes.flatMap((r) => [r.n, ...r.r]), ...Object.keys(ds.currencies)], ds.runeshapes), one = { stack: 1, name: 'Perfect Orb of Augmentation' }
+  assert.deepEqual([unsure('x Perfect Orb of Augmentation', 95), unsure('Perfect Orb of Augmentation', 95), unsure('1x Perfect Orb of Augmentation', 95), unsure('5X Random Currency', 95), unsure('Support: Scouring Flame', 95)], [true, true, false, false, false])
+  assert.deepEqual(m(['1x Perfect Orb of Augmentation', 'x Perfect Orb of Augmentation']), one); assert.deepEqual(m(['oN ix Perfect orb of Augmentation', 'Nx Perfect orb of Augmentation']), one, 'simgenin bir parçası öne girmiş')
+  assert.deepEqual(m('x Perfect Orb of Augmentation'), { ...one, stack: null }, 'okunamayan adet 1 sayılmaz, çünkü 3 de olabilir'); assert.equal(m('x Swift Alloy')?.stack, 1, 'oyun yalnızca 1 tane veriyor')
+})
 test('ödül adı: oyunun "Skill Level 20:", "Skill:" ve "Support:" ekleri (19 Aralık 2026 listesi)', () => {
   const m = createMatcher([...ds.runeshapes.flatMap((r) => [r.n, ...r.r]), ...Object.keys(ds.currencies)], ds.runeshapes), name = (t: string) => m(t)?.name ?? null
   for (const n of ['Remnants of Kalguur', 'Grim Pillars', 'Bitter Dead', 'Powered by Verisium', 'Verisium Manifestations']) assert.deepEqual([name(`Skill Level 20: ${n}`), name(`| Level 2O: ${n}`), name(`EE. [5 Skill Level 20: ${n} |`), name(`Skill: ${n}`)], [`${n} (Level 20)`, `${n} (Level 20)`, `${n} (Level 20)`, n])
@@ -152,4 +158,8 @@ test('ödül adı: oyunun "Skill Level 20:", "Skill:" ve "Support:" ekleri (19 A
   // Adında iki nokta olan bir şey yetenek sayılmaz
   assert.equal(gemIn("Zarokh's Reliquary Key: Temporalis"), null); assert.equal(gemIn('3x Greater Orb of Transmutation'), null)
   assert.deepEqual([unsure('Skill Level 20: Grim Pillars', 95), unsure('Uncut Skill Gem (Level 1', 95), unsure('Skill Level 20: Grim Pillars', 60)], [false, true, true])
+})
+test('resimler: her rune satırında onu veren rune durur, Bonded etkisi yazmıyorsa sayılmaz', () => {
+  const on = { base: 'Conqueror Plate', corrupted: false, runes: ['Desert Rune', 'Body Rune'] }, names = (text: string) => originOf(ds, on, { kind: 'rune', text })?.names
+  assert.deepEqual([names('+60 to maximum Life'), names('+14% to Fire Resistance'), names('Bonded: +20 to maximum Life'), names('+5 to Strength')], [['Body Rune'], ['Desert Rune'], ['Desert Rune', 'Body Rune'], undefined])
 })

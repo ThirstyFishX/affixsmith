@@ -20,6 +20,10 @@
 
 Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has without using a search. It remembers what you always switch on or off.
 
+**The skill an item grants.** The game doesn't copy how many support gems that skill can hold. Hold Alt over the skill's name in the game to see it, then click that many circles in the app: only listings with the same number stay, and no search is used.
+
+**Support gems in the Skills window.** The game doesn't copy those either. Switch on *The price key reads support gems from the screen* in **Settings > Shortcuts**, and your price key works on them too. If a press copies nothing, the app takes one picture of the game window, reads the gem's name on your PC and throws the picture away.
+
 ## Crafting help
 
 ![Three screens: how the item was made and the ways to make one like it, the mods that can still land on it, and a crafting method with its steps](craft.png)
@@ -47,6 +51,7 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 
 - **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
 - **Prices on the items:** press your key with a stash tab, your inventory or the Favours of a Ritual open. The Runeshape list has a key of its own. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. What has no list price gets a **?**, like tablets, waystones, rare and magic gear: hover it and press your price key.
+- **The Favours of a Ritual** also get a list next to the prices: everything with a list price, the best first, and what it adds up to. The gray ones you can't afford yet are in it too. Take an item, and it leaves the list; close the window or walk away, and the prices go.
 - **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
 
 ![An inventory with a price on each Unique and each stack of currency, and above it the total of the stacks and the total of the Uniques](uniques.jpg)

@@ -12,13 +12,13 @@ import { LeagueGone, type League } from './league.tsx'
 import { LockCard, Notice, Offers, Searching, Strip, Total, isLocked, TradeNote, clockLeft, keep, keptFor, nextAsk, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
 import { StuffCrafts } from './methods.tsx'
-import { Pages, Pill } from './mine.tsx'
+import { Pages, Pill, YesNo } from './mine.tsx'
 import { NumberField } from './number-field.tsx'
 import { Art, GemHoles, Menu, Money, pictureOf, shown, since } from './parts.tsx'
 import { artOf, baseArt, uniqueOf, usePriceList } from './prices.tsx'
 
 /** Something you don't craft but want the price of: orb, gem, rune, map fragment or a unique picked from the list. */
-export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined }
+export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The level of the areas it opens: a Barya, an Ultimatum, a Logbook. */ area?: number; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined }
 /** Searches asked for by a press that were started: coming back to a screen must not start one again. */
 const started = new Set<number>()
 /** Whether this press still has to start its search; true once. */
@@ -39,7 +39,7 @@ export function ThingView({ ds, scout, thing, league, note }: { /** Said under t
     <Pages of={(thing.gem ? thing.names.at(-1)! : name).replace(/ \(Level \d+\)$/, '')} />
     {note && <p class="hint mid">{note}</p>}
     <LeagueGone league={league} />
-    {ref?.[1] ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} />
+    {ref?.[1] && (!thing.area || row?.own) ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} />
       : <Single ds={ds} thing={thing} type={thing.base ?? (unique ? null : name.replace(/ \(Level \d+\)$/, ''))} name={unique ? name : null} league={league} price={price} chart={chart} trend={<Trend days={days} />} own={!!row?.own} />}
     {kind && <><h2 class="next">{T('What you can craft with it', 'Bununla yapılabilecek craft\'lar')}</h2><StuffCrafts ds={ds} kind={kind} gem={thing.gem ?? null} /></>}
   </div>
@@ -78,12 +78,18 @@ function GemFilters({ form, on, search }: { form: GemForm; on: (f: GemForm) => v
   const value = (key: 'level' | 'quality' | 'sockets', name: string) => <Pill on={form[key].on} press={() => put(key, { on: !form[key].on })} field={<span class="two">{field(key, 'min', name)}{field(key, 'max', name)}</span>}>{name}</Pill>
   const next = form.corrupted === null ? false : form.corrupted ? null : true
   return <div class="pills">{value('level', T('Level', 'Level'))}{value('quality', T('Quality', 'Quality'))}{value('sockets', T('Sockets', 'Socket'))}
-    <Pill on={form.corrupted !== null} title={T('Click to change', 'Değiştirmek için tıkla')} press={() => on({ ...form, corrupted: next })}>{form.corrupted === null ? T('Corrupted or not', 'Corrupted fark etmez') : form.corrupted ? <span class="Corrupted">Corrupted</span> : T('Not corrupted', 'Corrupted değil')}</Pill></div>
+    <YesNo name="Corrupted" v={form.corrupted} press={() => on({ ...form, corrupted: next })} title={form.corrupted === null ? T("Doesn't matter. Click to leave corrupted ones out", "Fark etmez. Corrupted olanları çıkarmak için tıkla") : form.corrupted ? T("Only corrupted ones. Click if it doesn't matter", 'Yalnızca Corrupted olanlar. Fark etmiyorsa tıkla') : T('No corrupted ones. Click to search only for those', 'Corrupted olanlar çıkmaz. Yalnızca onları aramak için tıkla')} /></div>
+}
+
+/** What a key for a trial is worth depends on the level of its areas. */
+function AreaFilter({ level, edit, on, search }: { level: number; edit: Edit; on: (e: Edit) => void; search: () => void }) {
+  const field = (end: 'min' | 'max') => <NumberField label={end === 'min' ? T('Min: Area Level', 'En az: Area Level') : T('Max: Area Level', 'En çok: Area Level')} empty={end} value={edit[end]} own={level} size={100} {...(end === 'min' ? { max: edit.max } : { min: edit.min })} set={(v) => on({ ...edit, [end]: v, on: true })} enter={search} />
+  return <div class="pills"><Pill on={edit.on} title={T('Click if the level of its areas matters or not', 'Bölge seviyesi fark edecek mi, tıkla')} press={() => on({ ...edit, on: !edit.on })} field={<span class="two">{field('min')}{field('max')}</span>}>Area Level</Pill></div>
 }
 
 /** An item that isn't sold in bulk (skill gem, lineage gem, unique): uses the normal market search. */
 function Single({ ds, thing, type, name, league, price, chart, trend, own }: { /** The price comes from real trades in the Currency Exchange: it stays on screen, whatever the search finds. */ own: boolean; ds: Dataset; thing: Thing; type: string | null; name: string | null; league: League; price: ComponentChildren; chart: ComponentChildren; /** The same days, small, once the listings are in. */ trend: ComponentChildren }) {
-  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(ds, thing, league), [form, setForm] = useState<GemForm | null>(() => (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), query = JSON.stringify(plainQuery({ type, name, gem: form }))
+  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(ds, thing, league), [form, setForm] = useState<GemForm | null>(() => (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), [area, setArea] = useState<Edit | null>(() => (thing.area ? { on: true, min: String(thing.area), max: '' } : null)), query = JSON.stringify(plainQuery({ type, name, gem: form, area }))
   const search = () => s.search(query, league.name, () => {})
   useEffect(() => { if (fresh(thing) && !s.left) search() }, [thing])
   const save = (x: Partial<Saved>) => setSaved(writeSaved(x))
@@ -91,5 +97,6 @@ function Single({ ds, thing, type, name, league, price, chart, trend, own }: { /
   return <><Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(query)} again={s.shown?.query === query ? search : undefined} />
     {own && known}
     {form && <GemFilters form={form} on={setForm} search={() => { if (!s.busy && !s.left && s.shown?.query !== query) search() }} />}
+    {area && <AreaFilter level={thing.area!} edit={area} on={setArea} search={() => { if (!s.busy && !s.left && s.shown?.query !== query) search() }} />}
     <Results ds={ds} s={s} text={query} count="" wanted={new Set()} onSearch={search} saved={saved} save={save} before={own ? null : known} trend={own ? null : trend} none={own ? T('Nobody has listed one on the site right now. It is traded in the Currency Exchange in the game (Ange); the price above comes from there.', 'Şu an sitede satışa koyan yok. Bu eşya oyundaki takas penceresinde (Ange) alınıp satılıyor, yukarıdaki fiyat oradan.') : undefined} /></>
 }

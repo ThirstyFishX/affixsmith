@@ -15,7 +15,7 @@ const LINE_TAG = /\s*\((fractured|desecrated|crafted|implicit|rune|added rune|en
 export type ParseResult =
   | { ok: true; item: Item }
   /** not-item: text that isn't an item. language: an item, but not in English. unsupported: an item, but not a base that can be crafted. */
-  | { ok: false; why: 'not-item' | 'language' | 'unsupported'; detail?: string; /** unsupported: the names to look up a price with, and how many are in the stack. */ names?: string[]; stack?: number; /** Gem level. */ level?: number; gem?: Gem; /** An unidentified Unique: its base. */ unknown?: string }
+  | { ok: false; why: 'not-item' | 'language' | 'unsupported'; detail?: string; /** unsupported: the names to look up a price with, and how many are in the stack. */ names?: string[]; stack?: number; /** Gem level. */ level?: number; /** "Area Level: 75" on what opens an area. */ area?: number; gem?: Gem; /** An unidentified Unique: its base. */ unknown?: string }
 
 /** Turns numbers and ranges into one symbol, so "+72(70-84) to maximum Life" and "+(70-84) to maximum Life" become the same. */
 export function template(text: string): string {
@@ -117,8 +117,9 @@ export function parseItem(ds: Dataset, text: string): ParseResult {
   for (const l of lines) SEP.test(l) ? sections.push([]) : l && sections.at(-1)!.push(l)
   const head = sections[0]!.slice(2)
   const level = lines.map((l) => /^(?:Gem )?Level: (\d+)/.exec(l)?.[1]).find(Boolean), stack = Number(/^Stack Size: ([\d.,]+)/m.exec(lines.join('\n'))?.[1]?.replace(/[.,]/g, '')) || 1
+  const area = lines.map((l) => /^Area Level: (\d+)/.exec(l)?.[1]).find(Boolean)
   const unidentified = lines.some((l) => /^Unidentified(?: \(|$)/.test(l))
-  const other = (detail: string): ParseResult => ({ ok: false, why: 'unsupported', detail, stack, ...(level ? { level: Number(level) } : {}), ...(rarity === 'Unique' && unidentified && head[0] ? { unknown: head[0] } : {}), ...((rarity as string) === 'Gem' ? { gem: gemOf(lines, level) } : {}), names: head.flatMap((n) => (level ? [`${n} (Level ${level})`, n] : [n])) })
+  const other = (detail: string): ParseResult => ({ ok: false, why: 'unsupported', detail, stack, ...(level ? { level: Number(level) } : {}), ...(area ? { area: Number(area) } : {}), ...(rarity === 'Unique' && unidentified && head[0] ? { unknown: head[0] } : {}), ...((rarity as string) === 'Gem' ? { gem: gemOf(lines, level) } : {}), names: head.flatMap((n) => (level ? [`${n} (Level ${level})`, n] : [n])) })
   if (!RARITIES.includes(rarity)) return other(cls)
   const has = (s: string) => lines.includes(s)
   const titled = head.length >= 2
@@ -129,8 +130,8 @@ export function parseItem(ds: Dataset, text: string): ParseResult {
   const item: Item = {
     cls, rarity, name: head[0] ?? '', base: found.name, baseDef: found.def,
     ilvl: Number(lines.map((l) => /^Item Level: (\d+)/.exec(l)?.[1]).find(Boolean) ?? 0),
-    corrupted: has('Corrupted') || has('Twice Corrupted'), sanctified: has('Sanctified'), mirrored: has('Mirrored'),
-    unidentified, detailed: lines.some((l) => /^\{.*Modifier.*\}$/.test(l)), mods: [],
+    corrupted: has('Corrupted') || has('Twice Corrupted'), twice: has('Twice Corrupted'), sanctified: has('Sanctified'), mirrored: has('Mirrored'),
+    unidentified, hiddenTier: Number(lines.map((l) => /^Unidentified \(Tier (\d+)\)$/.exec(l)?.[1]).find(Boolean) ?? 0), foreseeing: has('Foreseeing'), detailed: lines.some((l) => /^\{.*Modifier.*\}$/.test(l)), mods: [],
     sockets: (lines.map((l) => /^Sockets: (.+)$/.exec(l)?.[1]).find(Boolean)?.match(/\S/g) ?? []).length,
     runes: lines.filter((l) => RUNE.test(l)).map((l) => l.replace(RUNE, '')),
     quality: quality(lines), props: [], extras: [],
@@ -211,7 +212,7 @@ function addLine(mod: ItemMod, raw: string): void {
     if (tag === 'crafted') mod.crafted = true
     line = line.slice(0, t.index)
   }
-  if (/Unrevealed|Forgemark|Bloodmark/i.test(line)) mod.pending = true
+  if (/Unrevealed|Forgemark|Bloodmark|^Desecrated (?:Prefix|Suffix)$/i.test(line)) mod.pending = true
   mod.lines.push(line)
 }
 

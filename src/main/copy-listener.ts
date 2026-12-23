@@ -38,6 +38,10 @@ export interface Deps {
   codeOf: (a: KeyAction) => number | null
   /** Asks for a single picture of the game window. */
   onShoot: (a: PictureKey) => void
+  /** The game copied nothing, and the player has switched on that support gems are read from the screen then. */
+  looks: () => boolean
+  /** Asks for a single picture of the game window and opens the support gem that is described on it. false: there was none, or it could not be read. */
+  onLook: (then: Go) => Promise<boolean>
   /** Shows or hides the campaign guide. */
   onGuide: () => void
   /** The player has let go of every key of the shortcut. */
@@ -57,8 +61,8 @@ export interface Deps {
   log: (what: string) => void
 }
 
-/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; alt, click: no C was sent, because Alt was let go or a mouse button was down; none: the app pressed the copy key, but there was no item under the mouse; ctrl: Ctrl was let go before the app could copy. */
-export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'ctrl' | 'alt' | 'click'
+/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; alt, click: no C was sent, because Alt was let go or a mouse button was down; none: the app pressed the copy key, but there was no item under the mouse; unread: the same, and no support gem was found on the screen either; ctrl: Ctrl was let go before the app could copy. */
+export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'unread' | 'ctrl' | 'alt' | 'click'
 
 const STEP_MS = 15
 const MAX_WAIT_MS = 600
@@ -168,9 +172,10 @@ export function createCopyListener(d: Deps) {
       const ms = Math.round(d.now() - ownAt), again = await take(true, goal(a))
       d.log(`key ${a}: ${keys} sent once, clipboard read once, ${ms} ms${again ? ', the same item as before' : ''}`)
     } else {
-      d.onAction('market')
-      d.onMissed('none')
-      d.log(`key ${a}: ${keys} sent once, the game copied nothing`)
+      // The picture comes first: once the window is open the game may take the description away
+      const looks = d.looks(), read = looks && (await d.onLook(goal(a)))
+      if (!read) { d.onAction('market'); d.onMissed(looks ? 'unread' : 'none') }
+      d.log(`key ${a}: ${keys} sent once, the game copied nothing${looks ? `; one picture of the game window, ${read ? 'a support gem was read' : 'no support gem on it'}` : ''}`)
     }
     return true
   }

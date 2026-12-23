@@ -1,7 +1,8 @@
 import type { Rating } from './advice.ts'
 import { normalPool, poolOf, slots, tiersOf } from './engine.ts'
 import type { Listing } from './listings.ts'
-import { DEFENCE, HITS, anyTotalIn, chosenRows, marks, rangeIn, valueIn, wants, type Edit, type Form, type Mark, type Row } from './market.ts'
+import { DEFENCE, HITS, UNSEEN, anyTotalIn, chosenRows, marks, rangeIn, valueIn, wants, type Edit, type Form, type Mark, type Row } from './market.ts'
+import { skillOf, type Told } from './skill.ts'
 import type { Dataset, Item, ModDef } from './types.ts'
 import { starsOf } from './value.ts'
 
@@ -16,9 +17,9 @@ export interface Want { id: string; label: string; whole: boolean; min?: number;
 export interface Ask { place: string; scope: Form['scope']; rarity: Form['rarity']; /** What the items must not be. */ not: Mark[]; wants: Want[] }
 
 /** Filters a listing can't be checked for: the site doesn't send the number. */
-const blind = (r: Row): boolean => r.kind === 'base' && !r.path
+const blind = (r: Row): boolean => r.kind === 'base' && (!r.path || r.id === 'unidentified_tier')
 
-export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, marks.filter((m) => f[m] === true)]), scope: f.scope, rarity: f.rarity, not: marks.filter((m) => f[m] === false), wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
+export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, marks.filter((m) => f[m] === true), UNSEEN.filter((m) => f[m] === false)]), scope: f.scope, rarity: f.rarity, not: marks.filter((m) => f[m] === false && !UNSEEN.includes(m)), wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
 
 /** Everything that passes a passes b too. */
 const inside = (a: Want, b: Want): boolean => a.id === b.id && a.label === b.label && a.whole === b.whole && (b.min === undefined || (a.min !== undefined && a.min >= b.min)) && (b.max === undefined || (a.max !== undefined && a.max <= b.max))
@@ -33,7 +34,12 @@ export function covers(sent: Ask, next: Ask, rows: Row[]): boolean {
 /** Does a listing that was found with `sent` fit `now` too? What the site has already made sure of isn't checked again, and what can't be told is never held against a listing. */
 export const passes = (l: Listing, item: Item, rows: Row[], now: Ask, sent: Ask): boolean => (now.scope !== 'type' || sent.scope === 'type' || l.base === item.base) && (now.rarity === 'any' || sent.rarity === now.rarity || l.rarity.toLowerCase() === now.rarity)
   && !now.not.some((m) => !sent.not.includes(m) && marked(l, m)) && now.wants.every((w) => sent.wants.some((o) => inside(o, w)) || has(l, item, rows, w))
-const marked = (l: Listing, m: Mark): boolean => (m === 'fractured' ? l.mods.some((x) => x.kind === 'fractured') : l.flags.includes(m === 'mirrored' ? 'Mirrored' : 'Sanctified'))
+/**
+ * Has the skill of this listing as many support gem sockets as the player says theirs has? It isn't part of the search: the app only looks through the
+ * listings at hand. A number that was worked out from the level says nothing about the real one, so it is never held against a listing.
+ */
+export const sameSockets = (l: Pick<Listing, 'mods'>, told: Told): boolean => l.mods.every((m) => { const n = m.kind === 'skill' && m.sockets?.sure ? told[skillOf(m.text)?.[1] ?? ''] : undefined; return n === undefined || m.sockets!.n === n })
+const marked = (l: Listing, m: Mark): boolean => (m === 'fractured' || m === 'unrevealed' ? l.mods.some((x) => x.kind === m) : l.flags.includes(m === 'mirrored' ? 'Mirrored' : 'Sanctified'))
 function has(l: Listing, item: Item, rows: Row[], w: Want): boolean {
   const r = rows.find((x) => x.id === w.id)
   if (!r || blind(r)) return true

@@ -19,11 +19,11 @@ import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, game
 import { createGuide, type Spot } from './guide.ts'
 import { goHome, holding, letGo, letGoOf, startCopy, tapCopy } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
-import { createLabels } from './labels.ts'
+import { createLabels, pressOf } from './labels.ts'
 import { createLootFile } from './loot-file.ts'
 import { createPanel } from './panel.ts'
 import { createPrices } from './prices.ts'
-import { readPicture, type GameLang } from './reader.ts'
+import { readLines, readPicture, type GameLang } from './reader.ts'
 import { reportOf } from './report.ts'
 import { saveFile } from './save-file.ts'
 import { createScout } from './scout.ts'
@@ -35,6 +35,7 @@ import { createUpgrade } from './upgrade.ts'
 import { createWire, type Send } from './wire.ts'
 import { createTicket } from '../core/guard.ts'
 import { createOpening } from '../core/opening.ts'
+import { createStepAside } from '../core/step-aside.ts'
 import { APP_ID, ID, NAME, REPO_URL, userAgent } from '../core/brand.ts'
 import { T, isLang, language, locale, setLanguage, termsFrom, type Lang } from '../core/lang.ts'
 
@@ -69,9 +70,9 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The same for the box with the plan for the army, on each screen of the game. */ panelAt?: Places; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The same for the box with the plan for the army, on each screen of the game. */ panelAt?: Places; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** When the game copies nothing, the price key looks for the name of a support gem on the screen. Off until the player turns it on: without that no price key takes a picture. */ gemLook: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
-let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keySearch: true, altCopy: false, moved: [], copyThen: 'stay', clickAway: 'auto', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
+let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keySearch: true, gemLook: false, altCopy: false, moved: [], copyThen: 'stay', clickAway: 'auto', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
 const installed = app.isPackaged && fs.existsSync(path.join(path.dirname(process.execPath), `Uninstall ${NAME}.exe`)) && canWrite(path.dirname(process.execPath))
 function canWrite(dir: string): boolean {
@@ -80,7 +81,7 @@ function canWrite(dir: string): boolean {
 }
 function loadConfig(): void {
   let upgraded = false
-  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); const up = upgradeKeys(c.keys, c.altCopy === true); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', clickAway: isClickAway(c.clickAway) ? c.clickAway : 'auto', keys: up.keys, moved: [...readMoved(c.moved).filter(([a]) => !up.moved.some(([x]) => x === a)), ...up.moved], pressCopy: c.pressCopy !== false, keySearch: c.keySearch !== false, altCopy: c.altCopy === true, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish; delete (config as { keyset?: unknown }).keyset; upgraded = up.moved.length > 0 } catch { /* first run */ }
+  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); const up = upgradeKeys(c.keys, c.altCopy === true); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', clickAway: isClickAway(c.clickAway) ? c.clickAway : 'auto', keys: up.keys, moved: [...readMoved(c.moved).filter(([a]) => !up.moved.some(([x]) => x === a)), ...up.moved], pressCopy: c.pressCopy !== false, keySearch: c.keySearch !== false, gemLook: c.gemLook === true, altCopy: c.altCopy === true, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish; delete (config as { keyset?: unknown }).keyset; upgraded = up.moved.length > 0 } catch { /* first run */ }
   // In the older builds the open key also hid the window; now that takes a key of its own
   if (movedIn && !config.keys.toggle && !Object.values(config.keys).includes(DEFAULT_TOGGLE)) config.keys.toggle = DEFAULT_TOGGLE
   setLanguage(config.lang)
@@ -183,18 +184,17 @@ function typing(on: boolean): void {
   if (!win || selfFront() === on) return
   if (on) { seeFront(); win.focus(); setTimeout(() => { if (usingKeyboard && !selfFront()) log("couldn't take the keyboard") }, 300) } else { if (!giveBack()) win.blur(); setTimeout(() => log(`gave the keyboard back, ${foregroundTitle() === GAME_TITLE ? 'the game is in front' : 'the game is not in front'}`), 300) }
 }
+const aside = createStepAside({ front: () => !!gameWindow(), hide: () => { if (win?.isVisible()) conceal() }, later: setTimeout })
 /** Shows the window without taking the focus from the game. */
-const reveal = () => { if (win && !win.isVisible()) opening.want() }
+const reveal = () => { aside.stay(); if (win && !win.isVisible()) opening.want() }
 const toggle = () => { if (win?.isVisible()) conceal(); else reveal() }
 /** The window shows something the player follows in the game, a crafting plan or the army for example. */
 let planView = true
 /** The player clicked back into the game. The click was theirs and is over; the window only gets out of the way. x, y: in screen pixels. */
 function clickedAway(x: number, y: number): void {
   // The window under the mouse has to be the game: a color picker or a list of ours can reach beyond our window
-  if (!goesWithClick(config.clickAway, { visible: !!win?.isVisible(), plan: planView, own: mouseOnOwn() }) || titleAt(x, y) !== GAME_TITLE) return
-  const go = (): boolean => { if (!gameWindow()) return false; conceal(); return true }
-  // A text box of ours had the keyboard: the game only comes to the front with this click
-  if (!go() && selfFront()) setTimeout(go, 150)
+  if (!goesWithClick(config.clickAway, { visible: !!win?.isVisible(), plan: planView, own: mouseOnOwn() }) || titleAt(x, y) !== GAME_TITLE) aside.stay()
+  else aside.clicked()
 }
 /** The window doesn't open before the new item is drawn, or the old one would show for a moment. */
 let drawing = false
@@ -235,7 +235,7 @@ async function openTrade(league: unknown, query: unknown): Promise<string | null
 }
 
 /** Options shared by the settings page and the tray menu. */
-const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, keySearch: config.keySearch, moved: config.moved, copyThen: config.copyThen, clickAway: config.clickAway, lang: language(), terms: config.terms ?? language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
+const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, keySearch: config.keySearch, gemLook: config.gemLook, moved: config.moved, copyThen: config.copyThen, clickAway: config.clickAway, lang: language(), terms: config.terms ?? language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
 let setOption: (name: unknown, on: unknown) => void = () => {}
 
 function createTray(checkData: () => void): () => void {
@@ -290,7 +290,7 @@ else {
     const wire = createWire({ fetch: (url, init) => net.fetch(url, init), hop, now: steady, log })
     // The window itself can never reach the internet; every request goes through wire
     session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (r, done) => done({ cancel: r.webContentsId !== undefined }))
-    // Permission for a picture of the screen: only when the Runeshape, the stash or the army key is pressed, once for that press. Camera, microphone,
+    // Permission for a picture of the screen: only when the Runeshape, the stash or the army key is pressed, or the price key while the player lets it read support gems, once for that press. Camera, microphone,
     // location and all other permissions are off
     const shot = createTicket(steady, 3000)
     /** The press whose picture is being read; 0: none. */
@@ -409,6 +409,7 @@ else {
       else if (name === 'openOnCopy') config.openOnCopy = on
       else if (name === 'pressCopy') config.pressCopy = on
       else if (name === 'keySearch') config.keySearch = on
+      else if (name === 'gemLook') config.gemLook = on
       else if (name === 'moved') config.moved = []
       else if (name === 'listings') { config.listings = on; win?.webContents.send('trade-state', trade.state()) }
       else return
@@ -418,6 +419,19 @@ else {
     ipcMain.on('set-option', (_e, name: unknown, on: unknown) => setOption(name, on))
     if (!NO_UPDATE) { updater.start(); prices.start(config.prices); setTimeout(upgrade.check, 2_000); setInterval(upgrade.tick, 30_000) }
 
+    /** One press, one picture: finds the game window and gives the permit for it. */
+    const picture = () => {
+      const id = shooting ? null : gameWindow(), at = id && boundsOf(id)
+      if (!at || !win) { log(`no picture taken (${shooting ? 'still reading the last one' : "the game's window wasn't found"})`); return null }
+      const n = shooting = ++presses
+      setTimeout(() => { if (shooting === n) shooting = 0 }, 20_000)
+      shot.give()
+      return { at, n, source: `window:${id}:0` }
+    }
+    /** Waits for what the window found in the picture the price key asked for. */
+    let looked: ((read: boolean) => void) | null = null
+    ipcMain.on('looked', (_e, read: unknown) => looked?.(read === true))
+    ipcMain.handle('read-lines', (_e, lines: unknown, again: unknown) => (looked ? readLines(path.join(root, 'dist', 'ocr-worker.cjs'), path.join(root, 'dist', 'ocr'), lines, (config.game === 'tr') === (again === true) ? 'en' : 'tr') : { error: T('nothing was asked for', 'istenmedi') }))
     const listener = createCopyListener({
       keyC: UiohookKey.C,
       isGameFront: () => foregroundTitle() === GAME_TITLE,
@@ -429,13 +443,19 @@ else {
       onItemText: (text, asked, then) => { if (then === 'search') ticket.give(); drawing = asked; win?.webContents.send('item-text', text, asked, then) },
       onAction: (a) => { if (a === 'search') ticket.give(); win?.webContents.send('action', a) },
       onShoot: (what) => {
-        const id = shooting ? null : gameWindow(), at = id && boundsOf(id)
-        if (!at || !win) { log(`no picture taken (${shooting ? 'still reading the last one' : "the game's window wasn't found"})`); return }
-        const n = shooting = ++presses
-        const again = what === 'army' && labels.plan()
-        shot.give(); win.webContents.send('shoot', `window:${id}:0`, labels.begin(at, what), what, again)
-        setTimeout(() => { if (shooting === n) shooting = 0 }, 20_000)
+        const p = picture(), again = what === 'army' && labels.plan()
+        if (p) win!.webContents.send('shoot', p.source, labels.begin(p.at, what), what, again)
       },
+      looks: () => config.gemLook,
+      onLook: (then) => new Promise((done) => {
+        const p = picture()
+        if (!p) { done(false); return }
+        const end = (read: boolean) => { clearTimeout(timer); looked = null; if (shooting === p.n) shooting = 0; if (!read) { drawing = false; ticket.take() } done(read) }, timer = setTimeout(() => end(false), 8000)
+        looked = end
+        if (then === 'search') ticket.give()
+        drawing = true
+        win!.webContents.send('look', p.source, then)
+      }),
       closes: labels.closes,
       unlabel: labels.hide,
       onGuide: () => { if (config.guide) win?.webContents.send('guide-key'); else { win?.webContents.send('action', 'guide'); reveal() } },
@@ -535,7 +555,7 @@ else {
       const again = held === e.keycode
       held = e.keycode
       if (modifiers.has(e.keycode)) shortcuts.tick()
-      if (labels.shown() && !again && !modifiers.has(e.keycode) && !outside(e) && !(labels.stays() && selfFront()) && !PICTURE_KEYS.some(isKeyOf(e))) labels.key(e.keycode === UiohookKey.Escape ? 'escape' : e.keycode === UiohookKey.ArrowLeft || e.keycode === UiohookKey.ArrowRight ? 'page' : (Object.keys(config.keys) as (keyof Keys)[]).some(isKeyOf(e)) ? 'own' : 'other')
+      if (labels.shown() && !again && !modifiers.has(e.keycode) && !outside(e) && !(labels.stays() && selfFront()) && !PICTURE_KEYS.some(isKeyOf(e))) labels.key(pressOf(e, UiohookKey, (Object.keys(config.keys) as (keyof Keys)[]).some(isKeyOf(e))))
       if (!shortcuts.paused()) void listener.keydown(e)
     })
     uIOhook.on('mousedown', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.click(e.x, e.y, e.ctrlKey); clickedAway(e.x, e.y) })

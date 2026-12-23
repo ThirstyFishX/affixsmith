@@ -6,6 +6,7 @@ import { gearOf, LOOKALIKES, withUniques } from '../src/core/stash/gear.ts'
 import { ITEM_BG } from '../src/core/stash/image.ts'
 import { readAmount, shapesFor } from '../src/core/stash/number.ts'
 import { iconOf, mergeSame, readStash } from '../src/core/stash/scan.ts'
+import { LINES, offersOf } from '../src/core/stash/offers.ts'
 import { byTier, byTierCovered } from '../src/core/stash/tier.ts'
 import type { Picture } from '../src/core/plates.ts'
 import { BAG, afterClick, afterTab, afterWheel, spotsOf } from '../src/core/stash/taken.ts'
@@ -215,6 +216,36 @@ test('unique: sekmede de bulunur, küçük hücreli sekmede ve soketlerin kapatt
   }
   const r = random(5), noise = blank(900, H, [40, 44, 38]); for (let i = 0; i < noise.data.length; i += 4) { const v = r() * 60; noise.data[i] = v + 30; noise.data[i + 1] = v + 25; noise.data[i + 2] = v }
   assert.deepEqual(withUniques({ ...NONE, other: [{ x: 0.1, y: 0.3, w: 0.05, h: 0.05 }] }, noise, { picture: noise, x: 1 }, icons).items, [])
+})
+
+/** Favours penceresi, paranın yettiği ve yetmediği eşyayı böyle çizer: turuncu köşeler; ya da gri, ince çerçeveli ve sağ altı mühürlü. */
+function offer(p: Picture, X: number, Y: number, w: number, h: number, afford: boolean): void {
+  const c = 13, orange = [150, 82, 30], x0 = Math.round(X), y0 = Math.round(Y), W = Math.round(w), H = Math.round(h)
+  if (afford) { for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) { dot(p, x0 + x, y0 + y, orange); dot(p, x0 + W - 2 - x, y0 + H - 2 - y, orange) } return }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = ((y0 + y) * p.width + x0 + x) * 4, [r, g, b] = [p.data[o]!, p.data[o + 1]!, p.data[o + 2]!], l = 0.42 * (0.3 * r + 0.59 * g + 0.11 * b); if (b - Math.max(r, g) < 20 || r + g > 14) dot(p, x0 + x, y0 + y, [l + 2, l + 1, l + 8]); if (x === 2 || y === 2 || x === W - 4 || y === H - 4) dot(p, x0 + x, y0 + y, [70, 70, 76]); if (Math.hypot(x - W + 13, y - H + 13) < 9) dot(p, x0 + x, y0 + y, [88, 88, 92]) }
+}
+test('Favours: pencere stash sekmesinden ayırt edilir; hepsi gri de olsa, yalnız ekipman da olsa', () => {
+  const pics = [0, 1, 2, 3].map((i) => drawing(i + 31)), icons = mergeSame(pics.map((p, i) => iconOf(p, [`I${i}`]))), P = CELL + 1
+  for (const [how, want] of [['stash', undefined], ['yeten', true], ['gri', true], ['karışık', true], ['çoğu yeten', true], ['çoğu gri', true], ['sayılı', true]] as const) {
+    const s = blank(1440, 1440, [20, 19, 17]); pics.forEach((p, i) => { const X = 407 + i * 2 * P, Y = 349; put(s, p, X, Y); if (how !== 'stash') offer(s, X, Y, CELL + 1, CELL + 1, how === 'yeten' || how === 'sayılı' || (how === 'karışık' && i % 2 > 0) || (how === 'çoğu yeten' && i > 0) || (how === 'çoğu gri' && i === 0)); if (how === 'sayılı') write(s, 12, X, Y) })
+    const r = readStash(s, icons); assert.equal(r.favours, want, how); assert.deepEqual(r.items.map((i) => i.names[0]).sort(), ['I0', 'I1', 'I2', 'I3'], how)
+  }
+})
+test('Favours: Unique, paran yetmediği için gri dursa da köşe süsü kapatsa da bulunur; gri taban ekipman fiyat almaz', () => {
+  const size = [[2, 2], [1, 1], [2, 4], [2, 3]] as const, art = size.map(([w, h], i) => gearDrawing(i + 1, w, h)), base = gearDrawing(50, 2, 2), icons = [...art.map((a, i) => gearOf(a, [`U${i}`])), gearOf(base, [])], none = (H: number) => ({ picture: blank(Math.round(0.62 * H), H, [9, 8, 10]), x: 1.158 })
+  for (const H of [1080, 1440]) for (const left of [0.283, 0.42]) for (const afford of [true, false]) {
+    const tab = blank(H, H, [3, 2, 3]), step = 0.0487 * H, x0 = left * H, y0 = 0.242 * H, at = [[0, 0], [2, 0], [3, 0], [0, 2]] as const, gear = [...at.map((p, i) => [...p, ...size[i]!, art[i]!] as const), [5, 0, 2, 2, base] as const, [7, 0, 2, 2, gearDrawing(60, 2, 2)] as const]
+    for (const [x, y, w, h, a] of gear) { wear(tab, a, x0 + x * step, y0 + y * step, w, h, step); offer(tab, x0 + x * step, y0 + y * step, w * step, h * step, afford) }
+    const other = gear.map(([x, y]) => ({ x: (x0 + x * step) / H, y: (y0 + y * step) / H, w: step / H, h: step / H })), r = withUniques({ ...NONE, cell: 0.0487, favours: true, other }, tab, none(H), icons)
+    assert.deepEqual(r.items.map((i) => [i.names[0], Math.round((i.x * H - x0) / step) + 0, Math.round((i.y * H - y0) / step) + 0]).sort(), at.map(([x, y], i) => [`U${i}`, x, y]), `${H} ${left} ${afford}`); assert.equal(r.other.length, 2)
+  }
+})
+test('Favours listesi: en değerlisi üstte, aynı item tek satır; belirsizlik işaretleri kalır, sığmayanlar tek satırda toplanır', () => {
+  const one = (name: string, total: number, more: Partial<Parameters<typeof offersOf>[0][number]> = {}) => ({ names: [name], name, count: 1, total, more: false, sure: true, ...more })
+  const { list, rest } = offersOf([one('Omen', 8), one('Orb', 3, { count: 3 }), one('Idol', 11), one('Orb', 2, { count: 2, sure: false }), one('Taç', 9, { unique: true }), { ...one('Chaos', 4), names: ['Chaos', 'Greater Chaos'], more: true }])
+  assert.deepEqual(list.map((o) => [o.name, o.count, o.total, o.least, o.rough]), [['Idol', 1, 11, false, false], ['Taç', 1, 9, false, true], ['Omen', 1, 8, false, false], ['Orb', 5, 5, false, true], ['Chaos', 1, 4, true, false]]); assert.equal(rest, null)
+  assert.equal(offersOf([one('Aynı', 1), one('Aynı', 2, { unique: true })]).list.length, 2, 'aynı adlı Unique ayrı durur'); assert.deepEqual(offersOf([]), { list: [], rest: null })
+  const many = offersOf(Array.from({ length: LINES + 3 }, (_, i) => one(`I${i}`, i + 1))); assert.equal(many.list.length, LINES - 1); assert.deepEqual(many.rest, { n: 4, total: 1 + 2 + 3 + 4 }); assert.equal(offersOf(Array.from({ length: LINES }, (_, i) => one(`I${i}`, i + 1))).rest, null, 'tam sığıyorsa özet satırı çıkmaz')
 })
 
 test('unique: flask azaldıkça resmi değişir; yarı dolusu yine bulunur, benzer tabanı ve başka bir flask fiyat almaz', () => {

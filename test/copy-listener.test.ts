@@ -14,7 +14,7 @@ function rig(over: Partial<Deps> = {}) {
   const l = createCopyListener({
     keyC: 46, isGameFront: () => true, isSelfFront: () => false, isVisible: () => s.visible, openOnCopy: () => false,
     counter: () => s.counter, readText: async () => { s.reads++; return 'gizli pano metni' }, wait: async () => { s.counter++ }, now: () => s.time,
-    keySearch: () => false, copyThen: () => null, onShoot: () => { s.shots++ }, onGuide: () => { s.guide++ }, closes: () => s.labels, unlabel: () => { s.labels = false }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
+    keySearch: () => false, copyThen: () => null, onShoot: () => { s.shots++ }, onGuide: () => { s.guide++ }, looks: () => false, onLook: () => { throw new Error('ayar kapalıyken resim istendi') }, closes: () => s.labels, unlabel: () => { s.labels = false }, release: () => { s.back++ }, onMissed: (w) => { s.missed.push(w) }, onAction: (a) => { s.acts.push(a) },
     copies: () => null, startCopy: () => { throw new Error('ayar kapalıyken oyuna tuş gönderildi') }, tapCopy: () => { throw new Error('ilk yarı olmadan C gönderildi') }, holding: () => true, letGo: () => { throw new Error('basılmayan tuş bırakıldı') }, mouseOnSelf: () => false, codeOf: () => null, letGoOf: () => true, goHome: () => { throw new Error('istenmeden sohbete yazıldı') },
     onItemText: (_t, asked, then) => { s.items.push(asked); s.then.push(then) }, open: () => { s.visible = true }, hide: () => { s.visible = false },
     log: (w) => { s.log.push(w) }, ...over,
@@ -212,6 +212,14 @@ test('farenin altında item yoksa yeniden göndermez, eski itemi yenisi gibi gö
   const { s, g, tap } = direct(); await tap('search'); g.item = null
   await tap('search'); assert.deepEqual([g.sent.length, s.reads, s.then, s.acts, s.missed], [2, 1, ['market'], ['market'], ['none']])
   await tap('search'); assert.deepEqual([g.sent.length, s.reads, s.then, s.acts, s.missed, s.visible], [3, 1, ['market'], ['market', 'market'], ['none', 'none'], true])
+})
+test("support gem: oyun bir şey kopyalamadıysa ve ayar açıksa basış başına tek resim; okunduysa eski item gösterilmez, okunmadıysa söylenir", async () => {
+  let on = true, reads = true; const asked: Go[] = [], { l, s, g, tap } = direct({ over: { keySearch: () => true, looks: () => on, onLook: async (then) => { asked.push(then); assert.equal(s.visible, false, 'resimden önce pencere açılmaz'); return reads } } })
+  await tap('search'); assert.deepEqual([asked, s.then, s.missed], [[], ['search'], []], 'kopyalanan itemde resim alınmaz'); l.keyup({ keycode: 46 } as never)
+  s.visible = false; g.item = null; await tap('search'); assert.deepEqual([asked, s.reads, s.acts, s.missed, s.visible], [['search'], 1, [], [], true], 'okundu: pano bir daha okunmaz, eski iteme dönülmez')
+  s.visible = false; g.item = 'A'; await tap('search'); assert.deepEqual([asked.length, s.reads, s.missed], [1, 2, []], "gem'den sonra aynı item yeniden açılır")
+  g.item = null; s.visible = false; reads = false; await tap('search'); assert.deepEqual([asked.length, s.acts, s.missed], [2, ['market'], ['unread']])
+  s.visible = false; on = false; await tap('search'); assert.deepEqual([asked.length, s.missed], [2, ['unread', 'none']], 'ayar kapalı: resim yok'); assert.equal(s.shots, 0)
 })
 test('tuşu basılı tutmak yeni kopyalama tuşu göndermez; bırakıp yeniden basmak gönderir', async () => {
   for (const first of [250, 500, 1000]) {

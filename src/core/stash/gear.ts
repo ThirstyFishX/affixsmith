@@ -22,6 +22,8 @@ const DRUNK = { part: 0.4, found: 0.94, ahead: 0.15, bands: [[0.1, 0.35], [0.15,
 const FLAT = 40
 /** How far the grid may be off, in points of the closer look. */
 const SHIFTS = [0, -0.25, 0.25, -0.5, 0.5]
+/** The Favours window of a Ritual draws gray and dim what the player can't afford, with a thin frame around it and a seal in its bottom right corner; what they can has an ornament there and in the top left one. dim: how much of the contrast is left; corner: points of the closer look those take; flat, small: FLAT and FOUND_SMALL for the gray ones, where a part of a claw can look like an idol; color: how far apart the colors of a gray point can be, and how many of them may be further. */
+const OFFER = { dim: 0.42, corner: 3, flat: 14, small: 0.95, color: 9, share: 0.06 }
 /** Pixels per cell in the item pictures, and the empty margin around them. */
 const CELL_PX = 104, MARGIN_PX = 4
 
@@ -58,12 +60,12 @@ export function gearOf(pic: Picture, names: string[]): GearIcon {
   return { names, w, h, close, rough: half(close, w * POINTS, h * POINTS) }
 }
 /** How alike a part of the grid and a picture are: 1 is the same. A brighter or paler screen doesn't matter. without: leaves out this share of the item, where it fits worst. bands: rows, as shares of the height, that may be the part to leave out; the search for it starts at each of them as well. */
-function alike(grid: Float32Array, wide: number, x: number, y: number, look: Float32Array, n: number, m: number, without = 0, bands: readonly (readonly [number, number])[] = []): number {
+function alike(grid: Float32Array, wide: number, x: number, y: number, look: Float32Array, n: number, m: number, without = 0, bands: readonly (readonly [number, number])[] = [], /** The points that count, if not all of them do. */ only?: Uint8Array): number {
   const fit = (use?: Uint8Array) => {
     let sw = 0, sa = 0, sb = 0, ab = 0, aa = 0, bb = 0
     for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
       const at = j * n + i, g = ((y + j) * wide + x + i) * 4, k = at * 4, w = AROUND + look[k + 3]!
-      if (use && !use[at]) continue
+      if ((use && !use[at]) || (only && !only[at])) continue
       for (let c = 0; c < 3; c++) { const a = grid[g + c]!, b = look[k + c]!; sw += w; sa += w * a; sb += w * b; ab += w * a * b; aa += w * a * a; bb += w * b * b }
     }
     const va = aa - sa * sa / sw, vb = bb - sb * sb / sw, cov = ab - sa * sb / sw
@@ -75,7 +77,7 @@ function alike(grid: Float32Array, wide: number, x: number, y: number, look: Flo
   for (const band of [null, ...bands]) {
     let now = band ? fit(Uint8Array.from({ length: n * m }, (_, at) => { const v = (Math.floor(at / n) + 0.5) / m; return v < band[0] || v > band[1] ? 1 : 0 })) : whole
     for (let round = 0; round < 3; round++) {
-      const off = Array.from({ length: n * m }, (_, at) => { const g = ((y + Math.floor(at / n)) * wide + x + at % n) * 4, k = at * 4; let d = 0; for (let c = 0; c < 3; c++) d += (grid[g + c]! - now.gain * look[k + c]! - now.base) ** 2; return { at, d: d * (AROUND + look[k + 3]!), w: AROUND + look[k + 3]! } }).sort((a, b) => b.d - a.d), use = new Uint8Array(n * m).fill(1)
+      const off = Array.from({ length: n * m }, (_, at) => { const g = ((y + Math.floor(at / n)) * wide + x + at % n) * 4, k = at * 4; let d = 0; for (let c = 0; c < 3; c++) d += (grid[g + c]! - now.gain * look[k + c]! - now.base) ** 2; return { at, d: d * (AROUND + look[k + 3]!), w: only && !only[at] ? 0 : AROUND + look[k + 3]! } }).sort((a, b) => b.d - a.d), use = new Uint8Array(n * m).fill(1)
       let left = without * off.reduce((a, o) => a + o.w, 0)
       for (const o of off) { if ((left -= o.w) < 0) break; use[o.at] = 0 }
       now = fit(use)
@@ -85,22 +87,42 @@ function alike(grid: Float32Array, wide: number, x: number, y: number, look: Flo
   return best
 }
 
+/** The points of an item in the Favours window that neither the ornaments nor the frame and the seal can cover. */
+function insideOf(n: number, m: number, gray: boolean): Uint8Array {
+  const c = OFFER.corner, edge = gray ? 1 : 0
+  return Uint8Array.from({ length: n * m }, (_, at) => { const i = at % n, j = Math.floor(at / n); return (i < c && j < c) || (i >= n - c && j >= m - c) || i < edge || j < edge || i >= n - edge || j >= m - edge ? 0 : 1 })
+}
+/** No color in this part of the grid but the navy behind the item. */
+function isGray(grid: Float32Array, wide: number, x: number, y: number, n: number, m: number, only: Uint8Array): boolean {
+  let colored = 0, all = 0
+  for (let at = 0; at < n * m; at++) { if (!only[at]) continue; const o = ((y + Math.floor(at / n)) * wide + x + at % n) * 4, r = grid[o]!, g = grid[o + 1]!, b = grid[o + 2]!; all++; if (Math.abs(r - g) > OFFER.color || r - b > OFFER.color || b - r > 40) colored++ }
+  return colored <= all * OFFER.share
+}
+/** The same picture as the Favours window draws it for someone who can't afford it: without its colors, on the same background. */
+function grayed(i: GearIcon): GearIcon {
+  const gray = (a: Float32Array): Float32Array => { const out = a.slice(); for (let o = 0; o < a.length; o += 4) { const bg = 1 - a[o + 3]!, light = OFFER.dim * (0.3 * (a[o]! - ITEM_BG[0]! * bg) + 0.59 * (a[o + 1]! - ITEM_BG[1]! * bg) + 0.11 * (a[o + 2]! - ITEM_BG[2]! * bg)); for (let c = 0; c < 3; c++) out[o + c] = light + ITEM_BG[c]! * bg } return out }
+  return { ...i, rough: gray(i.rough), close: gray(i.close) }
+}
+
 /** x, y, w, h: its cells. names: none if it is a base. */
 export interface Match { x: number; y: number; w: number; h: number; names: string[]; score: number }
 /** The uniques in the cells of the grid that hold no known stack. */
-export function findGear(pic: Picture, grid: Grid, icons: readonly GearIcon[], taken: (x: number, y: number) => boolean): Match[] {
+export function findGear(pic: Picture, grid: Grid, icons: readonly GearIcon[], taken: (x: number, y: number) => boolean, /** In the Favours window: the items the player can afford, or the gray ones. */ offers?: 'color' | 'gray'): Match[] {
   const { across, down, step } = grid, wide = across * POINTS, tall = down * POINTS, looks = new Map<string, { close: Float32Array; rough: Float32Array }>()
   const at = (dx: number, dy: number) => { const k = `${dx},${dy}`; let l = looks.get(k); if (!l) { const close = points(pic, grid.x + dx * step / POINTS, grid.y + dy * step / POINTS, across * step, down * step, wide, tall); looks.set(k, l = { close, rough: half(close, wide, tall) }) } return l }
-  const first = at(0, 0), all: Match[] = []
+  const first = at(0, 0), all: Match[] = [], low = offers === 'gray' ? OFFER.flat : FLAT, masks = new Map<string, Uint8Array>()
+  const only = (n: number, m: number): Uint8Array | undefined => { if (!offers) return; const k = `${n}x${m}`; let u = masks.get(k); if (!u) masks.set(k, u = insideOf(n, m, offers === 'gray')); return u }
   // Most cells of a tab are empty, and an empty one is a single color
-  const flat = Array.from({ length: across * down }, (_, k) => { let low = 255, high = 0; for (let j = 0; j < POINTS; j++) for (let i = 0; i < POINTS; i++) { const o = ((Math.floor(k / across) * POINTS + j) * wide + k % across * POINTS + i) * 4; for (let c = 0; c < 3; c++) { low = Math.min(low, first.close[o + c]!); high = Math.max(high, first.close[o + c]!) } } return high - low < FLAT })
+  const flat = Array.from({ length: across * down }, (_, k) => { let least = 255, high = 0; for (let j = 0; j < POINTS; j++) for (let i = 0; i < POINTS; i++) { const o = ((Math.floor(k / across) * POINTS + j) * wide + k % across * POINTS + i) * 4; for (let c = 0; c < 3; c++) { least = Math.min(least, first.close[o + c]!); high = Math.max(high, first.close[o + c]!) } } return high - least < low })
   for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) {
-    const sizes = new Map<string, { icon: GearIcon; score: number }[]>()
+    const sizes = new Map<string, { icon: GearIcon; score: number }[]>(), grays = new Map<number, boolean>()
+    /** Each of the two looks at the Favours window takes the items that are for it: the gray ones, or the others. */
+    const ours = (w: number, h: number): boolean => { if (!offers) return true; const k = w * 100 + h; let g = grays.get(k); if (g === undefined) grays.set(k, g = isGray(first.close, wide, x * POINTS, y * POINTS, w * POINTS, h * POINTS, only(w * POINTS, h * POINTS)!)); return g === (offers === 'gray') }
     for (const icon of icons) {
       if (x + icon.w > across || y + icon.h > down) continue
       let free = true, empty = true
       for (let j = 0; j < icon.h && free; j++) for (let i = 0; i < icon.w; i++) { if (taken(x + i, y + j)) { free = false; break } empty &&= flat[(y + j) * across + x + i]! }
-      if (!free || empty) continue
+      if (!free || empty || !ours(icon.w, icon.h)) continue
       const rough = alike(first.rough, wide / 2, x * ROUGH, y * ROUGH, icon.rough, icon.w * ROUGH, icon.h * ROUGH)
       if (rough < MAYBE) continue
       const k = `${icon.w}x${icon.h}`; sizes.set(k, [...sizes.get(k) ?? [], { icon, score: rough }])
@@ -109,11 +131,11 @@ export function findGear(pic: Picture, grid: Grid, icons: readonly GearIcon[], t
       const near = list.sort((a, b) => b.score - a.score).slice(0, 6), { w, h } = near[0]!.icon, loose = w === 1 && h === 2 ? DRUNK : w * h >= COVERED.cells ? COVERED : null
       const fits = near.map(({ icon }) => {
         const n = icon.w * POINTS, m = icon.h * POINTS; let score = 0, on = first.close
-        for (const dx of SHIFTS) for (const dy of SHIFTS) { const l = at(dx, dy).close, v = alike(l, wide, x * POINTS, y * POINTS, icon.close, n, m); if (v > score) { score = v; on = l } }
-        return { icon, score, most: loose ? alike(on, wide, x * POINTS, y * POINTS, icon.close, n, m, loose.part, loose.bands) : 0 }
+        for (const dx of SHIFTS) for (const dy of SHIFTS) { const l = at(dx, dy).close, v = alike(l, wide, x * POINTS, y * POINTS, icon.close, n, m, 0, [], only(n, m)); if (v > score) { score = v; on = l } }
+        return { icon, score, most: loose ? alike(on, wide, x * POINTS, y * POINTS, icon.close, n, m, loose.part, loose.bands, only(n, m)) : 0 }
       })
       const lead = (of: 'score' | 'most') => { const [a, b] = [...fits].sort((a, b) => b[of] - a[of]); return { icon: a!.icon, score: a![of], ahead: a![of] - (b?.[of] ?? 0) } }, plain = lead('score'), most = lead('most')
-      const got = plain.score >= (plain.icon.w * plain.icon.h > SMALL ? FOUND : FOUND_SMALL) && plain.ahead >= AHEAD ? plain : loose && most.score >= loose.found && most.ahead >= loose.ahead ? most : null
+      const got = plain.score >= (plain.icon.w * plain.icon.h > SMALL ? FOUND : offers === 'gray' ? OFFER.small : FOUND_SMALL) && plain.ahead >= AHEAD ? plain : loose && most.score >= loose.found && most.ahead >= loose.ahead ? most : null
       if (got) all.push({ x, y, w: got.icon.w, h: got.icon.h, names: got.icon.names, score: got === plain ? got.score : got.score - 0.1 })
     }
   }
@@ -126,13 +148,15 @@ export function findGear(pic: Picture, grid: Grid, icons: readonly GearIcon[], t
 /** The cells of a normal stash tab, in picture heights from the top left corner of the game: 12 by 12, or twice as many of half the size. One row more, for a tab inside a folder, which stands lower. */
 const TAB = { left: 0.0153, top: 0.1174, across: 12, down: 13 }
 /** The uniques in one window, as items for the list. known: what was already read in it: its cells are left alone, and it shows to the pixel where the grid is. unknown: what no icon fits. Its boxes can be off, so without anything known the usual place of the grid is tried as well. */
-function inWindow(pic: Picture, grid: Grid, known: readonly Spot[], unknown: readonly Spot[], icons: readonly GearIcon[]): Seen[] {
+function inWindow(pic: Picture, grid: Grid, known: readonly Spot[], unknown: readonly Spot[], icons: readonly GearIcon[], favours = false): Seen[] {
   const H = pic.height, { step } = grid, off = (v: number, from: number) => { const n = (v * H - from) / step; return (n - Math.round(n)) * step }, shift = (by: readonly Spot[]) => ({ x: middle(by.map((s) => off(s.x, grid.x))), y: middle(by.map((s) => off(s.y, grid.y))) })
   let best: { found: Match[]; x: number; y: number } = { found: [], x: 0, y: 0 }
+  const dim = favours ? icons.map(grayed) : []
   for (const by of known.length ? [shift(known)] : [{ x: 0, y: 0 }, ...(unknown.length ? [shift(unknown)] : [])]) {
     const x = grid.x + by.x, y = grid.y + by.y, full = new Set<string>()
     for (const s of known) for (let j = 0; j < Math.max(1, Math.round(s.h * H / step)); j++) for (let i = 0; i < Math.max(1, Math.round(s.w * H / step)); i++) full.add(`${Math.round((s.x * H - x) / step) + i},${Math.round((s.y * H - y) / step) + j}`)
-    const found = findGear(pic, { ...grid, x, y }, icons, (cx, cy) => full.has(`${cx},${cy}`)).filter((m) => m.names.length)
+    const look = (all: readonly GearIcon[], offers?: 'color' | 'gray') => { const got = findGear(pic, { ...grid, x, y }, all, (cx, cy) => full.has(`${cx},${cy}`), offers); for (const m of got) for (let j = 0; j < m.h; j++) for (let i = 0; i < m.w; i++) full.add(`${m.x + i},${m.y + j}`); return got }
+    const found = (favours ? [...look(dim, 'gray'), ...look(icons, 'color')] : look(icons)).filter((m) => m.names.length)
     if (found.length > best.found.length) best = { found, x, y }
   }
   return best.found.map((m) => ({ x: (best.x + m.x * step) / H, y: (best.y + m.y * step) / H, w: m.w * step / H, h: m.h * step / H, names: m.names, count: 1, sure: true, unique: true }))
@@ -142,7 +166,8 @@ export function withUniques(read: StashReading, tab: Picture, bag: Bag, icons: r
   const side = <A extends Spot & { bag?: true }>(all: readonly A[], right: boolean): Spot[] => all.filter((s) => !!s.bag === right).map(({ x, y, w, h }) => ({ x: right ? x - bag.x : x, y, w, h })), H = bag.picture.height, step = GRID.step
   const found = inWindow(bag.picture, { x: bag.picture.width - GRID.right * H, y: GRID.top * H, step: step * H, across: GRID.across, down: GRID.down }, side(read.items, true), side(read.other, true), icons).map((s) => ({ ...s, x: s.x + bag.x, bag: true as const })) as Seen[]
   const known = side(read.items, false), unknown = side(read.other, false), T = tab.height, times = read.cell && read.cell < step * 0.7 ? 2 : 1
-  if (known.length || unknown.length) found.push(...inWindow(tab, { x: TAB.left * T, y: TAB.top * T, step: step * T / times, across: TAB.across * times, down: TAB.down * times }, known, unknown, icons))
+  // The Favours window has cells of the same size, but stands further right
+  if (known.length || unknown.length) found.push(...inWindow(tab, { x: TAB.left * T, y: TAB.top * T, step: step * T / times, across: read.favours ? Math.floor((tab.width / T - TAB.left) / step - 0.5) : TAB.across * times, down: TAB.down * times }, known, unknown, icons, read.favours))
   const on = (o: Spot & { bag?: true }) => { const x = o.x + o.w / 2, y = o.y + o.h / 2; return found.some((f) => !!f.bag === !!o.bag && x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.h) }
   return { ...read, items: [...read.items, ...found], other: read.other.filter((o) => !on(o)) }
 }

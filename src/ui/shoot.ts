@@ -6,7 +6,7 @@ export interface Part { x: number; w: number }
 const LEFT = (width: number, height: number): Part[] => [{ x: 0, w: Math.min(width, height) }]
 
 /**
- * A single frame of the game window, cut into the parts that are asked for. Only called when the player presses the Runeshape, the stash or the army key; the main process gives a permit for one use (main.ts).
+ * A single frame of the game window, cut into the parts that are asked for. Only called when the player presses the Runeshape, the stash or the army key, or when the price key copied nothing and the player has switched on reading support gems (gem-name.ts); the main process gives a permit for one use (main.ts).
  * Capture stops after the first frame. The picture is not written to disk and does not leave the computer. It is dropped from memory once its text is read.
  */
 export async function shoot(source: string, most = 1440, parts = LEFT): Promise<Picture[]> {

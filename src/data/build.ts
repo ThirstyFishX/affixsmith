@@ -116,15 +116,16 @@ export function readRuneshapes(page: string): Runeshape[] {
   })
 }
 
-/** Notables that can be anointed on an amulet and their three Liquid Emotions. */
+/** Notables that can be anointed on an amulet and their three Liquid Emotions. A name can stand for two of them, each with its own effect and recipe. */
 function readNotables(page: string): Dataset['notables'] {
   const seen = new Set<string>()
   return page.split('<div class="col">').slice(1).flatMap((block) => {
     const n = html(/<a class="PassiveSkills"[^>]*>([\s\S]*?)<\/a>/.exec(block)?.[1])
     const e = [...block.matchAll(/<a class="BlightCraftingItems" href="(?:\/us\/)?([^"]+)"/g)].map((m) => m[1]!.replace(/_/g, ' '))
     const x = [...block.matchAll(/<div class="implicitMod">([\s\S]*?)<\/div>/g)].map((m) => html(m[1]!.replace(/<br\s*\/?>/g, ' ').replace(/<\/?(?:span|a)[^>]*>/g, '').replace(/<[^>]+>/g, ' ')))
-    if (!n || e.length < 1 || seen.has(n)) return []
-    seen.add(n)
+    const key = [n, ...e].join('|')
+    if (!n || e.length < 1 || seen.has(key)) return []
+    seen.add(key)
     return [{ n, e, x }]
   })
 }

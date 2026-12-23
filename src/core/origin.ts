@@ -24,9 +24,15 @@ export function originOf(ds: Dataset, on: On, line: Line): Origin | null {
   const from = (by: Origin['by'], names: (string | undefined)[]): Origin | null => { const n = names.filter((x): x is string => !!x); return n.length ? { by, names: n, art: n.map((x) => ds.currencies[x]?.a ?? ds.augments.find((a) => a.n === x)?.a ?? null) } : null }
   const t = flat(line.text), is = (i: number) => (line.def ? ds.mods[i] === line.def : flat(ds.mods[i]!.x) === t || ds.mods[i]!.x.split('\n').some((x) => template(x) === t))
   switch (line.kind) {
-    case 'rune': return from('rune', on.runes.filter((n) => { const a = ds.augments.find((x) => x.n === n), fx = a && effectOn(a, base.k); return !!fx && [...fx.x, ...fx.b].some((x) => template(x) === t) }))
+    case 'rune': { // what a rune gives while bonded is marked in the text; without the mark it is never from there
+      const bonded = /^Bonded:?\s*/i.exec(line.text)?.[0] ?? '', own = flat(line.text.slice(bonded.length))
+      const says = (x: string[]) => x.some((_, i) => [1, 2, 3].some((n) => template(x.slice(i, i + n).map((l) => l.trim()).join(' ')) === own)), of = (n: string) => ds.augments.find((x) => x.n === n)
+      const here = on.runes.filter((n) => { const a = of(n), fx = a && effectOn(a, base.k); return !!fx && says(bonded ? fx.b : fx.x) })
+      return from('rune', here.length ? here : on.runes.filter((n) => of(n)?.fx.some((f) => says(bonded ? f.b : f.x)))) // some Uniques treat what is socketed as if they were another type of item
+    }
     case 'enchant': {
-      const notable = /^Allocates (.+?)\.?$/.exec(line.text)?.[1], oils = notable && ds.notables.find((n) => n.n === notable)?.e
+      // Two Notables can share a name, and the item doesn't say which one it is: then no recipe is shown rather than a wrong one
+      const notable = /^Allocates (.+?)\.?$/.exec(line.text)?.[1], known = ds.notables.filter((n) => n.n === notable), oils = known.length === 1 && known[0]!.e
       return oils ? from('anoint', oils) : on.corrupted && [...pool.corrupted, ...pool.corruptedUp].some((i) => i >= 0 && is(i)) ? from('corrupt', ['Vaal Orb']) : null
     }
     case 'implicit': case 'unique': case 'unrevealed': return null

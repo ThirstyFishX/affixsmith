@@ -3,6 +3,7 @@ import type { Ends } from '../core/army/ends.ts'
 import type { PlanKind, Rect } from '../core/army/panel.ts'
 import type { ClickAway, CopyThen, Go, KeyAction, Keys, Moved, Picked, PictureKey } from '../core/keys.ts'
 import type { GameNames } from '../core/game-names.ts'
+import type { Line } from '../core/gem-line.ts'
 import type { Event } from '../core/guide.ts'
 import type { Order } from '../core/loot-filter.ts'
 import type { Lang } from '../core/lang.ts'
@@ -45,6 +46,11 @@ contextBridge.exposeInMainWorld('helper', {
   typing: (on: boolean): void => ipcRenderer.send('typing', on),
   /** again: a plan for the army is on the screen already. */
   onShoot: (f: (source: string, h: number, what: PictureKey, again: boolean) => void): void => { ipcRenderer.on('shoot', (_e, source: string, h: number, what: PictureKey, again: boolean) => f(source, h, what, again)) },
+  /** The game copied nothing: is a support gem described on the screen? then: what to do with it. */
+  onLook: (f: (source: string, then: Go) => void): void => { ipcRenderer.on('look', (_e, source: string, then: Go) => f(source, then)) },
+  looked: (read: boolean): void => ipcRenderer.send('looked', read),
+  /** again: the same lines in the other language a game can run in. */
+  readLines: (lines: Line[], again: boolean) => ipcRenderer.invoke('read-lines', lines, again) as Promise<{ texts: string[] } | { error: string }>,
   pictureRead: (how: string): void => ipcRenderer.send('picture-read', how),
   labelsAt: (box: { x: number; y: number; width: number; height: number }, places: { x: number; y: number; w: number; h: number }[], holds: 'passing' | 'busy' | 'stays', ends?: Ends) => ipcRenderer.send('labels-at', box, places, holds, ends),
   /** The box with the plan for the army: which screen it is for, where it usually goes, and what it must not cover. */
@@ -77,7 +83,7 @@ contextBridge.exposeInMainWorld('helper', {
   onItemText: (f: (text: string, asked: boolean, then: Go | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: Go | null) => f(t, asked, then ?? null)) },
   onAction: (f: (a: Go | 'settings') => void) => { ipcRenderer.on('action', (_e, a: Go | 'settings') => f(a)) },
   keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
-  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; keySearch: boolean; moved: Moved[]; copyThen: CopyThen; clickAway: ClickAway; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
+  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; keySearch: boolean; gemLook: boolean; moved: Moved[]; copyThen: CopyThen; clickAway: ClickAway; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
   setOption: (name: string, on: boolean | CopyThen | ClickAway | Lang) => ipcRenderer.send('set-option', name, on),
   setKey: (action: KeyAction, keys: string | null) => ipcRenderer.invoke('set-key', action, keys) as Promise<Picked>,
   resetKeys: () => ipcRenderer.send('reset-keys'),

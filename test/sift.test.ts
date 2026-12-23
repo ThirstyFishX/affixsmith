@@ -6,7 +6,7 @@ import { rateItem } from '../src/core/advice.ts'
 import type { Listing } from '../src/core/listings.ts'
 import { buildQuery, chosenRows, marketRows, presetEdits, type Edit, type Form, type Row } from '../src/core/market.ts'
 import { parseItem } from '../src/core/parse.ts'
-import { askOf, covers, findable, passes, ranking, rarely, weakest } from '../src/core/sift.ts'
+import { askOf, covers, findable, passes, ranking, rarely, sameSockets, weakest } from '../src/core/sift.ts'
 import type { Dataset } from '../src/core/types.ts'
 
 const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
@@ -122,4 +122,14 @@ test('az bulunan bir araya gelişte en değersizi bırakılır, sıradan olanda 
   const worst = (l: Row[]) => Math.min(...l.map(boots.rank)), gone = boots.before.filter((r) => !boots.after.some((x) => x.id === r.id)); assert.ok(gone.every((r) => boots.rank(r) <= worst(boots.after)), 'kalanlar gidenlerden değerli')
   const bow = look(item('Bows', 'Gemini Bow', ['155% increased Physical Damage', 'Adds 20 to 35 Physical Damage', '+4 to Level of all Projectile Skills', '15% increased Attack Speed', '+30% to Critical Damage Bonus'], ['Physical Damage: 120-260 (augmented)', 'Attacks per Second: 1.30 (augmented)'])); assert.ok(bow.after.some((r) => r.id === 'pdps')); assert.ok(bow.after.length >= 2)
   let e = boots.e, n = 0; for (let w = weakest(boots.rows, e, boots.rank); w && n < 9; w = weakest(boots.rows, e, boots.rank)) { e = turn(e, w, { on: false }); n++ } assert.equal(chosenRows(boots.rows, e).length, 2, 'filtreleri gevşetmek son ikisine dokunmaz')
+})
+
+test("oyuncunun söylediği skill soketi eldeki ilanları süzer; sayısı bilinmeyen ilan elenmez, aramaya da karışmaz", () => {
+  const skill = (text: string, n: number, sure = true) => ({ text, kind: 'skill' as const, tier: null, stat: null, sockets: { n, sure } }), of = (...mods: ReturnType<typeof skill>[]) => ({ mods }), GLOOM = 'Grants Skill: Level 20 Shadow Illusion'
+  const list = [of(skill(GLOOM, 4)), of(skill(GLOOM, 5)), of(skill(GLOOM, 4, false)), of(skill('Grants Skill: Level 20 Malice', 3)), of()]
+  assert.deepEqual(list.map((l) => sameSockets(l, {})), [true, true, true, true, true])
+  assert.deepEqual(list.map((l) => sameSockets(l, { 'Shadow Illusion': 4 })), [true, false, true, true, true])
+  assert.deepEqual(list.map((l) => sameSockets(l, { 'Shadow Illusion': 5 })), [false, true, true, true, true])
+  // İki skill veren item: ikisi de tutmalı
+  const two = of(skill(GLOOM, 5), skill('Grants Skill: Level 20 Malice', 4)); assert.deepEqual([{ 'Shadow Illusion': 5, Malice: 4 }, { 'Shadow Illusion': 5, Malice: 5 }].map((t) => sameSockets(two, t)), [true, false])
 })

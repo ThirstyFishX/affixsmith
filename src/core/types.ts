@@ -145,9 +145,15 @@ export interface Item {
   baseDef: BaseDef | null
   ilvl: number
   corrupted: boolean
+  /** Corrupted a second time. Such an item is `corrupted` too. */
+  twice?: boolean
   sanctified: boolean
   mirrored: boolean
   unidentified: boolean
+  /** "Unidentified (Tier 4)": how good the hidden mods can be. */
+  hiddenTier?: number
+  /** Hinekora's Lock is on it. */
+  foreseeing?: boolean
   /** Number of Augment sockets, full and empty. */
   sockets: number
   /** The lines the socketed runes give; the same stat comes added up. */

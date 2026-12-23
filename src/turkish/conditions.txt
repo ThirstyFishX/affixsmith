@@ -18,6 +18,7 @@ you inflict per Impale on target = ~Hedefteki her Saplanma için uyguladığın
 you inflict on targets per Impale on them up to #% = ~Hedefteki her Saplanma için (en fazla %#) uyguladığın
 you inflict per Shade you have = ~Sahip olduğun her Karaltı için uyguladığın
 you inflict when you've consumed a Frenzy Charge Recently = ~Yakın zamanda Coşku Yükü tükettiysen uyguladığın
+you inflict if you have consumed Bleeding Recently = ~Yakın zamanda Kanama tükettiysen uyguladığın
 you inflict while Poisoned = ~Zehirliyken uyguladığın
 inflicted with Spells = ~Büyülerle
 of Skills = ~Yeteneklerin

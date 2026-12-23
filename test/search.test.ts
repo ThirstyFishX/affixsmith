@@ -4,7 +4,8 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { gaps, paperOf } from '../src/core/compare.ts'
 import { readListing, type Listing } from '../src/core/listings.ts'
-import { buildQuery, chosenRows, headOf, listingQuery, loosened, marketRows, marks, marksOf, numberIn, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
+import { askOf, covers } from '../src/core/sift.ts'
+import { buildQuery, chosenRows, hasHidden, headOf, listingQuery, loosened, marketRows, marks, marksOf, numberIn, plainQuery, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
 import { parseItem, template } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { pageOf } from '../src/core/pages.ts'
@@ -57,8 +58,8 @@ test('arama: Mirrored, Fractured ve Sanctified düğmeleri; craft edilen itemde 
   assert.deepEqual([misc({ sanctified: true }), misc({ sanctified: true, corrupted: true })], [{ sanctified: yes }, { sanctified: yes, corrupted: yes }], 'Sanctified aranırken "Corrupted değil" ayrıca gönderilmez')
   // Birebir: item neyse o; benzer arama bunları şart koşmaz
   const is = { ...wand, mirrored: true, sanctified: true, mods: wand.mods.map((m, i) => ({ ...m, fractured: i === 0 })) }
-  assert.deepEqual([marksOf(is, true), marksOf(is, false)], [{ mirrored: true, fractured: true, sanctified: true }, { mirrored: null, fractured: null, sanctified: null }])
-  assert.deepEqual([marksOf(read(S.UNIQUE), true), marksOf(read(S.RING_NORMAL), true)].map((x) => marks.map((m) => x[m])), [[null, null, null], [null, null, null]])
+  assert.deepEqual([marksOf(is, true), marksOf(is, false)], [{ mirrored: true, fractured: true, sanctified: true, twice: null, cultivated: null, unrevealed: null, foreseeing: null }, { mirrored: null, fractured: null, sanctified: null, twice: null, cultivated: null, unrevealed: null, foreseeing: null }])
+  assert.deepEqual([marksOf(read(S.UNIQUE), true), marksOf(read(S.RING_NORMAL), true)].map((x) => marks.map((m) => x[m])), [marks.map(() => null), marks.map(() => null)])
   // Fractured istenince kilitli mod seçilenlerden biri olabilir: her modun fractured hali de kabul edilir, desecrated hali edilmez
   const loose = ask(S.WAND_REAL, on(), { fractured: true }), plain = ask(S.WAND_REAL, on()), kinds = (a: typeof loose) => new Set(a.ids.map((x) => x.id.split('.')[0]))
   assert.ok(kinds(loose).has('fractured') && !kinds(loose).has('desecrated') && !kinds(plain).has('fractured')); assert.equal(loose.q.stats.length, 1); assert.equal(loose.q.stats[0]!.type, 'count')
@@ -190,4 +191,41 @@ test('seçenekli süzgeçler: siteye her zaman seçeneğiyle gider, sitede yoksa
   assert.deepEqual([withChoice('explicit.stat_264262054', 'legacy of sulphur'), withChoice('explicit.stat_264262054|13', 'legacy of sulphur'), withChoice('explicit.stat_264262054', 'yok'), withChoice('explicit.stat_3299347043', 'x')], ['explicit.stat_264262054|13', 'explicit.stat_264262054|13', 'explicit.stat_264262054', 'explicit.stat_3299347043'])
   // Listedeki hiçbir seçenekli süzgeç, seçeneksiz haliyle aramaya giremez
   const choice = [264262054, 448592698, 2422708892, 2954116742, 3642528642, 3831171903, 3891355829]; for (const m of ds.mods) m.x.split('\n').forEach((l, i) => { const h = Math.abs(m.h?.[i] ?? 0); if (choice.includes(h)) for (const id of siteIds('explicit', h, template(l))) assert.match(id, /\|\d+$/) })
+})
+test('arama: Twice Corrupted ve Cultivated yalnızca Corrupted aranırken sorulur; ilandan anlaşılmadığı için iki yanıtı da siteye sorulur', () => {
+  const misc = (f: Partial<Form>) => ask(S.WAND_REAL, wide, f).q.filters.misc_filters!.filters, no = { option: 'false' }, yes = { option: 'true' }
+  assert.deepEqual(misc({ corrupted: true, twice: true }), { twice_corrupted: yes, corrupted: yes }); assert.deepEqual(misc({ corrupted: true, twice: false, cultivated: true }), { twice_corrupted: no, mutated: yes, corrupted: yes })
+  assert.deepEqual(misc({ twice: true, cultivated: false }), { corrupted: no }, 'Corrupted olmayan ikinci kez corrupt edilmiş olamaz')
+  const once = read(`${S.WAND_REAL.trimEnd()}\n--------\nCorrupted`), two = read(`${S.WAND_REAL.trimEnd()}\n--------\nTwice Corrupted`)
+  assert.deepEqual([once.corrupted, once.twice, two.corrupted, two.twice], [true, false, true, true]); assert.deepEqual([marksOf(two, true).twice, marksOf(two, false).twice, marksOf(once, true).twice], [true, null, null])
+  const rows = marketRows(ds, two), e = wide(rows), form: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: true }, sent = askOf(rows, e, form)
+  for (const m of ['twice', 'cultivated'] as const) for (const v of [true, false]) assert.equal(covers(sent, askOf(rows, e, { ...form, [m]: v }), rows), false, `${m} ${v}`)
+  assert.equal(covers(sent, askOf(rows, e, { ...form, mirrored: false }), rows), true, 'Mirrored ilanda yazar, eldekiler ayıklanır')
+})
+const BOOT = (body: string, name = 'Test Item\n') => read(`Item Class: Boots\nRarity: Rare\n${name}Rawhide Boots\n--------\n${body}`)
+const MOVE = '{ Prefix Modifier "x" (Tier: 1) }\n35% increased Movement Speed'
+const send = (item: ReturnType<typeof read>, f: Partial<Form> = {}) => { const rows = marketRows(ds, item), e = wide(rows); return { rows, e, q: (buildQuery(item, rows, e, { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false, ...f }) as { query: { filters: Record<string, { filters: Record<string, object> }> } }).query.filters } }
+test('arama: kimliksiz item yalnızca kimliksizlerle ve kendi tier\'ıyla karşılaştırılır', () => {
+  const four = BOOT('Item Level: 82\n--------\nUnidentified (Tier 4)', ''), plain = BOOT('Item Level: 82\n--------\nUnidentified', '')
+  assert.deepEqual([four.unidentified, four.hiddenTier, plain.unidentified, plain.hiddenTier], [true, 4, true, 0])
+  const a = send(four), b = send(plain); assert.deepEqual([a.q.misc_filters!.filters.identified, a.q.misc_filters!.filters.unidentified_tier], [{ option: 'false' }, { min: 4 }]); assert.deepEqual([b.q.misc_filters!.filters.identified, b.q.misc_filters!.filters.unidentified_tier], [{ option: 'false' }, undefined])
+  assert.ok(!a.rows.some((r) => r.id.startsWith('empty_')), 'modları bilinmeyen itemde boş yer sayılmaz'); assert.ok(!('identified' in send(BOOT(`Item Level: 82\n--------\n${MOVE}`)).q.misc_filters!.filters))
+  // İlanda tier yazmaz: sınır değişince eldekiler elenmez, siteye sorulur
+  const form: Form = { league: 'Standard', scope: 'class', rarity: 'any', corrupted: false }, five = { ...a.e, unidentified_tier: { on: true, min: '5', max: '' } }
+  assert.equal(covers(askOf(a.rows, a.e, form), askOf(a.rows, five, form), a.rows), false)
+})
+test('arama: Runic Ward toplamı sorulur, ona giren mod ayrıca sorulmaz', () => {
+  const item = BOOT(`Evasion Rating: 200\nRunic Ward: 85\n--------\nItem Level: 82\n--------\n${MOVE}\n{ Prefix Modifier "x" }\n27% increased Runic Ward`), rows = marketRows(ds, item), ward = rows.find((r) => r.id === 'ward')!
+  assert.deepEqual([ward.path, ward.value], [['equipment_filters', 'ward'], 85]); assert.equal(valueIn({ ilvl: 80, sockets: 0, props: ['Runic Ward: 90'], mods: [] }, ward), 90)
+  const e = wide(rows); assert.equal(e.ward!.on, true); assert.ok(!chosenRows(rows, e).some((x) => /increased Runic Ward/.test(x.row.label)))
+})
+test('arama: açılmamış mod ve Hinekora\'s Lock; düğmeler itemde varsa anlamlıdır', () => {
+  const hidden = BOOT(`Item Level: 82\n--------\n${MOVE}\n{ Unrevealed Desecrated Suffix Modifier }\nUnrevealed Desecrated Suffix Modifier`), forge = BOOT(`Item Level: 82\n--------\n${MOVE}\n{ Forgemark Suffix Modifier }\nForgemark of Something`), lock = BOOT(`Item Level: 82\n--------\n${MOVE}\n--------\nForeseeing`)
+  assert.deepEqual([hidden, forge, lock, read(S.RING_UNREVEALED)].map(hasHidden), [true, false, false, true]); assert.deepEqual([marksOf(hidden, true).unrevealed, marksOf(hidden, false).unrevealed, marksOf(lock, true).foreseeing, marksOf(hidden, true).foreseeing], [true, null, true, null])
+  assert.deepEqual(send(hidden, { unrevealed: true, foreseeing: false }).q.misc_filters!.filters, { veiled: { option: 'true' }, foreseeing: { option: 'false' }, corrupted: { option: 'false' } })
+})
+test('Barya, Ultimatum ve Logbook: bölge seviyesi okunur ve aranır', () => {
+  const p = parseItem(ds, 'Item Class: Trial Coins\nRarity: Currency\nDjinn Barya\n--------\nArea Level: 75\nNumber of Trials: 4\n--------\nItem Level: 75'); assert.ok(!p.ok); assert.deepEqual([p.area, p.names, p.level], [75, ['Djinn Barya'], undefined])
+  const ask = (area: Edit | null) => (plainQuery({ type: 'Djinn Barya', area }) as { query: { filters?: object } }).query.filters
+  assert.deepEqual(ask({ on: true, min: '75', max: '' }), { misc_filters: { filters: { area_level: { min: 75 } } } }); assert.equal(ask({ on: false, min: '75', max: '' }), undefined); assert.equal(ask(null), undefined)
 })

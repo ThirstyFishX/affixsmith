@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createLabels } from '../src/main/labels.ts'
+import { createLabels, pressOf } from '../src/main/labels.ts'
 import type { PictureKey } from '../src/core/keys.ts'
 
 /** Sahte pencereyle: ne zaman görünür, ne zaman gider. */
@@ -28,6 +28,19 @@ test('etiketler: sekme değişince yalnız sekmenin fiyatları gider ve tuş yen
   const b = rig('stash', 'stays', [tab, bag]); b.l.click(0.12 * H, 0.22 * H, false); assert.deepEqual(b.s.taken, [[0]]); assert.ok(b.l.closes('stash', true)); b.l.wheel((BAG_X + 0.1) * H, false); assert.equal(b.s.taken.length, 1); b.l.wheel(0.2 * H, false); assert.equal(b.s.taken.length, 2)
   const c = rig('stash', 'stays', [tab, bag]); c.l.key('escape'); assert.ok(c.s.dead); const d = rig('stash', 'stays', [tab]); d.l.key('page'); assert.ok(d.s.dead)
 })
+test('etiketler: Favours\'un fiyatları item alınınca, pencere kapanınca ya da yürüyünce gider; stash\'inkiler tuşla gitmez', () => {
+  const walks = { at: [], within: null, walks: true }, two = { ...tab, x: 0.3 }, open = (places: unknown[]) => rig('stash', 'stays', places, walks)
+  const a = open([tab, two]); a.l.click(0.12 * H, 0.22 * H, false); assert.deepEqual(a.s.taken, [[0]], 'alınan itemin fiyatı'); assert.ok(a.s.visible); a.l.click(0.9 * H, 0.1 * H, false); assert.ok(a.s.dead, 'çarpı ya da başka bir yer: pencerenin bütün fiyatları'); const b = open([tab]); b.l.key('escape'); assert.ok(b.s.dead)
+  const c = open([tab]); for (let i = 0; i < 9; i++) c.l.key('own'); c.l.key('other'); c.l.key('other'); assert.ok(c.s.visible, 'fiyat tuşu sayılmaz, iki tuş bir şey söylemez'); c.l.key('other'); assert.ok(c.s.dead, 'klavyeyle yürümek')
+  const d = open([tab, bag]); for (let i = 0; i < 3; i++) d.l.key('other'); assert.deepEqual(d.s.taken, [[0]], 'açık kalan envanterinki durur'); assert.ok(d.s.visible); assert.equal(d.l.closes('stash', true), false, 'tuş yeniden okur')
+  const e = rig('stash', 'stays', [tab]); for (let i = 0; i < 9; i++) e.l.key('other'); assert.ok(e.s.visible, 'stash')
+})
+test('etiketler: fiyata bakmak yürümek sayılmaz; uygulamanın fiyat tuşunda tamamladığı kopyalama da', () => {
+  const k = { Escape: 1, ArrowLeft: 57419, ArrowRight: 57421, C: 46 }, of = (keycode: number, ctrlKey = false, own = false) => pressOf({ keycode, ctrlKey }, k, own)
+  assert.deepEqual([of(1), of(57419), of(57421), of(17), of(46), of(46, true), of(34, true, true), of(18, false, true)], ['escape', 'page', 'page', 'other', 'other', 'own', 'own', 'own'])
+  // Ctrl+G ve Alt+E ile üst üste altı bakış: her biri uygulamanın tuşu ve onun bastığı C
+  const { l, s } = rig('stash', 'stays', [tab], { at: [], within: null, walks: true }); for (let i = 0; i < 6; i++) { l.key(of(34, true, true)); l.key(of(46, true)) } assert.ok(s.visible); for (const c of [17, 30, 17]) l.key(of(c)); assert.ok(s.dead, 'W, A, W')
+})
 test('etiketler: ordu planını tık ve tekerlek götürmez; boş çizim bitirir', () => {
   const { l, s } = rig('army', 'stays', [tab]); l.click(2000, 1300, false); l.wheel(500, true); l.key('own'); l.key('page'); assert.ok(s.visible); assert.deepEqual(s.taken, []); l.click(0.12 * H, 0.22 * H, false); assert.deepEqual(s.taken, [[0]], 'hangi karta tıklandığı bilinir')
   for (let i = 0; i < 40; i++) l.click(50 * i, 30 * i, i % 2 > 0); assert.ok(s.visible && l.plan(), 'kaç kez tıklanırsa tıklansın plan kalır')
@@ -41,7 +54,7 @@ test('etiketler: ordu planı ait olduğu ekranla birlikte gider: kapatan tıklam
   const a = start(); a.l.key('escape'); assert.ok(a.s.dead)
   const b = start(); for (let i = 0; i < 9; i++) b.l.key('own'); b.l.key('other'); b.l.key('other'); assert.ok(b.s.visible, 'iki tuş bir şey söylemez'); b.l.key('other'); assert.ok(b.s.dead, 'savaşta yetenekler art arda basılır')
   const c = start(); c.l.look('other', true); c.l.click(0.1 * H, 0.5 * H, false); for (let i = 0; i < 5; i++) c.l.key('other'); c.l.look('game', true); assert.ok(c.s.visible, 'başka programda yapılanlar saymaz')
-  const d = start(); d.put('busy'); d.l.click(0.1 * H, 0.5 * H, false); assert.ok(!d.s.dead, 'okurken yapılan tıklama yeni planı bitirmez')
+  const d = start(); d.put('busy'); d.l.click(0.1 * H, 0.5 * H, false); assert.ok(!d.s.dead, 'okurken yapılan tıklama yeni planı bitirmez'); d.l.hide()
   for (const [x, y] of [[0.72, 0.22], [0.1, 0.5], [0.5, 0.5], [1.5, 0.7]] as const) { const with_ = rig('stash', 'stays', [tab, bag], ends), without = rig('stash', 'stays', [tab, bag]); for (const r of [with_, without]) r.l.click(x * H, y * H, false); assert.equal(with_.s.dead, without.s.dead, 'fiyatların kuralı değişmez') }
 })
 test('etiketler: planın kendi kutusu varsa oyunun üstünde etiket kalmasa da plan sürer, birlikte biter', () => {
