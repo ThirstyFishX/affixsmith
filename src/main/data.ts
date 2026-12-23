@@ -10,7 +10,7 @@ import { DATA_FILE, MAX_PACKED, VERSION_FILE, readVersion } from '../data/remote
 import type { SoloInput } from '../data/solo-worker.ts'
 import type { UpdateInput, UpdateMessage } from '../data/update-worker.ts'
 import { saveFile } from './save-file.ts'
-import type { Send } from './wire.ts'
+import { askAgain, type Send } from './wire.ts'
 
 /** Set by scripts/build.mjs: a private build that may build its own data (src/data/solo-worker.ts). */
 declare const SOLO: boolean
@@ -57,7 +57,7 @@ export function createUpdater(d: { send: Send; log: (s: string) => void; onState
   })
 
   // Not the computer's clock: if that was wrong at the start and is put right later, the next checks would wait for it
-  let startedAt = -Infinity
+  let startedAt = -Infinity, fails = 0
   async function check(): Promise<void> {
     if (state.checking || performance.now() - startedAt < AGAIN_MS) return
     startedAt = performance.now()
@@ -69,11 +69,12 @@ export function createUpdater(d: { send: Send; log: (s: string) => void; onState
         : Date.parse(v.builtAt) > head(file).at ? await work('update-worker.cjs', { packed: await get(DATA_FILE, MAX_PACKED), sha256: v.sha256, currentFile: file, outFile: own() }) : null
       const at = new Date().toISOString()
       d.log(`data${v ? '' : ' (built here)'}: ${changes ? `updated, ${summaryOf(changes)}` : 'up to date'}`)
+      fails = 0
       set({ checking: false, checkedAt: at, error: null, latest: v?.app ?? null, ...(changes ? { news: { ...changes, at } } : {}) })
       if (changes) d.onNewData()
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e)
-      d.log(`data: not updated (${why})`)
+      d.log(`data: not updated (${why})`); fails++
       set({ checking: false, error: why })
     }
     try { saveFile(stampFile(), JSON.stringify({ checkedAt: state.checkedAt, latest: state.latest, news: state.news })) } catch { /* only informative */ }
@@ -82,6 +83,6 @@ export function createUpdater(d: { send: Send; log: (s: string) => void; onState
     state: () => state,
     check: () => void check(),
     /** Shortly after the start and then every hour. One small file is asked for; the data itself only when it is newer. */
-    start(): void { setTimeout(() => void check(), 15_000); setInterval(() => void check(), EVERY_MS) },
+    start(): void { setTimeout(() => void check(), 15_000); setInterval(() => { if (performance.now() - startedAt >= askAgain(fails, EVERY_MS)) void check() }, 60_000) },
   }
 }

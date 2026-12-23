@@ -62,9 +62,11 @@ function field(H: number, own: Who[], enemy: Who[], more: { dx?: number; dy?: nu
   enemy.forEach((e, i) => { if (!e) return; const m = own8[i % 4]!, x = Math.round(m.x + ((i < 4 ? 245.5 : 391) - 29.5) * k), y = Math.round(m.y + ((i < 4 ? -276.5 : -382) - 29.5) * k), w = Math.round(59 * k); blow(p, look(e[0]).round, 28, 28, x, y, w, w, true); box(p, x + 3 * k, y + 62 * k, 54 * k, 25 * k, [150, 146, 138]); box(p, x + 4 * k, y + 63 * k, 52 * k, 24 * k, [12, 12, 12]); digits(p, e[1], x + 29.5 * k, y + 67 * k, 17 * k) })
   box(p, 60 * k, 1160 * k, 600 * k, 280 * k, [22, 20, 18]); own.forEach((c, i) => card(p, c?.[0] ?? null, c?.[1] ?? 0, Math.round((85 + (i % 4) * 135) * k), Math.round((1210 + Math.floor(i / 4) * 117) * k)))
   const sum = (l: Who[]) => l.reduce((a, c) => a + (c ? by.get(c[0])!.p * c[1] : 0), 0)
-  digits(p, sum(own), 565 * k, 1175 * k, 21 * k)
+  // The game fits a Power into its place: up to four digits are large, five are smaller
+  const power = (n: number, x: number, middle: number) => { const tall = n < 10000 ? 20 : 15.5; digits(p, n, x, (middle - tall / 2) * k, tall * k) }
+  power(sum(own), 565 * k, 1185)
   for (const s of [-1, 1]) box(p, W / 2 + (122.5 * s - 60) * k, 1228 * k, 120 * k, 44 * k, s < 0 ? [60, 52, 30] : [70, 22, 20])
-  digits(p, more.placed ?? 0, W / 2 - 122.5 * k, 1240 * k, 21 * k); digits(p, more.shown ?? sum(enemy), W / 2 + 122.5 * k, 1240 * k, 21 * k)
+  power(more.placed ?? 0, W / 2 - 122.5 * k, 1250); power(more.shown ?? sum(enemy), W / 2 + 122.5 * k, 1250)
   return p
 }
 const told = (l: Screen['own']) => l?.map((c) => c && [c.id, c.n, c.sure])
@@ -281,4 +283,7 @@ test('ordu: askerler belli, sayıların birkaçı belirsizse toplam güçle plan
   for (const n of [0, 21]) { const b = read(vague({ n }, 0, 2, 5)); assert.ok(b.enemy!.every((c, i) => !c || !!c.near === [0, 2, 5].includes(i))); assert.equal(fit(b.enemy!, sum, by), 'fits', `${n}`); assert.ok(taskOf(b, by), `${n}`) }
   assert.equal(taskOf(read(vague({ n: 21 }, 0, 2, 5), null), by), null, 'toplam güç okunamadı'); assert.equal(taskOf(read(vague({ id: null }, 2)), by), null, 'kim olduğu belli değil'); assert.equal(taskOf(read(vague({ n: 30 }, 5), sum * 6), by), null, 'güç çok başka: sayılar uydurulmaz')
   assert.ok(isSameEnemy(read(vague({ n: 21 }, 0, 2)), read(vague({ n: 21 }, 0, 2))))
+})
+test('savaş alanı: Güç, oyunun yazdığı boydan bağımsız okunur; dört haneli büyük, beş haneli küçük yazılır', () => {
+  for (const H of [1080, 1440, 1600]) for (const [placed, shown] of [[0, 1644], [7208, 32867], [78021, 81222], [903, 10450]] as const) { const s = readScreen(field(H, OWN, FOES, { placed, shown }), looks)!; assert.deepEqual([s.power.placed, s.power.enemy], [placed, shown], `${H}: ${placed} ${shown}`) }
 })

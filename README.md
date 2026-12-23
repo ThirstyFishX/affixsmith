@@ -52,12 +52,12 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 ![Four pictures: a text for the game's search box made from picked mods, the Uniques an unidentified item could be, a stash tab with the value of each stack, and Runeshape rewards with their prices](docs/find.png)
 
 - **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
-- **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or the Runeshape list open. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. Rare and magic gear is priced one by one.
+- **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or the Runeshape list open. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. What has no list price gets a **?**, like tablets, waystones, rare and magic gear: hover it and press your price key.
 - **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
 
 ![An inventory with a price on each Unique and each stack of currency, and above it the total of the stacks and the total of the Uniques](docs/uniques.jpg)
 
-<sub>An example inventory, drawn for this page. The app read it and put the prices on it. The gloves without a price are rare, so they are priced one by one.</sub>
+<sub>An example inventory, drawn for this page. The app read it and put the prices on it. The gloves with the ? are rare, so they are priced one by one.</sub>
 
 ### Your army in Conquerors (prototype)
 
@@ -81,7 +81,9 @@ Pick a key for it, and press that key once in your army window, so that the app 
 <sub>Three examples. The screens are drawn for this page, the labels are the ones the app puts over the game.</sub>
 
 - Everything stays while you click, move cards and place troops. Press the key again to take it away. If another screen is open by then, you get the plan for that one instead.
-- You place the troops yourself. The app doesn't click or move anything.
+- If the box with the plan is in your way, drag it by its head. It opens there the next time. The × takes the plan away.
+- Some missions need a siege weapon. The plan leaves a place free for it and uses seven troops. Put the weapon down first, then press the key again.
+- You place the troops yourself. The app doesn't click or move anything in the game.
 
 > [!NOTE]
 > The chance is an estimate and never says 100%. The game doesn't tell how fast troops strike or whom they go for, so the app plays the battle 160 times with different guesses for that and counts how often your troops win on their own. What you do in the battle comes on top.
@@ -189,7 +191,7 @@ There's no account, no tracking and no server of ours. The app never asks for yo
 
 | Address | Why | When |
 |---|---|---|
-| `raw.githubusercontent.com` | new craft data from this repository, and whether there's a new version | every hour, two tiny files. The data itself only if it changed |
+| `raw.githubusercontent.com` | new craft data from this repository, and whether there's a new version | every hour, two tiny files, and sooner if there was no answer. The data itself only if it changed |
 | `github.com`, `release-assets.githubusercontent.com` | a new version of the app, only from this project's releases | once per version, while the game is closed. Only if you used the setup |
 | `repoe-fork.github.io` | item pictures | the first time an item is shown. If you pick a key for stash prices, the pictures of everything with a list price, uniques included, once (about 12 MB) |
 | `web.poecdn.com` | GGG's public hourly summary of the Currency Exchange | every hour |

@@ -22,6 +22,9 @@ export type Send = (url: string, init?: RequestInit) => Promise<Response>
 /** `where` asks an address where it redirects to. Nothing is followed on its own: the answer has to come through this door again. */
 export type Wire = Send & { where: (url: string, headers?: Record<string, string>) => Promise<string> }
 
+/** How long to wait before GitHub is asked again. Without an answer it is asked sooner: after 2 minutes, then after twice as long each time. */
+export const askAgain = (fails: number, every: number): number => (fails ? Math.min(every, 120_000 * 2 ** (fails - 1)) : every)
+
 export function createWire(d: { fetch: Send; hop?: (url: string, headers: Record<string, string>) => Promise<string>; now: () => number; log: (s: string) => void }): Wire {
   const sent = new Map<string, number[]>(), blown = new Set<string>()
   const pass = (url: string) => {

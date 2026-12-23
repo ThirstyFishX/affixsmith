@@ -23,16 +23,16 @@ export type Holds = 'passing' | 'busy' | 'stays'
  */
 export function createLabels(d: { /** From screen pixels to the units of windows. */ toDip: (r: Rectangle) => Rectangle; quiet: (w: BrowserWindow) => void; /** They came to the front: the app's own windows belong above them. */ onTop: () => void; /** They are gone; the page stops drawing them. */ onGone: () => void; /** The items at these places of the page's list were taken, or their price may be wrong now. An empty list: something was put down in the inventory. */ onTaken: (at: number[]) => void }) {
   let w: BrowserWindow | null = null, game: Rectangle | null = null, /** The same in screen pixels. */ pixels: Rectangle | null = null, spots: Spot[] = [], what: PictureKey = 'stash', timer: ReturnType<typeof setTimeout> | undefined
-  let holds: Holds = 'busy', /** A part of them is gone because the game shows something else there now. */ old = false, /** Another program is in front. */ asleep = false, ends: Ends = endsOf(null), /** When the last keys were pressed. */ pressed: number[] = []
+  let holds: Holds = 'busy', /** A part of them is gone because the game shows something else there now. */ old = false, /** Another program is in front. */ asleep = false, /** Nothing is drawn here: the plan is only in its box (panel.ts). */ bare = false, ends: Ends = endsOf(null), /** When the last keys were pressed. */ pressed: number[] = []
   function hide(): void {
     clearTimeout(timer)
     const was = w, had = game
     w = game = pixels = null
-    spots = []; holds = 'busy'; old = asleep = false; ends = endsOf(null); pressed = []
+    spots = []; holds = 'busy'; old = asleep = bare = false; ends = endsOf(null); pressed = []
     if (was && !was.isDestroyed()) was.destroy()
     if (had) d.onGone()
   }
-  const show = () => { if (w && !asleep && !w.isVisible()) { w.showInactive(); d.onTop() } }
+  const show = () => { if (w && !asleep && !bare && !w.isVisible()) { w.showInactive(); d.onTop() } }
   const drop = (a: After) => { if (a === 'gone') hide(); else if (a) { old ||= a.old; d.onTaken(a.gone) } }
   return {
     options: (): BrowserWindowConstructorOptions => ({ transparent: true, backgroundColor: '#00000000', frame: false, show: false, focusable: false, skipTaskbar: true, resizable: false, hasShadow: false, thickFrame: false, title: T('Prices', 'Fiyatlar') }),
@@ -51,17 +51,20 @@ export function createLabels(d: { /** From screen pixels to the units of windows
       timer = setTimeout(hide, STAY_MS)
       return game.height
     },
-    /** The labels are drawn; box: the part of the game they need, empty if none are left; places: where the items are that they belong to; closing: what closes the screen of a plan. */
+    /** The labels are drawn; box: the part of the game they need, empty if none are left, or if the plan is only in its box and stays; places: where the items are that they belong to; closing: what closes the screen of a plan. */
     put(box: unknown, places: unknown, how: unknown, closing?: unknown): void {
       const b = box as Rectangle | null
       if (!game || !b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return
       const x = Math.max(0, Math.floor(b.x)), y = Math.max(0, Math.floor(b.y)), right = Math.min(game.width, Math.ceil(b.x + b.width)), bottom = Math.min(game.height, Math.ceil(b.y + b.height))
-      if (right <= x || bottom <= y) { hide(); return }
+      const none = right <= x || bottom <= y
+      if (none && how !== 'stays') { hide(); return }
       if (!w) return
       spots = spotsOf(places); ends = endsOf(closing)
       holds = how === 'stays' || how === 'busy' ? how : 'passing'
       clearTimeout(timer)
       if (holds !== 'stays') timer = setTimeout(hide, holds === 'passing' && what === 'army' ? ARMY_MS : STAY_MS)
+      bare = none
+      if (none) { w.hide(); return }
       w.setBounds({ x: Math.round(game.x) + x, y: Math.round(game.y) + y, width: right - x, height: bottom - y })
       show()
     },
@@ -99,6 +102,10 @@ export function createLabels(d: { /** From screen pixels to the units of windows
     },
     hide,
     shown: (): boolean => !!game,
+    /** Where the game is, in the units of windows, while there is something on it. */
+    game: (): Rectangle | null => game,
+    /** They are there and can be seen. */
+    awake: (): boolean => !!game && !asleep,
     /** Does another press of this key only take them away? Not if something changed since, and the army key looks whether another screen is open now. */
     closes: (key: PictureKey, inGame: boolean): boolean => !!game && what === key && holds === 'stays' && (!inGame || (key !== 'army' && !old)),
     /** A plan for the army is on the screen. */

@@ -44,3 +44,7 @@ test('etiketler: ordu planı ait olduğu ekranla birlikte gider: kapatan tıklam
   const d = start(); d.put('busy'); d.l.click(0.1 * H, 0.5 * H, false); assert.ok(!d.s.dead, 'okurken yapılan tıklama yeni planı bitirmez')
   for (const [x, y] of [[0.72, 0.22], [0.1, 0.5], [0.5, 0.5], [1.5, 0.7]] as const) { const with_ = rig('stash', 'stays', [tab, bag], ends), without = rig('stash', 'stays', [tab, bag]); for (const r of [with_, without]) r.l.click(x * H, y * H, false); assert.equal(with_.s.dead, without.s.dead, 'fiyatların kuralı değişmez') }
 })
+test('etiketler: planın kendi kutusu varsa oyunun üstünde etiket kalmasa da plan sürer, birlikte biter', () => {
+  const nothing = { x: 0, y: 0, width: 0, height: 0 }, ends = { at: [{ x: 0.7, y: 0.2, w: 0.04, h: 0.04 }], within: null }, { l, s } = rig('army', 'busy'); assert.ok(s.visible); l.put(nothing, [], 'stays', ends); assert.ok(!s.visible && !s.dead && l.plan() && l.awake()); assert.equal(l.game()!.height, 1440)
+  l.look('game', true); assert.ok(!s.visible, 'boş pencere gösterilmez'); l.look('other', true); assert.ok(!l.awake(), 'başka program öndeyken kutu da gizlenir'); l.look('game', true); assert.ok(l.awake()); l.click(0.72 * H, 0.22 * H, false); assert.ok(s.dead && s.gone === 1 && !l.game() && !l.awake())
+})

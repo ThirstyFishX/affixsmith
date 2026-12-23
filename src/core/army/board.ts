@@ -1,5 +1,6 @@
 import { PLACES, type Army, type Stack } from './fight.ts'
 import type { Screen, Seen } from './screen.ts'
+import { siegePlace, type Siege } from './siege.ts'
 import type { Troop } from './troops.ts'
 
 /** What is known about both armies: read from the screen, put right by the player. It is only kept in memory. */
@@ -13,6 +14,8 @@ export interface Board {
   shown: { enemy: number | null; own: number | null }
   /** Where the enemy was read: on the card of a mission, or on the battlefield. */
   met?: 'mission' | 'field'
+  /** The battle needs a siege weapon. */
+  siege?: Siege
   /** The strip on the map shows other troops than the army that is known: it has to be read again. */
   stale?: boolean
 }
@@ -28,18 +31,22 @@ export function join(old: Board, s: Screen, by: Troops): Board {
   const still = (c: Cell | null, o: Cell | null | undefined): o is Cell => !!o && ((o.hand !== undefined && same(c, o.hand)) || (!!c && !c.sure && o.sure && (c.n === o.n || !c.n) && (!c.id || c.id === o.id)))
   /** An enemy only counts as the one from before if all of it does. The own troops are always the player's. */
   const fixed = (now: (Cell | null)[], was: (Cell | null)[] | null, whole: boolean) => (was && (!whole || now.every((c, i) => same(c, was[i]!) || still(c, was[i]))) ? now.map((c, i) => ((c || whole) && still(c, was[i]) ? was[i]! : c)) : now)
-  const { away, stale: _, ...rest } = old
+  const { away, stale: _, siege: before, ...rest } = old
   if (s.kind === 'mission') {
     // The own Power is from the last battlefield. Whoever fell there is missing in it now, or the army would count as larger than it is
     const mine = recount(old, s.strip ?? []), was = powerOf(old.own, by), now = powerOf(mine.own, by), power = old.shown.own === null || !was || was === now ? old.shown.own : old.shown.own * now / was
-    return { ...rest, ...mine, reserve: away ?? old.reserve, enemy: settle(fixed(again(enemy!, old, s.power.enemy), old.enemy, true), s.power.enemy, by, s.enemy), shown: { own: power, enemy: s.power.enemy }, met: 'mission' }
+    const foes = settle(fixed(again(enemy!, old, s.power.enemy), old.enemy, true), s.power.enemy, by, s.enemy), siege = before?.hand && isSameEnemy(old, { ...EMPTY, enemy: foes }) ? before : s.siege
+    return { ...rest, ...mine, reserve: away ?? old.reserve, enemy: foes, shown: { own: power, enemy: s.power.enemy }, met: 'mission', ...(siege ? { siege } : {}) }
   }
   // The map without a mission: whoever was fought last isn't the enemy any more
   if (s.kind === 'map') { const { met: _m, ...now } = rest, mine = settle(fixed(own!, old.own, false), s.power.own, by, s.own); return { ...now, own: mine, reserve: away ?? old.reserve, enemy: null, shown: { enemy: null, own: null } } }
-  if (s.kind === 'army') return { ...rest, own: fixed(own!, old.own, false), reserve: s.reserve.map((r) => cell(r)!), shown: { ...old.shown, own: null } }
+  if (s.kind === 'army') return { ...rest, ...(before ? { siege: before } : {}), own: fixed(own!, old.own, false), reserve: s.reserve.map((r) => cell(r)!), shown: { ...old.shown, own: null } }
   // Nobody can be called up from the reserve on the battlefield
   // If the places weren't found, the enemy of the mission card is taken, but only if its Power is the one that is shown here
-  return { enemy: enemy ? settle(fixed(enemy, old.enemy, true), s.power.enemy, by, s.enemy) : old.enemy && fit(old.enemy, s.power.enemy, by) === 'fits' ? old.enemy : null, own: settle(fixed(own!, old.own, false), s.power.own, by, s.own), reserve: [], away: away ?? old.reserve, shown: { enemy: s.power.enemy, own: s.power.own }, met: 'field' }
+  const foes = enemy ? settle(fixed(enemy, old.enemy, true), s.power.enemy, by, s.enemy) : old.enemy && fit(old.enemy, s.power.enemy, by) === 'fits' ? old.enemy : null
+  // What the player said holds until the siege weapon stands somewhere
+  const known = !!foes && isSameEnemy(old, { ...EMPTY, enemy: foes }), siege = s.siege && s.siege.at !== null ? s.siege : known && before ? before : s.siege
+  return { enemy: foes, ...(siege ? { siege } : {}), own: settle(fixed(own!, old.own, false), s.power.own, by, s.own), reserve: [], away: away ?? old.reserve, shown: { enemy: s.power.enemy, own: s.power.own }, met: 'field' }
 }
 /** The key was pressed again on the same mission: whoever was hidden this time, by a tooltip for example, is known from the last time. */
 function again(now: (Cell | null)[], old: Board, power: number | null): (Cell | null)[] {
@@ -130,6 +137,8 @@ export interface Task {
   left: number
   /** How many of the stacks are in the army already. The others wait in the reserve. */
   there: number
+  /** The place that stays free for the siege weapon. */
+  closed: number | null
 }
 /** What to change in the army window: who goes out, and who comes in for them. Places of the board; out can be an empty place, null if there is none. */
 export interface Change { out: number | null; in: number }
@@ -148,7 +157,7 @@ export function taskOf(b: Board, by: Troops): Task | null {
   // Veterans and Elites have more Power; how much more they live and hit isn't told, so the army is counted as that much larger
   const more = (f: Fit, shown: number | null, cells: readonly (Cell | null)[]) => (f === 'more' ? shown! / powerOf(cells, by) : 1), up = (s: Stack | null, k: number) => s && { t: s.t, n: s.n * k }
   const enemy = b.enemy.map((c) => up(stackOf(c, by), more(foe, b.shown.enemy, b.enemy!))), k = more(own, b.shown.own, b.own), stacks = from.map((i) => up(stackOf(all[i]!, by), i < PLACES ? k : 1)!)
-  return { stacks, from, enemy, own, foe, odd: [...new Set([...stacks, ...enemy].flatMap((s) => (s?.t.odd?.length ? [s.t.n] : [])))], left: all.filter((c) => c && !stackOf(c, by)).length, there: from.filter((i) => i < PLACES).length }
+  return { stacks, from, enemy, own, foe, odd: [...new Set([...stacks, ...enemy].flatMap((s) => (s?.t.odd?.length ? [s.t.n] : [])))], left: all.filter((c) => c && !stackOf(c, by)).length, there: from.filter((i) => i < PLACES).length, closed: siegePlace(b.siege) }
 }
 /** The chance as it may be shown: in steps of five, never 0 and never 100, because it only counts guesses. */
 export const steps = (p: number): number => Math.min(95, Math.max(5, Math.round(p * 20) * 5))

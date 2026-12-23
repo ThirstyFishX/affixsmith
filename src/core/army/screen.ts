@@ -2,6 +2,7 @@ import type { Picture } from '../plates.ts'
 import { readNumber, type Num, type Other } from './digits.ts'
 import { createFinder, isFound, type Finder, type Found, type Look } from './look.ts'
 import type { Ends } from './ends.ts'
+import { siegeAsked, siegeOf, type Siege } from './siege.ts'
 
 /**
  * Makes sense of a picture of the game for the army helper. Four screens matter:
@@ -29,14 +30,20 @@ export interface Screen {
   strip?: Seen[]
   /** Which clicks of the player close it. */
   ends?: Ends
+  /** This battle needs a siege weapon, which takes one of the places. */
+  siege?: Siege
+  /** How many own troops stand on the field already. */
+  stand?: number
 }
 const H = 1440
 /** From one card to the next, in pixels at a game height of 1440, and where the number is on a card. */
 const STEP = { x: 135, y: 117 }, NUMBER = { x: 42, y: 81, w: 44, h: 18, tall: 13.5 }
 /** The number under a round mark. */
 const UNDER = { x: 4, y: 65, w: 51, h: 21, tall: 17 }
+/** The same for an own troop that stands on the field, from the middle of its place. */
+const STANDS = { x: -25.5, y: -55, w: 51, h: 21, tall: 17 }
 /** The army in the corner of the battlefield: its first card, and its Power. */
-const TRAY = { x: 85, y: 1210 }, TRAY_POWER = { x: 505, y: 1166, w: 106, h: 38, tall: 21 }, ENEMY_POWER = { x: 77, y: 1234, w: 92, h: 34, tall: 21 }, PLACED_POWER = { x: -169, y: 1234, w: 92, h: 34, tall: 21 }
+const TRAY = { x: 85, y: 1210 }, TRAY_POWER = { x: 505, y: 1166, w: 106, h: 38, tall: 1 }, ENEMY_POWER = { x: 65, y: 1234, w: 104, h: 34, tall: 1 }, PLACED_POWER = { x: -169, y: 1234, w: 104, h: 34, tall: 1 }
 /** "Enemy Power" on the card of a mission, from its first place. */
 const CARD_POWER = { x: 356, y: -53, w: 124, h: 34, tall: 20.5 }
 
@@ -57,10 +64,17 @@ const SMALL = 0.8, STRIP = 0.75, /** Other sizes are only tried when nothing was
 /** Pixels of the picture for one pixel of a card at a game height of 1440. */
 const unitOf = (f: Found): number => f.w / 126
 /** The Power above the strip, from its first card. */
-const STRIP_POWER = { x: 426, y: -46, w: 110, h: 36, tall: 19 }
+const STRIP_POWER = { x: 426, y: -46, w: 110, h: 36, tall: 0.9 }
 
 const num = (img: Picture, x: number, y: number, a: { x: number; y: number; w: number; h: number; tall: number }, loose = false, k = img.height / H, once = loose): Num | null => readNumber(img, x + a.x * k, y + a.y * k, a.w * k, a.h * k, a.tall * k, loose, once)
 const clear = (n: Num | null): boolean => !!n && n.low >= 0.42 && n.gap >= 0.05
+/** How high the digits of a Power are on the battlefield. The game fits it into its place: up to four digits are large, more of them are smaller. */
+const SIZES = [18.5, 15.5, 13]
+/** The Power that stands here, tall: compared with the battlefield. Nothing if it isn't certain, or if two sizes say something else. */
+function powerIn(img: Picture, x: number, y: number, a: typeof STRIP_POWER, k: number): number | null {
+  const read = (size: number) => { const n = num(img, x, y, { ...a, tall: a.tall * size }, true, k, false); return clear(n) ? n!.n : null }, large = read(SIZES[0]!), small = read(SIZES[1]!)
+  return large !== null && small !== null && large !== small ? null : large ?? small ?? read(SIZES[2]!)
+}
 function seen(img: Picture, f: Found, at: typeof NUMBER): Seen {
   const n = num(img, f.x, f.y, at, false, at === NUMBER ? unitOf(f) : undefined), known = isFound(f), h = img.height
   return { id: known ? f.id : null, n: n?.n ?? 0, sure: known && clear(n), ...(n?.others.length ? { or: n.others } : {}), x: f.x / h, y: f.y / h, w: f.w / h, h: f.h / h * (at === NUMBER ? 1.5 : 1) }
@@ -190,10 +204,10 @@ function missionOf(img: Picture, looks: readonly Look[], c: Cards): Screen | nul
     if (one && !framed(img, first.x, first.y + STEP.y * k, k)) first.y -= STEP.y * k
   }
   const b = blockOf(img, c, foes, first, 2), total = num(img, first.x, first.y, CARD_POWER, true, k), h = img.height, name = titleOf(img, first, k)
-  return { ...NOTHING, kind: 'mission', enemy: [...b.slice(4), ...b.slice(0, 4)], power: { own: null, enemy: clear(total) ? total!.n : null, placed: null }, card: { x: (first.x + MIDDLE * k) / h, y: (name ? name.y - 28 * k : first.y - 330 * k) / h, title: name?.picture ?? null }, strip: stripOf(img, looks, c, low + STEP.y * k), ends: cardEnds(img, first, name?.y ?? null, k) }
+  return { ...NOTHING, kind: 'mission', enemy: [...b.slice(4), ...b.slice(0, 4)], power: { own: null, enemy: clear(total) ? total!.n : null, placed: null }, card: { x: (first.x + MIDDLE * k) / h, y: (name ? name.y - 28 * k : first.y - 330 * k) / h, title: name?.picture ?? null }, strip: stripOf(img, looks, c, low + STEP.y * k), ends: cardEnds(img, first, name?.y ?? null, k), ...(siegeAsked(img, first.x + MIDDLE * k, first.y, k) ? { siege: { at: null } } : {}) }
 }
 /** The button of a mission's card, from its first place: it stands lower when a siege weapon is asked for, and is taken to be there if its text can't be seen: higher up are the places for the siege weapons. And the cross at the top right, from the name. */
-const ATTACK = { y: [722, 805], w: 230, h: 62 }, CROSS = { x: 643, y: 98, half: 30 }
+const ATTACK = { y: [722, 805], w: 230, h: 62 }, CROSS = { x: 645, y: 71, half: 36 }
 /** How far the card of a mission reaches to both sides of its middle, and above its name. */
 const CARD = { half: 375, above: 34 }
 /** A mission is over with the cross, with its button, and with a click beside the card. */
@@ -250,8 +264,7 @@ function mapOf(img: Picture, looks: readonly Look[]): Screen | null {
   if (mine.length < 2 || mine.length < c.all.length) return null
   const first = { x: Math.min(...mine.map((f) => f.x)), y: Math.min(...mine.map((f) => f.y)) }, in2 = grid(mine, first, 4, 2, k).filter(Boolean).length
   if (in2 < mine.length) return null
-  const total = num(img, first.x, first.y, STRIP_POWER, true, k)
-  return { ...NOTHING, kind: 'map', own: blockOf(img, c, mine, first, 2), power: { own: clear(total) ? total!.n : null, enemy: null, placed: null } }
+  return { ...NOTHING, kind: 'map', own: blockOf(img, c, mine, first, 2), power: { own: powerIn(img, first.x, first.y, STRIP_POWER, k), enemy: null, placed: null } }
 }
 /** The army window: the own army at the top left; the reserve is a second block of columns, further right than the next card would be. */
 function windowOf(img: Picture, c: Cards): Screen | null {
@@ -265,7 +278,7 @@ function windowOf(img: Picture, c: Cards): Screen | null {
   const own = blockOf(img, c, army, first, 2), reserve = right.sort((a, b) => a.y - b.y || a.x - b.x).map((f) => seen(img, f, NUMBER))
   const slots = Array.from({ length: 8 }, (_, i) => ({ x: first.x / img.height + (i % 4) * STEP.x / H, y: first.y / img.height + Math.floor(i / 4) * STEP.y / H, w: 126 / H, h: 108 / H }))
   const at = (x: number, y: number, w: number, tall: number) => ({ x: (first.x + x * k) / img.height, y: (first.y + y * k) / img.height, w: w * k / img.height, h: tall * k / img.height })
-  return { ...NOTHING, kind: 'army', own, reserve, slots, ends: { at: [at(WINDOW.cross.x - 26, WINDOW.cross.y - 26, 52, 52)], within: { x: 0, y: 0, w: at(WINDOW.end, 0, 0, 0).x, h: 1 } } }
+  return { ...NOTHING, kind: 'army', own, reserve, slots, ends: { at: [at(WINDOW.cross.x - WINDOW.cross.half, WINDOW.cross.y - WINDOW.cross.half, 2 * WINDOW.cross.half, 2 * WINDOW.cross.half)], within: { x: 0, y: 0, w: at(WINDOW.end, 0, 0, 0).x, h: 1 } } }
 }
 
 /** tell: hears what was found if it is none of them. */
@@ -287,8 +300,9 @@ export function readScreen(img: Picture, looks: readonly Look[], tell?: (what: s
       const half = marks.below(x, at, 0.006), who = half && half.score >= 0.7 && half.gap >= 0.12 ? half.id : null
       return { id: who, n: n.n, sure: !!who && clear(n), x: x / h, y: y / h, w: 59 / H, h: 59 / H }
     })
-    const mine = num(img, 0, 0, TRAY_POWER, true), theirs = num(img, img.width / 2, 0, ENEMY_POWER, true), placed = num(img, img.width / 2, 0, PLACED_POWER, true), value = (n: Num | null) => (clear(n) ? n!.n : null)
-    if (places || own.some(Boolean)) return { ...NOTHING, kind: 'field', enemy, own, power: { own: value(mine), enemy: value(theirs), placed: value(placed) }, places, ends: { at: [{ x: img.width / img.height / 2 - START.w / 2, y: START.y, w: START.w, h: 1 - START.y }], within: null } }
+    const power = (x: number, a: typeof TRAY_POWER) => powerIn(img, x, 0, a, img.height / H)
+    const stands = (places ?? []).map((p) => [0, 3, -3, 6, -6, 9, -9].some((d) => clear(num(img, p.x * h, p.y * h + d * k, STANDS, false, k, true)))), siege = siegeOf(img, places, stands)
+    if (places || own.some(Boolean)) return { ...NOTHING, ...(siege ? { siege } : {}), stand: stands.filter(Boolean).length, kind: 'field', enemy, own, power: { own: power(0, TRAY_POWER), enemy: power(img.width / 2, ENEMY_POWER), placed: power(img.width / 2, PLACED_POWER) }, places, ends: { at: [{ x: img.width / img.height / 2 - START.w / 2, y: START.y, w: START.w, h: 1 - START.y }], within: null } }
   }
   // The campaign and the army window draw the troops as large as here, the map of the endgame draws them smaller
   let s = missionOf(img, looks, c) ?? windowOf(img, c)
@@ -319,7 +333,7 @@ export function facesOf(img: Picture, s: Screen): Face[] {
   return [...out.values()]
 }
 /** From the first place of the own army to the first one of the reserve in the army window, and where that window stands on the screen. */
-const WINDOW = { reserve: 614, army: 370, /** Its cross and its right edge, from the first place. */ cross: { x: 1197, y: -62 }, end: 1240 }
+const WINDOW = { reserve: 614, army: 370, /** Its cross and its right edge, from the first place. */ cross: { x: 1208, y: -62, half: 40 }, end: 1240 }
 /** Is there the frame of a card here, with or without anyone on it? */
 function framed(img: Picture, x: number, y: number, k: number): boolean {
   const light = (px: number, py: number) => { const o = (Math.round(py) * img.width + Math.round(px)) * 4; return px < 0 || py < 0 || px >= img.width || py >= img.height ? 0 : Math.max(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!) }

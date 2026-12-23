@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Ends } from '../core/army/ends.ts'
+import type { PlanKind, Rect } from '../core/army/panel.ts'
 import type { ClickAway, CopyThen, Go, KeyAction, Keys, Moved, Picked, PictureKey } from '../core/keys.ts'
 import type { GameNames } from '../core/game-names.ts'
 import type { Event } from '../core/guide.ts'
@@ -46,6 +47,11 @@ contextBridge.exposeInMainWorld('helper', {
   onShoot: (f: (source: string, h: number, what: PictureKey, again: boolean) => void): void => { ipcRenderer.on('shoot', (_e, source: string, h: number, what: PictureKey, again: boolean) => f(source, h, what, again)) },
   pictureRead: (how: string): void => ipcRenderer.send('picture-read', how),
   labelsAt: (box: { x: number; y: number; width: number; height: number }, places: { x: number; y: number; w: number; h: number }[], holds: 'passing' | 'busy' | 'stays', ends?: Ends) => ipcRenderer.send('labels-at', box, places, holds, ends),
+  /** The box with the plan for the army: which screen it is for, where it usually goes, and what it must not cover. */
+  panelAt: (kind: PlanKind, box: Rect, keep: Rect | null): void => ipcRenderer.send('panel-at', kind, box, keep),
+  panelHome: (): void => ipcRenderer.send('panel-home'),
+  panelClose: (): void => ipcRenderer.send('panel-close'),
+  onPanelMoved: (f: (moved: boolean) => void) => { const on = (_e: unknown, moved: boolean) => f(moved); ipcRenderer.on('panel-moved', on); return () => { ipcRenderer.off('panel-moved', on) } },
   onLabelsGone: (f: () => void): void => { ipcRenderer.on('labels-gone', () => f()) },
   onLabelTaken: (f: (at: number[]) => void): void => { ipcRenderer.on('label-taken', (_e, at: number[]) => f(at)) },
   /** again: the same picture in the other language a game can run in. */

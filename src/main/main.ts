@@ -14,12 +14,14 @@ import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
 import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, goesWithClick, holdsOf, isAction, isClickAway, isCopyThen, needsItem, pickKey, readMoved, split, upgradeKeys, type ClickAway, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
+import type { Places } from '../core/army/panel.ts'
 import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive, titleAt } from './foreground.ts'
 import { createGuide, type Spot } from './guide.ts'
 import { goHome, holding, letGo, letGoOf, startCopy, tapCopy } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels } from './labels.ts'
 import { createLootFile } from './loot-file.ts'
+import { createPanel } from './panel.ts'
 import { createPrices } from './prices.ts'
 import { readPicture, type GameLang } from './reader.ts'
 import { reportOf } from './report.ts'
@@ -32,6 +34,7 @@ import { hop } from './hop.ts'
 import { createUpgrade } from './upgrade.ts'
 import { createWire, type Send } from './wire.ts'
 import { createTicket } from '../core/guard.ts'
+import { createOpening } from '../core/opening.ts'
 import { APP_ID, ID, NAME, REPO_URL, userAgent } from '../core/brand.ts'
 import { T, isLang, language, locale, setLanguage, termsFrom, type Lang } from '../core/lang.ts'
 
@@ -50,7 +53,11 @@ const guide = createGuide({
   game: () => { const id = gameWindow(), at = id && boundsOf(id); return at ? screen.screenToDipRect(null, at) : null },
   onEvents: (events) => { if (!quitting) win?.webContents.send('guide', events) }, onState: () => { if (!quitting) win?.webContents.send('keys-changed') },
 })
-const labels = createLabels({ toDip: (r) => screen.screenToDipRect(null, r), quiet, onTop: () => { for (const w of ownWindows()) w.moveTop() }, onGone: () => { if (!quitting) win?.webContents.send('labels-gone') }, onTaken: (at) => win?.webContents.send('label-taken', at) })
+const labels = createLabels({ toDip: (r) => screen.screenToDipRect(null, r), quiet, onTop: () => { for (const w of ownWindows()) w.moveTop() }, onGone: () => { panel.hide(); if (!quitting) win?.webContents.send('labels-gone') }, onTaken: (at) => win?.webContents.send('label-taken', at) })
+const panel: ReturnType<typeof createPanel> = createPanel({
+  quiet, game: () => labels.game(), awake: () => labels.awake(), saved: () => config.panelAt, save: (kind, at) => { const { [kind]: _old, ...rest } = config.panelAt ?? {}; config.panelAt = at ? { ...rest, [kind]: at } : rest; saveConfig() },
+  release: () => { if (selfFront()) giveBack() }, onMoved: (moved) => { if (!quitting) win?.webContents.send('panel-moved', moved) },
+})
 const loot = createLootFile({ documents: () => app.getPath('documents'), trash: (f) => shell.trashItem(f), now: () => new Date() })
 let tray: Tray | null = null
 let quitting = false
@@ -62,7 +69,7 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The same for the box with the plan for the army, on each screen of the game. */ panelAt?: Places; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
 let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keySearch: true, altCopy: false, moved: [], copyThen: 'stay', clickAway: 'auto', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
@@ -110,7 +117,17 @@ function quiet(w: BrowserWindow): void {
   stayInactive(w.getNativeWindowHandle())
 }
 
-let revived = -Infinity
+let revived = -Infinity, drawnSoon: NodeJS.Timeout | undefined
+/** Nobody gets to see the window before its page is there. */
+const opening = createOpening({
+  show: () => { if (win && !win.isVisible()) { win.showInactive(); win.moveTop() } },
+  slow: () => {
+    log('the window takes long to open')
+    app.setAppUserModelId(APP_ID)
+    new Notification({ title: NAME, body: T("Still starting. The window opens by itself as soon as it's ready. This takes longer while the computer is busy or low on memory.", 'Hâlâ açılıyor. Pencere hazır olunca kendiliğinden gelir. Bilgisayar yoğunken ya da bellek azken daha uzun sürer.') }).show()
+  },
+  later: (f, ms) => void setTimeout(f, ms),
+})
 function createWindow(): void {
   win = new BrowserWindow({
     ...startBounds(), minWidth: 400, minHeight: 420, frame: false, show: false, skipTaskbar: true, backgroundColor: '#100d0a', title: NAME, icon: ICON,
@@ -118,8 +135,8 @@ function createWindow(): void {
   })
   quiet(win)
   side = createSide(win, { quiet, saved: () => config.own, save: (o) => { config.own = o; saveConfig() }, release: () => { if (selfFront()) giveBack() } })
-  // The page may open three kinds of windows of its own, all empty and filled by the page itself; nothing else
-  const kinds: Record<string, { options: () => Electron.BrowserWindowConstructorOptions; adopt: (w: BrowserWindow) => void } | undefined> = { side, labels, guide }
+  // The page may open four kinds of windows of its own, all empty and filled by the page itself; nothing else
+  const kinds: Record<string, { options: () => Electron.BrowserWindowConstructorOptions; adopt: (w: BrowserWindow) => void } | undefined> = { side, labels, guide, panel }
   win.webContents.setWindowOpenHandler(({ url, frameName }) => {
     const kind = Object.hasOwn(kinds, frameName) ? kinds[frameName] : undefined
     return url === 'about:blank' && kind ? { action: 'allow', overrideBrowserWindowOptions: kind.options() } : { action: 'deny' }
@@ -130,14 +147,17 @@ function createWindow(): void {
     kinds[frameName]?.adopt(w)
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
-  // If the page itself breaks down, for example because the memory is full, it starts over instead of staying empty. Not again and again
+  win.on('ready-to-show', opening.drawn)
+  win.webContents.on('did-finish-load', () => { drawnSoon = setTimeout(opening.drawn, 300) }) // after a breakdown the other one may not come again
+  // If the page itself breaks down, for example because the memory is full, it starts over instead of staying empty: at once, and after that only every 30 seconds
   win.webContents.on('render-process-gone', (_e, { reason }) => {
     if (quitting || reason === 'clean-exit') return
     log(`the window broke down (${reason})`)
     labels.hide()
-    if (performance.now() - revived < 30_000) return
-    revived = performance.now()
-    setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload() }, 500)
+    const open = win?.isVisible(), wait = performance.now() - revived < 30_000 ? 30_000 : 500
+    clearTimeout(drawnSoon); opening.gone(); conceal(); if (open) reveal()
+    revived = performance.now() + wait
+    setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload() }, wait)
   })
   const remember = () => { if (!win) return; config.bounds = win.getBounds(); saveConfig(); if (!usingKeyboard) typing(false) } // dragging takes the keyboard
   win.on('moved', remember)
@@ -154,17 +174,17 @@ let usingKeyboard = false
 /** The app's windows that are on the screen, without the labels on top of the game. */
 const ownWindows = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible() && !labels.owns(w))
 const mouseOnOwn = (): boolean => { const p = screen.getCursorScreenPoint(); return ownWindows().some((w) => { const b = w.getBounds(); return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height }) }
-const selfFront = (): boolean => !!win && (inFront(win.getNativeWindowHandle()) || !!side?.front() || guide.front())
-const seeFront = () => noteFront([win?.getNativeWindowHandle(), side?.handle(), guide.handle()])
+const selfFront = (): boolean => !!win && (inFront(win.getNativeWindowHandle()) || !!side?.front() || guide.front() || panel.front())
+const seeFront = () => noteFront([win?.getNativeWindowHandle(), side?.handle(), guide.handle(), panel.handle()])
 /** If we have the keyboard when hiding, it goes back to the game first. */
-function conceal(): void { if (usingKeyboard || selfFront()) typing(false); win?.hide() }
+function conceal(): void { opening.drop(); if (usingKeyboard || selfFront()) typing(false); win?.hide() }
 function typing(on: boolean): void {
   usingKeyboard = on
   if (!win || selfFront() === on) return
   if (on) { seeFront(); win.focus(); setTimeout(() => { if (usingKeyboard && !selfFront()) log("couldn't take the keyboard") }, 300) } else { if (!giveBack()) win.blur(); setTimeout(() => log(`gave the keyboard back, ${foregroundTitle() === GAME_TITLE ? 'the game is in front' : 'the game is not in front'}`), 300) }
 }
 /** Shows the window without taking the focus from the game. */
-const reveal = () => { if (win && !win.isVisible()) { win.showInactive(); win.moveTop() } }
+const reveal = () => { if (win && !win.isVisible()) opening.want() }
 const toggle = () => { if (win?.isVisible()) conceal(); else reveal() }
 /** The window shows something the player follows in the game, a crafting plan or the army for example. */
 let planView = true
@@ -447,7 +467,7 @@ else {
       onTaken: () => { if (!quitting) win?.webContents.send('keys-changed') },
     }, config.keys)
     if (config.guide) void guide.turn(true, config.guideLog)
-    const watch = setInterval(() => { const game = foregroundTitle() === GAME_TITLE; seeFront(); shortcuts.tick(); if (labels.shown()) labels.look(game ? 'game' : selfFront() ? 'self' : 'other', game || gameOpen()); guide.tick(game, selfFront()) }, 500)
+    const watch = setInterval(() => { const game = foregroundTitle() === GAME_TITLE; seeFront(); shortcuts.tick(); if (labels.shown()) labels.look(game ? 'game' : selfFront() ? 'self' : 'other', game || gameOpen()); panel.look(); guide.tick(game, selfFront()) }, 500)
     app.on('before-quit', () => clearInterval(watch)) // don't ask a window that is closing
     const useKeys = (keys: Keys) => { config.keys = keys; saveConfig(); shortcuts.set(keys); redrawTray(); win?.webContents.send('keys-changed') }
     ipcMain.handle('game-names', (): GameNames => { const { names, uniques, classes } = gameWords(); return { names, uniques, classes } })
@@ -487,6 +507,9 @@ else {
     })
     ipcMain.on('picture-read', (_e, how: unknown) => { if (!shooting) return; shooting = 0; log(`picture read: ${String(how).slice(0, 200)}`) }) // it is read in the window's own workers
     ipcMain.on('labels-at', (_e, box: unknown, places: unknown, how: unknown, ends: unknown) => labels.put(box, places, how, ends))
+    ipcMain.on('panel-at', (_e, kind: unknown, box: unknown, keep: unknown) => panel.put(kind, box, keep))
+    ipcMain.on('panel-home', panel.home)
+    ipcMain.on('panel-close', () => { if (labels.plan()) labels.hide() })
     ipcMain.on('typing', (_e, on: unknown) => typing(on === true))
     ipcMain.handle('keys', shortcuts.state)
     ipcMain.handle('set-key', (_e, action: unknown, keys: unknown): Picked => {
@@ -527,6 +550,7 @@ else {
     }
 
     // The window shows at launch, so the user can see that the app is running and which key to use.
-    win!.once('ready-to-show', () => { if (!HIDDEN || (start.show && !gameOpen())) reveal(); if (DEMO) win?.webContents.send('demo'); if (ITEM_FILE) { const text = fs.readFileSync(ITEM_FILE, 'utf8'); setTimeout(() => win?.webContents.send('item-text', text, true), 600) } })
+    if (!HIDDEN || (start.show && !gameOpen())) reveal()
+    win!.once('ready-to-show', () => { if (DEMO) win?.webContents.send('demo'); if (ITEM_FILE) { const text = fs.readFileSync(ITEM_FILE, 'utf8'); setTimeout(() => win?.webContents.send('item-text', text, true), 600) } })
   })
 }

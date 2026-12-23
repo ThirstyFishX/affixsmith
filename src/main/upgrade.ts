@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DATA_URL, REPO_URL, newer } from '../core/brand.ts'
 import { RELEASE_FILE, SETUP, readRelease, type Release } from '../data/release.ts'
-import type { Wire } from './wire.ts'
+import { askAgain, type Wire } from './wire.ts'
 
 /**
  * New versions of the app itself. The setup comes from the project's own release on GitHub and is only started if its size and
@@ -32,7 +32,7 @@ export function createUpgrade(d: {
 }) {
   const memoFile = path.join(d.dir, 'update.json'), part = path.join(d.dir, 'setup.part'), exe = path.join(d.dir, SETUP)
   let memo = load(), release: Release | null = null, getting: { stop: AbortController; byHand: boolean } | null = null
-  let lastCheck = -Infinity, lastTry = -Infinity, quietSince: number | null = null, asking = false
+  let lastCheck = -Infinity, fails = 0, lastTry = -Infinity, quietSince: number | null = null, asking = false
   let state: UpgradeState = { version: null, step: 'none', self: false, percent: 0 }
 
   function load(): Memo | null {
@@ -74,7 +74,7 @@ export function createUpgrade(d: {
   async function check(): Promise<void> {
     if (d.now() - lastCheck < AGAIN) return
     lastCheck = d.now()
-    await ask(30_000)
+    fails = await ask(30_000) ? 0 : fails + 1
   }
 
   async function receive(url: string, size: number, stop: AbortController): Promise<void> {
@@ -173,7 +173,7 @@ export function createUpgrade(d: {
       const game = d.gameOpen()
       tidy()
       if (getting && !getting.byHand && (game || !d.on())) { lastTry = -Infinity; getting.stop.abort(new Error(game ? 'the game is open' : 'switched off')) }
-      if (d.now() - lastCheck >= EVERY) void check()
+      if (d.now() - lastCheck >= askAgain(fails, EVERY)) void check()
       if (game || !d.away()) quietSince = null
       else quietSince ??= d.now()
       if (game || !d.on() || !can()) return

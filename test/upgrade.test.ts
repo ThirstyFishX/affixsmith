@@ -9,7 +9,7 @@ import { APP_ID, REPO } from '../src/core/brand.ts'
 import { updateGate } from '../src/core/update-gate.ts'
 import { readRelease } from '../src/data/release.ts'
 import { QUIET, createUpgrade } from '../src/main/upgrade.ts'
-import { createWire } from '../src/main/wire.ts'
+import { askAgain, createWire } from '../src/main/wire.ts'
 
 const HOUR = 3_600_000, SETUP = randomBytes(1_300_000), SHA = createHash('sha256').update(SETUP).digest('hex')
 const good = (version = '0.19.0') => ({ version, setup: { sha256: SHA, size: SETUP.length } as unknown })
@@ -95,6 +95,15 @@ test('düğme: oyun açıkken de hemen indirip kurar, pencereyi geri açar; baş
   y.s.online = true; y.s.runFails = true; assert.equal(await v.press(), 'failed'); assert.equal(v.state().self, false, 'kurulum engellendiyse bağlantı kalır'); assert.equal(y.quits(), 0)
   // Pressed while it was already downloading by itself
   const z = setup(t), w = z.start(); w.check(); await z.until(() => w.state().step === 'out'); w.tick(); assert.equal(await w.press(), 'ok'); await z.until(() => z.runs.length === 1)
+})
+test('yeni sürüm sorusuna yanıt gelmezse bir saat beklenmez: 2 dakika, sonra her seferinde iki katı', async (t) => {
+  const x = setup(t), u = x.start(), said = () => x.log.filter((l) => l.includes("couldn't ask")).length; x.s.online = false; x.s.game = true
+  const run = async (min: number) => { for (let i = 0; i < min * 2; i++) { x.s.now += 30_000; u.tick(); await new Promise((r) => setImmediate(r)) } }
+  u.check(); await x.until(() => said() === 1)
+  await run(1.5); assert.equal(said(), 1); await run(0.5); await x.until(() => said() === 2); await run(3.5); assert.equal(said(), 2); await run(0.5); await x.until(() => said() === 3)
+  x.s.online = true; await run(8); await x.until(() => u.state().version === '0.19.0')
+  x.s.online = false; await run(59); assert.equal(said(), 3, 'yanıt geldikten sonra yine saatte bir'); await run(1); await x.until(() => said() === 4)
+  assert.deepEqual([0, 1, 2, 3, 5, 6, 40].map((n) => askAgain(n, HOUR) / 60_000), [60, 2, 4, 8, 32, 60, 60])
 })
 test('indirme takılırsa ya da yarıda kesilirse bırakılır, saatte birden sık denenmez', async (t) => {
   const x = setup(t), u = x.start(); x.s.hang = true; u.check(); await x.until(() => u.state().step === 'out')

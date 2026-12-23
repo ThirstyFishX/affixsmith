@@ -41,13 +41,16 @@ export function chanceOf(army: Army, enemy: Army, rules: readonly Rules[] = PROO
  * get stuck behind others) speaks for that too, so another order has to be clearly better.
  */
 const ODD_FRONT = 0.09, ODD_BACK = 0.025
+/** A siege weapon that falls loses the siege: of two orders that are nearly as good, the one with the sturdier troop in front of it counts more. */
+const GUARD = 0.06
+const guard = (a: Army, closed: number | null): number => { if (closed === null || closed < COLUMNS) return 0; const body = (s: Stack | null | undefined) => (s && !s.t.ranged ? s.n * s.t.l : 0), most = Math.max(...a.map(body)); return most ? GUARD * (1 - body(a[closed - COLUMNS]) / most) : 0 }
 const odd = (a: Army): number => a.reduce((n, s, i) => n + (!s ? 0 : i < COLUMNS ? (s.t.ranged || s.t.has.includes('farFirst') ? ODD_FRONT : 0) : s.t.ranged || s.t.has.includes('farFirst') || s.t.has.includes('shortThrow') ? 0 : ODD_BACK), 0)
 /** One number for the search. A lost battle still counts by how much of the enemy fell: that is what the player has to do alone. */
-function worth(army: Army, enemy: Army, rules: readonly Rules[]): number {
+function worth(army: Army, enemy: Army, rules: readonly Rules[], closed: number | null): number {
   const all = army.reduce((a, s) => a + cost(s), 0) || 1
   let v = 0
   for (const r of rules) { const g = fight(army, enemy, r); v += g.win ? 1 + 0.6 * (1 - g.lost.reduce((a, l, i) => a + l * cost(army[i] ?? null), 0) / all) : 0.5 * (1 - g.enemyLeft) }
-  return v / rules.length - odd(army)
+  return v / rules.length - odd(army) - guard(army, closed)
 }
 /** How much of the same army would do. */
 function needed(army: Army, enemy: Army): number | null {
@@ -58,18 +61,19 @@ function needed(army: Army, enemy: Army): number | null {
   return high
 }
 
-/** stacks: what may be sent, in the order it was read; at most eight of them are used. enemy: as it stands on the battlefield. there: how many of the stacks, from the first one on, are in the army already; the others wait in the reserve. */
-export function planArmy(stacks: readonly Stack[], enemy: Army, there = stacks.length): Plan {
+/** stacks: what may be sent, in the order it was read; at most eight of them are used, one less with a siege weapon. enemy: as it stands on the battlefield. there: how many of the stacks, from the first one on, are in the army already; the others wait in the reserve. closed: the place the siege weapon takes; nobody is put there. */
+export function planArmy(stacks: readonly Stack[], enemy: Army, there = stacks.length, closed: number | null = null): Plan {
+  const open = (row: number) => Array.from({ length: COLUMNS }, (_, c) => c).filter((c) => row * COLUMNS + c !== closed), seats = open(0).length + open(1).length
   let played = 0, rules: readonly Rules[] = stacks.length > PLACES ? QUICK : SEARCH
   const ranked = stacks.map((_, i) => i).sort((a, b) => powerOf(stacks[b]!) - powerOf(stacks[a]!)), help = ranked.filter((i) => stacks[i]!.t.has.some((x) => HELPS.has(x)))
   const pool = stacks.length > POOL.strong + POOL.help ? [...new Set([...ranked.slice(0, POOL.strong), ...help.slice(0, POOL.help)])] : ranked
   const known = new Map<string, number>(), at = (p: readonly (number | null)[]) => p.map((i) => (i === null ? null : stacks[i]!))
-  const score = (p: readonly (number | null)[]) => { const a = at(p), calls = p.filter((i) => i !== null && i >= there).length, key = `${a.map((s) => (s ? `${s.t.id}*${s.n}` : '')).join()} ${calls}`; let v = known.get(key); if (v === undefined) { v = worth(a, enemy, rules) - calls * CALL_UP; played += rules.length; known.set(key, v) } return v }
+  const score = (p: readonly (number | null)[]) => { const a = at(p), calls = p.filter((i) => i !== null && i >= there).length, key = `${a.map((s) => (s ? `${s.t.id}*${s.n}` : '')).join()} ${calls}`; let v = known.get(key); if (v === undefined) { v = worth(a, enemy, rules, closed) - calls * CALL_UP; played += rules.length; known.set(key, v) } return v }
   // Where to start: strong bodies in front, shooters and helpers behind; then the same with other columns
-  const strong = ranked.slice(0, PLACES), body = (i: number) => (stacks[i]!.t.ranged ? 0 : 1e6) + stacks[i]!.n * stacks[i]!.t.l
-  const line = [...strong].sort((a, b) => body(b) - body(a)), front = line.slice(0, Math.min(COLUMNS, Math.max(Math.ceil(line.length / 2), line.filter((i) => !stacks[i]!.t.ranged).length))), back = line.slice(front.length)
-  const fill = (l: number[], turn: number) => { const r: (number | null)[] = Array(COLUMNS).fill(null); l.forEach((i, k) => { r[(k + turn) % COLUMNS] = i }); return r }
-  const starts = [[0, 0], [1, 2], [2, 1], [3, 3]].map(([a, b]) => [...fill(front, a!), ...fill(back, b!)])
+  const strong = ranked.slice(0, seats), body = (i: number) => (stacks[i]!.t.ranged ? 0 : 1e6) + stacks[i]!.n * stacks[i]!.t.l
+  const line = [...strong].sort((a, b) => body(b) - body(a)), front = line.slice(0, Math.min(open(0).length, Math.max(Math.ceil(line.length / 2), line.length - open(1).length, line.filter((i) => !stacks[i]!.t.ranged).length))), back = line.slice(front.length)
+  const fill = (l: number[], turn: number, row: number) => { const r: (number | null)[] = Array(COLUMNS).fill(null), at = open(row); l.forEach((i, k) => { r[at[(k + turn) % at.length]!] = i }); return r }
+  const starts = [[0, 0], [1, 2], [2, 1], [3, 3]].map(([a, b]) => [...fill(front, a!, 0), ...fill(back, b!, 1)])
   const used = (p: readonly (number | null)[]) => new Set(p.filter((i) => i !== null))
   /** Swaps two places, or takes someone from the reserve, as long as that helps. */
   const climb = (s: (number | null)[], reserve: boolean): { p: (number | null)[]; v: number } => {
@@ -77,17 +81,17 @@ export function planArmy(stacks: readonly Stack[], enemy: Army, there = stacks.l
     for (let better = true; better;) {
       better = false
       let q = p, w = v
-      for (let i = 0; i < PLACES; i++) for (let j = i + 1; j < PLACES; j++) { if (p[i] === p[j]) continue; const n = [...p]; n[i] = p[j]!; n[j] = p[i]!; const x = score(n); if (x > w + 1e-9) { w = x; q = n } }
+      for (let i = 0; i < PLACES; i++) for (let j = i + 1; j < PLACES; j++) { if (p[i] === p[j] || i === closed || j === closed) continue; const n = [...p]; n[i] = p[j]!; n[j] = p[i]!; const x = score(n); if (x > w + 1e-9) { w = x; q = n } }
       // Troops that wait in reserve: each of them in every place
-      if (reserve) { const here = used(p); for (const k of pool) if (!here.has(k)) for (let i = 0; i < PLACES; i++) { const n = [...p]; n[i] = k; const x = score(n); if (x > w + 1e-9) { w = x; q = n } } }
+      if (reserve) { const here = used(p); for (const k of pool) if (!here.has(k)) for (let i = 0; i < PLACES; i++) { if (i === closed) continue; const n = [...p]; n[i] = k; const x = score(n); if (x > w + 1e-9) { w = x; q = n } } }
       if (q !== p) { p = q; v = w; better = true }
     }
     return { p, v }
   }
   // The army as it is, in the order it was read: with a good army nothing has to change
-  if (there < stacks.length && there >= Math.min(PLACES, stacks.length)) starts.unshift(Array.from({ length: PLACES }, (_, i) => (i < there ? i : null)))
+  if (there < stacks.length && there >= Math.min(PLACES, stacks.length)) starts.unshift(Array.from({ length: PLACES }, (_, i) => (i < there && i !== closed ? i : null)))
   let best = { p: starts[0]!, v: -Infinity }
-  for (const s of stacks.length > PLACES ? starts.slice(0, 2) : starts) { const r = climb(s, stacks.length > PLACES); if (r.v > best.v) best = r }
+  for (const s of stacks.length > PLACES ? starts.slice(0, 2) : starts) { const r = climb(s, stacks.length > seats); if (r.v > best.v) best = r }
   // Who comes along was found with few guesses; where they stand is settled with all of them
   if (rules !== SEARCH) { rules = SEARCH; known.clear(); best = climb(best.p, false) }
   const army = at(best.p), chance = chanceOf(army, enemy)

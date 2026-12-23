@@ -56,12 +56,12 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 ![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](docs/find.tr.png)
 
 - **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
-- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Rare ve Magic ekipmana tek tek bakılır.
+- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da Runeshape listesi açıkken tuşuna bas. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
 ![Her unique'in ve her currency yığınının üstünde fiyatı yazan bir envanter, üstünde yığınların toplamı ve unique'lerin toplamı](docs/uniques.tr.jpg)
 
-<sub>Örnek bir envanter, bu sayfa için çizildi. Fiyatları, onu okuyan uygulama yazdı. Fiyatsız eldiven rare, ona tek tek bakılır.</sub>
+<sub>Örnek bir envanter, bu sayfa için çizildi. Fiyatları, onu okuyan uygulama yazdı. Üstünde ? olan eldiven rare, ona tek tek bakılır.</sub>
 
 ### Conquerors'ta ordun (prototip)
 
@@ -85,7 +85,9 @@ Bunun için bir tuş seç ve bir kez ordu pencerende bas ki uygulama askerlerini
 <sub>Üç örnek. Ekranlar bu sayfa için çizildi, etiketler uygulamanın oyunun üstüne yazdıklarıdır.</sub>
 
 - Sen tıklarken, kart taşırken ve asker koyarken hepsi yerinde kalır. Kaldırmak için tuşa yeniden bas. O sırada başka bir ekran açıksa onun planı gelir.
-- Askerleri sen koyarsın. Uygulama hiçbir şeye tıklamaz, hiçbir şeyi taşımaz.
+- Plan kutusu önünü kapatıyorsa üst kısmından tutup sürükle. Bir dahaki sefere orada açılır. × planı kaldırır.
+- Bazı görevler mancınık ister. Plan ona bir yer ayırır ve yedi birlik kullanır. Önce mancınığı koy, sonra tuşa yeniden bas.
+- Askerleri sen koyarsın. Uygulama oyunda hiçbir şeye tıklamaz, hiçbir şeyi taşımaz.
 
 > [!NOTE]
 > Oran bir tahmindir, hiçbir zaman %100 yazmaz. Oyun askerlerin ne hızda vurduğunu ve kime saldırdığını söylemiyor. Uygulama bu yüzden savaşı farklı tahminlerle 160 kez oynatır ve askerlerinin kaçında tek başına kazandığını sayar. Savaşta senin yaptıkların bunun üstüne eklenir.
@@ -187,7 +189,7 @@ Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini
 
 | Adres | Neden | Ne zaman |
 |---|---|---|
-| `raw.githubusercontent.com` | bu depodaki yeni craft verisi ve yeni sürüm var mı bilgisi | saatte bir iki küçük dosya; verinin kendisi yalnızca değiştiyse |
+| `raw.githubusercontent.com` | bu depodaki yeni craft verisi ve yeni sürüm var mı bilgisi | saatte bir iki küçük dosya, yanıt gelmediyse daha erken; verinin kendisi yalnızca değiştiyse |
 | `github.com`, `release-assets.githubusercontent.com` | uygulamanın yeni sürümü, yalnızca bu projenin sürümlerinden | her sürüm için bir kez, oyun kapalıyken. Yalnızca kurulum dosyasını kullandıysan |
 | `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde. Stash fiyatları için tuş seçersen, unique'ler dahil, liste fiyatı olan her şeyin resmi bir kez (yaklaşık 12 MB) |
 | `web.poecdn.com` | GGG'nin herkese açık saatlik Currency Exchange özeti | saatte bir |
