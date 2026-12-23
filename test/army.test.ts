@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import test from 'node:test'
 import { EMPTY, afterPlacing, changesOf, fit, isSameArmy, isSameBattle, isSameEnemy, join, powerOf, steps, taskOf, type Board, type Cell } from '../src/core/army/board.ts'
 import { readNumber } from '../src/core/army/digits.ts'
+import { endsOf, isEnd } from '../src/core/army/ends.ts'
 import { fight, guesses, type Army, type Stack } from '../src/core/army/fight.ts'
 import { createFinder, unpackLooks, type Look } from '../src/core/army/look.ts'
 import { chanceOf, planArmy } from '../src/core/army/plan.ts'
@@ -32,15 +33,16 @@ function blow(p: Picture, small: Uint8Array, w: number, h: number, x: number, y:
     dot(p, x + i, y + j, [0, 1, 2].map((k) => (at(a, b, k) * (1 - u + a) + at(a + 1, b, k) * (u - a)) * (1 - v + b) + (at(a, b + 1, k) * (1 - u + a) + at(a + 1, b + 1, k) * (u - a)) * (v - b)))
   }
 }
-/** Yazılan sayının ortası cx; tall: rakamın yüksekliği. */
-function digits(p: Picture, n: number, cx: number, y: number, tall: number): void {
-  const all = [...String(n)].map((c) => { const t = DIGITS.templates.find((d) => d.digit === Number(c))!; let x0 = t.w, x1 = 0, y0 = t.h, y1 = 0; for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (t.ink[j * t.w + i]! > 0.42) { x0 = Math.min(x0, i); x1 = Math.max(x1, i + 1); y0 = Math.min(y0, j); y1 = Math.max(y1, j + 1) } return { t, x0, x1, y0, k: tall / (y1 - y0) } })
-  let x = cx - all.reduce((a, d) => a + (d.x1 - d.x0) * d.k + 2, -2) / 2
-  for (const { t, x0, x1, y0, k } of all) {
+/** Yazılan sayının ortası cx; tall: rakamın yüksekliği. Oyundaki gibi: 6 ve 8 yukarı, 3, 4, 5, 7 ve 9 aşağı taşar. gap: rakamların arası. */
+function digits(p: Picture, n: number, cx: number, top: number, tall: number, gap = 2): void {
+  const all = [...String(n)].map((c) => { const t = DIGITS.templates.find((d) => d.digit === Number(c))!; let x0 = t.w, x1 = 0, y0 = t.h, y1 = 0; for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) if (t.ink[j * t.w + i]! > 0.42) { x0 = Math.min(x0, i); x1 = Math.max(x1, i + 1); y0 = Math.min(y0, j); y1 = Math.max(y1, j + 1) } return { t, x0, x1, y0, y1, k: tall / 13.5 } })
+  let x = cx - all.reduce((a, d) => a + (d.x1 - d.x0) * d.k + gap, -gap) / 2
+  for (const { t, x0, x1, y0, y1, k } of all) {
+    const y = top - (t.digit === 6 || t.digit === 8 ? (y1 - y0 - 13) * k : 0)
     // Bir ekran pikseline düşen mürekkebin ortalaması
     const X = Math.floor(x), Y = Math.floor(y), ink = (u: number, v: number) => { const a = Math.floor(x0 + (u - x) / k), b = Math.floor(y0 + (v - y) / k); return a < x0 || a >= x1 || b < 0 || b >= t.h ? 0 : Math.min(1, Math.max(0, t.ink[b * t.w + a]!)) }
-    for (let j = 0; j <= tall + 1; j++) for (let i = 0; i <= (x1 - x0) * k + 1; i++) { let s = 0; for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) s += ink(X + i + (u + 0.5) / 4, Y + j + (v + 0.5) / 4); dot(p, X + i, Y + j, [238, 232, 214], s / 16) }
-    x += (x1 - x0) * k + 2
+    for (let j = 0; j <= (y1 - y0) * k + 1; j++) for (let i = 0; i <= (x1 - x0) * k + 1; i++) { let s = 0; for (let v = 0; v < 4; v++) for (let u = 0; u < 4; u++) s += ink(X + i + (u + 0.5) / 4, Y + j + (v + 0.5) / 4); dot(p, X + i, Y + j, [238, 232, 214], s / 16) }
+    x += (x1 - x0) * k + gap
   }
 }
 const look = (id: string): Look => looks.find((l) => l.id === id)!
@@ -85,6 +87,15 @@ test('ordu: sayılar okunur, süs ve boşluk sayı sayılmaz', () => {
   for (const tall of [10, 13.5, 21]) for (const n of [1, 7, 23, 48, 90, 212, 569, 1644, 3807]) { const p = ground(120, 40, [10, 10, 10], n, 6); digits(p, n, 60, 9, tall); const r = readNumber(p, 10, 4, 100, 34, tall); assert.equal(r?.n, n, `${tall}: ${n}`); assert.ok(r!.low > 0.42) }
   const p = ground(160, 40, [10, 10, 10], 3, 6); digits(p, 1865, 80, 9, 21); box(p, 12, 6, 14, 26, [240, 240, 240]); assert.equal(readNumber(p, 5, 4, 150, 34, 21, true)?.n, 1865)
   assert.equal(readNumber(ground(120, 40, [10, 10, 10], 5, 6), 10, 4, 100, 34, 13.5), null)
+})
+test('ordu: birbirine değen küçük rakamlar da okunur: 6 ile 1 ve 5, 8 ile 5 ve 3 karışmaz', () => {
+  // Son haritada kartlar küçük çizilir, rakamların arası bir pikselden azdır
+  let clear = 0, all = 0
+  for (const tall of [10.8, 13.5]) for (const n of [127, 197, 205, 313, 362, 393, 417, 448, 538, 578, 615, 644, 658, 702, 713, 791, 815, 869, 877, 885, 914, 1134, 1524, 1603]) for (const x of [40, 40.4]) {
+    const p = ground(80, 30, [10, 10, 10], n, 4); digits(p, n, x, 9, tall, 0.4); const r = readNumber(p, 40 - tall * 1.75, 5, tall * 3.5, tall * 1.5, tall); all++
+    const sure = !!r && r.low >= 0.42 && r.gap >= 0.05; if (sure) clear++; if (r?.n !== n) assert.ok(!sure && r?.others.some((o) => o.n === n), `${tall} ${x}: ${n} yerine ${r?.n}`)
+  }
+  assert.ok(clear > all * 0.9, `${clear}/${all}`)
 })
 test('ordu: her asker kartından ve savaş alanındaki işaretinden tanınır, başka resim asker sanılmaz', () => {
   for (const H of [1080, 1440]) for (let from = 0; from < looks.length; from += 40) {
@@ -236,6 +247,23 @@ test('ordu: ordu penceresi yedek boşken de tanınır ve hangi düşmana karşı
 test('ordu: tek rakamı belirsiz sayı, yazan güç tek yolla açıklıyorsa düzeltilir; yoksa soru işareti kalır', () => {
   const sum = powerOf(FOES.map((c) => cell(c)), by), wrong = (at: number, n: number) => seen(FOES).map((c, i) => (i === at ? { ...c!, n, sure: false } : c)), read = (e: Screen['enemy']) => join(EMPTY, screen('mission', { enemy: e, power: { own: null, enemy: sum, placed: null } }), by).enemy!
   assert.deepEqual(read(wrong(5, 89))[5], cell(FOES[5]!)); assert.deepEqual(read(wrong(5, 71))[5], { ...cell(FOES[5]!, false)!, near: true }, 'iki rakam yanlışsa güçten bulunur ama soru işareti kalır'); assert.equal(read(seen(FOES).map((c, i) => (i === 5 ? { ...c!, n: 89 } : c)))[5]!.n, 89, 'açık okunan sayı değişmez')
+})
+test('ordu: yazan güç belirsiz sayıyı bulur; birden çok belirsiz sayı düzelse de soru işareti kalır, tuşa yeniden basınca bilinen kalır', () => {
+  const l: Who[] = [[id('Faridun Impaler'), 702], [id('Hedge Knight'), 877], ...FOES.slice(2)], sum = powerOf(l.map((c) => cell(c)), by), other = (n: number, cost: number) => ({ n, cost })
+  const read = (change: Record<number, Partial<NonNullable<ReturnType<typeof seen>[number]>>>, old = EMPTY) => join(old, screen('mission', { enemy: seen(l).map((c, i) => (c && change[i] ? { ...c, ...change[i] } : c)), power: { own: null, enemy: sum, placed: null } }), by)
+  assert.deepEqual(read({ 0: { n: 7132, sure: false } }).enemy![0], cell(l[0]!), 'tek belirsiz sayıyı güç kesin söyler')
+  assert.deepEqual(read({ 0: { n: 702, sure: false }, 1: { n: 877, sure: false } }).enemy, l.map((c) => cell(c)), 'toplam tutuyorsa hepsi doğru okunmuştur')
+  const two = read({ 0: { n: 700, sure: false, or: [other(705, 0.05), other(702, 0.08)] }, 1: { n: 377, sure: false, or: [other(577, 0.05), other(877, 0.06)] } })
+  assert.deepEqual(two.enemy!.slice(0, 2), [{ ...cell(l[0]!, false)!, near: true }, { ...cell(l[1]!, false)!, near: true }], 'rastlantı da olabilir: soru işareti kalır'); assert.ok(taskOf({ ...two, own: cells(OWN) }, by), 'ama plan yapılır')
+  // İlk basışta fare iki kartın üstündeydi, ikincisinde başka birinin
+  const first = read({ 0: { id: null, n: 0, sure: false }, 1: { id: null, n: 0, sure: false } }), second = read({ 3: { id: null, n: 0, sure: false } }, first); assert.deepEqual(second.enemy!.map((c) => c?.sure ?? null), l.map((c, i) => c && true)); assert.equal(second.enemy![3]!.id, l[3]![0])
+  const elsewhere = read({ 3: { id: null, n: 0, sure: false } }, { ...first, shown: { ...first.shown, enemy: sum + 500 } }); assert.equal(elsewhere.enemy![3]!.id, null, 'başka görevin bilgisi taşınmaz')
+})
+test('ordu: planın hangi tıklamayla biteceği ekrandan bulunur: kartın çarpısı, düğmesi ve dışı; ordu penceresinin çarpısı; savaşı başlatan düğme', () => {
+  const m = readScreen(mission(FOES, 509, 405), looks)!, at = (x: number, y: number, s = m) => isEnd(x / 1440, y / 1440, s.ends!)
+  for (const [x, y, end] of [[509 + 60, 405 + 60, false], [509 + 284, 405 + 400, false], [509 + 284, 405 + 630, false], [509 + 284, 405 + 805, true], [509 - 130, 405 + 100, true], [509 + 700, 405 + 100, true], [509 + 284, 405 - 100, false]] as const) assert.equal(at(x, y), end, `${x} ${y}`)
+  const f = readScreen(field(1440, OWN, FOES), looks)!, W = f.ends!.at[0]!; assert.ok(isEnd(W.x + 0.1, 0.96, f.ends!)); for (const c of [...f.places!, ...f.own!.filter((c) => c !== null)]) assert.ok(!isEnd(c.x, c.y, f.ends!), 'askeri ve yeri tıklamak planı götürmez')
+  assert.deepEqual(endsOf(undefined), { at: [], within: null }); assert.deepEqual(endsOf({ at: [{ x: 'a' }], within: { x: 1 } }), { at: [], within: null }); assert.ok(!isEnd(0.5, 0.5, endsOf(null)))
 })
 test('ordu: değişiklik listesi boş yeri önce doldurur, kimseyi iki kez saymaz', () => {
   const b: Board = { ...EMPTY, own: [...OWN.slice(0, 6).map((c) => cell(c)), { id: null, n: 4, sure: false }, null], reserve: [cell([id('Karui Warrior'), 10])!, cell([id('Gargoyle Demon'), 9])!, cell([id('Hedge Knight'), 8])!] }

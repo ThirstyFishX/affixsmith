@@ -11,3 +11,8 @@ export function dragged(from: number, dx: number, o: { /** What the number usual
   const n = Math.round((from + way * step) / o.unit) * o.unit, low = o.min ?? (from < 0 ? -Infinity : 0)
   return Number(Math.max(low, Math.min(o.max ?? Infinity, n)).toFixed(2))
 }
+/** A number as people type it: a comma works like a point, and "1,500" and "1.500" are both fifteen hundred. */
+export function typed(s: string): number | undefined {
+  const t = s.trim(), n = Number(/^[+-]?[1-9]\d{0,2}(?:,\d{3}|\.\d{3})+$/.test(t) ? t.replace(/[.,]/g, '') : t.replace(',', '.'))
+  return t && Number.isFinite(n) ? n : undefined
+}

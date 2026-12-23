@@ -43,7 +43,7 @@ export const fullAbyss = (item: Item): boolean => item.corrupted && affixes(item
 
 /** One thing the item shows about how it was crafted: a picture to go with it, what happened, and what it was read from. */
 export interface Clue { icon: string; title: string; text: string }
-const QUALITY = (k: string): string => k === 'Life Flask' || k === 'Mana Flask' || k === 'Charm' ? "Glassblower's Bauble" : ['Wand', 'Staff', 'Sceptre'].includes(k) ? "Arcanist's Etcher" : WEAPONS.has(k) ? "Blacksmith's Whetstone" : "Armourer's Scrap"
+const QUALITY = (k: string): string => ['LifeFlask', 'ManaFlask', 'UtilityFlask'].includes(k) ? "Glassblower's Bauble" : ['Wand', 'Staff', 'Sceptre'].includes(k) ? "Arcanist's Etcher" : WEAPONS.has(k) ? "Blacksmith's Whetstone" : "Armourer's Scrap"
 /** What the item itself tells about how it was crafted, in the order it was most likely done. */
 export function clues(item: Item): Clue[] {
   const own = affixes(item), out: Clue[] = [], k = item.baseDef!.k, dese = own.filter((m) => m.desecrated && !m.pending).length, full = fullAbyss(item), add = (icon: string, title: string, text: string) => out.push({ icon, title, text })

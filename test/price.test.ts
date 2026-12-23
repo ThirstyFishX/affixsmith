@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { buildActions } from '../src/core/actions.ts'
 import { HOUR, isGone, leagueFor, costOf, money, priceBook, readDigest, type Digest, type Trade } from '../src/core/price.ts'
+import { typed } from '../src/core/scrub.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { PRICE_URL, createPrices } from '../src/main/prices.ts'
 
@@ -31,6 +32,15 @@ test('fiyat: tek saçma işlem sonucu kaydırmaz, yeterli satış varsa eski saa
   assert.equal(odd.items.A!.p, 11); assert.equal(odd.items.A!.n, 18)
   const fresh = priceBook([day(2 * HOUR, [L, 'A', EX, 50, 1000]), day(HOUR, [L, 'A', EX, 5000, 5000])], L)!
   assert.equal(fresh.items.A!.p, 20)
+})
+test('fiyat: Divine\'ın tek kuru var; son saatte takas olmadıysa fiyat kendi saatini söyler', () => {
+  const CHAOS = 'CurrencyRerollRare', b = priceBook([day(3 * HOUR, [L, DIV, EX, 100, 15000], [L, CHAOS, EX, 500, 5000], [L, DIV, CHAOS, 400, 5200]), day(HOUR, [L, 'Az', EX, 5, 50])], L)!
+  assert.equal(b.divine, 150); assert.equal(b.items[DIV]!.p, b.divine, 'listede ve hesapta aynı'); assert.equal(b.items[CHAOS]!.p, 10)
+  assert.equal(b.at, 4 * HOUR); assert.equal(b.items[DIV]!.t, b.at); assert.equal(b.items.Az!.t, 2 * HOUR, 'iki saat önceki takas son saatin sayılmaz')
+})
+test('sayı alanı: virgül ve nokta ondalıktır, binlik ayırınca bin sayılır', () => {
+  assert.deepEqual(['1,5', '1.5', ' 12 ', '0,125', '-3,5', '1.25'].map(typed), [1.5, 1.5, 12, 0.125, -3.5, 1.25]); assert.deepEqual(['1,500', '1.500', '12,000', '1.250.000', '-1,500'].map(typed), [1500, 1500, 12000, 1250000, -1500])
+  assert.deepEqual(['', ' ', 'x', '1,5,2', '-'].map(typed), [undefined, undefined, undefined, undefined, undefined])
 })
 test('fiyat: toplam, eksik fiyat ve gösterim', () => {
   const p = (n: string) => ({ a: { p: 200, n: 50 }, b: { p: 100, n: 3 } })[n] ?? null

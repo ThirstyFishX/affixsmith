@@ -1,11 +1,11 @@
 import { canVaalSocket, twoEnchants } from './abyss.ts'
-import { affixes, canBeRare, families, groupsOf, normalPool, poolOf, rollable, slots, type AddOptions, type Roll } from './engine.ts'
+import { affixes, canBeRare, groupsOf, poolOf, rollable, slots, type AddOptions, type Roll } from './engine.ts'
 import { T, s as plural } from './lang.ts'
 import { CHAOTIC_OMENS, removable, sideOf, type Action } from './outcome.ts'
 import { resolveSockets } from './sockets.ts'
-import { LORDS } from './sources.ts'
 import { inTurkish } from './turkish-names.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from './types.ts'
+import { boneOf, wellPool } from './well.ts'
 
 /**
  * Trial crafting: uses an item on a copy of yours and leaves the real one alone. Random results come from the same pool
@@ -110,8 +110,7 @@ export function tryAction(ds: Dataset, item: Item, a: Action, omens: ReadonlySet
 }
 
 function desecrate(item: Item, name: string, omens: ReadonlySet<string>, removes: { mod: ItemMod; p: number }[], rand: Rand): [Item, string] {
-  const lord = LORDS.find(([, omen]) => omens.has(omen))?.[0] ?? null
-  const bone = { min: name.startsWith('Ancient') ? 40 : 0, lord, altered: name.startsWith('Altered') }
+  const bone = boneOf(name, omens)
   const hidden = (affix: Affix): ItemMod => ({ kind: affix === 'p' ? 'prefix' : 'suffix', affix, name: null, tier: null, lines: [T(`Unrevealed Desecrated ${sideWord(affix)}`, `Açılmamış Desecrated ${sideWord(affix)}`)], fractured: false, desecrated: true, crafted: false, pending: true, def: null, bone })
   if (omens.has('Omen of Putrefaction')) {
     const bare = { ...without(item, removable(item)), corrupted: true }, s = slots(bare)
@@ -125,21 +124,11 @@ function desecrate(item: Item, name: string, omens: ReadonlySet<string>, removes
   return [{ ...next, mods: [...next.mods, hidden(side)] }, T(`${gone ? `− ${first(gone)}, ` : ''}+ unrevealed ${sideWord(side)}`, `${gone ? `− ${first(gone)}, ` : ''}+ kapalı ${sideWord(side)}`)]
 }
 
-const wells = new WeakMap<Dataset, Map<string, { own: ModDef[]; normal: { mod: ModDef; w: number; p: number }[][] }>>()
 /** Well of Souls: three choices for this unrevealed mod. How often special mods come up compared to normal ones isn't known, so every mod type counts the same and its tier is drawn by weight. */
 export function revealOptions(ds: Dataset, item: Item, mod: ItemMod, rand: Rand): ModDef[] {
   const b = mod.bone ?? { min: 0, lord: null, altered: false }
   const taken = groupsOf(affixes(item).filter((m) => m !== mod)), free = (m: ModDef) => !m.g.some((g) => taken.has(g))
-  // The pool stays the same for a base, item level and side; only the groups of the other mods on the item are filtered each time.
-  const memo = wells.get(ds) ?? wells.set(ds, new Map()).get(ds)!, key = `${item.base}|${item.ilvl}|${mod.affix}|${b.min}|${b.altered}`
-  let well = memo.get(key)
-  if (!well) {
-    const pool = poolOf(ds, item), fits = (m: ModDef) => m.t === mod.affix && m.l <= item.ilvl && m.l >= b.min
-    const weight = new Map(normalPool(ds, item).map(([i, w]) => [ds.mods[i]!, w || 1] as const))
-    well = { own: [...(b.altered ? pool.breach : []), ...pool.desecrated].map((i) => ds.mods[i]!).filter(fits), normal: families(ds, item, [...weight.keys()].filter(fits)).map((f) => f.tiers.map((t) => ({ mod: t.mod, w: weight.get(t.mod)!, p: 0 }))) }
-    memo.set(key, well)
-  }
-  const own = well.own.filter(free), normal = well.normal.filter((f) => free(f[0]!.mod))
+  const well = wellPool(ds, item, mod.affix!, b).filter((e) => free(e.tiers[0]!.mod)), own = well.filter((e) => e.own).map((e) => e.tiers[0]!.mod), normal = well.filter((e) => !e.own).map((e) => e.tiers)
   const out: ModDef[] = []
   const take = (from: ModDef[]) => { const left = from.filter((m) => !out.some((x) => x.g.some((g) => m.g.includes(g)))); if (left.length) out.push(pick(left, rand)) }
   if (b.lord) take(own.filter((m) => m.n.includes(b.lord!)))

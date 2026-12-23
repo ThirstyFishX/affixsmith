@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { EMPTY, changesOf, isSameArmy, isSameBattle, isSameEnemy, join, powerOf, steps, taskOf, type Board, type Cell, type Change, type Task, type Troops } from '../core/army/board.ts'
+import type { Ends } from '../core/army/ends.ts'
 import { COLUMNS, PLACES } from '../core/army/fight.ts'
 import type { Plan } from '../core/army/plan.ts'
 import type { Face, Screen } from '../core/army/screen.ts'
@@ -27,6 +28,7 @@ interface Where {
   /** The card of a mission: its middle and where it starts. */ card: { x: number; y: number } | null
   /** Own troops in sight, as they were read: another press looks whether they are still the same. */ mine: number
   /** How wide the game is, in game heights. */ wide: number
+  /** What closes this screen of the game. */ ends?: Ends
 }
 /** late: some troops stood on the field before the first press, so the army isn't known as a whole. */
 export type ArmyScan = { busy: string } | { error: string; /** None of the three screens; what was found instead. */ why?: string } | { where: Where | null; board: Board; planned: Planned | null; late?: boolean }
@@ -78,7 +80,7 @@ function whereOf(s: Screen, was: Board | null, wide: number): Where {
     if (k >= 0) cards.push({ at: free.splice(k, 1)[0]!.at, spot })
   })
   // The labels on the ground stand on the middle of a place
-  return { kind: s.kind, cards, places: s.places?.map((p) => ({ x: p.x - GROUND.w / 2, y: p.y - GROUND.h / 2, ...GROUND })) ?? s.slots ?? [], marks: s.enemy?.map((c) => c && { x: c.x, y: c.y, w: c.w, h: c.h }) ?? [], card: s.card ? { x: s.card.x, y: s.card.y } : null, mine: s.own?.filter(Boolean).length ?? 0, wide }
+  return { kind: s.kind, cards, places: s.places?.map((p) => ({ x: p.x - GROUND.w / 2, y: p.y - GROUND.h / 2, ...GROUND })) ?? s.slots ?? [], marks: s.enemy?.map((c) => c && { x: c.x, y: c.y, w: c.w, h: c.h }) ?? [], card: s.card ? { x: s.card.x, y: s.card.y } : null, mine: s.own?.filter(Boolean).length ?? 0, wide, ...(s.ends ? { ends: s.ends } : {}) }
 }
 /** The key was pressed: one picture of the game is taken and read on this computer, then it is dropped; only the faces of the troops are kept, in memory. shown: the plan that was on the screen until this press. If the game still shows the same, the player only wanted it away: null. */
 export async function scanArmy(ds: Dataset, source: string, show: (s: ArmyScan) => void, shown: ArmyScan | null = null): Promise<ArmyScan | null> {
@@ -148,7 +150,7 @@ const number = (n: number) => Math.round(n).toLocaleString(T('en', 'tr'))
 /** How wide the boxes are, in game heights: next to a card or a window, and on the battlefield, where it must not reach the first place on the ground. */
 const BOX = 0.385, NARROW = 0.305
 /** How high the box is above the card of a mission: as it is, with the enemy to kill first, and for every change in the army. And how far that card reaches to both sides. */
-const TALL = { box: 0.33, kill: 0.052, change: 0.04 }, CARD_HALF = 0.215
+const TALL = { box: 0.33, kill: 0.052, change: 0.04, hint: 0.024 }, CARD_HALF = 0.215
 /** From the first card in the army window to the right end of that window. */
 const WINDOW_END = 0.866
 /** The slanted places on the ground: half of the long and half of the short side, in game heights. */
@@ -177,7 +179,7 @@ export function ArmyLabels({ ds, scan, taken, windowKey, h }: { ds: Dataset; sca
     if (!p) {
       const n = unsure(b)
       if (!b.enemy) return kind === 'field' ? notice(T("Your army is read, but the enemy isn't. Press the key again, or press it on the mission's card first.", 'Ordun okundu ama düşman okunamadı. Tuşa yeniden bas ya da önce görev kartında bas.'), 'bad') : notice(T(`Your army is read: ${number(powerOf(b.own, by))} Power. Now click a mission on the map and press the key there.`, `Ordun okundu: ${number(powerOf(b.own, by))} Güç. Şimdi haritada bir göreve tıkla ve tuşa orada bas.`))
-      if (n) return say(T(`${n} enemy stack${plural(n)} not certain. Pick who it is ${app}, then press again.`, `${n} düşman birliği kesin okunamadı. Kim olduğunu ${app} seç, sonra yeniden bas.`), 'bad')
+      if (n) return say(T(`${n} enemy stack${plural(n)} not read clearly. Move the mouse off the cards and press the key again. If it stays, put it right ${app}.`, `${n} düşman birliği net okunamadı. Fareyi kartların üzerinden çek ve tuşa yeniden bas. Değişmezse ${app} düzelt.`), 'bad')
       return say(T(`Enemy read: ${number(foePower)} Power. I don't know your army yet. Open your army window once and press the key there, then come back here.`, `Rakip okundu: ${number(foePower)} Güç. Ordunu henüz bilmiyorum. Bir kez ordu pencereni aç, tuşa orada bas, sonra buraya dön.`))
     }
     const { plan } = p, all = [...b.own, ...b.reserve], kill = firstOf(plan), mark = kill && where.marks[kill.at], weak = plan.chance.win < 0.5
@@ -196,13 +198,13 @@ export function ArmyLabels({ ds, scan, taken, windowKey, h }: { ds: Dataset; sca
       {kind === 'army' && <h4>{T('On the battlefield, put them like this', 'Savaş alanında böyle diz')}</h4>}
       {kind === 'mission' && <h4>{title ? <>{T('Your army for', 'Bu görev için ordun:')} <Title /></> : T('Your army for this fight', 'Bu savaşa gidecek ordun')}</h4>}
       <Squad names={kind !== 'field'} />
-      {kind !== 'field' && (changes.length ? <div class="swaps"><h4>{T(`${changes.length} change${plural(changes.length)} in your army window`, `Ordu pencerende ${changes.length} değişiklik yap`)}</h4>{changes.map((c) => <p class={done(c) ? 'done' : ''}><span>{done(c) && '✓ '}<span class="in">{T('In', 'Al')}</span> {nameAt(c.in)}</span>{c.out !== null && b.own[c.out] && <span><span class="out">{T('Out', 'Çıkar')}</span> {nameAt(c.out)}</span>}</p>)}</div> : <p class="ready">{T('✓ Your army is right as it is', '✓ Ordun hazır, kimseyi değiştirme')}</p>)}
+      {kind !== 'field' && (changes.length ? <div class="swaps"><h4>{T(`${changes.length} change${plural(changes.length)} in your army window`, `Ordu pencerende ${changes.length} değişiklik yap`)}</h4>{changes.map((c) => <p class={done(c) ? 'done' : ''}><span>{done(c) && '✓ '}<span class="in">{T('In', 'Al')}</span> {nameAt(c.in)}</span>{c.out !== null && b.own[c.out] && <span><span class="out">{T('Out', 'Çıkar')}</span> {nameAt(c.out)}</span>}</p>)}{kind === 'mission' && <small>{T('Press the key in that window: it shows them on the cards.', 'O pencerede tuşa bas: hepsini kartların üzerinde gösterir.')}</small>}</div> : <p class="ready">{T('✓ Your army is right as it is', '✓ Ordun hazır, kimseyi değiştirme')}</p>)}
       {kind === 'army' && b.met === 'field' && <small>{T('For another fight, click its mission on the map and press the key there first.', 'Başka bir savaş için önce haritada o göreve tıkla ve tuşa orada bas.')}</small>}
       <small><b class="proto">{T('Prototype, it can be wrong', 'Prototip, yanılabilir')}</b> · {small.join(' · ')}</small></>
     const box = (t: Pick<Tag, 'x' | 'y' | 'cls'>, w: number): Tag => ({ ...t, cls: `note army ${t.cls ?? ''}`, body, size: { w } })
     /** The enemy to kill first, framed on the card of the mission. */
     const framed: Tag[] = mark && kind === 'mission' ? [{ x: mark.x, y: mark.y, size: { w: mark.w, h: mark.h }, cls: 'slot hunt', body: <span>{T('Kill first', 'Önce öldür')}</span> }] : []
-    if (kind === 'mission') return [box(beside(TALL.box + (kill ? TALL.kill : 0) + changes.length * TALL.change), BOX), ...framed]
+    if (kind === 'mission') return [box(beside(TALL.box + (kill ? TALL.kill : 0) + changes.length * TALL.change + (changes.length ? TALL.hint : 0)), BOX), ...framed]
 
     const cardAt = (i: number) => where.cards.find((c) => c.at === i)?.spot
     if (kind === 'army') {
@@ -241,7 +243,7 @@ export function ArmyLabels({ ds, scan, taken, windowKey, h }: { ds: Dataset; sca
     if (mark) out.push({ x: mark.x + mark.w / 2, y: mark.y + mark.h * 1.87, cls: 'spot kill', body: <span>{T('Kill these first:', 'Önce bunları öldür:')} {gain(kill, plan)}</span> })
     return out
   }, [scan, taken, ds, windowKey])
-  return <Labels h={h} tags={tags} spots={spots} />
+  return <Labels h={h} tags={tags} spots={spots} ends={'where' in scan ? scan.where?.ends : undefined} />
 }
 
 /** A place of the picture in the window. */

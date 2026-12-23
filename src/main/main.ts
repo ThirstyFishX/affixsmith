@@ -23,6 +23,7 @@ import { createLootFile } from './loot-file.ts'
 import { createPrices } from './prices.ts'
 import { readPicture, type GameLang } from './reader.ts'
 import { reportOf } from './report.ts'
+import { saveFile } from './save-file.ts'
 import { createScout } from './scout.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { createSide } from './side.ts'
@@ -79,7 +80,7 @@ function loadConfig(): void {
   if (movedIn || upgraded) saveConfig()
 }
 function saveConfig(): void {
-  try { fs.writeFileSync(configFile(), JSON.stringify(config)) } catch (e) { console.error("couldn't save the settings", e) }
+  try { saveFile(configFile(), JSON.stringify(config)) } catch (e) { console.error("couldn't save the settings", e) }
 }
 
 /**
@@ -109,6 +110,7 @@ function quiet(w: BrowserWindow): void {
   stayInactive(w.getNativeWindowHandle())
 }
 
+let revived = -Infinity
 function createWindow(): void {
   win = new BrowserWindow({
     ...startBounds(), minWidth: 400, minHeight: 420, frame: false, show: false, skipTaskbar: true, backgroundColor: '#100d0a', title: NAME, icon: ICON,
@@ -128,6 +130,15 @@ function createWindow(): void {
     kinds[frameName]?.adopt(w)
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
+  // If the page itself breaks down, for example because the memory is full, it starts over instead of staying empty. Not again and again
+  win.webContents.on('render-process-gone', (_e, { reason }) => {
+    if (quitting || reason === 'clean-exit') return
+    log(`the window broke down (${reason})`)
+    labels.hide()
+    if (performance.now() - revived < 30_000) return
+    revived = performance.now()
+    setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload() }, 500)
+  })
   const remember = () => { if (!win) return; config.bounds = win.getBounds(); saveConfig(); if (!usingKeyboard) typing(false) } // dragging takes the keyboard
   win.on('moved', remember)
   win.on('resized', remember)
@@ -190,7 +201,7 @@ const readText = async () => {
  * "Open on site": opens the official search page in the user's own browser. The address is built here; a ready-made address from the
  * window is not accepted. The part that lists the results inside the app is in trade.ts.
  */
-const pace = createPace(Date.now)
+const pace = createPace(() => performance.now()) // the clock of the computer can be turned, this one can't
 async function openTrade(league: unknown, query: unknown): Promise<string | null> {
   if (!goodLeague(league)) return T("That league name isn't valid.", 'Lig adı geçersiz.')
   let url = `${TRADE_PAGE}${encodeURIComponent(league.trim())}`
@@ -251,6 +262,8 @@ else {
 
   void app.whenReady().then(async () => {
     loadConfig()
+    // Electron's own menu can't be seen, but its keys work: Ctrl+R would start the page over. Only those for the size of the text stay
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] }]))
     log(`version ${app.getVersion()} started`, true)
     // A clock that keeps going even if the computer's clock changes: turning the clock doesn't open the limits
     const t0 = Date.now() - performance.now(), steady = () => t0 + performance.now()
@@ -265,7 +278,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((wc, what, done) => done(what === 'display-capture' && wc === win?.webContents && shot.take()))
     session.defaultSession.setPermissionCheckHandler(() => false)
     /** A real click or key press in the window; repeats from holding a key down don't count. */
-    const ticket = createTicket(steady)
+    const ticket = createTicket(steady), /** The same for reading the clipboard. */ click = createTicket(steady)
     const pressed = (i: Electron.InputEvent) => i.type === 'mouseDown' || ((i.type === 'keyDown' || i.type === 'rawKeyDown') && !i.modifiers?.some((x) => x.toLowerCase() === 'isautorepeat'))
     const agent = userAgent(app.getVersion())
     // A new version that was already downloaded is installed here, before the shortcuts and the window exist
@@ -332,7 +345,7 @@ else {
     ipcMain.on('check-data', () => { updater.check(); upgrade.check() })
     ipcMain.handle('upgrade-state', upgrade.state)
     ipcMain.handle('upgrade', upgrade.press)
-    ipcMain.handle('read-clipboard', readText) // only when the button in the window is pressed
+    ipcMain.handle('read-clipboard', () => (click.take() ? readText() : '')) // only when the button in the window is pressed
     ipcMain.handle('open-trade', (_e, league: unknown, query: unknown) => openTrade(league, query))
     ipcMain.on('planner', (_e, how: unknown) => log(`craft plan: ${String(how).slice(0, 80)}`))
     ipcMain.on('open-repo', (_e, page: unknown) => void shell.openExternal(page === 'releases' ? `${REPO_URL}/releases/latest` : REPO_URL).catch(() => {}))
@@ -361,7 +374,7 @@ else {
     ipcMain.on('side-size', (_e, height: unknown) => side?.fit(height))
     ipcMain.on('item-shown', (_e, now: unknown) => { if (now === true || config.openOnCopy || drawing) reveal(); drawing = false })
     createWindow()
-    win!.webContents.on('input-event', (_e, i) => { if (pressed(i)) ticket.give() })
+    win!.webContents.on('input-event', (_e, i) => { if (pressed(i)) { ticket.give(); click.give() } })
     const redrawTray = createTray(() => { updater.check(); upgrade.check() })
     setOption = (name, on) => {
       if (name === 'lang' && isLang(on)) { config.lang = on; setLanguage(on); saveConfig(); redrawTray(); win?.webContents.reload(); return } // the window starts over in the new language
@@ -473,7 +486,7 @@ else {
       return 'rows' in r ? { ...r, game } : r
     })
     ipcMain.on('picture-read', (_e, how: unknown) => { if (!shooting) return; shooting = 0; log(`picture read: ${String(how).slice(0, 200)}`) }) // it is read in the window's own workers
-    ipcMain.on('labels-at', (_e, box: unknown, places: unknown, how: unknown) => labels.put(box, places, how))
+    ipcMain.on('labels-at', (_e, box: unknown, places: unknown, how: unknown, ends: unknown) => labels.put(box, places, how, ends))
     ipcMain.on('typing', (_e, on: unknown) => typing(on === true))
     ipcMain.handle('keys', shortcuts.state)
     ipcMain.handle('set-key', (_e, action: unknown, keys: unknown): Picked => {
@@ -493,10 +506,18 @@ else {
     // Taking a screenshot isn't something the player does in the game either: Print Screen, and anything with the Windows key. If another program comes to the front for it, the prices go a moment later (watch)
     const outside = (e: { keycode: number; metaKey: boolean }) => e.metaKey || e.keycode === UiohookKey.PrintScreen || e.keycode === UiohookKey.Meta || e.keycode === UiohookKey.MetaRight
     // Just after the game came to the front the shortcuts may not be registered yet. Every one of them starts with Ctrl, Alt or Shift (or is an F key), so they are by the time its letter follows, and the letter doesn't reach the game
-    uIOhook.on('keydown', (e) => { if (modifiers.has(e.keycode)) shortcuts.tick(); if (labels.shown() && !modifiers.has(e.keycode) && !outside(e) && !(labels.stays() && selfFront()) && !PICTURE_KEYS.some((a) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? ''))) labels.key(e.keycode === UiohookKey.Escape ? 'escape' : e.keycode === UiohookKey.ArrowLeft || e.keycode === UiohookKey.ArrowRight ? 'page' : 'other'); if (!shortcuts.paused()) void listener.keydown(e) })
+    let held = 0 // a key that is held down repeats itself: that is still one press
+    const isKeyOf = (e: { keycode: number }) => (a: keyof Keys) => e.keycode === hookCode(split(config.keys[a] ?? '')?.key ?? '')
+    uIOhook.on('keydown', (e) => {
+      const again = held === e.keycode
+      held = e.keycode
+      if (modifiers.has(e.keycode)) shortcuts.tick()
+      if (labels.shown() && !again && !modifiers.has(e.keycode) && !outside(e) && !(labels.stays() && selfFront()) && !PICTURE_KEYS.some(isKeyOf(e))) labels.key(e.keycode === UiohookKey.Escape ? 'escape' : e.keycode === UiohookKey.ArrowLeft || e.keycode === UiohookKey.ArrowRight ? 'page' : (Object.keys(config.keys) as (keyof Keys)[]).some(isKeyOf(e)) ? 'own' : 'other')
+      if (!shortcuts.paused()) void listener.keydown(e)
+    })
     uIOhook.on('mousedown', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.click(e.x, e.y, e.ctrlKey); clickedAway(e.x, e.y) })
     uIOhook.on('wheel', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.wheel(e.x, e.ctrlKey) })
-    uIOhook.on('keyup', (e) => listener.keyup(e))
+    uIOhook.on('keyup', (e) => { if (held === e.keycode) held = 0; listener.keyup(e) })
     try {
       uIOhook.start()
       log('key listener running')

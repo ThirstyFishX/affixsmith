@@ -4,6 +4,7 @@ import { bulkBody, goodCode, readOffer, type Offer } from '../core/bulk.ts'
 import { BULK_SEED, FETCH_SEED, SEARCH_SEED, askedWait, learn, othersToo, readyAt, spend, type Limits } from '../core/limits.ts'
 import { readListing, type Answer, type BulkAnswer, type Found, type Listing, type Problem, type TradeState } from '../core/listings.ts'
 import { goodLeague } from '../core/market.ts'
+import { saveFile } from './save-file.ts'
 import { BULK_PAGE, TRADE_PAGE } from './site.ts'
 import { T } from '../core/lang.ts'
 
@@ -64,7 +65,9 @@ export function createTrade(d: TradeDeps) {
   let saved: any
   try { saved = JSON.parse(fs.readFileSync(d.file, 'utf8')) } catch (e) { saved = (e as { code?: string }).code === 'ENOENT' ? undefined : null }
   const fine = (l: Limits) => Array.isArray(l?.tiers) && l.tiers.length > 0 && l.tiers.every((t) => t.max > 0 && t.window > 0 && Array.isArray(t.hits) && (t.theirs === undefined || Array.isArray(t.theirs))) && Number.isFinite(l.until)
-  const capped = (l: Limits): Limits => ({ ...l, until: Math.min(l.until, d.now() + 86_400_000) })
+  /** If the clock was set back, what is now in the future counts as sent now. Once and for good: otherwise it would stay "now" until the clock is there again. */
+  const past = (list: number[]): number[] => { const now = d.now(); return list.map((t) => Math.min(t, now)) }
+  const capped = (l: Limits): Limits => ({ tiers: l.tiers.map((t) => ({ ...t, hits: past(t.hits), ...(t.theirs ? { theirs: past(t.theirs) } : {}) })), until: Math.min(l.until, d.now() + 86_400_000) })
   if (fine(saved?.search) && fine(saved?.fetch)) book = { search: capped(saved.search), fetch: capped(saved.fetch), exchange: fine(saved?.exchange) ? capped(saved.exchange) : BULK_SEED() } // 0.10.0 didn't know bulk listings
   const guard = createGuard(saved === undefined ? undefined : saved?.guard ?? null, d.now())
 
@@ -74,7 +77,7 @@ export function createTrade(d: TradeDeps) {
   /** A longer wait that isn't of the player's own making, so the screen can say why. */
   const crowd = (now: number): Lock | null => { const until = readyAt(book.search, now); return until - now > 60_000 && othersToo(book.search, now) ? { until, why: 'others' } : null }
   const state = (): TradeState => { const now = d.now(), lock = guard.lock(now) ?? crowd(now); return { until: Math.max(ready('search', now), ready('fetch', now)), bulk: ready('exchange', now), resting: guard.resting(now), allowed: d.allowed(), lock: lock && { ...lock, ...(lock.why === 'site' && last ? { text: last } : {}) }, rights: guard.rights(now) } }
-  const keep = () => { try { fs.writeFileSync(d.file, JSON.stringify({ ...book, guard: guard.state(d.now()) })) } catch { /* still counted in memory */ } d.onState(state()) }
+  const keep = () => { try { saveFile(d.file, JSON.stringify({ ...book, guard: guard.state(d.now()) })) } catch { /* still counted in memory */ } d.onState(state()) }
   /** The screen may have counted down to an earlier time, so it is told again. */
   const wait = (until: number): Problem => { d.onState(state()); return { why: 'wait', until, text: T('Search limit reached.', 'Arama sınırı doldu.') } }
 

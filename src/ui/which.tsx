@@ -8,7 +8,7 @@ import type { League } from './league.tsx'
 import { LeagueGone } from './league.tsx'
 import { LockCard, Strip, isLocked, useTrade } from './listings.tsx'
 import { Art, Back, Money, since } from './parts.tsx'
-import { artOf, usePriceList } from './prices.tsx'
+import { artOf, uniqueOf, usePriceList } from './prices.tsx'
 import { ThingView, type Thing } from './thing.tsx'
 
 /** Every pick is a press with a number of its own. App counts up from zero, so these count down. */
@@ -22,7 +22,7 @@ let last: { of: object; auto: number; thing: Thing } | null = null
  */
 export function Which({ ds, scout, of, base, auto, league }: { /** The copied item. */ of: object; ds: Dataset; scout: ScoutBook | null; base: string; /** Asked for by shortcut; 0 means it doesn't search on its own. */ auto: number; league: League }) {
   const rows = usePriceList(ds, scout), state = useTrade()
-  const list = useMemo(() => familyOf(ds, base, rows).map((n) => { const row = rows.find((r) => r.k === 'Unique' && r.n === n); return { n, row, a: row ? artOf(ds, row) : ds.uniqueArt[n] } }).sort((a, b) => (b.row?.p ?? -1) - (a.row?.p ?? -1) || a.n.localeCompare(b.n)), [ds, base, rows])
+  const list = useMemo(() => familyOf(ds, base, rows).map((n) => { const row = uniqueOf(rows, n, base); return { n, row, a: row ? artOf(ds, row) : ds.uniqueArt[n] } }).sort((a, b) => (b.row?.p ?? -1) - (a.row?.p ?? -1) || a.n.localeCompare(b.n)), [ds, base, rows])
   const [, redraw] = useState(0), pick = (n: string, press: number) => { last = { of, auto, thing: { names: [n], stack: 1, level: null, auto: press, base } } }
   const only = list.length === 1 ? list[0]!.n : null, now = () => (last?.of === of && last.auto === auto ? last.thing : null)
   if (only && now()?.names[0] !== only) pick(only, auto)

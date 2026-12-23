@@ -212,7 +212,7 @@ Craft costs are averages. A single try can cost half as much, or three times as 
 
 The campaign guide follows the same data. Names, levels and the numbers of the bonuses come from the game data and PoE2DB. The steps are written by hand for version 1.0 of the game. When a patch changes an area, the guide says so there until somebody has looked at the steps.
 
-A workflow in this repository looks for a new game version every three hours and builds the data once for everybody. So a patch reaches your app without a new version, and the source sites get one visit a day instead of one from every user. If a patch brings a completely new kind of currency, the app tells you its name, but it needs an update before it can recommend it.
+A workflow in this repository looks for a new game version several times a day and builds the data once for everybody. So a patch reaches your app without a new version, and the source sites get one visit a day instead of one from every user. If a patch brings a completely new kind of currency, the app tells you its name, but it needs an update before it can recommend it.
 </details>
 
 ## Questions

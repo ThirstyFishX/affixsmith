@@ -9,6 +9,7 @@ import { summaryOf, type Changes } from '../data/compare.ts'
 import { DATA_FILE, MAX_PACKED, VERSION_FILE, readVersion } from '../data/remote.ts'
 import type { SoloInput } from '../data/solo-worker.ts'
 import type { UpdateInput, UpdateMessage } from '../data/update-worker.ts'
+import { saveFile } from './save-file.ts'
 import type { Send } from './wire.ts'
 
 /** Set by scripts/build.mjs: a private build that may build its own data (src/data/solo-worker.ts). */
@@ -55,10 +56,11 @@ export function createUpdater(d: { send: Send; log: (s: string) => void; onState
     worker.on('error', fail); worker.on('exit', () => fail(new Error('the updater stopped halfway')))
   })
 
-  let startedAt = 0
+  // Not the computer's clock: if that was wrong at the start and is put right later, the next checks would wait for it
+  let startedAt = -Infinity
   async function check(): Promise<void> {
-    if (state.checking || Date.now() - startedAt < AGAIN_MS) return
-    startedAt = Date.now()
+    if (state.checking || performance.now() - startedAt < AGAIN_MS) return
+    startedAt = performance.now()
     set({ checking: true })
     try {
       const file = currentFile(), published = await get(VERSION_FILE, 10_000).catch((e: Error) => { if (SOLO && e.message === 'HTTP 404') return null; throw e })
@@ -74,7 +76,7 @@ export function createUpdater(d: { send: Send; log: (s: string) => void; onState
       d.log(`data: not updated (${why})`)
       set({ checking: false, error: why })
     }
-    try { fs.writeFileSync(stampFile(), JSON.stringify({ checkedAt: state.checkedAt, latest: state.latest, news: state.news })) } catch { /* only informative */ }
+    try { saveFile(stampFile(), JSON.stringify({ checkedAt: state.checkedAt, latest: state.latest, news: state.news })) } catch { /* only informative */ }
   }
   return {
     state: () => state,

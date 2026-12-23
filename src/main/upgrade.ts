@@ -32,7 +32,7 @@ export function createUpgrade(d: {
 }) {
   const memoFile = path.join(d.dir, 'update.json'), part = path.join(d.dir, 'setup.part'), exe = path.join(d.dir, SETUP)
   let memo = load(), release: Release | null = null, getting: { stop: AbortController; byHand: boolean } | null = null
-  let lastCheck = -Infinity, lastTry = -Infinity, quietSince: number | null = null
+  let lastCheck = -Infinity, lastTry = -Infinity, quietSince: number | null = null, asking = false
   let state: UpgradeState = { version: null, step: 'none', self: false, percent: 0 }
 
   function load(): Memo | null {
@@ -122,8 +122,14 @@ export function createUpgrade(d: {
       d.log(`new version: not downloaded (${why(mine.stop.signal.aborted ? mine.stop.signal.reason : e)})`)
     }
     getting = null; settle()
-    if (over && mine.byHand && !byHand) void install(true) // the button was pressed while it was downloading
+    if (over && mine.byHand && !byHand) void still(() => true).then((ok) => ok && install(true)) // the button was pressed while it was downloading
     return over && !!memo?.ready
+  }
+  /** Asked once more right before a version is installed: one that was taken back in the meantime stays away. */
+  async function still(ready: () => boolean): Promise<boolean> {
+    if (asking) return false
+    asking = true
+    try { return await ask(4000) && !!memo?.ready && can() && ready() } finally { asking = false }
   }
   /** true: the setup runs and the app is closing. */
   async function install(show: boolean): Promise<boolean> {
@@ -159,8 +165,7 @@ export function createUpgrade(d: {
         return { updated: before.tried, show: before.show }
       }
       if (before.tried) { if (before.ready) { d.log(`new version: ${before.version} didn't install`); before.ready = false; drop(exe, part); try { save() } catch { /* tries to clean up again next time */ } } return stay }
-      // Asked once more: a version that was taken back in the meantime is not installed
-      if (!before.ready || !d.installed() || !d.on() || d.gameOpen() || !await ask(4000)) return stay
+      if (!before.ready || !d.installed() || !d.on() || d.gameOpen() || !await still(() => true)) return stay
       return await install(byHand) ? 'leaving' : stay
     },
     /** Every half minute. */
@@ -173,13 +178,15 @@ export function createUpgrade(d: {
       else quietSince ??= d.now()
       if (game || !d.on() || !can()) return
       if (state.step === 'out' && d.now() - lastTry >= EVERY) void get(false)
-      else if (state.step === 'ready' && quietSince !== null && d.now() - quietSince >= QUIET) void install(false)
+      else if (state.step === 'ready' && quietSince !== null && d.now() - quietSince >= QUIET) { quietSince = d.now(); void still(() => d.on() && !d.gameOpen() && d.away()).then((ok) => ok && install(false)) } // no answer: again after the same time
     },
     /** The button in the window. 'page': this copy can't do it, the download page has to open instead. */
     async press(): Promise<'ok' | 'page' | 'failed'> {
       if (!can()) return 'page'
       if (getting) { getting.byHand = true; return 'ok' }
-      return (memo?.ready || await get(true)) && await install(true) ? 'ok' : 'failed'
+      if (!memo?.ready && !await get(true)) return 'failed'
+      if (!await still(() => true)) return can() ? 'failed' : 'page'
+      return await install(true) ? 'ok' : 'failed'
     },
     /** The player switched it on or off. */
     changed: settle,

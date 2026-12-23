@@ -8,6 +8,7 @@ import { T, locale } from '../core/lang.ts'
 import { SNAPSHOT_DATE } from '../core/price-snapshot.ts'
 import type { Reach } from '../core/reach.ts'
 import { fits, type Miss, type Route, type Stage, type Use } from '../core/route.ts'
+import { typed } from '../core/scrub.ts'
 import { canTry } from '../core/simulate.ts'
 import type { Dataset, Item, ModDef } from '../core/types.ts'
 import { inTurkish } from '../core/turkish-names.ts'
@@ -62,6 +63,8 @@ export function AdviceTab(p: Props) {
   const costOf = (id: Choice) => { const plan = planOf(id); return plan ? (plan.better === 'keep' ? plan.keep : plan.fresh)?.cost ?? null : undefined }
   const among = all.flatMap((s) => costOf(s.id) ?? [])
   const closed = item.corrupted || item.sanctified || item.mirrored || item.unidentified, set = all.find((s) => s.id === now)
+  // The plan would count it as a useless mod and could throw it away, and it may be the best one
+  if (!closed && item.mods.some((m) => m.pending)) return <><Verdict {...p} /><div class="verdict-box"><p class="lead2">{T('Reveal the hidden mod first, at the Well of Souls.', "Önce gizli modu aç: Well of Souls'ta.")}</p><p>{T('Then copy the item again and I\'ll work out the steps. Until it is revealed, the next currency could remove it.', 'Sonra itemi yeniden kopyala, yolu çıkarayım. Açılmadan atılan bir eşya onu silebilir.')}</p></div></>
   if (item.rarity === 'Unique') return <Stop title={closed ? T('This Unique is locked (Corrupted or Mirrored) and can\'t be changed.', 'Bu Unique kilitli (Corrupted ya da Mirrored); değiştirilemez.') : T('Crafting doesn\'t change the mods on a Unique.', 'Unique itemin modları craft ile değişmez.')} market={() => p.toMarket(null)}>{closed ? T('Its value depends on how high the numbers rolled and on its enchantment.', 'Değeri, sayılarının ne kadar yüksek geldiğine ve enchantment\'ına bağlı.') : T('What adds value: rerolling the numbers with a Divine Orb, sockets and runes, and a Vaal Orb at the very end.', 'Değerini artıran şeyler: Divine Orb ile sayıları yenilemek, socket ve rune, en sonda Vaal Orb.')}</Stop>
   return <>
     <Verdict {...p} />
@@ -166,11 +169,12 @@ function Profit({ route, among, base, setBase, white, mods, look }: { route: Rou
   const { book } = useContext(PriceContext), [seen, setSeen] = useState(''), [unit, setUnit] = useState<'d' | 'e'>('d')
   const key = mods.map((m) => m.id).join()
   useEffect(() => setSeen(''), [key])
-  const value = Number(seen.replace(',', '.')) * (unit === 'd' ? book?.divine ?? 150 : 1), gain = value - route.cost
-  const num = (s: string) => Math.max(0, Number(s.replace(',', '.')) || 0)
+  const rate = unit === 'd' ? book?.divine ?? null : 1, value = rate === null ? 0 : (typed(seen) ?? 0) * rate, gain = value - route.cost
+  const num = (s: string) => Math.max(0, typed(s) ?? 0)
   return <div class="profit">
     <div class="pay"><span>{T('Average cost', 'Ortalama masraf')}</span><b>≈ <Cash ex={route.cost} among={among} /></b></div>
     <div class="pay"><label for="seen">{T('Sells for ', 'Satış fiyatı ')}<button class="link" onClick={look}>{T('check price', 'fiyatına bak')}</button></label><span><input id="seen" inputMode="decimal" placeholder="?" value={seen} onInput={(e) => setSeen(e.currentTarget.value)} /><button class="chip" title={T('Switch currency', 'Birimi değiştir')} onClick={() => setUnit(unit === 'd' ? 'e' : 'd')}>{unit === 'd' ? 'Divine' : 'Exalted'}</button></span></div>
+    {rate === null && !!typed(seen) && <p class="hint">{T("What a Divine Orb costs isn't known right now. Switch to Exalted.", "Divine Orb'un fiyatı şu anda bilinmiyor. Exalted'a geç.")}</p>}
     {value > 0 && <p class={gain > 0 ? 'win' : 'loss'}>{gain > 0 ? T(<><Cash ex={gain} among={[value]} /> profit on average.{gain < route.cost * 0.3 ? ' That\'s small next to how much luck can swing it.' : ''}</>, <>Ortalama <Cash ex={gain} among={[value]} /> kâr.{gain < route.cost * 0.3 ? ' Şans oynamasının yanında küçük.' : ''}</>) : T(<><Cash ex={-gain} among={[route.cost]} /> loss on average: don't craft it, buying one is cheaper.</>, <>Ortalama <Cash ex={-gain} among={[route.cost]} /> zarar: craftlama, hazırını almak daha ucuz.</>)}</p>}
     <details class="more"><summary>{T('Where does this cost come from?', 'Bu masraf nasıl çıktı?')}</summary><p>{T(<>About {times(route.uses)}{route.bases > 1.5 ? ` and ${whole(route.bases)} white bases` : ''}. This is an average: depending on your luck it can be half of that or three times as much.</>, <>Yaklaşık {times(route.uses)} eşya kullanımı{route.bases > 1.5 ? ` ve ${whole(route.bases)} beyaz taban` : ''}. Bu bir ortalama: şansına göre yarısı da olur, üç katı da.</>)}</p>
       {white && <label>{T('Price of a white base ', 'Beyaz tabanın fiyatı ')}<input inputMode="decimal" value={T(String(base), String(base).replace('.', ','))} onChange={(e) => setBase(num(e.currentTarget.value))} /> Exalted</label>}</details>
@@ -178,4 +182,4 @@ function Profit({ route, among, base, setBase, white, mods, look }: { route: Rou
 }
 
 export const WayName = ({ ds, c }: { ds: Dataset; c: Cheapest }) => <><Art class="ico" a={iconOf(ds, c.way.action)} /> <span lang="en">{nameOf(c.way)}</span>{c.way.need && <em title={c.way.need}>{c.way.need.replace(/ \(.*\)$/, '')}</em>}</>
-export const Odds = ({ c, tier }: { c: Cheapest; tier?: Tier | undefined }) => <span class="chance"><b title={T(`Chance per use${tier && tier.tier > 1 ? ` to get T${tier.tier} or better` : ''}${c.guess ? '. The game doesn\'t give the Well of Souls odds, so every option counts as equally likely' : ''}`, `${tier && tier.tier > 1 ? `T${tier.tier} veya daha iyisinin tek` : 'Tek'} kullanımda gelme şansı${c.guess ? '. Well of Souls şansını oyun söylemiyor; her seçenek eşit sayıldı' : ''}`)}>{c.guess ? '≈' : ''}{pct(c.p)}</b>{c.one !== null && <small title={T('Price of one try', 'Bir denemenin fiyatı')}><Money ex={c.one} /></small>}</span>
+export const Odds = ({ c, tier }: { c: Cheapest; tier?: Tier | undefined }) => <span class="chance"><b title={T(`Chance per use${tier && tier.tier > 1 ? ` to get T${tier.tier} or better` : ''}${c.guess ? '. The game doesn\'t give these odds, so every option counts as equally likely' : ''}`, `${tier && tier.tier > 1 ? `T${tier.tier} veya daha iyisinin tek` : 'Tek'} kullanımda gelme şansı${c.guess ? '. Bu şansı oyun söylemiyor; her seçenek eşit sayıldı' : ''}`)}>{c.guess ? '≈' : ''}{pct(c.p)}</b>{c.one !== null && <small title={T('Price of one try', 'Bir denemenin fiyatı')}><Money ex={c.one} /></small>}</span>

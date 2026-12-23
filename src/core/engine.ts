@@ -55,6 +55,19 @@ export const evenOdds = (ds: Dataset, item: Item): boolean => { const { wq, norm
 /** The normal pool the item can roll right now; mods opened by a rune go last with weight 0 (unknown). */
 export const normalPool = (ds: Dataset, item: Item): [mod: number, weight: number][] => [...poolOf(ds, item).normal, ...unlocked(ds, item).map((i): [number, number] => [i, 0])]
 
+const filled = new WeakMap<Pool, Map<string, { mod: ModDef; w: number }[]>>()
+/** The same with a weight for every mod. One that isn't known is taken from the nearest tier of the same mod, or else it is the middle one of the pool. */
+export function weights(ds: Dataset, item: Item): readonly { mod: ModDef; w: number }[] {
+  const pool = poolOf(ds, item), own = filled.get(pool) ?? filled.set(pool, new Map()).get(pool)!, key = item.runes.filter((r) => r.startsWith('Can roll')).join()
+  let list = own.get(key)
+  if (!list) {
+    const raw = normalPool(ds, item).map(([i, w]) => ({ mod: ds.mods[i]!, w })), known = raw.map((x) => x.w).filter(Boolean).sort((a, b) => a - b), middle = known[known.length >> 1] ?? 1000
+    const near = (m: ModDef): number => raw.filter((x) => x.w && family(x.mod) === family(m)).reduce<{ w: number; off: number } | null>((best, x) => { const off = Math.abs(x.mod.l - m.l); return !best || off < best.off ? { w: x.w, off } : best }, null)?.w ?? middle
+    own.set(key, list = raw.map((x) => (x.w ? x : { mod: x.mod, w: near(x.mod) })))
+  }
+  return list
+}
+
 /** Tier of every mod that can roll here, and how many tiers its family has. */
 export const tiersOf = (ds: Dataset, item: Item): Map<ModDef, { tier: number; of: number }> => new Map(families(ds, item).flatMap((f) => f.tiers.map((t) => [t.mod, { tier: t.tier, of: f.tiers.length }] as const)))
 
@@ -83,11 +96,8 @@ export function rollable(ds: Dataset, item: Item, o: AddOptions = {}): Roll[] {
   const sl = slots(item, o.rarity ?? item.rarity, keep)
   const taken = groupsOf(keep)
   const tags = o.sameTypeAsExisting ? new Set(keep.flatMap((m) => m.def?.tags ?? []).filter((t) => t !== 'resource')) : null // "resource" is a tag the game doesn't show
-  const pool = normalPool(ds, item)
-  const known = pool.map((x) => x[1]).filter(Boolean).sort((a, b) => a - b)
-  const fallback = known[known.length >> 1] ?? 1000
 
-  let list = pool.map(([i, w]) => ({ mod: ds.mods[i]!, w: w || fallback, p: 0 })).filter(({ mod }) =>
+  let list = weights(ds, item).map((x): Roll => ({ ...x, p: 0 })).filter(({ mod }) =>
     mod.l <= item.ilvl && (!o.only || mod.t === o.only) && (o.ignoreSlots || sl[mod.t!].open > 0) &&
     !mod.g.some((g) => taken.has(g)) && (!tags || mod.tags.some((t) => tags.has(t))))
 

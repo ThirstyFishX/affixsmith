@@ -33,6 +33,9 @@ test('hazır filtre: tek tek dirençler yerine toplamı aranır; hızlı tam de�
   const quick = presetEdits(rows, 'quick', 10, () => 2), wide = presetEdits(rows, 'wide', 10, () => 2), base = presetEdits(rows, 'base', 10, () => 2)
   assert.deepEqual(on(quick), [...on(wide), 'ilvl'], 'birebir aramada item level de işaretli, ring\'de socket ve quality yok'); assert.ok(on(wide).includes('res')); assert.ok(rows.every((r) => !/% to (Fire|Lightning) Resistance/.test(r.label) || !wide[r.id]!.on))
   assert.deepEqual([quick.res!.min, wide.res!.min], ['45', '41']); assert.deepEqual(on(base), ['ilvl'])
+  // "Fire and Chaos": ateşi toplama girer, ama kaosu toplamda olmadığı için satırı kendi başına da kalır
+  const p = parseItem(ds, `${ring}\n{ Suffix Modifier "of Test" (Tier: 1) — Elemental, Chaos, Resistance }\n+15(13-17)% to Fire and Chaos Resistances`); assert.ok(p.ok)
+  const both = marketRows(ds, p.item).find((r) => r.id === 'res')!; assert.equal(both.value, 60); assert.equal(both.parts!.length, 2)
 })
 test('arama, mod türü "itemdeki gibi": çift anlamlı satır varsa hepsi tek grupta, satır sayısı kadar eşleşmeyle; hiçbiri düşmez', () => {
   const it = item(), rows: Row[] = [...marketRows(ds, it), { id: 'u', kind: 'mod', label: 'çift', side: null, ids: ['explicit.stat_1', 'explicit.stat_2'], any: ['explicit.stat_1', 'explicit.stat_2'], value: 5, flip: false }]

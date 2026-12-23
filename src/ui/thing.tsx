@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'preact/hooks'
+import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { PAY } from '../core/bulk.ts'
 import { T, locale } from '../core/lang.ts'
@@ -14,8 +14,8 @@ import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.
 import { StuffCrafts } from './methods.tsx'
 import { Pages, Pill } from './mine.tsx'
 import { NumberField } from './number-field.tsx'
-import { Art, GemHoles, Menu, Money, PriceContext, pictureOf, shown, since } from './parts.tsx'
-import { artOf, baseArt, usePriceList } from './prices.tsx'
+import { Art, GemHoles, Menu, Money, pictureOf, shown, since } from './parts.tsx'
+import { artOf, baseArt, uniqueOf, usePriceList } from './prices.tsx'
 
 /** Something you don't craft but want the price of: orb, gem, rune, map fragment or a unique picked from the list. */
 export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined }
@@ -25,12 +25,12 @@ const started = new Set<number>()
 const fresh = (t: Thing): boolean => { if (!t.auto || started.has(t.auto)) return false; started.add(t.auto); return true }
 
 export function ThingView({ ds, scout, thing, league, note }: { /** Said under the name. */ note?: string; ds: Dataset; scout: ScoutBook | null; thing: Thing; league: League }) {
-  const rows = usePriceList(ds, scout), row = thing.names.map((n) => rows.find((r) => r.n === n)).find(Boolean), { book } = useContext(PriceContext)
+  const rows = usePriceList(ds, scout), row = thing.names.map((n) => (thing.base ? uniqueOf(rows, n, thing.base) : undefined) ?? rows.find((r) => r.n === n && !(thing.base && r.k === 'Unique'))).find(Boolean)
   const name = row?.n ?? thing.names.find((n) => scout?.refs[n]) ?? thing.names.at(-1) ?? '', ref = scout?.refs[name], days = useDays(league.name, ref?.[0])
   const n = thing.stack, unique = row?.k === 'Unique' || !!thing.base, many = n.toLocaleString(locale())
   const price = row ? <><p class="big"><Art class="ico" or={baseArt(ds, row.b)} a={artOf(ds, row)} />{n > 1 && <><b>{many}</b><svg class="swap" viewBox="0 0 16 16" aria-label={T('is worth', 'karşılığı')}><path d="M2 5.5h11M10.5 3 13 5.5 10.5 8M14 10.5H3M5.5 8 3 10.5 5.5 13" /></svg></>}<Money ex={row.p * n} /></p>
     {n > 1 && <p class="dim">{many} × <Money ex={row.p} /></p>}
-    <p class="hint">{row.own ? T(`Real trades in the Currency Exchange (Ange), last full hour${book ? `, ${new Date(book.at * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}`, `Oyundaki takas penceresinde (Ange) son kapanan saatin gerçek takasları${book ? `, ${new Date(book.at * 1000).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}` : ''}`) : T(`Cheapest ${row.q ? `of ${row.q.toLocaleString(locale())} listings` : 'listing'}${row.t ? `, checked ${since(row.t)} ago` : ''} (poe2scout)`, `En ucuz ilan${row.q ? `, ${row.q.toLocaleString(locale())} ilan arasından` : ''}${row.t ? `, ${since(row.t)} önce ölçüldü` : ''} (poe2scout)`)}</p></>
+    <p class="hint">{row.own ? row.old ? T(`Real trades in the Currency Exchange (Ange). Nobody traded it in the last full hour, so this is from ${since(row.t)} ago`, `Oyundaki takas penceresinin (Ange) gerçek takasları. Son kapanan saatte takas olmadı, bu fiyat ${since(row.t)} öncesinin`) : T(`Real trades in the Currency Exchange (Ange), last full hour, ${new Date(row.t!).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}`, `Oyundaki takas penceresinde (Ange) son kapanan saatin gerçek takasları, ${new Date(row.t!).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}`) : T(`Cheapest ${row.q ? `of ${row.q.toLocaleString(locale())} listings` : 'listing'}${row.t ? `, checked ${since(row.t)} ago` : ''} (poe2scout)`, `En ucuz ilan${row.q ? `, ${row.q.toLocaleString(locale())} ilan arasından` : ''}${row.t ? `, ${since(row.t)} önce ölçüldü` : ''} (poe2scout)`)}</p></>
     : <p class="hint">{T(`No known price in ${league.name}.`, `${league.name} liginde bilinen bir fiyatı yok.`)}</p>
   const chart = days && <Week days={days} what={row?.own ? T('traded', 'takas') : T('listed', 'ilan')} />
   const kind = stuffOf(ds, thing.names, thing.gem ?? null)

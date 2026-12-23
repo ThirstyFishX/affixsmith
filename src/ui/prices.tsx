@@ -7,7 +7,7 @@ import { LeagueGone, type League } from './league.tsx'
 import { kindName } from './names.ts'
 import { Art, Back, Money, PriceContext, iconByName, shown } from './parts.tsx'
 
-export interface Row extends Quote { /** From GGG's hourly summary; otherwise from poe2scout. */ own: boolean }
+export interface Row extends Quote { /** From GGG's hourly summary; otherwise from poe2scout. */ own: boolean; /** Of GGG's prices: nobody traded it in the last full hour, the price is from an earlier one. */ old?: boolean }
 const ago = (t: number): string => { const m = (Date.now() - t) / 60_000; return m < 2 ? T('just now', 'şimdi') : m < 60 ? T(`${Math.round(m)} min ago`, `${Math.round(m)} dk önce`) : m < 1440 ? T(`${Math.round(m / 60)} h ago`, `${Math.round(m / 60)} sa önce`) : T(`${Math.round(m / 1440)} day${s(Math.round(m / 1440))} ago`, `${Math.round(m / 1440)} gün önce`) }
 /** The picture of its base if a unique has none of its own in the game data (relics, tablets). */
 export const baseArt = (ds: Dataset, b = '') => (ds.bases[b] ?? ds.bases[b.replace('Precursor ', '')] ?? (/Tablet$/.test(b) ? ds.bases['Irradiated Tablet'] : undefined))?.a
@@ -19,17 +19,20 @@ export function usePriceList(ds: Dataset | null, scout: ScoutBook | null): Row[]
   const { book, one } = useContext(PriceContext)
   return useMemo(() => {
     if (!ds) return []
+    const last = book?.at ?? 0, when = new Map(Object.entries(book?.items ?? {}).map(([id, p]) => [ds.priceIds[id], p.t ?? last])), own = (n: string) => { const t = when.get(n) ?? last; return { t: t * 1000, own: true, old: t < last } }
     const rows: Row[] = (scout?.quotes ?? []).map((q) => {
       // Expensive listings are priced in Divine: converted to Divine at the source's own rate, then back at ours
       const same = scout?.divine && book?.divine && q.p >= scout.divine ? { ...q, p: (q.p / scout.divine) * book.divine } : q, p = q.k === 'Unique' ? null : one(q.n)
-      return p !== null && book ? { ...q, p, t: book.at * 1000, own: true } : { ...same, own: false }
+      return p !== null && book ? { ...q, p, ...own(q.n) } : { ...same, own: false }
     })
     const have = new Set(rows.map((r) => r.n))
-    for (const [id, p] of Object.entries(book?.items ?? {})) { const n = ds.priceIds[id]; if (n && !have.has(n)) { have.add(n); rows.push({ n, k: 'Other', p: p.p, t: book!.at * 1000, q: p.n, d: null, own: true }) } }
+    for (const [id, p] of Object.entries(book?.items ?? {})) { const n = ds.priceIds[id]; if (n && !have.has(n)) { have.add(n); rows.push({ n, k: 'Other', p: p.p, q: p.n, d: null, ...own(n) }) } }
     return rows.sort((a, b) => b.p - a.p)
   }, [ds, scout, book])
 }
-const detail = (r: Row) => (r.own ? T(`Real trades from the last full hour (GGG), ${ago(r.t!)}`, `Son kapanan saatin gerçek takasları (GGG), ${ago(r.t!)}`) : T(`Cheapest ${r.q ? `of ${r.q.toLocaleString(locale())} listings` : 'listing'}${r.t ? `, checked ${ago(r.t)}` : ''} (poe2scout)`, `En ucuz ilan${r.q ? `, ${r.q.toLocaleString(locale())} ilan arasından` : ''}${r.t ? `, ${ago(r.t)} ölçüldü` : ''} (poe2scout)`))
+/** The row of a Unique. A few share their name (Grand Spectrum), and then the base says which one it is. */
+export const uniqueOf = (rows: readonly Row[], name: string, base?: string): Row | undefined => { const all = rows.filter((r) => r.k === 'Unique' && r.n === name); return all.length > 1 && base ? all.find((r) => r.b === base) : all[0] }
+const detail = (r: Row) => (r.own ? r.old ? T(`Real trades (GGG). Nobody traded it in the last full hour, this is from ${ago(r.t!)}`, `Gerçek takaslar (GGG). Son kapanan saatte takas olmadı, bu fiyat ${ago(r.t!)}`) : T(`Real trades from the last full hour (GGG), ${ago(r.t!)}`, `Son kapanan saatin gerçek takasları (GGG), ${ago(r.t!)}`) : T(`Cheapest ${r.q ? `of ${r.q.toLocaleString(locale())} listings` : 'listing'}${r.t ? `, checked ${ago(r.t)}` : ''} (poe2scout)`, `En ucuz ilan${r.q ? `, ${r.q.toLocaleString(locale())} ilan arasından` : ''}${r.t ? `, ${ago(r.t)} ölçüldü` : ''} (poe2scout)`))
 
 /** The one line on the card of a unique. */
 export const UniquePrice = ({ row, live }: { row: Row; live: () => void }) => <div class="worth" title={T('The same unique sells for a different price if it has good rolls, sockets or is corrupted', "Aynı unique'in iyi zar atmış, corrupted veya socket'li olanı farklı fiyata satılır")}>

@@ -32,14 +32,20 @@ export function join(old: Board, s: Screen, by: Troops): Board {
   if (s.kind === 'mission') {
     // The own Power is from the last battlefield. Whoever fell there is missing in it now, or the army would count as larger than it is
     const mine = recount(old, s.strip ?? []), was = powerOf(old.own, by), now = powerOf(mine.own, by), power = old.shown.own === null || !was || was === now ? old.shown.own : old.shown.own * now / was
-    return { ...rest, ...mine, reserve: away ?? old.reserve, enemy: settle(fixed(enemy!, old.enemy, true), s.power.enemy, by), shown: { own: power, enemy: s.power.enemy }, met: 'mission' }
+    return { ...rest, ...mine, reserve: away ?? old.reserve, enemy: settle(fixed(again(enemy!, old, s.power.enemy), old.enemy, true), s.power.enemy, by, s.enemy), shown: { own: power, enemy: s.power.enemy }, met: 'mission' }
   }
   // The map without a mission: whoever was fought last isn't the enemy any more
-  if (s.kind === 'map') { const { met: _m, ...now } = rest, mine = settle(fixed(own!, old.own, false), s.power.own, by); return { ...now, own: mine, reserve: away ?? old.reserve, enemy: null, shown: { enemy: null, own: null } } }
+  if (s.kind === 'map') { const { met: _m, ...now } = rest, mine = settle(fixed(own!, old.own, false), s.power.own, by, s.own); return { ...now, own: mine, reserve: away ?? old.reserve, enemy: null, shown: { enemy: null, own: null } } }
   if (s.kind === 'army') return { ...rest, own: fixed(own!, old.own, false), reserve: s.reserve.map((r) => cell(r)!), shown: { ...old.shown, own: null } }
   // Nobody can be called up from the reserve on the battlefield
   // If the places weren't found, the enemy of the mission card is taken, but only if its Power is the one that is shown here
-  return { enemy: enemy ? settle(fixed(enemy, old.enemy, true), s.power.enemy, by) : old.enemy && fit(old.enemy, s.power.enemy, by) === 'fits' ? old.enemy : null, own: settle(fixed(own!, old.own, false), s.power.own, by), reserve: [], away: away ?? old.reserve, shown: { enemy: s.power.enemy, own: s.power.own }, met: 'field' }
+  return { enemy: enemy ? settle(fixed(enemy, old.enemy, true), s.power.enemy, by, s.enemy) : old.enemy && fit(old.enemy, s.power.enemy, by) === 'fits' ? old.enemy : null, own: settle(fixed(own!, old.own, false), s.power.own, by, s.own), reserve: [], away: away ?? old.reserve, shown: { enemy: s.power.enemy, own: s.power.own }, met: 'field' }
+}
+/** The key was pressed again on the same mission: whoever was hidden this time, by a tooltip for example, is known from the last time. */
+function again(now: (Cell | null)[], old: Board, power: number | null): (Cell | null)[] {
+  const was = old.enemy
+  if (!was || old.met !== 'mission' || power === null || old.shown.enemy !== power || now.some((c, i) => !c !== !was[i] || (c?.sure && was[i]?.sure && !same(c, was[i]!)))) return now
+  return now.map((c, i) => (c && !c.sure && was[i]!.sure ? was[i]! : c))
 }
 /** The card of a mission leaves a part of the own army in sight. Who lost soldiers since then gets the new number; if somebody else stands there, the army has to be read again. */
 function recount(old: Board, strip: readonly Seen[]): Pick<Board, 'own' | 'stale'> {
@@ -64,20 +70,41 @@ export function isSameBattle(old: Board, now: Board): boolean {
 const stackOf = (c: Cell | null, by: Troops): Stack | null => { const t = known(c) && by.get(c.id); return t ? { t, n: c!.n } : null }
 export const powerOf = (cells: readonly (Cell | null)[], by: Troops): number => cells.reduce((a, c) => { const s = stackOf(c, by); return a + (s ? s.n * s.t.p : 0) }, 0)
 /**
- * If the troops add up to exactly the Power the game shows, every number was read right, also the ones that weren't clear. If they don't, and a single
- * digit of a single unclear number explains it, that digit is put right. There has to be only one such way.
+ * If the troops add up to exactly the Power the game shows, every number was read right, also the ones that weren't clear. If they don't, the unclear
+ * ones are put right so that they do. With a single unclear number that is certain; with more of them it can be a coincidence, so they keep their question mark.
  */
-function settle(cells: (Cell | null)[], shown: number | null, by: Troops): (Cell | null)[] {
+function settle(cells: (Cell | null)[], shown: number | null, by: Troops, read: readonly (Seen | null)[] | null): (Cell | null)[] {
   if (shown === null) return cells
   if (!cells.every((c) => !c || !!stackOf(c, by))) return shareOut(cells, shown, by)
-  const certain = (l: (Cell | null)[]) => l.map((c) => (c && !c.sure ? { ...c, sure: true } : c)), off = shown - powerOf(cells, by)
+  const certain = (l: (Cell | null)[]) => l.map((c) => (c && !c.sure ? { ...c, sure: true } : c)), near = (l: (Cell | null)[]) => l.map((c): Cell | null => (c && !c.sure ? { ...c, near: true } : c)), off = shown - powerOf(cells, by), vague = cells.filter((c) => c && !c.sure).length
   if (Math.abs(off) <= 1) return certain(cells)
-  const ways = cells.flatMap((c, i) => {
-    if (!c || c.sure) return []
-    const p = by.get(c.id!)!.p, n = c.n + Math.round(off / p), was = String(c.n), now = String(n)
-    return n > 0 && Math.abs(off - (n - c.n) * p) <= 1 && now.length === was.length && [...now].filter((d, k) => d !== was[k]).length === 1 ? [cells.map((x, k) => (k === i ? { ...c, n } : x))] : []
-  })
-  return ways.length === 1 ? certain(ways[0]!) : shareOut(cells, shown, by)
+  if (vague === 1) {
+    const i = cells.findIndex((c) => c && !c.sure), c = cells[i]!, p = by.get(c.id!)!.p, n = c.n + Math.round(off / p)
+    // It has to have something to do with what was read
+    if (n > 0 && Math.abs(off - (n - c.n) * p) <= 1 && inCommon(String(c.n), String(n)) * 2 >= String(n).length) return certain(cells.map((x, k) => (k === i ? { ...c, n } : x)))
+  }
+  const right = explain(cells, off, by, read)
+  return right ? near(right) : shareOut(cells, shown, by)
+}
+/** How many digits two numbers have in common, in the same order. */
+function inCommon(a: string, b: string): number {
+  let row = Array<number>(b.length + 1).fill(0)
+  for (const x of a) row = row.reduce<number[]>((r, up, k) => [...r, k === 0 ? 0 : x === b[k - 1] ? row[k - 1]! + 1 : Math.max(up, r[k - 1]!)], [])
+  return row[b.length]!
+}
+/** How much likelier one explanation has to be than the next one. */
+const LIKELIER = 0.06
+/** The Power says that something was read wrong. Up to three of the unclear numbers are swapped for what else they could be: if the sum is right then, and nothing as likely gives the same, that is probably what stands there. */
+function explain(cells: (Cell | null)[], off: number, by: Troops, read: readonly (Seen | null)[] | null): (Cell | null)[] | null {
+  const swaps = cells.flatMap((c, i) => { const s = read?.[i]; return c && !c.sure && s?.or && s.id === c.id && s.n === c.n ? s.or.map((o) => ({ i, n: o.n, cost: o.cost, by: (o.n - c.n) * by.get(c.id!)!.p })) : [] })
+  let ways: { cost: number; of: typeof swaps }[] = []
+  const go = (from: number, of: typeof swaps, left: number, cost: number) => {
+    if (of.length && Math.abs(left) <= 1) { ways.push({ cost, of }); return }
+    if (of.length < 3) for (let k = from; k < swaps.length; k++) { const s = swaps[k]!; if (s.i !== of.at(-1)?.i) go(k + 1, [...of, s], left - s.by, cost + s.cost) }
+  }
+  go(0, [], off, 0)
+  ways = ways.sort((a, b) => a.cost - b.cost)
+  return ways[0] && (!ways[1] || ways[1].cost >= ways[0].cost + LIKELIER) ? cells.map((c, i) => { const s = ways[0]!.of.find((x) => x.i === i); return s ? { ...c!, n: s.n } : c }) : null
 }
 /** Everybody is known, but some numbers weren't clear: they share the Power that the others leave, the way they were read. Good enough to plan with; the numbers keep their question mark. */
 function shareOut(cells: (Cell | null)[], shown: number, by: Troops): (Cell | null)[] {

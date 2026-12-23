@@ -3,6 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { T, locale } from '../core/lang.ts'
 import { FILE, blocksOf, canHide, currencyOf, edited, isChange, isLook, lookOf, opsOf, planOf, safeName, type Change, type Look, type Order } from '../core/loot-filter.ts'
 import type { ScoutBook } from '../core/scout.ts'
+import { typed } from '../core/scrub.ts'
 import { finder } from '../core/turkish-names.ts'
 import type { Dataset } from '../core/types.ts'
 import type { FilterState } from '../main/loot-file.ts'
@@ -22,7 +23,7 @@ function read(): Kept {
     return { hide: text(k.hide, START.hide), raise: text(k.raise, START.raise), off: Array.isArray(k.off) ? k.off.filter((x) => typeof x === 'string') : [], look: isLook(k.look) ? k.look : null, own: Object.fromEntries(Object.entries(k.own ?? {}).filter(([n, l]) => safeName(n) && (l === null || isLook(l)))), groups: Object.fromEntries(Object.entries(k.groups ?? {}).filter(([, c]) => isChange(c)).slice(0, 2000)), tab: k.tab === 'groups' ? 'groups' : 'price' }
   } catch { return START }
 }
-const amount = (s: string): number => { const n = Number(s.replace(',', '.')); return s.trim() && Number.isFinite(n) && n > 0 ? n : 0 }
+const amount = (s: string): number => Math.max(0, typed(s) ?? 0)
 
 /** Hides currency that isn't worth the click and makes valuable drops stand out. Nothing is written before the button is pressed. */
 export function LootFilter({ ds, scout, league, at, back }: { ds: Dataset; scout: ScoutBook | null; league: League; /** The item that is open in the window. */ at: string | null; back: () => void }) {

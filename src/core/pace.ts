@@ -22,4 +22,4 @@ export function createPace(now: () => number) {
     },
   }
 }
-export const inWords = (s: number): string => (s >= 3600 ? T(`${Math.floor(s / 3600)} h ${Math.ceil((s % 3600) / 60)} min`, `${Math.floor(s / 3600)} saat ${Math.ceil((s % 3600) / 60)} dakika`) : s >= 60 ? T(`${Math.floor(s / 60)} min ${s % 60} sec`, `${Math.floor(s / 60)} dakika ${s % 60} saniye`) : T(`${s} sec`, `${s} saniye`))
+export const inWords = (s: number): string => (s > 3540 ? T(`${Math.floor(Math.ceil(s / 60) / 60)} h ${Math.ceil(s / 60) % 60} min`, `${Math.floor(Math.ceil(s / 60) / 60)} saat ${Math.ceil(s / 60) % 60} dakika`) : s >= 60 ? T(`${Math.floor(s / 60)} min ${s % 60} sec`, `${Math.floor(s / 60)} dakika ${s % 60} saniye`) : T(`${s} sec`, `${s} saniye`))

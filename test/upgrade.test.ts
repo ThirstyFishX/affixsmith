@@ -110,6 +110,17 @@ test('zip kopyası, kapalı ayar ve geri çekilen sürüm kendiliğinden kurulma
   y.s.news = { version: '0.19.0', setup: null }; assert.deepEqual(await y.start().atStart(true), { updated: false, show: false }); assert.equal(y.runs.length, 0); assert.ok(!y.files().includes('Affixsmith-Setup.exe'))
   const z = setup(t), w = z.start(); w.changed(); w.check(); await z.until(() => w.state().step === 'out'); w.tick(); await z.until(() => w.state().step === 'ready'); z.s.online = false; assert.deepEqual(await z.start().atStart(true), { updated: false, show: false }, 'soramıyorsa bekler'); z.start().changed(); assert.ok(z.files().includes('Affixsmith-Setup.exe'))
 })
+test('geri çekilen sürüm inmiş olsa bile kurulmaz: ne kendiliğinden ne düğmeyle; sorulamıyorsa bekler', async (t) => {
+  for (const how of ['tick', 'press'] as const) {
+    const x = setup(t), u = x.start(); u.check(); await x.until(() => u.state().step === 'out'); u.tick(); await x.until(() => u.state().step === 'ready')
+    x.s.news = { version: '0.19.0', setup: null } // saatlik sormadan önce geri çekildi
+    if (how === 'press') assert.equal(await u.press(), 'page'); else { for (let i = 0; i < 12; i++) { x.s.now += 30_000; u.tick(); await new Promise((r) => setTimeout(r, 2)) } }
+    assert.equal(x.runs.length, 0, how); assert.equal(x.quits(), 0); assert.ok(!x.files().includes('Affixsmith-Setup.exe'))
+  }
+  const y = setup(t), v = y.start(); v.check(); await y.until(() => v.state().step === 'out'); v.tick(); await y.until(() => v.state().step === 'ready'); y.s.online = false; assert.equal(await v.press(), 'failed')
+  for (let i = 0; i < 12; i++) { y.s.now += 30_000; v.tick(); await new Promise((r) => setTimeout(r, 2)) } assert.equal(y.runs.length, 0); assert.equal(v.state().step, 'ready')
+  y.s.online = true; for (let i = 0; i < 12; i++) { y.s.now += 30_000; v.tick(); await new Promise((r) => setTimeout(r, 2)) } await y.until(() => y.runs.length === 1); assert.equal(y.quits(), 1)
+})
 test('güncelleme ekranı: yeni sürüm varken her şeyin yerine geçer, güncelleyemeyen dışarıda kalmaz', () => {
   const o = { failed: false, skipped: null, auto: true }, s = (step: string, self = true) => ({ version: '0.27.0', step, self })
   assert.equal(updateGate(null, o), null); assert.equal(updateGate({ version: null, step: 'none', self: false }, o), null, 'yeni sürüm yoksa ya da sorulamadıysa kilit yok')

@@ -143,5 +143,5 @@ export function textOf(s: Search, list: Wish[], tongue: Tongue | null): string {
   if (s.corrupted) out.push(word('Corrupted'))
   return out.map((x) => `"${x}"`).join(' ')
 }
-/** The end of a label is enough: a colon follows it. Two words for "Monster Rarity" and "Item Rarity". */
-const tail = (label: string): string => (/rarity$/i.test(label) ? label.slice(-8) : label.slice(-6)).trimStart()
+/** The end of a label is enough: a colon follows it. For "Monster Rarity" and "Item Rarity" the last letter of the word before it, too, in both languages. */
+const tail = (label: string): string => (/rarity$/i.test(label) ? label.slice(-8) : /nadirliği$/.test(label) ? label.slice(-11) : label.slice(-6)).trimStart()

@@ -1,19 +1,20 @@
 import type { Action } from './actions.ts'
-import { affixes, canBeRare, families, poolOf, type Family } from './engine.ts'
+import { affixes, canBeRare, families, groupsOf, poolOf, slots, type Family } from './engine.ts'
 import { T, either } from './lang.ts'
-import { GONE_OMENS } from './outcome.ts'
+import { GONE_OMENS, sideOf, type Outcome } from './outcome.ts'
 import { runesFor } from './sources.ts'
 import type { Dataset, Item, ItemMod, ModDef } from './types.ts'
 import { worthOf, type Worth } from './value.ts'
+import { boneOf, wellOdds } from './well.ts'
 
 /** A single use that gets a mod onto this item. */
 export interface Way {
   action: Action
   omens: string[]
-  /** Chance with one use; null: the game doesn't give the odds. */
-  p: number | null
-  /** If the odds are unknown: out of how many special mods. */
-  of: number
+  /** Chance with one use. */
+  p: number
+  /** The game doesn't give the odds: every option counts as equally likely. */
+  guess: boolean
   /** What has to be done first ("make it Rare first"); null: can be used now. The window cuts off a "(...)" at the end. */
   need: string | null
 }
@@ -30,6 +31,14 @@ const SKIP_GROUPS = new Set(['Breach and quality', 'Bench and Anvil', 'Vaal (Cor
 /** One omen at a time is tried: side and lord omens change the odds, the others do not change which mod comes. */
 const useful = (o: string) => /Sinistral|Dextral|Sovereign|Liege|Blackblooded/.test(o) && !GONE_OMENS.has(o)
 
+/** What one bone can bring, with the side it lands on and with what it removes. */
+function boneOdds(ds: Dataset, item: Item, name: string, omens: ReadonlySet<string>, o: Outcome): Map<ModDef, number> {
+  const asked = sideOf(omens), bone = boneOf(name, omens), mods = affixes(item), room = slots(item), open = (['p', 's'] as const).filter((a) => room[a].open && (!asked || a === asked)), sum = new Map<ModDef, number>()
+  const lands = o.removes.length ? o.removes.map((r) => ({ side: asked ?? r.mod.affix!, gone: r.mod, p: r.p })) : open.map((side) => ({ side, gone: null, p: 1 / open.length }))
+  for (const l of lands) for (const [m, p] of wellOdds(ds, item, l.side, bone, groupsOf(mods.filter((x) => x !== l.gone)))) sum.set(m, (sum.get(m) ?? 0) + p * l.p)
+  return sum
+}
+
 function collect(ds: Dataset, item: Item, actions: Action[], need: string | null, into: Map<ModDef, Way[]>, only?: ReadonlySet<ModDef>): void {
   const put = (m: ModDef, w: Way) => { if (only && !only.has(m)) return; const l = into.get(m); l ? l.push(w) : into.set(m, [w]) }
   for (const action of actions) {
@@ -39,9 +48,11 @@ function collect(ds: Dataset, item: Item, actions: Action[], need: string | null
       if (o.irrelevant) break
       if (o.blocked) continue
       const omens = omen ? [omen] : []
-      for (const m of o.sure) put(m, { action, omens, p: 1 / o.sure.length, of: 0, need })
-      for (const r of o.adds) if (r.p > 0) put(r.mod, { action, omens, p: r.p, of: 0, need })
-      for (const m of o.options) if (m.t) put(m, { action, omens, p: null, of: o.options.length, need })
+      for (const m of o.sure) put(m, { action, omens, p: 1 / o.sure.length, guess: false, need })
+      for (const r of o.adds) if (r.p > 0) put(r.mod, { action, omens, p: r.p, guess: false, need })
+      if (!o.options.length) continue
+      const odds = action.group === 'Abyss (Desecration)' ? boneOdds(ds, item, action.name, new Set(omens), o) : null // a Bloodmark turns into one of its mods, a bone lets you pick one of three
+      for (const m of o.options) { const p = odds ? odds.get(m) ?? 0 : 1 / o.options.length; if (m.t && p > 0) put(m, { action, omens, p, guess: true, need }) }
     }
   }
 }

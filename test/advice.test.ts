@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { buildActions, type Action } from '../src/core/actions.ts'
 import { cheapestWay, propose, rateItem } from '../src/core/advice.ts'
-import { affixes, canBeRare, families, maxSlots, slots } from '../src/core/engine.ts'
+import { affixes, canBeRare, families, maxSlots, poolOf, slots, weights } from '../src/core/engine.ts'
 import { marketRows, presetEdits } from '../src/core/market.ts'
 import { checkTargets } from '../src/core/goal.ts'
 import { resolveSockets } from '../src/core/sockets.ts'
@@ -31,6 +31,74 @@ const SAMPLES = { RING_RARE: S.RING_RARE, RING_OPEN: S.RING_OPEN, RING_NORMAL: S
 const KINDS = [...new Map(Object.values(ds.bases).filter((b) => ds.pools[b.p]?.normal.length).map((b) => [b.k, b])).values()]
 const white = (base: string): Item => read(`Item Class: X\nRarity: Normal\n${base}\n--------\nItem Level: 82`)
 const tier = (it: Item, re: RegExp, n: number): ModDef => { const f = families(ds, it).find((x) => re.test(x.label)); assert.ok(f, String(re)); return f.tiers[n - 1]!.mod }
+
+/** Rare item, istenen modlarla. */
+const rare = (base: string, mods: ModDef[]): Item => ({ ...white(base), rarity: 'Rare', mods: mods.map((def) => ({ kind: def.t === 'p' ? 'prefix' : 'suffix', affix: def.t, name: def.n, tier: null, lines: [def.x], fractured: false, desecrated: false, crafted: false, pending: false, def })) })
+/** Havuzdan birbirine ve istenene değmeyen modlar. */
+const others = (base: string, p: number, s: number, not: ModDef[] = []): ModDef[] => { const used = new Set(not.flatMap((m) => m.g)), out: ModDef[] = [], pool = poolOf(ds, white(base)).normal.map(([i]) => ds.mods[i]!); for (const [t, n] of [['p', p], ['s', s]] as const) for (let k = 0; k < n; k++) { const m = pool.find((x) => x.t === t && !x.g.some((g) => used.has(g)))!; m.g.forEach((g) => used.add(g)); out.push(m) } return out }
+test('kemiğin gösterilen şansı denemede çıkanla aynı: yer boşken de item doluyken de, lord omeniyle de', () => {
+  for (const [base, re, bone, omens] of [['Ruby', /^\(1-2\)% increased Dexterity/, 'Preserved Cranium', ['Omen of Dextral Necromancy']], ['Gold Ring', /to Lightning and Chaos Resistances/, 'Preserved Collarbone', ['Omen of the Sovereign']], ['Heavy Bow', /Penetrate .* Lightning/, 'Preserved Jawbone', []]] as const) for (const full of [false, true]) {
+    const want = poolOf(ds, white(base)).desecrated.map((i) => ds.mods[i]!).find((m) => re.test(m.x))!, max = maxSlots(white(base), 'Rare'), it = rare(base, others(base, full ? max.p : 1, full ? max.s : 1, [want])), rand = seeded(5)
+    const way = reachAll(ds, it, actions).find((r) => r.fam.tiers.some((t) => t.mod === want))!.ways.get(want)!.find((w) => w.action.name === bone && w.omens.join() === omens.join())!
+    let hit = 0
+    for (let i = 0; i < 6000; i++) { const t = tryAction(ds, it, act(bone), new Set(omens), rand); assert.ok(typeof t !== 'string'); if (revealOptions(ds, t.item, t.item.mods.find((m) => m.pending)!, rand).includes(want)) hit++ }
+    assert.ok(way.guess && Math.abs(way.p - hit / 6000) < 0.02, `${base} ${full}: gösterilen ${way.p.toFixed(3)}, deneme ${(hit / 6000).toFixed(3)}`)
+  }
+  const wand = rare('Attuned Wand', others('Attuned Wand', 1, 1)), vials = reachAll(ds, wand, actions).flatMap((r) => [...r.ways.values()].flat()).filter((w) => w.action.name.startsWith('Bloodvial'))
+  assert.ok(vials.length >= 2 && vials.every((w) => Math.abs(w.p * vials.length - 1) < 1e-9), 'Bloodvial tek mod getirir, üçünden biri seçilmez')
+})
+test('ağırlığı bilinmeyen kademe en yakın kademesinin ağırlığını alır, her yerde aynı', () => {
+  const it = white('Heavy Bow'), raw = new Map(poolOf(ds, it).normal.map(([i, w]) => [ds.mods[i]!, w])), all = new Map(weights(ds, it).map((x) => [x.mod, x.w])), crit = families(ds, it).find((f) => /Critical Hit Chance/.test(f.label) && f.tiers.some((t) => !raw.get(t.mod)))!
+  assert.ok(crit, 'örnek değişmiş'); const known = crit.tiers.filter((t) => raw.get(t.mod)); for (const t of crit.tiers) assert.equal(all.get(t.mod), raw.get(t.mod) || raw.get(known.reduce((a, b) => (Math.abs(b.mod.l - t.mod.l) < Math.abs(a.mod.l - t.mod.l) ? b : a)).mod))
+  assert.ok([...all.values()].every((w) => w > 0))
+})
+test('Mark of the Abyssal Lord: kemik işareti siler, plan bunu sonraki adımlarda da bilir', () => {
+  for (const [base, side, to] of [['Heavy Bow', 's', 'p'], ['Heavy Bow', 'p', 'p'], ['Gold Ring', 's', 'p']] as const) {
+    const pool = poolOf(ds, white(base)), mark = pool.guaranteed.map(([, i]) => ds.mods[i]!).find((m) => /Mark of the Abyssal/.test(m.x) && m.t === side)!, rest = others(base, 1, 1), it = rare(base, [mark, ...rest])
+    const want = pool.desecrated.map((i) => ds.mods[i]!).find((m) => m.t === to && !m.g.some((g) => rest.some((x) => x.g.includes(g))))!, f = followRoute(ds, it, [want], actions, price, { base: 2 }, false)!, rand = seeded(3)
+    let sum = 0
+    for (let n = 0; n < 400; n++) for (let cur = it, steps = 0; ; assert.ok(++steps < 50_000, 'plan dönüp duruyor')) {
+      const use = f.next(cur); if (use === 'done') break
+      assert.ok(use); const t = tryAction(ds, cur, use.action, new Set(use.omens), rand); assert.ok(typeof t !== 'string', String(t)); sum += [use.action.name, ...use.omens].reduce((s, x) => s + price(x)!, 0); cur = t.item
+      for (let h; (h = cur.mods.find((m) => m.pending));) { const list = revealOptions(ds, cur, h, rand), r = reveal(cur, h, list.find((m) => fits(m, want)) ?? list[0]!, rand); assert.ok(typeof r !== 'string'); cur = r.item }
+    }
+    assert.ok(Math.abs(sum / 400 / f.cost - 1) < 0.18, `${base} ${side}: hesap ${f.cost.toFixed(0)}, deneme ${(sum / 400).toFixed(0)}`)
+  }
+})
+test('Omen of Whittling: plan itemdeki boş modların seviyesini ve tarafını bilir, yazdığı maliyet oynayınca da çıkar', () => {
+  const base = '[DNT] Ritualistic Axe', at = { ...white(base), ilvl: 75 }, pool = poolOf(ds, at), all = [...pool.normal.map(([i]) => ds.mods[i]!), ...pool.guaranteed.map(([, i]) => ds.mods[i]!), ...pool.desecrated.map((i) => ds.mods[i]!)], of = (re: RegExp) => all.find((m) => re.test(m.x))!
+  const it = { ...rare(base, [/^Adds \(62-85\) to \(101-129\) Fire/, /^Adds 1 to \(4-6\) Lightning/, /^\(155-169\)% increased Phys/, /^\+\(9-12\) to Strength/].map(of)), ilvl: 75 }
+  for (const want of [
+    [/^Adds \(62-85\) to \(101-129\) Fire/, /^Gain .*15-20.*Damage as Extra Light/, /^Hits with this Weapon Penetrate \(15-25\)% Light/], // eskiden otuz katı tutuyordu
+    [/^\(155-169\)% increased Phys/, /^Gain .*15-20.*Damage as Extra Phys/, /^Adds \(16-24\) to \(28-42\) Phys/, /^\(37-46\)% increased Critical Hit/], // beş katı
+  ].map((list) => list.map(of))) {
+    const f = followRoute(ds, it, want, actions, price, { base: 2 }, false)!, rand = seeded(9), N = 150; let sum = 0, whittled = 0
+    for (let n = 0; n < N; n++) for (let cur = it, steps = 0; ; assert.ok(++steps < 50_000, 'plan dönüp duruyor')) {
+      const use = f.next(cur); if (use === 'done') break
+      assert.ok(use); whittled += Number(use.omens.includes('Omen of Whittling')); const t = tryAction(ds, cur, use.action, new Set(use.omens), rand); assert.ok(typeof t !== 'string', String(t)); sum += [use.action.name, ...use.omens].reduce((s, x) => s + price(x)!, 0); cur = { ...t.item, ilvl: 75 }
+      for (let h; (h = cur.mods.find((m) => m.pending));) { const list = revealOptions(ds, cur, h, rand), r = reveal(cur, h, list.find((m) => want.some((x) => fits(m, x))) ?? list[0]!, rand); assert.ok(typeof r !== 'string'); cur = { ...r.item, ilvl: 75 } }
+    }
+    const ratio = sum / N / f.cost; assert.ok(whittled > 0, 'örnek değişmiş'); assert.ok(ratio < 1.45 && ratio > 0.7, `hesap ${f.cost.toFixed(0)}, deneme ${(sum / N).toFixed(0)}`)
+  }
+})
+test('plan hangi modun Desecrated olduğunu bilir: başka mod silinince yeni kemik hakkı doğmuş saymaz', () => {
+  const base = 'Conscripted Instrument', pool = poolOf(ds, white(base)), all = [...pool.normal.map(([i]) => ds.mods[i]!), ...pool.guaranteed.map(([, i]) => ds.mods[i]!)], of = (l: number, re: RegExp) => all.find((m) => m.l === l && re.test(m.x))!
+  const own = [of(30, /^\(14-16\)% increased Attac/), of(59, /^\(47-56\)% increased Criti/), of(65, /^Adds \(27-41\) to \(46-69\)/), of(75, /^\(155-169\)% increased Phy/)], want = [...own, of(72, /^Gain \(25-33\)% of Damage/), of(72, /^\+3 to Level of all Attac/)]
+  const it = rare(base, [...own, of(70, /^\(31-45\)% increased Magni/)]), f = followRoute(ds, it, want, actions, price, { base: 2 }, false)!, rand = seeded(11), N = 250; let sum = 0
+  for (let n = 0; n < N; n++) for (let cur = it, steps = 0; ; assert.ok(++steps < 50_000, 'plan dönüp duruyor')) {
+    const use = f.next(cur); if (use === 'done') break
+    assert.ok(use); const t = tryAction(ds, cur, use.action, new Set(use.omens), rand); assert.ok(typeof t !== 'string', String(t)); sum += [use.action.name, ...use.omens].reduce((s, x) => s + price(x)!, 0); cur = t.item
+    for (let h, again = use.omens.includes('Omen of Abyssal Echoes'); (h = cur.mods.find((m) => m.pending));) {
+      const have = affixes(cur), good = (m: ModDef) => want.some((x) => fits(m, x) && !have.some((y) => fits(y.def, x))); let list = revealOptions(ds, cur, h, rand); if (again && !list.some(good)) { again = false; list = revealOptions(ds, cur, h, rand) }
+      const r = reveal(cur, h, list.find(good) ?? list.find((m) => !want.some((x) => x.g.some((g) => m.g.includes(g)))) ?? list[0]!, rand); assert.ok(typeof r !== 'string'); cur = r.item
+    }
+  }
+  assert.ok(Math.abs(sum / N / f.cost - 1) < 0.22, `hesap ${f.cost.toFixed(0)}, deneme ${(sum / N).toFixed(0)}`) // önceki hesap 1,7 katı tutuyordu
+})
+test('beyazdan başlarken itemdeki rune sayılmaz', () => {
+  const it = { ...rare('Gold Ring', []), runes: ['+1 Suffix Modifier allowed'] }, four = families(ds, white('Gold Ring')).filter((f) => f.affix === 's').slice(0, 4).map((f) => f.tiers.at(-1)!.mod)
+  assert.equal(maxSlots(it, 'Rare').s, 4); assert.equal(planRoute(ds, it, four, actions, price, { base: 2 }).fresh, null); assert.ok(planRoute(ds, it, four.slice(0, 3), actions, price, { base: 2 }).fresh)
+})
 
 test('"Şu an gelir" ancak ve ancak o modu getiren bir eşya gerçekten atılabiliyorsa yazar', () => {
   const craft = new Set(['Basic orbs', 'Essence', 'Alloy', 'Delirium (Emotion)', 'Abyss (Desecration)', 'Forgemark'])

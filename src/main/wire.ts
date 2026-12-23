@@ -9,7 +9,8 @@ const HOSTS: Record<string, readonly (readonly [max: number, seconds: number])[]
   'www.pathofexile.com': [[10, 10], [30, 60], [62, 300], [560, 3600], [1450, 21_600]],
   'web.poecdn.com': [[20, 60], [40, 600], [80, 3600]],
   'api.poe2scout.com': [[12, 60], [40, 600], [120, 3600]],
-  'repoe-fork.github.io': [[900, 60], [2500, 3600]],
+  // The first press of the stash key loads the pictures of everything that has a price, about 1300 of them; after that they are on the disk
+  'repoe-fork.github.io': [[1800, 60], [3000, 3600]],
   'raw.githubusercontent.com': [[6, 60], [20, 3600]],
   // New versions of the app: a request is the whole setup or the rest of it
   'github.com': [[4, 600], [8, 3600], [20, 86_400]],

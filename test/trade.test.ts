@@ -102,6 +102,9 @@ test('pazar: sayaç dosyası bozuksa önce beklenir; saat geri alınınca ne aç
   for (let i = 0; i < 4; i++) await trade.search('Standard', other()); assert.equal(calls.length, 8)
   const back = createTrade({ file, now: () => clock.now - 5 * 86_400_000, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: async () => { throw new Error('atılmamalıydı') } })
   const u = back.state().until - (clock.now - 5 * 86_400_000); assert.ok(u > 0 && u <= 10_000, String(u))
+  // Saat bir saat geri alınıp uygulama yeniden açılırsa sayaç yine boşalır: aramalar "şimdi"de takılı kalmaz
+  let now = clock.now - 3_600_000; const late = createTrade({ file, now: () => now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: async () => { throw new Error('atılmamalıydı') } })
+  assert.ok(late.state().until > now); now += 10_001; assert.ok(late.state().until <= now, `${late.state().until - now} ms daha kapalı`)
 })
 test('pazar: başka programın aramaları da sayılır, sitenin sayacı esas alınır', () => {
   const now = 5_000_000, head = (state: string) => (n: string) => ({ 'x-rate-limit-rules': 'Ip', 'x-rate-limit-Ip': '5:10:60,30:300:1800', 'x-rate-limit-Ip-state': state })[n] ?? null

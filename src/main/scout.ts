@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { goodLeague } from '../core/market.ts'
 import { readDays, readScout, type Day, type ScoutBook } from '../core/scout.ts'
+import { saveFile } from './save-file.ts'
 
 /**
  * Gets the poe2scout prices and keeps the latest ones. It doesn't download on its own: it only asks while the window is in use and the data
@@ -41,14 +42,15 @@ export function createScout(d: ScoutDeps) {
     return JSON.parse(text)
   }
   async function refresh(): Promise<void> {
-    const league = wanted
-    if (busy || !enabled || !goodLeague(league) || d.now() < (quiet.get(league) ?? 0) || d.now() - (bookOf(league)?.at ?? -Infinity) < FRESH_MS) return
+    const league = wanted, age = d.now() - (bookOf(league)?.at ?? -Infinity)
+    // Below 0: the computer's clock was ahead when the prices came, so nobody knows how old they are
+    if (busy || !enabled || !goodLeague(league) || d.now() < (quiet.get(league) ?? 0) || (age >= 0 && age < FRESH_MS)) return
     busy = true
     try {
       const base = `${SCOUT_URL}${encodeURIComponent(league)}/Items`, items = await get(base, league)
       const book = readScout(league, items, await get(`${base}/PriceHistory`, league), d.now())
       put(book)
-      fs.writeFileSync(d.file, JSON.stringify(book))
+      saveFile(d.file, JSON.stringify(book))
       d.log(`market prices: ${book.quotes.length} received`)
       d.onChange()
     } catch (e) {

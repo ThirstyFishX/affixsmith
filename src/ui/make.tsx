@@ -9,6 +9,7 @@ import { T } from '../core/lang.ts'
 import { rollOf } from '../core/origin.ts'
 import { reachAll } from '../core/reach.ts'
 import type { Route } from '../core/route.ts'
+import { typed } from '../core/scrub.ts'
 import { canTry } from '../core/simulate.ts'
 import { atLeast, isSkill } from '../core/skill.ts'
 import { resolveSockets } from '../core/sockets.ts'
@@ -229,7 +230,7 @@ function Result(p: Props & { e: Edit; look: Look }) {
       <h3>{T('Step by step', 'Adım adım')}</h3>
       <Steps key={`${use}${key}`} ds={ds} item={item} lab={lab} route={route} now={use === 'keep' || white} />
       <details class="more"><summary>{T('Where does this cost come from?', 'Bu masraf nasıl çıktı?')}</summary><p>{T("It's an average over many tries. Your other mods are counted in: if one is lost on the way, the steps bring it back. With luck it's half of that, without it three times as much.", 'Çok sayıda denemenin ortalaması. Öbür modların da hesapta: yolda biri silinirse adımlar onu geri getirir. Şansına göre yarısı da olur, üç katı da.')}</p>
-        {(use === 'fresh' || white) && <label>{T('Price of a white base ', 'Beyaz tabanın fiyatı ')}<input inputMode="decimal" value={T(String(base), String(base).replace('.', ','))} onChange={(x) => setBase(Math.max(0, Number(x.currentTarget.value.replace(',', '.')) || 0))} /> Exalted</label>}</details>
+        {(use === 'fresh' || white) && <label>{T('Price of a white base ', 'Beyaz tabanın fiyatı ')}<input inputMode="decimal" value={T(String(base), String(base).replace('.', ','))} onChange={(x) => setBase(Math.max(0, typed(x.currentTarget.value) ?? 0))} /> Exalted</label>}</details>
       <details class="more" open={!look.missing.length}><summary>{T('What else can be used?', 'Başka neler kullanılabilir?')}</summary>{others}</details></> : others}
     {e.unknown.length > 0 && <p class="warn">{T("The data doesn't know one of the mods on this item, so the steps can't protect it.", 'Itemdeki modlardan biri veride yok, adımlar onu koruyamaz.')}</p>}
     {acts}

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { HOUR, priceBook, readDigest, type Digest, type PriceBook } from '../core/price.ts'
 import { locale } from '../core/lang.ts'
+import { saveFile } from './save-file.ts'
 
 /**
  * Downloads the "Currency Exchange" summaries that GGG documents and that need no login (pathofexile.com/developer/docs/reference).
@@ -39,7 +40,7 @@ export function createPrices(d: PriceDeps) {
         const id = Number(/^(\d+)\.json$/.exec(f)?.[1])
         if (!id) continue
         if (id < lastClosed() - KEEP * HOUR) fs.rmSync(file(id), { force: true })
-        else if (!digests.some((x) => x.id === id)) try { digests.push(JSON.parse(fs.readFileSync(file(id), 'utf8'))) } catch { fs.rmSync(file(id), { force: true }) }
+        else if (!digests.some((x) => x.id === id)) try { const x = JSON.parse(fs.readFileSync(file(id), 'utf8')) as Digest; if (x.id !== id || !Array.isArray(x.trades)) throw new Error('not a summary'); digests.push(x) } catch { fs.rmSync(file(id), { force: true }) }
       }
       digests = digests.filter((x) => x.id >= lastClosed() - KEEP * HOUR)
     } catch (e) { d.log(`prices: couldn't read the cache (${String(e)})`) }
@@ -87,7 +88,7 @@ export function createPrices(d: PriceDeps) {
         const x = readDigest(id, JSON.parse(r.text))
         if (!x) { none(); continue }
         digests.push(x); got++
-        fs.writeFileSync(file(id), JSON.stringify(x))
+        saveFile(file(id), JSON.stringify(x))
         if (got === 1) d.onChange() // show something as soon as the first hour is here
       }
     } catch (e) {

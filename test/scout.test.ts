@@ -48,6 +48,10 @@ test('piyasa: site hata verirse üstelemez, eldeki fiyat kalır; kapalıyken ist
   assert.equal(s.calls.length, 3); assert.ok(a.book('Standard')!.quotes.length); await settle()
   a.enable(false); s.now += 24 * H; await a.refresh(); assert.equal(s.calls.length, 3); assert.equal(a.book('Standard'), null)
 })
+test('piyasa: bilgisayarın saati ileriyken gelen fiyat, saat düzelince yeniden sorulur', async () => {
+  const { s, make } = site(), a = make(); s.now += 24 * H; a.book('Standard'); await settle(); assert.equal(s.calls.length, 2)
+  s.now -= 24 * H; await a.refresh(); assert.equal(s.calls.length, 4); s.now += 60_000; await a.refresh(); assert.equal(s.calls.length, 4, 'düzeldikten sonra yine on dakikada bir')
+})
 test('craftlanmayan eşya: adı, seviyesi ve yığın adedi fiyat için okunur', () => {
   const ds = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8')) as Dataset
   const r = (t: string) => { const x = parseItem(ds, t); assert.ok(!x.ok); return [x.why, x.names, x.stack] }

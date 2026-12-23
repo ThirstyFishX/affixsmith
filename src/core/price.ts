@@ -14,7 +14,7 @@ const ENOUGH = 30
 export type Trade = [league: string, item: string, quote: string, items: number, paid: number]
 export interface Digest { id: number; trades: Trade[] }
 /** p: price of one in Exalted, n: units counted. */
-export interface Price { p: number; n: number }
+export interface Price { p: number; n: number; /** End of the newest hour it comes from (seconds); older than the last one if nobody traded it since. */ t?: number }
 export interface PriceBook {
   league: string
   /** End of the hour covered by the last summary (seconds). */
@@ -52,13 +52,13 @@ export function readDigest(id: number, raw: unknown): Digest | null {
 /** Median weighted by units: one silly trade can't move the result. Once there are enough units, older hours are not used. */
 function middle(list: { id: number; p: number; n: number }[]): Price | null {
   const used: { p: number; n: number }[] = []
-  let units = 0, hour = Infinity
+  let units = 0, hour = Infinity, newest = 0
   for (const x of [...list].sort((a, b) => b.id - a.id)) {
     if (x.id < hour && units >= ENOUGH) break
-    hour = x.id; units += x.n; used.push(x)
+    hour = x.id; units += x.n; used.push(x); newest ||= x.id + HOUR
   }
   let left = units / 2
-  for (const x of used.sort((a, b) => a.p - b.p)) if ((left -= x.n) <= 0) return { p: x.p, n: units }
+  for (const x of used.sort((a, b) => a.p - b.p)) if ((left -= x.n) <= 0) return { p: x.p, n: units, t: newest }
   return null
 }
 
@@ -77,6 +77,8 @@ export function priceBook(digests: Digest[], league: string): PriceBook | null {
   for (const q of [DIVINE, CHAOS]) { const r = rate(q, quotes); if (r) quotes[q] = r.p }
   const items: Record<string, Price> = {}
   for (const i of by.keys()) if (i !== EX) { const r = rate(i, quotes); if (r) items[i] = r }
+  // One rate for Divine everywhere: the one the other prices were worked out with
+  if (items[DIVINE] && quotes[DIVINE]) items[DIVINE].p = quotes[DIVINE]
   items[EX] = { p: 1, n: ENOUGH }
   return { league, at: Math.max(...digests.map((d) => d.id)) + HOUR, divine: quotes[DIVINE] ?? null, items, leagues: [...count].sort((a, b) => b[1] - a[1]).map(([l]) => l).filter((l) => !l.includes('(PL')), hours: digests.length }
 }

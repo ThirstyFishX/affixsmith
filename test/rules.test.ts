@@ -66,7 +66,8 @@ test('kural: oyuna yalnızca tek yerden, yalnızca kopyalama tuşu ve hideout ko
   assert.equal(code.flatMap(([, s]) => s.match(/SetForegroundWindow\(/g) ?? []).length, 2) // tanımı ve giveBack
 })
 test('kural: sık aramada site açılmaz; sitenin yazdığı her sınırın bir altında durulur', () => {
-  let t = 1e9; const p = createPace(() => t)
+  let t = 0; const early = createPace(() => t); assert.deepEqual([1, 2, 3, 4, 5].map(() => early.take()), [0, 0, 0, 0, 10], 'uygulama yeni açıldıysa da') // saat, açılıştan beri geçen süredir
+  t = 1e9; const p = createPace(() => t)
   assert.deepEqual([1, 2, 3, 4].map(() => p.take()), [0, 0, 0, 0]); assert.equal(p.take(), 10)
   t += 9_000; assert.equal(p.take(), 1); t += 1_000; assert.equal(p.take(), 0) // beklerken basmak süreyi uzatmaz
   for (const [max, s] of [[5, 10], [15, 60], [30, 300], [600, 21_600]] as const) {
@@ -76,7 +77,7 @@ test('kural: sık aramada site açılmaz; sitenin yazdığı her sınırın bir 
     opened.forEach((x, i) => { while (opened[from]! <= x - s * 1000) from++; assert.ok(i - from + 1 <= max - 1, `${s} saniyede ${i - from + 1}`) })
     assert.ok(opened.length > 600)
   }
-  assert.deepEqual([9, 75, 3_720].map(inWords), ['9 saniye', '1 dakika 15 saniye', '1 saat 2 dakika'])
+  assert.deepEqual([9, 75, 3_720].map(inWords), ['9 saniye', '1 dakika 15 saniye', '1 saat 2 dakika']); assert.deepEqual([3_599, 3_600, 7_190, 7_201].map(inWords), ['1 saat 0 dakika', '1 saat 0 dakika', '2 saat 0 dakika', '2 saat 1 dakika'], '60 dakika yazmaz')
 })
 test('kural: ekran yalnızca Runeshape, stash ve ordu tuşlarıyla, basış başına bir kez ve tek karesi alınır; resim saklanmaz ve gönderilmez', async () => {
   const at = (re: RegExp) => code.filter(([, s]) => re.test(s)).map(([f]) => f.replace('\\', '/'))

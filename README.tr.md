@@ -210,7 +210,7 @@ Craft maliyetleri ortalamadır. Tek bir deneme yarısına da üç katına da gel
 
 Campaign rehberi de aynı veriyle gelir. Adlar, seviyeler ve bonusların sayıları oyun verisinden ve PoE2DB'den alınır. Adımlar oyunun 1.0 sürümü için elle yazıldı. Yama bir bölgeyi değiştirirse, adımlarına bakılana kadar rehber o bölgede bunu söyler.
 
-Bu depodaki bir iş üç saatte bir oyunun yeni sürümüne bakar ve veriyi herkes için bir kez derler. Yani yama, yeni sürüm beklemeden uygulamana ulaşır; kaynak siteler de her kullanıcıdan değil, günde bir ziyaret alır. Yama yepyeni bir currency türü getirirse uygulama adını söyler, ama önerebilmesi için güncellenmesi gerekir.
+Bu depodaki bir iş günde birkaç kez oyunun yeni sürümüne bakar ve veriyi herkes için bir kez derler. Yani yama, yeni sürüm beklemeden uygulamana ulaşır; kaynak siteler de her kullanıcıdan değil, günde bir ziyaret alır. Yama yepyeni bir currency türü getirirse uygulama adını söyler, ama önerebilmesi için güncellenmesi gerekir.
 </details>
 
 ## Sorular

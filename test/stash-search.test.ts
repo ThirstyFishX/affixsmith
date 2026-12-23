@@ -72,6 +72,9 @@ test('stash araması: Türkçe oyunda metin itemdeki sözcüklerle yazılır; oy
   assert.equal(of('Players gain #% reduced Flask Charges').find, null); assert.ok(turkish.unsure!.includes('Players gain #% reduced Flask Charges'))
   for (const x of kinds) { const l = listOf(x, tr); assert.ok(l.filter((w) => !w.find).length <= Math.max(3, l.length * 0.17), `${x.id}: ${l.filter((w) => !w.find).length}/${l.length}`) }
   assert.equal(textOf({ ...EMPTY, want: [of('#% more Monster Life').id], tier: [15, 16], corrupted: false, least: { 'Waystone Drop Chance': 85 } }, list, tr), `"!bozulmuş" "${of('#% more Monster Life').find}" "kademe 1[5-6][)]" "şansı: ..(8[5-9]|9[0-9]|[1-9][0-9][0-9])"`)
+  // Türkçede ikisi de "nadirliği" ile biter: önündeki harf ayırır
+  const box = textOf({ ...EMPTY, least: { 'Monster Rarity': 30 } }, list, tr), line = (en: string, n: number) => `${tr.text(en)!}: +%${n} (augmented)`
+  assert.equal(lights(box, line('Item Rarity', 90)), false); assert.equal(lights(box, line('Monster Rarity', 31)), true); assert.equal(lights(box, line('Monster Rarity', 29)), false)
 })
 test('stash araması: boş seçim boş metindir, kalkan mod yok sayılır, sınır oyunun sınırıdır', () => {
   const list = listOf(kind('Relics')); assert.equal(textOf(EMPTY, list, null), ''); assert.equal(textOf({ ...EMPTY, want: ['p|eski bir mod'] }, list, null), ''); assert.equal(LIMIT, 250)

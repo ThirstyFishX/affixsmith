@@ -1,6 +1,7 @@
 import { render, type ComponentChildren } from 'preact'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { T } from '../core/lang.ts'
+import type { Ends } from '../core/army/ends.ts'
 import type { Spot } from '../core/stash/taken.ts'
 import { PriceContext } from './parts.tsx'
 
@@ -11,8 +12,8 @@ export interface Tag { x: number; y: number; /** The label starts here and is ce
 /** For labels that don't belong to items. */
 const NOWHERE: Spot[] = []
 
-/** Draws the labels in a see-through window above the game (main/labels.ts). h: the height of the game in page units; spots: the items they belong to (a click there doesn't take the others away). */
-export function Labels({ h, tags, spots = NOWHERE }: { h: number; tags: Tag[]; spots?: Spot[] }) {
+/** Draws the labels in a see-through window above the game (main/labels.ts). h: the height of the game in page units; spots: the items they belong to (a click there doesn't take the others away); ends: what closes the screen a plan was made for. */
+export function Labels({ h, tags, spots = NOWHERE, ends }: { h: number; tags: Tag[]; spots?: Spot[]; ends?: Ends }) {
   const root = useRef<HTMLElement | null>(null), [ready, setReady] = useState(false), prices = useContext(PriceContext)
   useEffect(() => {
     const w = open('about:blank', 'labels', 'width=10,height=10')
@@ -36,8 +37,8 @@ export function Labels({ h, tags, spots = NOWHERE }: { h: number; tags: Tag[]; s
     // The window is only as large as the labels, and never reaches past the corner of the game
     const x = Math.max(0, Math.floor(Math.min(...all.map((r) => r.left)))), y = Math.max(0, Math.floor(Math.min(...all.map((r) => r.top))))
     box.style.left = `${-x}px`; box.style.top = `${-y}px`
-    window.helper.labelsAt({ x, y, width: Math.max(...all.map((r) => r.right)) - x, height: Math.max(...all.map((r) => r.bottom)) - y }, spots, tags.find((t) => t.passing)?.passing ?? 'stays')
-  }, [ready, h, tags, spots, prices])
+    window.helper.labelsAt({ x, y, width: Math.max(...all.map((r) => r.right)) - x, height: Math.max(...all.map((r) => r.bottom)) - y }, spots, tags.find((t) => t.passing)?.passing ?? 'stays', ends)
+  }, [ready, h, tags, spots, ends, prices])
   return null
 }
 /** A single message instead of prices: in the corner of the game, where the lists are. */

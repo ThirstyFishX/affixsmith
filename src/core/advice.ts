@@ -43,14 +43,14 @@ export function rateItem(ds: Dataset, item: Item, want?: Theme): Rating | null {
 }
 
 /** The cheapest way to get a mod; the cost is null if a price is unknown. */
-export interface Cheapest { way: Way; mod: ModDef; /** Rough cost of hitting it once: only for sorting, includes the work of clearing misses. */ ex: number | null; /** A single use. */ one: number | null; p: number; /** The chance is an assumption (Well of Souls). */ guess: boolean }
+export interface Cheapest { way: Way; mod: ModDef; /** Rough cost of hitting it once: only for sorting, includes the work of clearing misses. */ ex: number | null; /** A single use. */ one: number | null; p: number; /** The chance is an assumption (Well of Souls, Bloodmark). */ guess: boolean }
 /** Of the ways that give this tier or better, the one with the lowest average cost. */
 export function cheapestWay(r: Reach, at: ModDef, price: PriceOf): Cheapest | null {
   const sum = new Map<string, { way: Way; p: number; mod: ModDef; guess: boolean }>()
   for (const [mod, ways] of r.ways) if (mod.l >= at.l) for (const way of ways) {
-    const p = way.p ?? Math.min(1, 3 / Math.max(3, way.of)), key = `${way.action.id}|${way.omens.join()}|${way.need}`, old = sum.get(key)
-    if (old) old.p = way.p === null || old.way.p === 1 ? Math.max(old.p, p) : old.p + p
-    else sum.set(key, { way, p, mod, guess: way.p === null })
+    const { p, guess } = way, key = `${way.action.id}|${way.omens.join()}|${way.need}`, old = sum.get(key)
+    if (old) old.p = old.way.p === 1 ? Math.max(old.p, p) : old.p + p
+    else sum.set(key, { way, p, mod, guess })
   }
   let best: Cheapest | null = null
   for (const { way, p, mod, guess } of sum.values()) {

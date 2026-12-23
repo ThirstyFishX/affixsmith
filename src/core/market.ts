@@ -6,6 +6,7 @@ import { kindsOnSite } from '../data/trade-kinds.ts'
 import { isCounted, siteIds } from '../data/trade-choices.ts'
 import { askedNumbers, lineStats, onlyWords, skillStats } from '../data/trade-lines.ts'
 import type { Listing, ListingMod } from './listings.ts'
+import { typed } from './scrub.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
 
 /**
@@ -162,9 +163,9 @@ function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | u
 
 /** The number of a line to compare with the same line on another item. */
 export const numberIn = (line: string): number | null => { const n = valueOf(line, null) ?? numbersOf(line)[0]?.n; return n === undefined ? null : hasMinus(line) ? -n : n }
-const RESIST = /^([+-]?\d+)% to (all Elemental|Fire|Cold|Lightning|Fire and Cold|Fire and Lightning|Cold and Lightning) Resistances?$/
+const RESIST = /^([+-]?\d+)% to (all Elemental|Fire|Cold|Lightning|Fire and Cold|Fire and Lightning|Cold and Lightning|(?:Fire|Cold|Lightning) and Chaos) Resistances?$/
 const num = (s: string | undefined) => (s === undefined ? 0 : Number(s))
-const resistIn = (line: string): number => { const m = RESIST.exec(shown(line)); return m ? Number(m[1]) * (m[2] === 'all Elemental' ? 3 : m[2]!.includes(' and ') ? 2 : 1) : 0 }
+const resistIn = (line: string): number => { const m = RESIST.exec(shown(line)); return m ? Number(m[1]) * (m[2] === 'all Elemental' ? 3 : / and (?!Chaos)/.test(m[2]!) ? 2 : 1) : 0 }
 /**
  * The site compares DPS and defences as they would be with 20% quality, whatever the item has now. The game's words are "1% more per quality",
  * so nothing else on the item matters. closed: it can't get quality any more.
@@ -231,7 +232,7 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
 
   const lines = item.mods.filter((m) => m.kind !== 'other').flatMap((mod) => mod.lines.map((l) => ({ mod, n: resistIn(l) }))).filter((x) => x.n)
   const res = lines.reduce((s, x) => s + x.n, 0)
-  if (res) rows.push({ id: 'res', kind: 'sum', label: 'total Elemental Resistance', side: null, ids: ['pseudo.pseudo_total_elemental_resistance'], any: ['pseudo.pseudo_total_elemental_resistance'], value: res, flip: false, parts: [...new Set(lines.map((x) => x.mod))] })
+  if (res) rows.push({ id: 'res', kind: 'sum', label: 'total Elemental Resistance', side: null, ids: ['pseudo.pseudo_total_elemental_resistance'], any: ['pseudo.pseudo_total_elemental_resistance'], value: res, flip: false, parts: [...new Set(lines.map((x) => x.mod))].filter((m) => !m.lines.some((l) => / and Chaos Res/.test(l))) }) // the sum says nothing about Chaos, so such a mod keeps its own row
 
   const up = raised(item.props, item.quality?.value ?? 0, item.corrupted || item.mirrored || item.sanctified)
   const stat = (id: string, label: string, value: number, group = 'equipment_filters') => { if (value) rows.push({ id, kind: group === 'equipment_filters' && id !== 'rune_sockets' ? 'stat' : 'base', label, side: null, ids: [], any: [], path: [group, id], value: round(value), flip: false, ...(up[id] && up[id] !== round(value) ? { value: up[id], now: round(value) } : {}) }) }
@@ -395,11 +396,10 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   }))
 }
 
-const parse = (s: string): number | undefined => { const n = Number(s.replace(',', '.')); return s.trim() && Number.isFinite(n) ? n : undefined }
 /** The numbers in the fields of a row, the way they stand on the card. */
 export const rangeIn = (e: Edit): { min?: number; max?: number } => range(e, false)
 const range = (e: Edit, flip: boolean): { min?: number; max?: number } => {
-  let min = parse(e.min), max = parse(e.max)
+  let min = typed(e.min), max = typed(e.max)
   if (flip) [min, max] = [max === undefined ? undefined : -max, min === undefined ? undefined : -min]
   return { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }
 }
@@ -428,7 +428,7 @@ export function anyTotalIn(item: Item, r: Row, mods: ListingMod[]): number | nul
  * with both numbers added up on every listing, so they are one filter for the sum. Asked one by one, an item with only one of them would do.
  */
 export function chosenRows(rows: Row[], edits: Record<string, Edit>): { row: Row; edit: Edit }[] {
-  const out: { row: Row; edit: Edit }[] = [], sum = (a: string, b: string): string => { const x = parse(a), y = parse(b); return x === undefined ? b : y === undefined ? a : String(round(x + y)) }
+  const out: { row: Row; edit: Edit }[] = [], sum = (a: string, b: string): string => { const x = typed(a), y = typed(b); return x === undefined ? b : y === undefined ? a : String(round(x + y)) }
   for (const r of rows) {
     const e = edits[r.id]
     if (!e?.on) continue

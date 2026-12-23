@@ -163,7 +163,7 @@ test('Prefix de suffix de olabilen modların yolu çıkar, masrafı denemelerle 
   for (const [it, name] of [[bow, 'Essence of the Abyss'], [jewel, 'Potent Liquid Ferocity']] as const) for (const side of ['p', 's'] as const) {
     const want = [...keep(it), given(it, name, side)]
     assert.ok(planRoute(ds, it, want, actions, price, { base: 2 }).keep, `${name} ${side}`)
-    const { real, said } = average(it, want, 500)
+    const { real, said } = average(it, want, 1500) // 500 denemede şans tek başına dörtte bir oynatabiliyor
     assert.ok(Math.abs(real / said - 1) < 0.25, `${name} ${side}: deneme ${real.toFixed(0)}, hesap ${said.toFixed(0)}`)
   }
 })

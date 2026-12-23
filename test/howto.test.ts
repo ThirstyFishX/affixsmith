@@ -21,6 +21,12 @@ const seeded = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imu
 const i20 = (x: Item) => (x.cls === 'Rings' ? 'Life Modifiers' : null)
 const robe = read(S.ROBE)
 
+test('nasıl yapılır: her sınıfın quality itemi doğru', () => {
+  for (const [base, icon] of [['Greater Life Flask', "Glassblower's Bauble"], ['Thawing Charm', "Glassblower's Bauble"], ['Attuned Wand', "Arcanist's Etcher"], ['Heavy Bow', "Blacksmith's Whetstone"], [robe.base, "Armourer's Scrap"]] as const) {
+    const b = ds.bases[base]!, list = clues({ ...robe, base, baseDef: b, cls: b.c, quality: { value: 20, type: null }, mods: [] } as Item)
+    assert.ok(list.some((c) => c.icon === icon), `${base}: ${list.map((c) => c.icon).join(', ')}`)
+  }
+})
 test('nasıl yapılır: değerli modlar ile birebir kopya ayrı hedeflerdir', () => {
   const rating = rateItem(ds, robe)!, t = targetsOf(robe, rating)
   assert.equal(t.exact.length, 6); assert.equal(t.ilvl, Math.max(...t.exact.map((m) => m.l)))
