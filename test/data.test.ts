@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import type { Dataset } from '../src/core/types.ts'
-import { P2DB, REPOE, rowMods } from '../src/data/build.ts'
+import { P2DB, REPOE, fitsWeapon, rowMods } from '../src/data/build.ts'
 import { buildActions } from '../src/core/actions.ts'
 import { OUT_OF_SCOPE, adoptNames, unknownItems } from '../src/core/coverage.ts'
 import { changesOf, rejectReason, sameData, summaryOf } from '../src/data/compare.ts'
@@ -107,6 +107,12 @@ test('yeni Runeshape gelince haber verilir, liste eksik inerse yeni veri alınma
   assert.match(rejectReason(a, { ...a, runeshapes: a.runeshapes.slice(0, 100) }) ?? '', /Runeshape combinations/)
 })
 
+test('an essence that names its weapons gets no mod for anything else', () => {
+  const sanguar = 'Removes a random modifier and augments a Rare Caster Weapon with a new guaranteed modifier', blood = 'Removes a random modifier and augments a Rare Martial\nWeapon with a new guaranteed modifier', any = 'Removes a random modifier and augments a Rare item with a new guaranteed modifier'
+  const kinds = ['Staff', 'Wand', 'Sceptre', 'Bow', 'Dagger', 'TrapTool', 'Helmet', 'Ring']
+  assert.deepEqual(kinds.filter((k) => fitsWeapon(sanguar, k)), ['Staff', 'Wand']); assert.deepEqual(kinds.filter((k) => fitsWeapon(blood, k)), ['Bow', 'Dagger', 'TrapTool']); assert.deepEqual(kinds.filter((k) => fitsWeapon(any, k)), kinds)
+})
+
 test('a row of an essence, alloy or liquid emotion is understood without the name of its mod', () => {
   const mod = (type: string, level: number, groups: string[], text: string, domain = 'item') => ({ generation_type: type, required_level: level, groups, text, domain })
   const missing = new Set<string>(), of = rowMods({
@@ -128,5 +134,6 @@ test('a row of an essence, alloy or liquid emotion is understood without the nam
   assert.deepEqual(row(1, 1, ['Radius'], 'Upgrades Radius to Large<br>25% reduced Effect<br>local jewel effect base radius [300]', {}, true), ['RadiusLarge'])
   assert.equal(missing.size, 0)
   assert.deepEqual(row(1, 1, ['Radius'], 'Something new'), [], 'nothing is guessed when several could be meant'); assert.deepEqual([...missing], ['Deneme: Something new'])
+  assert.deepEqual(of({ Name: 'Deneme', ModGenerationTypeID: '0', Level: '16', ModFamilyList: ['IncreasedLife'], str: '+(30—39) to maximum Life' }, false), [], 'neither prefix nor suffix: a leftover, not a mod of the item')
   assert.deepEqual(row(1, 1, [], '', { Code: 'IncreasedLife4' }), ['IncreasedLife4'], 'a page that still names the mod'); assert.deepEqual(row(1, 1, [], '', { Code: 'Gone' }), []); assert.ok(missing.has('Gone'))
 })

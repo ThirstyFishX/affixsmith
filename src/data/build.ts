@@ -6,6 +6,7 @@
  *
  * Doesn't touch the game's files or servers; reads these two sites only.
  */
+import { WEAPONS } from '../core/engine.ts'
 import { template } from '../core/parse.ts'
 import type { Augment, Dataset } from '../core/types.ts'
 import type { Runeshape } from '../core/rewards.ts'
@@ -163,6 +164,7 @@ export function rowMods(mods: Record<string, Any>, missing: Set<string>): (row: 
   const byFamily = new Map<string, string[]>()
   for (const [id, m] of Object.entries(mods)) if (affix(m)) for (const g of m.groups) { const k = `${g}|${affix(m)}|${m.required_level}`; byFamily.set(k, [...(byFamily.get(k) ?? []), id]) }
   return (m, jewel) => {
+    if (m.ModGenerationTypeID !== undefined && ![1, 2].includes(+m.ModGenerationTypeID)) return [] // neither prefix nor suffix: left over from the first game (Essence of the Sanguar, patch 1.0.1)
     if (m.Code) { if (!mods[m.Code]) missing.add(m.Code); return mods[m.Code] ? [m.Code] : [] }
     const near = [...new Set<string>((m.ModFamilyList ?? []).flatMap((g: string) => byFamily.get(`${g}|${+m.ModGenerationTypeID === 1 ? 'p' : 's'}|${+m.Level}`) ?? []))]
     const text = linesOf(String(m.str ?? '').replace(/<br\s*\/?>/g, '\n').split('\n').map(html).join('\n')), range = /^(\(\d+-\d+\)%) increased armour, evasion and energy shield$/.exec(text)?.[1]
@@ -173,6 +175,12 @@ export function rowMods(mods: Record<string, Any>, missing: Set<string>): (row: 
     if (!found.length) missing.add(`${html(m.Name)}: ${html(m.str)}`)
     return found
   }
+}
+
+/** An essence can say which weapons it is for: "augments a Rare Caster Weapon". A list that gives it a mod for something else is wrong. */
+export function fitsWeapon(says: string, k: string): boolean {
+  const kind = /\bRare (Caster|Martial) Weapon\b/.exec(says.replace(/\s+/g, ' '))?.[1], caster = ['Wand', 'Staff'].includes(k)
+  return !kind || (kind === 'Caster' ? caster : WEAPONS.has(k) && !caster && k !== 'Sceptre')
 }
 
 export async function buildDataset(get: Get, log: (line: string) => void): Promise<Dataset> {
@@ -336,7 +344,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
       const t = await get(P2DB + slug, `p2db/${slug}.html`)
       for (const row of t?.match(/<tr>[\s\S]*?<\/tr>/g) ?? []) {
         const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => html(c[1]!.replace(/<br\s*\/?>/g, ' ')))
-        if (cells[0] !== label || cells.length < 4) continue
+        if (cells[0] !== label || cells.length < 4 || !/^(Prefix|Suffix)$/.test(cells[2]!)) continue
         const ids = match(cells[2] === 'Prefix' ? 'p' : 's', norm(cells[1]!), +cells[3]!)
         if (ids.length) for (const id of ids) out.push([name, intern(id)])
         else log(`  ! ${label}: "${name}" mod not matched: ${cells.join(' | ')}`)
@@ -467,6 +475,9 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
 
   const named = new Set([...Object.keys(currencies), ...Object.keys(others), ...augs.map((x) => x.n)]), priceIds: Dataset['priceIds'] = {}
   for (const [id, b] of Object.entries<Any>(baseItems)) if (named.has(b.name)) priceIds[id.split('/').pop()!] ??= b.name
+  const kindsIn = new Map<number, Set<string>>()
+  for (const b of Object.values(bases)) kindsIn.set(b.p, (kindsIn.get(b.p) ?? new Set()).add(b.k))
+  for (const [i, p] of pools.entries()) p.guaranteed = p.guaranteed.filter(([n]) => { const ok = [...kindsIn.get(i) ?? []].some((k) => fitsWeapon(currencies[n]?.d ?? '', k)); if (!ok) log(`  ! ${n}: not for ${[...kindsIn.get(i) ?? []].join(', ')}, left out`); return ok })
   const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, guide, ...(troops.length ? { troops } : {}), others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
   log(`mods ${outMods.length}, pools ${pools.length}, bases ${Object.keys(bases).length}, currencies ${Object.keys(currencies).length}, runes ${augs.length}`)
   log(`cross-check: ${JSON.stringify(stats)}`)
