@@ -2,7 +2,7 @@ import { useMemo } from 'preact/hooks'
 import type { PriceBook } from '../core/price.ts'
 import { T } from '../core/lang.ts'
 import type { ScoutBook } from '../core/scout.ts'
-import { gearOf, LOOKALIKES, type GearIcon } from '../core/stash/gear.ts'
+import { byPicture, gearOf, LOOKALIKES, type GearIcon } from '../core/stash/gear.ts'
 import type { IconGroup } from '../core/stash/icons.ts'
 import { ITEM_BG } from '../core/stash/image.ts'
 import { offersOf } from '../core/stash/offers.ts'
@@ -35,9 +35,7 @@ function pictures(ds: Dataset, scout: ScoutBook | null, book: PriceBook | null):
 }
 /** The uniques by their picture, also those without a price, and without a name the bases that look like one. */
 function gearPictures(ds: Dataset, scout: ScoutBook | null): Map<string, string[]> {
-  const out = new Map<string, string[]>(), add = (a: string | undefined, n: string) => { if (a) out.set(a, [...new Set([...out.get(a) ?? [], n])]) }
-  for (const [n, a] of Object.entries(ds.uniqueArt)) add(a, n)
-  for (const q of scout?.quotes ?? []) if (q.k === 'Unique' && !ds.uniqueArt[q.n]) add(q.a, q.n)
+  const out = byPicture([...Object.entries(ds.uniqueArt), ...(scout?.quotes ?? []).filter((q) => q.k === 'Unique' && !ds.uniqueArt[q.n]).map((q) => [q.n, q.a] as const)], ds.bases)
   for (const n of LOOKALIKES) { const a = ds.bases[n]?.a ?? iconByName(ds, n); if (a && !out.has(a)) out.set(a, []) }
   return out
 }
@@ -132,12 +130,12 @@ export function StashLabels({ ds, scout, scan, taken, priceKey, h }: { ds: Datas
     /** What lies in the inventory but has no list price: a tablet, a waystone, a rare ring. A mark says that it was seen, and what to do for its price. A sliver of a box isn't an item. */
     const cell = 0.8 * GRID.step, marks = scan.other.flatMap((o, k): Tag[] => (o.bag && o.w > cell && o.h > cell ? [{ x: o.x + o.w / 2, y: o.y + o.h, under: true, cls: 'ask', taken: taken.has(all.length + k), body: '?' }] : [])), asked = marks.some((m) => !m.taken)
     if (more && !priced.length) return notice(more, 'busy')
-    if (!all.length && !scan.other.length) return notice(T("There's no open stash tab on the screen, and nothing with a list price in an open inventory. Open one, then press the key again.", 'Ekranda açık bir stash sekmesi ya da envanterde liste fiyatı olan bir şey görünmüyor. Birini aç, sonra tuşa yeniden bas.'), 'bad')
+    if (!all.length && !scan.other.length && !scan.favours) return notice(T("There's no open stash tab on the screen, and nothing with a list price in an open inventory. Open one, then press the key again.", 'Ekranda açık bir stash sekmesi ya da envanterde liste fiyatı olan bir şey görünmüyor. Birini aç, sonra tuşa yeniden bas.'), 'bad')
     if (!priced.length) return notice(priceKey ? T(`Nothing here has a list price. For rare and magic gear, hover one and press ${priceKey}.`, `Burada liste fiyatı olan bir şey yok. Rare ve Magic ekipman için birinin üstüne gelip ${priceKey} tuşuna bas.`) : T('Nothing here has a list price. Rare and magic gear is priced one by one, with the price check key.', 'Burada liste fiyatı olan bir şey yok. Rare ve Magic ekipmanın fiyatına tek tek, fiyat tuşuyla bakılır.'), 'bad')
     if (!left.length) return [] // all of them were taken
     const unsure = left.some((i) => !i.sure), names = [scan.favours ? 'Favours' : T('This tab', 'Bu sekme'), T('Inventory', 'Envanter')]
     // In the Favours window the player compares what to spend the Tribute on, so what has a price is also listed, the best first
-    const { list, rest: others } = offersOf(scan.favours ? left.filter((i) => !i.bag).map((i) => ({ ...i, total: i.total! })) : []), from = Math.min(...[...scan.items, ...scan.other.filter((o) => o.w > cell && o.h > cell)].filter((i) => !i.bag).map((i) => i.x))
+    const { list, rest: others } = offersOf(scan.favours ? left.filter((i) => !i.bag).map((i) => ({ ...i, total: i.total! })) : []), from = scan.start?.x ?? Math.min(...[...scan.items, ...scan.other.filter((o) => o.w > cell && o.h > cell)].filter((i) => !i.bag).map((i) => i.x))
     return [
       { x: NOTE, y: NOTE, cls: `note lines ${list.length ? 'offers' : ''}`, wide: list.length ? Math.min(LIST.most, Math.max(LIST.least, from - NOTE - GAP)) : 0.5, body: <><div>{sides.map((s, k) => s.stacks && <span class="sum">{names[k]} <Money ex={s.sum} approx={s.unsure} /></span>)}{unique.length > 0 && <span class="sum">{T('Uniques', 'Unique')} <Money ex={unique.reduce((a, i) => a + i.total!, 0)} approx /></span>}{more && <small>{more}</small>}{without > 0 && <small>{T(`${without} without a price`, `${without} item fiyatsız`)}</small>}{unsure && <small>{T('~ amount not certain', '~ adedi kesin değil')}</small>}</div>{list.length > 0 && <ol>{list.map((o) => <li><Art class="ico" a={artOf(ds, rows.find((r) => r.n === o.name && (r.k === 'Unique') === o.unique) ?? { n: o.name, k: 'Other' })} /><span lang="en">{o.count > 1 ? `${o.count}x ` : ''}{shown(o.name)}</span><b>{o.least ? '≥' : ''}<Money ex={o.total} approx={o.rough} /></b></li>)}{others && <li class="rest"><span>{T(`${others.n} more`, `${others.n} item daha`)}</span><b>{others.least ? '≥' : ''}<Money ex={others.total} approx={others.rough} /></b></li>}</ol>}{!more && <small>{T("Prices are read from the picture and don't count the mods.", "Fiyatlar resimden okunur, item'ın özellikleri hesaba katılmaz.")}{(rest || unique.length > 0) && <> {((what: string, ne: string) => (priceKey ? T(`For ${what}, hover it and press ${priceKey}.`, `${ne} için üstüne gel, ${priceKey} tuşuna bas.`) : T(`Price ${what} one by one, with the price check key.`, `${ne} için fiyat tuşuyla tek tek bak.`)))(...(asked && unique.length ? ['a ? or a unique', '? ve Unique'] : asked ? ['a ?', '? olanlar'] : unique.length ? ['a unique', 'Unique'] : ['the rest', 'Kalanı']) as [string, string])}</>}</small>}</> },
       ...priced.map((i): Tag => ({ x: i.x + i.w / 2, y: i.y + i.h, under: true, cls: !i.sure ? 'unsure' : i.total === sides[i.bag ? 1 : 0]!.top && sides[i.bag ? 1 : 0]!.n > 1 ? 'best' : '', taken: i.taken, body: <>{i.more ? '≥' : ''}<Money ex={i.total!} approx={!i.sure || !!i.unique} /></> })),

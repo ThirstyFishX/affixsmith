@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { DIGITS } from '../src/core/stash/digit-shapes.ts'
-import { gearOf, LOOKALIKES, withUniques } from '../src/core/stash/gear.ts'
+import { favoursAt, STRIP, WINDOW } from '../src/core/stash/favours.ts'
+import { byPicture, gearOf, LOOKALIKES, withUniques } from '../src/core/stash/gear.ts'
 import { ITEM_BG } from '../src/core/stash/image.ts'
 import { readAmount, shapesFor } from '../src/core/stash/number.ts'
 import { iconOf, mergeSame, readStash } from '../src/core/stash/scan.ts'
@@ -197,11 +198,14 @@ function gearDrawing(seed: number, w: number, h: number): Picture {
   for (let n = 0; n < 10 * w * h; n++) { const c = [30 + r() * 225, 30 + r() * 225, 30 + r() * 225], cx = 20 + r() * (W - 40), cy = 20 + r() * (H - 40), s = 8 + r() * 16; for (let y = Math.max(0, Math.floor(cy - s)); y < Math.min(H, cy + s); y++) for (let x = Math.max(0, Math.floor(cx - s)); x < Math.min(W, cx + s); x++) if (Math.hypot(x - cx, y - cy) < s) { const o = (y * W + x) * 4; p.data[o] = c[0]!; p.data[o + 1] = c[1]!; p.data[o + 2] = c[2]!; p.data[o + 3] = 255 } }
   return p
 }
-/** Ekipmanı hücrelerine, item zemininin üstüne çizer. */
-function wear(p: Picture, icon: Picture, X: number, Y: number, w: number, h: number, step: number): void {
-  for (let y = 1; y < h * step - 1; y++) for (let x = 1; x < w * step - 1; x++) { const a = [0, 0, 0]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const o = (Math.floor(2 + (y + (j + .5) / 2) * 104 / step) * icon.width + Math.floor(2 + (x + (i + .5) / 2) * 104 / step)) * 4, s = icon.data[o + 3]! / 255; for (let k = 0; k < 3; k++) a[k]! += (icon.data[o + k]! * s + [6, 6, 30][k]! * (1 - s)) / 4 } dot(p, Math.round(X) + x, Math.round(Y) + y, a) }
+/** Ekipmanı hücrelerine, item zemininin üstüne çizer. Karakterin kullanamadığının zemini kırmızıdır. */
+const NAVY = [6, 6, 30], RED = [41, 3, 2]
+function wear(p: Picture, icon: Picture, X: number, Y: number, w: number, h: number, step: number, ground: readonly number[] = NAVY): void {
+  for (let y = 1; y < h * step - 1; y++) for (let x = 1; x < w * step - 1; x++) { const a = [0, 0, 0]; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const o = (Math.floor(2 + (y + (j + .5) / 2) * 104 / step) * icon.width + Math.floor(2 + (x + (i + .5) / 2) * 104 / step)) * 4, s = icon.data[o + 3]! / 255; for (let k = 0; k < 3; k++) a[k]! += (icon.data[o + k]! * s + ground[k]! * (1 - s)) / 4 } dot(p, Math.round(X) + x, Math.round(Y) + y, a) }
 }
 const NONE = { items: [], other: [], cell: 0, note: '' }
+/** Aynı resmin koyu ve zemini daha çok gösteren hali. */
+const thin = (p: Picture): Picture => { const q = { ...p, data: p.data.map((v, i) => (i % 4 < 3 ? v * 0.4 : v)) }; for (let y = 0; y < p.height; y++) for (let x = 0; x < p.width; x++) if ((x + 2 * y) % 104 > 46) q.data.fill(0, (y * p.width + x) * 4, (y * p.width + x) * 4 + 4); return q }
 
 test('unique: envanterdeki uniqueler resimlerinden bulunur; benzeyen taban, tanınmayan ekipman ve yığınlar fiyat almaz', () => {
   const size: [number, number][] = [[2, 2], [2, 3], [1, 1], [2, 1], [1, 2], [2, 4]], art = size.map(([w, h], i) => gearDrawing(i + 1, w, h)), base = gearDrawing(50, 2, 2), rare = gearDrawing(60, 2, 3)
@@ -233,11 +237,14 @@ test('unique: sekmede de bulunur, küçük hücreli sekmede ve soketlerin kapatt
   assert.deepEqual(withUniques({ ...NONE, other: [{ x: 0.1, y: 0.3, w: 0.05, h: 0.05 }] }, noise, { picture: noise, x: 1 }, icons).items, [])
 })
 
-/** Favours penceresi, paranın yettiği ve yetmediği eşyayı böyle çizer: turuncu köşeler; ya da gri, ince çerçeveli ve sağ altı mühürlü. */
-function offer(p: Picture, X: number, Y: number, w: number, h: number, afford: boolean): void {
+/** Favours penceresi, paranın yettiği ve yetmediği ekipmanı böyle çizer: turuncu köşeler; ya da zemini gösteren bir gri, köşeleri de gri. Sonraya bırakılanın (kept) ince çerçevesi ve sağ altında mührü vardır. */
+function offer(p: Picture, X: number, Y: number, w: number, h: number, afford: boolean, ground: readonly number[] = NAVY, kept = !afford): void {
   const c = 13, orange = [150, 82, 30], x0 = Math.round(X), y0 = Math.round(Y), W = Math.round(w), H = Math.round(h)
-  if (afford) { for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) { dot(p, x0 + x, y0 + y, orange); dot(p, x0 + W - 2 - x, y0 + H - 2 - y, orange) } return }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = ((y0 + y) * p.width + x0 + x) * 4, [r, g, b] = [p.data[o]!, p.data[o + 1]!, p.data[o + 2]!], l = 0.42 * (0.3 * r + 0.59 * g + 0.11 * b); if (b - Math.max(r, g) < 20 || r + g > 14) dot(p, x0 + x, y0 + y, [l + 2, l + 1, l + 8]); if (x === 2 || y === 2 || x === W - 4 || y === H - 4) dot(p, x0 + x, y0 + y, [70, 70, 76]); if (Math.hypot(x - W + 13, y - H + 13) < 9) dot(p, x0 + x, y0 + y, [88, 88, 92]) }
+  const corners = (of: readonly number[]) => { for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) { dot(p, x0 + x, y0 + y, of); dot(p, x0 + W - 2 - x, y0 + H - 2 - y, of) } }
+  if (afford) { corners(orange); return }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = ((y0 + y) * p.width + x0 + x) * 4, [r, g, b] = [p.data[o]!, p.data[o + 1]!, p.data[o + 2]!], l = 0.56 * (0.3 * r + 0.59 * g + 0.11 * b); if (Math.max(...[r, g, b].map((v, k) => Math.abs(v - ground[k]!))) > 8) dot(p, x0 + x, y0 + y, ground.map((v) => l + 0.32 * v)) }
+  corners([55, 54, 58])
+  if (kept) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { if (x === 2 || y === 2 || x === W - 4 || y === H - 4) dot(p, x0 + x, y0 + y, [70, 70, 76]); if (Math.hypot(x - W + 13, y - H + 13) < 9) dot(p, x0 + x, y0 + y, [88, 88, 92]) }
 }
 test('Favours: pencere stash sekmesinden ayırt edilir; hepsi gri de olsa, yalnız ekipman da olsa', () => {
   const pics = [0, 1, 2, 3].map((i) => drawing(i + 31)), icons = mergeSame(pics.map((p, i) => iconOf(p, [`I${i}`]))), P = CELL + 1
@@ -259,6 +266,49 @@ test('Favours: Unique, paran yetmediği için gri dursa da köşe süsü kapatsa
     const other = gear.map(([x, y]) => ({ x: (x0 + x * step) / H, y: (y0 + y * step) / H, w: step / H, h: step / H })), r = withUniques({ ...NONE, cell: 0.0487, favours: true, other }, tab, none(H), icons)
     assert.deepEqual(r.items.map((i) => [i.names[0], Math.round((i.x * H - x0) / step) + 0, Math.round((i.y * H - y0) / step) + 0]).sort(), at.map(([x, y], i) => [`U${i}`, x, y]), `${H} ${left} ${afford}`); assert.equal(r.other.length, 2)
   }
+})
+/** Favours penceresinin, hücrelerinin hemen üstündeki şeridi: iki düğme ve aralarında Tribute kutusu. Sayının yeri rastgele dolar. */
+function strip(p: Picture, X: number, Y: number, step: number): void {
+  const side = step / 4, r = random(7), up = STRIP.length
+  STRIP.forEach((row, j) => [...row].forEach((c, i) => { const v = c === '.' ? r() * 200 : 4 * parseInt(c, 36); for (let y = Math.round(Y + (j - up) * side); y < Math.round(Y + (j + 1 - up) * side); y++) for (let x = Math.round(X + i * side); x < Math.round(X + (i + 1) * side); x++) dot(p, x, y, [v, v, v]) }))
+}
+/** Nerede ne durduğu, pencerenin hücreleriyle. */
+const seenAt = (all: { names: string[]; x: number; y: number; unique?: true }[], H: number, x0: number, y0: number) => all.filter((i) => i.unique).map((i) => [i.names.join('/'), Math.round((i.x * H - x0) / (0.0487 * H)) + 0, Math.round((i.y * H - y0) / (0.0487 * H)) + 0]).sort()
+test('Favours: içinde süssüz Omenlerle paranın yetmediği Uniqueler varken de pencere üst şeridinden tanınır ve hepsi okunur; şerit yoksa sekmedir', () => {
+  const H = 1440, step = 0.0487 * H, pics = [0, 1].map((i) => drawing(i + 31)), icons = mergeSame(pics.map((p, i) => iconOf(p, [`I${i}`]))), at = [[0, 0], [0, 2], [2, 0], [2, 3]] as const, size: [number, number][] = [[2, 2], [2, 3], [2, 3], [2, 2]], art = size.map(([w, h], i) => gearDrawing(i + 1, w, h)), gear = art.map((a, i) => gearOf(a, [`U${i}`])), none = { picture: blank(Math.round(0.62 * H), H, [9, 8, 10]), x: 1.158 }
+  for (const left of [0.198, 0.283, 0.39]) for (const top of [true, false]) {
+    const s = blank(H, H, [12, 11, 10]), X = left * H, Y = 0.242 * H; if (top) strip(s, X, Y, step)
+    at.forEach(([x, y], i) => { wear(s, art[i]!, X + x * step, Y + y * step, ...size[i]!, step); offer(s, X + x * step, Y + y * step, size[i]![0] * step, size[i]![1] * step, i > 1, NAVY, false) })
+    pics.forEach((p, i) => { const x = Math.round(X + i * step), y = Math.round(Y + 9 * step); put(s, p, x, y); write(s, 1, x, y) })
+    const r = readStash(s, icons); assert.equal(r.favours, top || undefined, `${left}`); assert.deepEqual(r.items.map((i) => [i.names[0], i.count]).sort(), [['I0', 1], ['I1', 1]], `${left}`)
+    if (top) assert.deepEqual(seenAt(withUniques(r, s, none, gear).items, H, X, Y), at.map(([x, y], i) => [`U${i}`, x, y]), `${left}`)
+  }
+})
+test('Favours: üst şerit her ekran boyunda ve parlaklıkta bulunur; bir kısmı kapalıysa eşyanın hücrelere oturması da aranır; başka ekranda bulunmaz', () => {
+  for (const H of [900, 1080, 1440, 1600]) for (const left of [0.07, 0.283, 0.41]) {
+    const step = 0.0487 * H, X = left * H, Y = 0.242 * H, draw = () => { const p = blank(H, H, [12, 11, 10]); strip(p, X, Y, step); return p }, near = (r: { x: number; y: number } | null, how: string) => assert.ok(r && Math.abs(r.x - X) <= 2 && Math.abs(r.y - Y) <= 2, `${H} ${left} ${how}: ${r?.x} ${r?.y}`)
+    near(favoursAt(draw(), step, []), 'düz'); if (H !== 1080) continue
+    for (const g of [0.6, 1.7]) { const p = draw(); for (let i = 0; i < p.data.length; i++) if (i % 4 < 3) p.data[i] = 20 + 235 * (p.data[i]! / 255) ** g; near(favoursAt(p, step, []), `ton ${g}`) }
+    // Bir item'ın açıklaması sol üçte birini kapatıyor
+    const p = draw(), box = (x: number, y: number) => ({ x: Math.round(X + x * step), y: Math.round(Y + y * step), w: Math.round(step), h: Math.round(step) }); for (let y = Math.round(Y - 2 * step); y < Y; y++) for (let x = Math.max(0, Math.round(X - step)); x < X + 3.4 * step; x++) dot(p, x, y, [8, 8, 9])
+    near(favoursAt(p, step, [box(0, 9), box(1, 9), box(2.4, 3)]), 'kapalı'); assert.equal(favoursAt(p, step, []), null, 'eşya yoksa emin olunamaz'); assert.equal(favoursAt(p, step, [box(0.5, 9), box(1.5, 9)]), null, 'eşya hücrelere oturmuyor'); assert.equal(favoursAt(p, step, [box(0, 9), box(1, 9), box(-1.3, 9)]), null, 'pencerenin dışında eşya var')
+  }
+  const H = 1080, r = random(5), noise = blank(H, H, [40, 44, 38]); for (let i = 0; i < noise.data.length; i += 4) { const v = r() * 60; noise.data[i] = v + 30; noise.data[i + 1] = v + 25; noise.data[i + 2] = v }
+  for (const p of [noise, blank(H, H, [0, 0, 0])]) assert.equal(favoursAt(p, 0.0487 * H, []), null); assert.ok(STRIP.every((row) => row.length === WINDOW.across * 4))
+})
+test('unique: kırmızı zeminde duran, karakterin kullanamadığı da bulunur: envanterde, sekmede, Favours\'da gri ya da renkli', () => {
+  const H = 1440, step = 0.0487 * H, size = [[2, 2], [1, 3], [2, 1], [2, 3]] as const, art = size.map(([w, h], i) => thin(gearDrawing(i + 1, w, h))), icons = [...art.map((a, i) => gearOf(a, [`U${i}`])), gearOf(thin(gearDrawing(50, 2, 2)), [])], at = [[0, 0], [3, 0], [5, 0], [5, 1]] as const, want = at.map(([x, y], i) => [`U${i}`, x, y]), empty = blank(Math.round(0.62 * H), H, [9, 8, 10])
+  const on = (p: Picture, X: number, Y: number, how?: boolean) => { [...at.map((a, i) => [...a, ...size[i]!, art[i]!] as const), [8, 0, 2, 2, thin(gearDrawing(60, 2, 2))] as const].forEach(([x, y, w, h, a]) => { wear(p, a, X + x * step, Y + y * step, w, h, step, RED); if (how !== undefined) offer(p, X + x * step, Y + y * step, w * step, h * step, how, RED, false) }); return p }
+  const bagX = empty.width - 0.6 * H, bagY = 0.5475 * H, bag = on(blank(empty.width, H, [9, 8, 10]), bagX, bagY); assert.deepEqual(seenAt(withUniques(NONE, blank(40, H, [0, 0, 0]), { picture: bag, x: 0 }, icons).items, H, bagX, bagY), want, 'envanter')
+  const X = 0.0153 * H, Y = 0.1174 * H, tab = on(blank(900, H, [9, 8, 10]), X, Y); assert.deepEqual(seenAt(withUniques({ ...NONE, cell: 0.0487, other: [{ x: 0.0153, y: 0.1174, w: 0.0974, h: 0.0974 }] }, tab, { picture: empty, x: 1.158 }, icons).items, H, X, Y), want, 'sekme')
+  for (const afford of [true, false]) { const x = 0.283 * H, y = 0.242 * H, s = blank(H, H, [12, 11, 10]); strip(s, x, y, step); on(s, x, y, afford); const r = readStash(s, [iconOf(drawing(31), ['I'])]); assert.equal(r.favours, true, 'içinde lacivert zeminli hiçbir şey yokken de'); assert.deepEqual(seenAt(withUniques(r, s, { picture: empty, x: 1.158 }, icons).items, H, x, y), want, afford ? 'paran yetiyor' : 'gri') }
+})
+test('unique: renkleri başka, desenleri aynı iki Unique renkliyken ayrılır, griyken ikisi de söylenir; neredeyse aynı tabanından tam uyunca ayrılır', () => {
+  const H = 1440, step = 0.0487 * H, a = gearDrawing(1, 2, 3), swap = { ...a, data: a.data.slice() }, base = { ...a, data: a.data.slice() }, bag = { picture: blank(Math.round(0.62 * H), H, [9, 8, 10]), x: 1.158 }; for (let o = 0; o < a.data.length; o += 4) { const l = 0.3 * a.data[o]! + 0.59 * a.data[o + 1]! + 0.11 * a.data[o + 2]!, r = 255 - a.data[o]!, b = 255 - a.data[o + 2]!, g = (l - 0.3 * r - 0.11 * b) / 0.59; if (g >= 0 && g <= 255) swap.data.set([r, g, b], o) }
+  const other = gearDrawing(77, 2, 3); for (let y = 120; y < 185; y++) for (let x = 0; x < a.width; x++) { const o = (y * a.width + x) * 4; base.data.set(other.data.subarray(o, o + 4), o) }
+  const look = (p: Picture, icons: ReturnType<typeof gearOf>[], afford: boolean) => { const s = blank(H, H, [12, 11, 10]), x = 0.283 * H, y = 0.242 * H; strip(s, x, y, step); wear(s, p, x, y, 2, 3, step); offer(s, x, y, 2 * step, 3 * step, afford, NAVY, false); return withUniques(readStash(s, [iconOf(drawing(31), ['I'])]), s, bag, icons).items.map((i) => i.names) }
+  const two = [gearOf(a, ['Kırmızı']), gearOf(swap, ['Mavi'])]; assert.deepEqual([look(a, two, true), look(swap, two, true)], [[['Kırmızı']], [['Mavi']]]); assert.deepEqual([look(a, two, false), look(swap, two, false)].map((r) => r.map((n) => [...n].sort())), [[['Kırmızı', 'Mavi']], [['Kırmızı', 'Mavi']]])
+  const near = [gearOf(a, ['Unique']), gearOf(base, [])]; for (const afford of [true, false]) assert.deepEqual([look(a, near, afford), look(base, near, afford)], [[['Unique']], []])
 })
 test('Favours listesi: en değerlisi üstte, aynı item tek satır; belirsizlik işaretleri kalır, sığmayanlar tek satırda toplanır', () => {
   const one = (name: string, total: number, more: Partial<Parameters<typeof offersOf>[0][number]> = {}) => ({ names: [name], name, count: 1, total, more: false, sure: true, ...more })
@@ -284,4 +334,11 @@ test('unique: flask azaldıkça resmi değişir; yarı dolusu yine bulunur, benz
 test('unique: benzeyen tabanların hepsi oyunun verisinde var ve resimli', () => {
   const ds = JSON.parse(readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8')) as { bases: Record<string, { a?: string }>; augments: { n: string; a?: string }[] }
   assert.deepEqual(LOOKALIKES.filter((n) => !(ds.bases[n]?.a ?? ds.augments.find((a) => a.n === n)?.a)), []); assert.equal(new Set(LOOKALIKES).size, LOOKALIKES.length)
+})
+test('unique: resmi sıradan bir tabanınkiyle aynı olan Unique ad almaz, öbürleri alır', () => {
+  const ds = JSON.parse(readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8')) as { bases: Record<string, { a?: string }>; uniqueArt: Record<string, string> }
+  const axe = ds.bases['Splitting Greataxe']!.a!, all = byPicture([...Object.entries(ds.uniqueArt), ['INCOMPLETE', axe], ['Resimsiz', undefined]], ds.bases), of = (n: string) => all.get(ds.uniqueArt[n]!)
+  assert.deepEqual([of('Loreweave'), of('Caged Mammoth'), all.get(axe)], [[], [], []]); assert.deepEqual([of("Kalandra's Touch"), of('Foxshade')], [["Kalandra's Touch"], ['Foxshade']])
+  assert.equal(all.get(ds.bases['Ancient Mail']!.a!)?.length, 0); assert.ok([...all.values()].filter((n) => !n.length).length < 6, 'veri tabanlara Unique resmi vermeye başlarsa fark edilsin')
+  assert.deepEqual([...byPicture([['A', 'x'], ['B', 'x'], ['A', 'x'], ['C', 'y']], { T: { a: 'y' } })], [['x', ['A', 'B']], ['y', []]])
 })

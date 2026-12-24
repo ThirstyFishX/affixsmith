@@ -3,6 +3,12 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.31.4', date: T('25 December 2026', '25 Aralık 2026'), items: [
+    T('Favours: sometimes the app took the window for a stash tab, for example when you could afford the Omens in it. Then gray Uniques could stay without a price, and the list was missing. Now it knows the window by its top, so you get both.', "Favours: uygulama pencereyi bazen stash sekmesi sanıyordu, örneğin içindeki Omen'lere paran yettiğinde. O zaman gri Unique'ler fiyatsız kalabiliyor, liste de çıkmıyordu. Artık pencereyi üst kısmından tanıyor, ikisi de geliyor."),
+    T('Stash key: a few plain bases have the same picture as a Unique and got its price, an Ancient Mail that of Loreweave, for example. They get none now. Neither does the Unique itself: hover it and press your price key.', "Stash tuşu: birkaç sıradan taban bir Unique ile aynı resmi taşıyor ve onun fiyatını alıyordu, örneğin Ancient Mail Loreweave'inkini. Artık almıyorlar. Unique'in kendisi de almıyor: üstüne gel ve fiyat tuşuna bas."),
+    T("Uniques your character can't use were often missed, because the game draws them on a red background. They are found now, in the stash, the inventory and the Favours.", "Karakterinin kullanamadığı Unique'ler sık sık bulunmuyordu, çünkü oyun onları kırmızı zeminde çiziyor. Artık bulunuyorlar: stash'te, envanterde ve Favours'ta."),
+    T('Reading the Favours takes about half as long.', 'Favours yaklaşık iki kat hızlı okunuyor.'),
+  ] },
   { version: '0.31.3', date: T('24 December 2026', '24 Aralık 2026'), items: [
     T("Items your character can't use yet are read now. The game writes “You cannot use this item” above them, and the app stumbled over that line.", 'Karakterinin henüz kullanamadığı itemler artık okunuyor. Oyun bunların başına “You cannot use this item” yazıyor, uygulama o satıra takılıyordu.'),
     T("Uniques: lines you couldn't tick before can be searched now, like the lower ones on Heart of the Well. So can rolls that were changed and that the game writes as 39(50)%. More lines of runes and Bonded effects have a filter, too.", "Unique'ler: daha önce seçilemeyen satırlar artık aranabiliyor, örneğin Heart of the Well'in alttakileri. Oyunun 39(50)% diye yazdığı değişmiş oranlar da öyle. Rune ve Bonded satırlarının da daha çoğunun filtresi var."),
