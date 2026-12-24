@@ -5,11 +5,13 @@ export interface Roll { mod: ModDef; w: number; p: number }
 
 export const WEAPONS = new Set(['Claw', 'Dagger', 'Wand', 'One Hand Sword', 'One Hand Axe', 'One Hand Mace', 'Sceptre', 'Spear', 'Flail', 'Bow', 'Staff', 'Two Hand Sword', 'Two Hand Axe', 'Two Hand Mace', 'Warstaff', 'Crossbow', 'TrapTool', 'Talisman'])
 export const ARMOURS = new Set(['Body Armour', 'Helmet', 'Gloves', 'Boots', 'TowerShield', 'Targe', 'Buckler', 'CrestShield', 'Focus'])
-const MAGIC_ONLY = new Set(['LifeFlask', 'ManaFlask', 'UtilityFlask'])
+const MAGIC_ONLY = new Set(['LifeFlask', 'ManaFlask', 'UtilityFlask', 'Coin'])
 
 export const poolOf = (ds: Dataset, item: Item): Pool => ds.pools[item.baseDef!.p]!
 export const affixes = (item: Item): ItemMod[] => item.mods.filter((m) => m.affix)
 export const canBeRare = (item: Item): boolean => !MAGIC_ONLY.has(item.baseDef!.k)
+/** Prospero's Coins come Corrupted: there is no crafting help for them, only their price. */
+export const canCraft = (item: Item): boolean => item.baseDef!.k !== 'Coin'
 
 /** How many prefixes and suffixes the rarity allows (Rare jewel: 2/2), plus changes like "+1 Suffix Modifier allowed". */
 export function maxSlots(item: Item, rarity = item.rarity): Record<Affix, number> {

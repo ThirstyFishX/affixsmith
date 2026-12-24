@@ -47,6 +47,8 @@ export function originOf(ds: Dataset, on: On, line: Line): Origin | null {
 const RANGED = /(-?\d+(?:\.\d+)?)\((-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)\)/g
 /** The same ranges, written out: "33–38". */
 export const rangeOf = (lines: string[]): string[] => lines.flatMap((l) => [...l.matchAll(RANGED)].flatMap((m) => span(m[2]!, m[3]!)))
+/** The value every other copy has, for each number that was changed on this one: 50 for "39(50-50)%". */
+export const usualOf = (lines: string[]): string[] => lines.flatMap((l) => [...l.matchAll(RANGED)].flatMap((m) => (m[2] === m[3] && m[1] !== m[2] ? [m[2]!] : [])))
 export const span = (a: string, b: string): string[] => (a === b || !a || !b ? [] : [a.startsWith('-') || b.startsWith('-') ? `${a}…${b}` : `${a}–${b}`])
 /** For every number written like "37(33-38)%": where the roll sits in its range, 0 is the lowest and 1 the highest. A number without a range is skipped. */
 export function rollOf(lines: string[]): number[] {

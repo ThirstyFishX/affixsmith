@@ -130,8 +130,8 @@ function createLooks(cal: Calibration, icons: IconGroup[], cell: number) {
   const others = (boxes: Box[]): Spot[] => boxes.filter((b) => !out.some((o) => { const x = (o.x + o.w / 2) * H, y = (o.y + o.h / 2) * H; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h })).map((b) => ({ x: b.x / H, y: b.y / H, w: b.w / H, h: b.h / H }))
   /** Stacks show their number even for a single piece. A piece of gear that looks a little like one has none. */
   const doubtful = (f: { box: Box; loose: boolean; group: IconGroup | null }) => f.loose && !!f.group && !f.group.names.every((n) => SINGLE.test(n)) && !!amount(f.box, f.group.names).none
-  /** Everything in the Favours window has the ornaments, or is gray because the player can't afford it. Nothing in a stash tab does. Gear is only asked if nothing else is known; the lines of that window can cut it into cells, and then one of them has the first ornament and another one the second. */
-  const favours = (unknown: Box[]): boolean => (out.length ? offers >= out.length * MOST : unknown.length > 0 && (([0, 1] as const).every((c) => unknown.some((b) => orange(b, c) > ORNAMENT.share)) || unknown.filter(dim).length >= unknown.length * MOST))
+  /** Everything in the Favours window has the ornaments, or is gray because the player can't afford it. Nothing in a stash tab does. Gear is only asked if nothing else is known; the lines of that window can cut it into cells, and then one of them has the first ornament and another one the second. One or two gray boxes say nothing: there is gear without any color, alone in a tab. */
+  const favours = (unknown: Box[]): boolean => (out.length ? offers >= out.length * MOST : unknown.length > 0 && (([0, 1] as const).every((c) => unknown.some((b) => orange(b, c) > ORNAMENT.share)) || (unknown.length > 2 && unknown.filter(dim).length >= unknown.length * MOST)))
   return { out, look, put, taken, others, doubtful, favours }
 }
 

@@ -32,6 +32,7 @@ export function createUpgrade(d: {
 }) {
   const memoFile = path.join(d.dir, 'update.json'), part = path.join(d.dir, 'setup.part'), exe = path.join(d.dir, SETUP)
   let memo = load(), release: Release | null = null, getting: { stop: AbortController; byHand: boolean } | null = null
+  let running: Promise<boolean> | null = null, pressing: Promise<'ok' | 'page' | 'failed'> | null = null
   let lastCheck = -Infinity, fails = 0, lastTry = -Infinity, quietSince: number | null = null, asking = false
   let state: UpgradeState = { version: null, step: 'none', self: false, percent: 0 }
 
@@ -45,6 +46,9 @@ export function createUpgrade(d: {
   const tidy = () => { if (!memo && fs.existsSync(exe)) drop(exe) }
   const forget = () => { drop(part, exe, memoFile); memo = null }
   const save = () => { fs.mkdirSync(d.dir, { recursive: true }); fs.writeFileSync(memoFile, JSON.stringify(memo)) }
+  /** Not the announced file, or gone: a virus scanner takes it away, for example. Twice is enough for a version. */
+  const spoiled = () => { if (!memo) return; drop(part, exe); memo.ready = false; memo.wrong++; memo.tried = memo.wrong > 1; keep() }
+  const keep = () => { try { save() } catch { /* asked again in an hour */ } }
   const sizeOf = (f: string) => { try { return fs.statSync(f).size } catch { return 0 } }
   const set = (p: Partial<UpgradeState>) => { const next = { ...state, ...p }; if (JSON.stringify(next) !== JSON.stringify(state)) d.onState(state = next) }
   const can = () => !!release?.setup && !memo?.tried && d.installed()
@@ -60,7 +64,8 @@ export function createUpgrade(d: {
     if (!newer(release.version, d.version)) { if (memo) forget(); release = null; return set({ version: null, step: 'none', self: false, percent: 0 }) }
     // Another version came out, or this one was taken back: what was downloaded isn't used anymore
     if (memo && (memo.version !== release.version || (release.setup && memo.sha256 !== release.setup.sha256))) forget()
-    if (memo && !release.setup) { drop(part, exe); memo.ready = false }
+    if (memo && !release.setup) { drop(part, exe); memo.ready = false; keep() }
+    if (memo?.ready && state.step !== 'starting' && sizeOf(exe) !== memo.size) spoiled()
     if (state.step !== 'starting') set({ version: release.version, self: can(), step: getting ? 'getting' : memo?.ready && can() ? 'ready' : 'out' })
   }
   async function ask(ms: number): Promise<boolean> {
@@ -82,29 +87,31 @@ export function createUpgrade(d: {
     if (have > size) { drop(part); have = 0 }
     if (have === size) return
     const headers: Record<string, string> = have ? { Range: `bytes=${have}-` } : {}
-    const r = await d.wire(await d.wire.where(url, headers), { headers, signal: stop.signal, cache: 'no-store' })
-    if (r.status === 200) have = 0
-    else if (r.status !== 206 || !r.headers.get('content-range')?.startsWith(`bytes ${have}-`)) throw new Error(`HTTP ${r.status}`)
-    if (!r.body) throw new Error('empty answer')
-    const file = await fs.promises.open(part, have ? 'a' : 'w'), reader = r.body.getReader()
-    let timer: NodeJS.Timeout | undefined
-    const stopped = new Promise<never>((_ok, no) => { if (stop.signal.aborted) no(stop.signal.reason); else stop.signal.addEventListener('abort', () => no(stop.signal.reason), { once: true }) })
+    let timer: NodeJS.Timeout | undefined, file: fs.promises.FileHandle | undefined, reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+    const stopped = new Promise<never>((_ok, no) => { if (stop.signal.aborted) no(stop.signal.reason); else stop.signal.addEventListener('abort', () => no(stop.signal.reason), { once: true }) }), alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(new Error('the download stopped')), d.stall ?? STALL) }
     stopped.catch(() => {})
     try {
+      alive() // a site that takes the question and never says anything has to end, too
+      const r = await Promise.race([d.wire.where(url, headers).then((to) => { alive(); return d.wire(to, { headers, signal: stop.signal, cache: 'no-store' }) }), stopped])
+      if (r.status === 200) have = 0
+      else if (r.status !== 206 || !r.headers.get('content-range')?.startsWith(`bytes ${have}-`)) throw new Error(`HTTP ${r.status}`)
+      if (!r.body) throw new Error('empty answer')
+      file = await fs.promises.open(part, have ? 'a' : 'w'); reader = r.body.getReader()
       for (;;) {
-        clearTimeout(timer); timer = setTimeout(() => stop.abort(new Error('the download stopped')), d.stall ?? STALL)
+        alive()
         const { done, value } = await Promise.race([reader.read(), stopped])
         if (done) break
         if ((have += value.length) > size) throw new WrongFile('the file is larger than announced')
         await file.write(value)
         set({ percent: Math.floor((have / size) * 20) * 5 })
       }
-    } finally { clearTimeout(timer); void reader.cancel().catch(() => {}); await file.close() }
+    } finally { clearTimeout(timer); void reader?.cancel().catch(() => {}); await file?.close() }
     if (have !== size) throw new Error('the download was cut short')
   }
-  /** Downloads and checks the setup. An interrupted download goes on where it stopped. */
-  async function get(byHand: boolean): Promise<boolean> {
-    if (getting || !release?.setup) return false
+  /** Downloads and checks the setup, once at a time. An interrupted download goes on where it stopped. true: it's here. */
+  const get = (byHand: boolean): Promise<boolean> => (running ??= download(byHand).finally(() => { running = null }))
+  async function download(byHand: boolean): Promise<boolean> {
+    if (!release?.setup) return false
     const { version, setup } = release, mine = getting = { stop: new AbortController(), byHand }
     lastTry = d.now()
     let over = false
@@ -118,11 +125,10 @@ export function createUpgrade(d: {
       d.log(`new version: ${version} is ready`)
       over = true
     } catch (e) {
-      if (e instanceof WrongFile && memo) { drop(part); memo.wrong++; memo.tried = memo.wrong > 1; try { save() } catch { /* asked again in an hour */ } }
+      if (e instanceof WrongFile) spoiled()
       d.log(`new version: not downloaded (${why(mine.stop.signal.aborted ? mine.stop.signal.reason : e)})`)
     }
     getting = null; settle()
-    if (over && mine.byHand && !byHand) void still(() => true).then((ok) => ok && install(true)) // the button was pressed while it was downloading
     return over && !!memo?.ready
   }
   /** Asked once more right before a version is installed: one that was taken back in the meantime stays away. */
@@ -136,7 +142,7 @@ export function createUpgrade(d: {
     if (!memo?.ready || !can() || state.step === 'starting') return false
     set({ step: 'starting' })
     try {
-      if (await hashOf(exe) !== memo.sha256) { forget(); throw new Error('the file has changed') }
+      if (await hashOf(exe) !== memo.sha256) { spoiled(); throw new Error('the file has changed') }
       memo.tried = true; memo.show = show; save() // before it starts: whatever happens now, this version is not tried again
       d.log(`new version: installing ${memo.version}`)
       await d.run(exe)
@@ -147,6 +153,16 @@ export function createUpgrade(d: {
     }
     d.quit()
     return true
+  }
+
+  /** Whatever is still missing, one after the other, so that the answer is the real one: also when the app was downloading it by itself already. */
+  async function byButton(): Promise<'ok' | 'page' | 'failed'> {
+    settle() // is the downloaded file still there?
+    if (!can()) return 'page'
+    if (getting) getting.byHand = true
+    if (!memo?.ready && !await get(true)) return can() ? 'failed' : 'page'
+    if (!await still(() => true)) return can() ? 'failed' : 'page'
+    return await install(true) ? 'ok' : 'failed'
   }
 
   return {
@@ -181,13 +197,7 @@ export function createUpgrade(d: {
       else if (state.step === 'ready' && quietSince !== null && d.now() - quietSince >= QUIET) { quietSince = d.now(); void still(() => d.on() && !d.gameOpen() && d.away()).then((ok) => ok && install(false)) } // no answer: again after the same time
     },
     /** The button in the window. 'page': this copy can't do it, the download page has to open instead. */
-    async press(): Promise<'ok' | 'page' | 'failed'> {
-      if (!can()) return 'page'
-      if (getting) { getting.byHand = true; return 'ok' }
-      if (!memo?.ready && !await get(true)) return 'failed'
-      if (!await still(() => true)) return can() ? 'failed' : 'page'
-      return await install(true) ? 'ok' : 'failed'
-    },
+    press: (): Promise<'ok' | 'page' | 'failed'> => (pressing ??= byButton().finally(() => { pressing = null })),
     /** The player switched it on or off. */
     changed: settle,
   }

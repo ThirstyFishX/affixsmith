@@ -1,11 +1,13 @@
 import { ARMOURS, WEAPONS, affixes, poolOf, slots } from './engine.ts'
-import { candidatesOf, template } from './parse.ts'
+import { candidatesOf, ownStats, template } from './parse.ts'
 import type { Gem } from './gems.ts'
 import { gemOn, isSkill, skillOf } from './skill.ts'
-import { kindsOnSite } from '../data/trade-kinds.ts'
+import { LESS } from '../data/trade-hash.ts'
+import { askedKinds } from '../data/trade-kinds.ts'
 import { isCounted, siteIds } from '../data/trade-choices.ts'
 import { askedNumbers, lineStats, onlyWords, skillStats } from '../data/trade-lines.ts'
 import type { Listing, ListingMod } from './listings.ts'
+import { usualOf } from './origin.ts'
 import { typed } from './scrub.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
 
@@ -23,7 +25,8 @@ const CATEGORY: Record<string, string> = {
   Staff: 'weapon.staff', TrapTool: 'weapon.trap', 'Two Hand Axe': 'weapon.twoaxe', 'Two Hand Mace': 'weapon.twomace', 'Two Hand Sword': 'weapon.twosword', Wand: 'weapon.wand', Warstaff: 'weapon.warstaff',
   Crossbow: 'weapon.crossbow', Spear: 'weapon.spear', Flail: 'weapon.flail', Talisman: 'weapon.talisman', Jewel: 'jewel', Map: 'map.waystone', TowerAugmentation: 'map.tablet', Relic: 'sanctum.relic', UtilityFlask: 'flask.charm',
 }
-/** A class without a category (flasks, for example) is searched by base name only. */
+/** A class without a category is searched by base name only. These are known to have none. */
+export const BY_NAME: ReadonlySet<string> = new Set(['LifeFlask', 'ManaFlask', 'Coin'])
 export const hasCategory = (item: Item) => !!CATEGORY[item.baseDef!.k]
 
 export type RowKind = 'mod' | 'sum' | 'stat' | 'base'
@@ -54,6 +57,8 @@ export interface Row {
   span?: [low: number, high: number]
   /** On a Unique: every copy has this line as it is. Only known if the game wrote the ranges into the text. */
   fixed?: true
+  /** On a Unique: every other copy has this line with another value, always the same one. A Vaal Orb changed it on this one, for example. */
+  changed?: true
   mod?: ItemMod
   /** Lines the site counts (a Legacy on Mageblood): all the mods with this line. The value is how many there are. */
   copies?: ItemMod[]
@@ -104,19 +109,13 @@ function reading(line: string, def: string | null, opposite: boolean): Pick<Row,
 /** Without the range: only a Unique's own lines are measured by it. */
 const plainReading = (line: string, def: string | null, opposite: boolean) => { const { span: _, ...r } = reading(line, def, opposite); return r }
 
-/** The kinds the site has for this mod, its own kind first. A kind the site doesn't know would make it refuse the whole search. */
-const kindsOf = (hash: number, own: string): string[] => {
-  const known = own === 'enchant' || own === 'sanctum' ? [] : kindsOnSite(hash)
-  return ['explicit', 'fractured', 'desecrated'].includes(own) && known.length && !known.includes(own) ? known : [...new Set([own, ...known])]
-}
-
 const weapon = (k: string) => WEAPONS.has(k), armour = (k: string) => ARMOURS.has(k), is = (...of: string[]) => (k: string) => of.includes(k), not = (f: (k: string) => boolean) => (k: string) => !f(k), shield = is('TowerShield', 'Targe', 'CrestShield', 'Buckler')
 /**
  * Lines with the same words but a filter of their own per item class: on a weapon "increased Attack Speed" counts for that weapon only.
  * Asking for the wrong one finds nothing. Source: Exiled Exchange 2 (MIT).
  */
 const FITS: Record<number, (k: string) => boolean> = {
-  210067635: weapon, 681332047: not(weapon), 691932474: weapon, 803737631: not(weapon), 2375316951: weapon, 587431675: not(weapon),
+  210067635: weapon, 681332047: not(weapon), 2933846633: weapon, 3146310524: not(weapon), 691932474: weapon, 803737631: not(weapon), 2375316951: weapon, 587431675: not(weapon),
   4052037485: armour, 3489782002: not(armour), 3484657501: armour, 809229260: not(armour), 53045048: armour, 2144192055: not(armour), 1062208444: armour, 2866361420: not(armour), 124859000: armour, 2106365538: not(armour), 2481353198: armour, 4147897060: not(armour),
   2582079000: is('Belt'), 1416292992: not(is('Belt')), 3984865854: is('Sceptre'), 1416406066: not(is('Sceptre')), 1256719186: is('LifeFlask', 'ManaFlask'), 2541588185: is('UtilityFlask'), 1030153674: shield, 1604736568: not(is('TowerShield')),
   3217704906: is('Focus'), 2886964002: is('Staff'), 586295982: is('Wand'), 2819922232: is('Staff'), 1727490735: is('Wand'),
@@ -131,8 +130,6 @@ function fitting(hashes: number[], item: Item, line: string): number[] {
   return left.length ? left : hashes
 }
 
-/** The site's filters for a line that isn't a known prefix or suffix: what the game data says about Uniques, then what the site has itself. */
-export const ownStats = (ds: Dataset, pattern: string): number[] => ds.uniqueLines[pattern] ?? lineStats(pattern, 'explicit')
 /** The lines of a mod, joined where the site has one filter for two or three of them ("... when you kill an" / "enemy affected by ..."). */
 function joined(ds: Dataset, lines: string[], statsOf = (pattern: string) => ownStats(ds, pattern)): { line: string; stats: number[] }[] {
   const out: { line: string; stats: number[] }[] = []
@@ -158,7 +155,7 @@ function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | u
   return (one ? [lines.join(' ')] : lines).flatMap((l, i): Row[] => {
     const hash = h[i]
     if (!hash) return [] // 0: a line the site has no filter for
-    const any = kindsOf(hash, own).flatMap((k) => siteIds(k, hash, template(l)))
+    const any = askedKinds(hash, own).flatMap((k) => siteIds(k, hash, template(l)))
     if (!any.length) return []
     return [{ id: `${key}:${i}`, kind: 'mod', label: tidy(l), side: defText.t, ids: sameKind(any), any, ...plainReading(l, one ? null : dx[i] ?? null, hash < 0), ...(own === 'explicit' || own === 'sanctum' ? {} : { mark: own as NonNullable<Row['mark']> }), ...(mod ? { mod } : {}) }]
   })
@@ -213,14 +210,14 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
     const own = m.fractured ? 'fractured' : m.desecrated ? 'desecrated' : m.crafted ? 'crafted' : item.baseDef!.k === 'Relic' ? 'sanctum' : 'explicit', known = m.def ? modRows(m.def, m.lines, own, m, `m${i}`) : []
     if (known.length || own === 'sanctum' || own === 'crafted') { rows.push(...known); return }
     // A mod the game data doesn't have yet, or has no number for: its words are enough if the site has them
-    joined(ds, m.lines).forEach(({ line, stats }, n) => { if (stats.length) { const any = [...new Set(fitting(stats, item, line).flatMap((h) => kindsOf(h, own).flatMap((k) => siteIds(k, h, template(line)))))]; if (any.length) single(`m${i}:${n}`, own, stats, line, { mod: m, side: m.affix, ids: sameKind(any), any, ...(own === 'explicit' ? {} : { mark: own }) }) } })
+    joined(ds, m.lines).forEach(({ line, stats }, n) => { if (stats.length) { const any = [...new Set(fitting(stats, item, line).flatMap((h) => askedKinds(h, own).flatMap((k) => siteIds(k, h, template(line)))))]; if (any.length) single(`m${i}:${n}`, own, stats, line, { mod: m, side: m.affix, ids: sameKind(any), any, ...(own === 'explicit' ? {} : { mark: own }) }) } })
   })
   if (item.rarity === 'Unique') item.mods.filter((m) => m.kind === 'unique').forEach((m, i) => joined(ds, m.lines).forEach(({ line: l, stats: h }, n) => {
     if (!h.length) return
     const same = rows.find((r) => r.copies && r.label === tidy(l))
     if (same) { same.copies!.push(m); same.value = same.copies!.length; return }
     if (h.some((x) => siteIds('explicit', x, template(l)).some(isCounted))) { single(`u${i}:${n}`, 'explicit', h, l, { mod: m, copies: [m], value: 1, fixed: true }); return }
-    single(`u${i}:${n}`, 'explicit', fitting(h, item, l), l, { mod: m, ...(spanOf(l) ? { span: reading(l, null, false).span! } : item.detailed ? { fixed: true } : {}) })
+    single(`u${i}:${n}`, 'explicit', fitting(h, item, l), l, { mod: m, ...(spanOf(l) ? { span: reading(l, null, false).span! } : usualOf([l]).length ? { changed: true } : item.detailed ? { fixed: true } : {}) })
   }))
   // What isn't a mod of its own: runes, implicits and granted skills. Never switched on by themselves, but they can be picked.
   runeLines(ds, item).forEach(({ line: l, stats: h }, i) => { if (h.length) single(`r${i}`, 'rune', fitting(h, item, l), l, { mark: 'rune' }) })
@@ -389,7 +386,7 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   // Similar items: the good mods, filled up to three with weak ones; a useless mod isn't searched because it would skew the price. An item
   // with nothing but useless mods gets a single one: all of them at once would find nothing. The mods of a Waystone only make it harder,
   // it's bought for its tier and what it yields.
-  const loose = (r: Row) => r.mark === 'rune' || r.mark === 'implicit' || r.mark === 'skill' || isAnoint(r), rolls = rows.filter((r) => r.mod?.kind === 'unique' && !r.fixed && r.value !== null)
+  const loose = (r: Row) => r.mark === 'rune' || r.mark === 'implicit' || r.mark === 'skill' || isAnoint(r), rolls = rows.filter((r) => r.mod?.kind === 'unique' && !r.fixed && !r.changed && r.value !== null)
   const mods = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t') && !loose(r) && r.mod?.kind !== 'unique'), best = [...mods].sort((a, b) => worth(b) - worth(a)), top = best.filter((r) => worth(r) >= 2), rest = best.filter((r) => worth(r) > 0 && worth(r) < 2)
   const some = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], tier = rows.find((r) => r.id === 'map_tier'), yields = rows.filter((r) => r.id in WAYSTONE).sort((a, b) => b.value! - a.value!)
   const picked = tier ? yields.slice(0, preset === 'wide' ? 2 : undefined) : some.length ? some : mods.slice(0, 1)
@@ -405,6 +402,8 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   if (tier && preset !== 'base' && preset !== 'goal') keep.add(tier)
   // Nothing else is known about what isn't identified
   for (const r of rows) if (r.id === 'unidentified_tier' && preset !== 'goal') keep.add(r)
+  // Half of a line would find worse items than this one: +110 to maximum Life next to the +46 of a mod for Armour and Life is +156
+  for (const r of [...keep]) for (const x of twinsOf(rows, r)) keep.add(x)
   const pay = preset === 'quick' ? 0 : tolerance
   return Object.fromEntries(rows.map((r) => {
     const goal = r.id.startsWith('t')
@@ -440,19 +439,24 @@ export function anyTotalIn(item: Item, r: Row, mods: ListingMod[]): number | nul
   return t ? add((x) => (t[2].test(x) ? numberIn(x) ?? 0 : 0)) : null
 }
 
+const adds = (r: Row): boolean => r.kind === 'mod' && !r.id.startsWith('t') && !r.copies && r.mod?.kind !== 'unique' && r.value !== null
+/** This row, and the others that are one line with it on every listing: two mods with the same stat (Rarity as a prefix and as a suffix) are added up there. */
+export const twinsOf = (rows: Row[], r: Row): Row[] => rows.filter((x) => x === r || (adds(x) && adds(r) && x.mark === r.mark && x.ids.join() === r.ids.join()))
 /**
- * The rows that are switched on, as the site counts them. Two mods with the same line (Rarity as a prefix and as a suffix) are one line
- * with both numbers added up on every listing, so they are one filter for the sum. Asked one by one, an item with only one of them would do.
+ * The rows that are switched on, as the site counts them. Mods with the same line are one filter for the sum: asked one by one, an item with
+ * only one of them would do. One that lowers what the other raises is taken off.
  */
 export function chosenRows(rows: Row[], edits: Record<string, Edit>): { row: Row; edit: Edit }[] {
   const out: { row: Row; edit: Edit }[] = [], sum = (a: string, b: string): string => { const x = typed(a), y = typed(b); return x === undefined ? b : y === undefined ? a : String(round(x + y)) }
+  const less = (a: string, b: string): string => { const x = typed(a), y = typed(b); return x === undefined || y === undefined ? '' : String(round(x - y)) }
   for (const r of rows) {
     const e = edits[r.id]
     if (!e?.on) continue
-    const twin = r.kind === 'mod' && !r.id.startsWith('t') && !r.copies && r.mod?.kind !== 'unique' && r.value !== null ? out.find(({ row: x }) => x.kind === 'mod' && !x.id.startsWith('t') && x.value !== null && x.mark === r.mark && x.flip === r.flip && x.minus === r.minus && x.ids.join() === r.ids.join()) : undefined
+    const twin = out.find((x) => twinsOf(rows, r).some((t) => t.id === x.row.id))
     if (!twin) { out.push({ row: r, edit: e }); continue }
-    twin.row = { ...twin.row, value: round(twin.row.value! + r.value!) }
-    twin.edit = { on: true, min: sum(twin.edit.min, e.min), max: twin.edit.max && e.max ? sum(twin.edit.max, e.max) : '' }
+    const same = twin.row.flip === r.flip
+    twin.row = { ...twin.row, value: round(twin.row.value! + (same ? r.value! : -r.value!)) }
+    twin.edit = same ? { on: true, min: sum(twin.edit.min, e.min), max: twin.edit.max && e.max ? sum(twin.edit.max, e.max) : '' } : { on: true, min: less(twin.edit.min, e.max), max: less(twin.edit.max, e.min) }
   }
   return out
 }
@@ -472,7 +476,7 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   for (const { row: r, edit: e } of chosen) {
     const value = range(e, r.flip)
     if (r.path) { if (Object.keys(value).length) put(r.path[0], r.path[1], value); continue }
-    const total = r.any.length > 1 ? totalOf(item, r) : null, ids = total ? [total] : loose ? r.any.filter((id) => r.ids.includes(id) || id.startsWith('fractured.')) : r.ids
+    const total = r.any.length > 1 && !(f.fractured && r.mark === 'fractured') ? totalOf(item, r) : null, ids = total ? [total] : loose ? r.any.filter((id) => r.ids.includes(id) || id.startsWith('fractured.')) : r.ids
     const list = ids.map((id) => ({ id, ...(Object.keys(value).length ? { value } : {}) }))
     lists.push(list)
   }
@@ -516,7 +520,7 @@ export function plainQuery(o: { type: string | null; name?: string | null; gem?:
 /** Every Unique on a base, to look at on the site. */
 export const familyQuery = (base: string): object => ({ query: { status: { option: SALE }, type: base, stats: [{ type: 'and', filters: [] }], filters: { type_filters: { filters: { rarity: { option: 'unique' } } } } }, sort: { price: 'asc' } })
 
-const LESS = /\b(?:reduced|less|fewer|slower)\b/i
+const LOWER = /\b(?:reduced|less|fewer|slower)\b/i
 /**
  * What the site keeps for a line of a listing: the number in it, with the sign the site gives it ("25% reduced" is -25 of "increased").
  * null: it has no number, or nothing says which sign it has, so only the line itself can be asked for.
@@ -525,7 +529,7 @@ function siteValue(ds: Dataset, m: Pick<ListingMod, 'kind' | 'stat' | 'text'>): 
   const hash = Number(/\.stat_(\d+)/.exec(m.stat ?? '')?.[1]), t = template(m.text), n = numberIn(m.text)
   if (n === null || !hash) return null
   const sign = [...ownStats(ds, t), ...(['explicit', 'implicit', 'enchant'] as const).flatMap((k) => lineStats(t, k))].find((h) => Math.abs(h) === hash)
-    ?? (LESS.test(m.text) ? ds.mods.flatMap((d) => d.x.split('\n').map((x, i) => [x, d.h?.[i] ?? 0] as const)).find(([x, h]) => Math.abs(h) === hash && LESS.test(x) && template(x) === t)?.[1] : hash)
+    ?? (LOWER.test(m.text) || LESS.has(hash) ? ds.mods.flatMap((d) => d.x.split('\n').map((x, i) => [x, d.h?.[i] ?? 0] as const)).find(([x, h]) => Math.abs(h) === hash && template(x) === t)?.[1] : hash)
   return sign === undefined ? null : sign < 0 ? -n || 0 : n
 }
 /**

@@ -61,15 +61,16 @@ export function wishes(ds: Dataset, pools: Iterable<number>, extra: string[], to
   const list = wanted(ds, pools), own = (l: string): string[] => (tongue ? tongue.line(l) : [l]), word = (s: string): string[] => { const t = tongue?.text(s); return t ? [s, t] : [s] }
   /** Per wish: the ways the game writes its lines. */
   const texts = list.map((w) => w.ways.map((lines) => lines.flatMap(own).map(fold)))
-  const around = [...AROUND.flatMap(word), ...extra, ...list.flatMap((w) => w.names)].map(fold)
+  const around = [...AROUND.flatMap(word), ...extra].map(fold), names = list.map((w) => w.names.map(fold))
   return list.map((w, at) => {
     const mine = texts[at]!, unknown = mine.some((l) => !l.length), same = new Set(mine.flat())
     if (unknown) return { id: w.id, side: w.side, lines: w.lines, find: null, also: [] }
     let best: { s: string; also: number[] } | null = null
     // It has to be in every way the game writes this mod
     const line = tongue ? w.ways[0]!.map(own) : null, alike = (s: string): boolean => (line ? w.ways.every((ls) => ls.some((l) => { const t = own(l).map(fold); return t.length > 0 && t.every((x) => x.includes(s)) })) : mine.every((ls) => ls.some((l) => l.includes(s))))
-    for (const s of new Set(mine[0]!.flatMap((l) => pieces(l, !!tongue)))) {
-      if (!alike(s) || around.some((t) => t.includes(s))) continue
+    // Some mods are called what their line says ("Hulking Form"). If nothing else is left, that will do: the name only stands on an item that has the mod
+    for (const called of [false, true]) if (!best) for (const s of new Set(mine[0]!.flatMap((l) => pieces(l, !!tongue)))) {
+      if (!alike(s) || around.some((t) => t.includes(s)) || names.some((n, i) => (!called || i !== at) && n.some((t) => t.includes(s)))) continue
       const also = texts.flatMap((o, i) => (i !== at && o.some((ls) => ls.some((l) => l.includes(s) && !same.has(l))) ? [i] : []))
       if (!best || also.length < best.also.length) best = { s, also }
       if (!also.length) break

@@ -1,7 +1,7 @@
 import { buildActions } from '../core/actions.ts'
 import { unknownItems } from '../core/coverage.ts'
 import { type GameTurkish } from '../core/from-turkish.ts'
-import { hasCategory } from '../core/market.ts'
+import { BY_NAME, hasCategory } from '../core/market.ts'
 import { template } from '../core/parse.ts'
 import type { Dataset, Item } from '../core/types.ts'
 import { onSite } from './build.ts'
@@ -12,18 +12,18 @@ import { lineStats } from './trade-lines.ts'
  * filters and categories of the trade site. This says what a patch brought that they don't cover yet. The app leaves such a thing
  * out and never guesses, and the data workflow tells the owner once (scripts/publish-data.mjs).
  */
-export function handsNeeded(prev: Dataset, next: Dataset, /** Troops the app knows by sight (data/troop-looks.json). */ seen: readonly string[] = []): string[] {
+export function handsNeeded(prev: Dataset, next: Dataset, /** Troops the app knows by sight (data/troop-looks.json). */ seen: readonly string[] = [], /** The data that ships with the app: whatever is missing there has been looked at. */ shipped?: Dataset): string[] {
   const about: Record<string, (d: Dataset) => string[]> = {
     'campaign guide, src/data/guide-text.ts': (d) => d.guide?.gaps ?? [],
     'no crafting method yet, src/core/actions.ts': (d) => unknownItems(d, buildActions(d)),
     'no picture of the troop yet, npm run troops': (d) => (seen.length ? (d.troops ?? []).filter((t) => !seen.includes(t.id)).map((t) => t.n) : []),
     'a troop does something new, src/core/army/troops.ts': (d) => (d.troops ?? []).flatMap((t) => (t.odd ?? []).map((x) => `${t.n}: ${x}`)),
-    'no category on the trade site, src/core/market.ts': (d) => Object.values(d.bases).filter((b) => !hasCategory({ baseDef: b } as Item)).map((b) => b.k),
+    'no category on the trade site, src/core/market.ts': (d) => Object.values(d.bases).filter((b) => !BY_NAME.has(b.k) && !hasCategory({ baseDef: b } as Item)).map((b) => b.k),
     'no filter on the trade site, scripts/site-lines.mjs': (d) => [
       ...d.mods.filter((m) => !onSite(m)).map((m) => m.x), ...d.augments.flatMap((a) => a.fx.flatMap((f) => f.x)).filter((x) => !lineStats(template(x), 'rune').length),
     ],
   }
-  const out = Object.entries(about).flatMap(([what, of]) => { const had = new Set(of(prev)), now = [...new Set(of(next))].filter((x) => !had.has(x)).map((x) => x.replace(/\s+/g, ' ')); return now.length ? [`${what}: ${now.slice(0, 8).join(', ')}${now.length > 8 ? ` and ${now.length - 8} more` : ''}`] : [] })
+  const out = Object.entries(about).flatMap(([what, of]) => { const had = new Set([prev, ...(shipped ? [shipped] : [])].flatMap(of)), now = [...new Set(of(next))].filter((x) => !had.has(x)).map((x) => x.replace(/\s+/g, ' ')); return now.length ? [`${what}: ${now.slice(0, 8).join(', ')}${now.length > 8 ? ` and ${now.length - 8} more` : ''}`] : [] })
   // The same item, but it does something else: the method that uses it may be wrong now
   const was = new Map(Object.values(prev.currencies).map((c) => [c.id, c.d.replace(/\s+/g, ' ').trim()])), used = new Set(buildActions(next).flatMap((a) => [a.name, ...a.omens]))
   const other = Object.entries(next.currencies).filter(([n, c]) => used.has(n) && was.has(c.id) && was.get(c.id) !== c.d.replace(/\s+/g, ' ').trim()).map(([n, c]) => `${n} ("${c.d}")`)

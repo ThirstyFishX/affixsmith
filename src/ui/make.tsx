@@ -17,7 +17,7 @@ import { finder } from '../core/turkish-names.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import { VALUED } from '../core/value.ts'
 import { Odds, Steps, WayName, floorTier, nameOf, span, tidy } from './advice.tsx'
-import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, Stale, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
+import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, Stale, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, spanTip, sureOf, tagOf, tipOf } from './card.tsx'
 import { Art, Cash, EvenOdds, Pips, Price, PriceContext, Rule, Skill, auraOf, clean, flat, iconOf, pct, side } from './parts.tsx'
 import { Well, type Lab } from './plan.tsx'
 import { useBase, usePlan, withFallback } from './planner.ts'
@@ -39,7 +39,8 @@ export function MakeTab(p: Props) {
   const { ds, item, actions, lab, setEdit } = p, e = useMemo(() => p.edit ?? startEdit(item), [p.edit, item])
   const look = useMemo(() => lookAt(item, e), [item, e]), [open, setOpen] = useState<string | null>(null), [below, setBelow] = useState<Below>(null)
   const under = useRef<HTMLDivElement>(null), edited = isEdited(p.edit), hidden = item.mods.find((m) => m.pending && m.desecrated)
-  const show = (b: Below) => { setBelow(b); setOpen(null) }
+  const show = (b: Below) => { setBelow(b); setOpen(null) }, who = useMemo(() => JSON.stringify([item.name, item.base, item.corrupted, item.sanctified, item.mirrored, item.mods.map((m) => [m.lines, m.fractured, m.pending])]), [item])
+  useEffect(() => show(null), [who]) // what was said about the last item isn't true for this one
   // The answer comes under the card, which can be taller than the window: bring it into view when it changes, but not when the tab opens
   const stamp = JSON.stringify([below, p.edit?.gone, p.edit?.add.map((a) => a.mod.id)]), first = useRef(true)
   useEffect(() => { if (first.current) { first.current = false; return } if (below || edited) requestAnimationFrame(() => bring(under.current)) }, [stamp])
@@ -89,7 +90,7 @@ function Bench({ ds, item, actions, trial, e, look, open, setOpen, on, back, dro
   const plain = (kind: LineKind, look_: string, l: string, i: number, mod: ItemMod | null = null) => {
     const k = `${kind}${i}${l}`, [label, tip] = tagOf(look_, item.corrupted), ranged = look_ === 'unique' || look_ === 'implicit'
     return <div class="mk-row">{kind === 'skill' ? <button class="mk-skill" aria-expanded={open === k} onClick={x(k).press}><Skill ds={ds} line={clean(l)} sockets={atLeast(l)} /></button>
-      : <Line kind={look_} lines={[l]} label={label || (ranged ? spanLabel([l], look_ === 'unique' && sureOf(item)) : '')} tip={tip} roll={look_ === 'rune' || look_ === 'enchant' ? [] : rollOf([l])} x={x(k)} />}
+      : <Line kind={look_} lines={[l]} label={label || (ranged ? spanLabel([l], look_ === 'unique' && sureOf(item)) : '')} tip={label ? tip : spanTip([l], tip)} roll={look_ === 'rune' || look_ === 'enchant' ? [] : rollOf([l])} x={x(k)} />}
       {open === k && acts(asks(kind, mod, [l]))}</div>
   }
   const tag = (t: string) => <span class="came mk-tag" lang={T('en', 'tr')}>{t}</span>

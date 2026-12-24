@@ -142,10 +142,10 @@ Bu yüzden uygulama ilk aramadan önce bir kez sorar. İstek yalnızca **sen** i
 <details>
 <summary><b>Kaç arama hakkın var, site geri çevirirse ne olur</b></summary>
 
-- **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 26 arama yapılır. Altı saatte 150 aramadan sonra haklar daha yavaş gelir, böylece sitenin 600'lük sınırına takılmazsın. Saatlik ve günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
+- **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 14 arama yapılır. Bunun biraz üstünde pazar sitesi bağlantını on dakika kapatıyor ve bunu önceden yazmıyor. Altı saatte 150 aramadan sonra haklar daha yavaş gelir, böylece sitenin 600'lük sınırına takılmazsın. Saatlik ve günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
 - Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
 - Ayarlardan fiyat tuşunun aramasını kapatabilir, Ctrl+Alt+C'nin de aramasını açabilirsin.
-- Sitenin sınırı dolduysa site ne kadar bekleneceğini yazar. Uygulama o süre boyunca, bir de beş saniye fazladan, hiç istek göndermez.
+- Sitenin sınırı dolduysa ya da site bağlantını bir süreliğine kapattıysa ne kadar bekleneceğini yazar. Uygulama o süre boyunca, bir de beş saniye fazladan, hiç istek göndermez.
 - Site bir aramayı okuyamazsa ya da fazla karmaşık bulursa uygulama yaklaşık on saniye bekler, bu üst üste olursa en çok on dakika.
 - Site bir isteği engellerse ya da sınırı bir saatte üç kez dolarsa uygulama en az 5 dakika hiç istek göndermez. Aynı gün yeniden olursa daha uzun bekler: ikincide 10 dakika, sonra 6 saate kadar. Site daha uzun bir ara isterse ona uyar.
 - Sitenin her yanıtta yazdığı sınırlara varmadan durur: onda dokuzunda, başkası da arıyorsa dörtte üçünde. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.

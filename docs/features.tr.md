@@ -24,6 +24,8 @@
 
 **Skills penceresindeki support gem'ler.** Oyun bunları da kopyalamaz. **Ayarlar > Tuşlar**'dan *Fiyat tuşu support gem'leri ekrandan okusun* seçeneğini aç, fiyat tuşun onlarda da çalışsın. Basışta hiçbir şey kopyalanmazsa uygulama oyun penceresinin tek bir resmini alır, gem'in adını bilgisayarında okur ve resmi atar.
 
+**Prospero's Coin.** Fiyat tuşun bunlarda da çalışır, coin'in modlarıyla arar. Corrupted geldikleri için craft yardımı yoktur.
+
 ## Craft yardımı
 
 ![Üç ekran: itemin nasıl yapıldığı ve aynısını yapmanın yolları, üstüne gelebilecek modlar, adımlarıyla bir craft yolu](craft.tr.png)

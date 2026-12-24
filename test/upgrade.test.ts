@@ -15,7 +15,7 @@ const HOUR = 3_600_000, SETUP = randomBytes(1_300_000), SHA = createHash('sha256
 const good = (version = '0.19.0') => ({ version, setup: { sha256: SHA, size: SETUP.length } as unknown })
 
 /** A made-up GitHub, a folder of its own and a clock that only moves when told to. Nothing goes to the internet. */
-function setup(t: TestContext, o: { version?: string } = {}) {
+function setup(t: TestContext, o: { version?: string; /** The files' own site takes the question and says nothing. */ silent?: boolean } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upgrade-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const s = { now: 1e9, game: false, hidden: true, on: true, installed: true, online: true, news: good() as object, file: SETUP as Buffer, cut: 0, hang: false, runFails: false, chunk: 100_000, onChunk: () => {} }
   const asked: string[] = [], runs: string[] = [], log: string[] = []; let quits = 0
@@ -25,6 +25,7 @@ function setup(t: TestContext, o: { version?: string } = {}) {
     fetch: async (url, init) => {
       if (!s.online) throw new Error('offline')
       if (url.endsWith('/app.json')) return new Response(JSON.stringify(s.news))
+      if (o.silent) return new Promise<Response>((_ok, no) => init?.signal?.addEventListener('abort', () => no(init.signal!.reason)))
       const from = Number(/bytes=(\d+)-/.exec(new Headers(init?.headers).get('range') ?? '')?.[1] ?? 0), to = s.cut || s.file.length; let at = from
       const body = new ReadableStream<Uint8Array>({ async pull(c) {
         if (s.hang && at > from) return new Promise(() => {})
@@ -84,7 +85,7 @@ test('duyurulandan farklı dosya çalışmaz ve sonsuza dek indirilmez', async (
   assert.equal(x.asked.length, 2); assert.equal(x.runs.length, 0); assert.equal(u.state().self, false); assert.deepEqual(x.files(), ['update.json'])
   // The file on the disk was changed after the check
   const y = setup(t), v = y.start(); v.check(); await y.until(() => v.state().step === 'out'); v.tick(); await y.until(() => v.state().step === 'ready')
-  fs.appendFileSync(path.join(y.dir, 'Affixsmith-Setup.exe'), 'x'); assert.equal(await v.press(), 'failed'); assert.equal(y.runs.length, 0)
+  const disk = path.join(y.dir, 'Affixsmith-Setup.exe'), other = Buffer.from(SETUP); other[5]! ^= 1; fs.writeFileSync(disk, other); assert.equal(await v.press(), 'failed'); assert.equal(y.runs.length, 0); assert.equal(await v.press(), 'ok', 'yenisi iner'); assert.equal(y.asked.length, 2); assert.equal(y.runs.length, 1)
   // Larger than announced
   const z = setup(t), w = z.start(); z.s.file = Buffer.concat([SETUP, SETUP]); w.check(); await z.until(() => w.state().step === 'out'); assert.equal(await w.press(), 'failed'); assert.equal(z.runs.length, 0); assert.deepEqual(z.files(), ['update.json'])
 })
@@ -95,6 +96,24 @@ test('düğme: oyun açıkken de hemen indirip kurar, pencereyi geri açar; baş
   y.s.online = true; y.s.runFails = true; assert.equal(await v.press(), 'failed'); assert.equal(v.state().self, false, 'kurulum engellendiyse bağlantı kalır'); assert.equal(y.quits(), 0)
   // Pressed while it was already downloading by itself
   const z = setup(t), w = z.start(); w.check(); await z.until(() => w.state().step === 'out'); w.tick(); assert.equal(await w.press(), 'ok'); await z.until(() => z.runs.length === 1)
+})
+test('düğme: kendiliğinden inerken basılınca gerçek sonuç söylenir, "Bir saniye" yazısında takılmaz', async (t) => {
+  const x = setup(t), u = x.start(); u.check(); await x.until(() => u.state().step === 'out'); let n = 0; x.s.onChunk = () => { if (++n === 10) x.s.news = {} } // the last question before it installs gets no answer
+  u.tick(); assert.equal(u.state().step, 'getting'); const both = [u.press(), u.press()]; assert.deepEqual(await Promise.all(both), ['failed', 'failed']); assert.deepEqual([u.state().step, x.runs.length], ['ready', 0])
+  x.s.news = good(); assert.equal(await u.press(), 'ok'); assert.deepEqual([x.runs.length, x.asked.length, x.quits()], [1, 1, 1])
+})
+test('inmiş dosya kaybolursa (virüs programı silerse) yeniden iner; ikinci kez de kaybolursa indirme sayfası kalır', async (t) => {
+  const x = setup(t), u = x.start(), exe = path.join(x.dir, 'Affixsmith-Setup.exe'); x.s.hidden = false; u.check(); await x.until(() => u.state().step === 'out'); u.tick(); await x.until(() => u.state().step === 'ready')
+  fs.rmSync(exe); assert.equal(await u.press(), 'ok'); assert.deepEqual([x.asked.length, x.runs.length], [2, 1])
+  const y = setup(t), v = y.start(), file = path.join(y.dir, 'Affixsmith-Setup.exe'); y.s.hidden = false; v.check(); await y.until(() => v.state().step === 'out')
+  for (let i = 1; i <= 2; i++) { v.tick(); await y.until(() => v.state().step === 'ready'); fs.rmSync(file); y.s.now += HOUR; v.tick(); await y.until(() => v.state().step !== 'ready'); y.s.now += HOUR }
+  assert.equal(v.state().self, false); for (let i = 0; i < 5; i++) { y.s.now += HOUR; v.tick(); await new Promise((r) => setTimeout(r, 5)) } assert.equal(y.asked.length, 2, 'her saat yeniden indirilmez'); assert.equal(await v.press(), 'page')
+  // Taken back and announced again, with a start of the app in between: the file is gone, and it doesn't count against the version
+  const z = setup(t), w = z.start(); z.s.hidden = false; w.check(); await z.until(() => w.state().step === 'out'); w.tick(); await z.until(() => w.state().step === 'ready')
+  z.s.news = { version: '0.19.0', setup: null }; z.s.now += HOUR; w.tick(); await z.until(() => !w.state().self); z.s.news = good(); const again = z.start(); await again.atStart(true); again.check(); await z.until(() => again.state().self); assert.equal(await again.press(), 'ok'); assert.equal(z.asked.length, 2)
+})
+test('dosya sitesi soruyu alıp hiç yanıt vermezse iniş bırakılır, düğme bunu söyler', async (t) => {
+  const x = setup(t, { silent: true }), u = x.start(); u.check(); await x.until(() => u.state().step === 'out'); assert.equal(await u.press(), 'failed'); assert.match(x.log.join(), /the download stopped/); assert.equal(u.state().step, 'out')
 })
 test('yeni sürüm sorusuna yanıt gelmezse bir saat beklenmez: 2 dakika, sonra her seferinde iki katı', async (t) => {
   const x = setup(t), u = x.start(), said = () => x.log.filter((l) => l.includes("couldn't ask")).length; x.s.online = false; x.s.game = true

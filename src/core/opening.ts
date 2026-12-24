@@ -16,7 +16,7 @@ export function createOpening(d: { show: () => void; /** It takes long: say so o
     drop(): void { wanted = false },
     /** The page is there. */
     drawn(): void { ready = true; if (wanted) { wanted = false; d.show() } },
-    /** The page broke down and starts over. */
-    gone(): void { ready = false },
+    /** The page broke down and starts over. true: somebody still waits for the window. */
+    gone(): boolean { ready = false; return wanted },
   }
 }

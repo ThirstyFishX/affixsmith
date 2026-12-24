@@ -20,7 +20,7 @@ export function paperOf(item: Item, rows: Row[], tierOf: (m: ItemMod) => string 
   const plain = (kind: ListingMod['kind'], lines: string[]) => lines.map((l): ListingMod => ({ text: tidy(l), kind, tier: null, stat: stat(tidy(l), kind) }))
   const mods = item.mods.flatMap((m): ListingMod[] => {
     const kind = kindOf(m), tier = m.affix ? tierOf(m) : null, mine = own.filter((r) => r.mod === m)
-    if (m.pending) return [{ text: m.affix === 's' ? 'Unrevealed Suffix' : 'Unrevealed Prefix', kind, tier: null, stat: null }]
+    if (m.pending) return [{ text: m.affix === 's' ? 'Unrevealed Suffix' : m.affix === 'p' ? 'Unrevealed Prefix' : m.lines[0] ?? '', kind, tier: null, stat: null }]
     const more = (text: string) => { const l = m.lines.filter((x) => tidy(x) === text); return { def: m.def, roll: rollOf(l), range: rangeOf(l) } }
     return mine.length ? mine.map((r) => ({ text: r.label, kind, tier, stat: r.ids[0] ?? null, ...more(r.label) })) : m.lines.map((l) => ({ text: tidy(l), kind, tier, stat: stat(tidy(l), m.kind === 'implicit' ? 'implicit' : m), ...more(tidy(l)) }))
   })
@@ -69,20 +69,21 @@ export function commonLines(list: Pick<Listing, 'name' | 'rarity' | 'mods'>[], m
 const mean = (t: string): number | null => { const n = [...t.matchAll(/\d+(?:\.\d+)?/g)].map((m) => Number(m[0])); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null }
 const FIXED = new Set<ListingMod['kind']>(['skill', 'enchant', 'rune', 'implicit'])
 export interface Gap { by: number; /** Whether higher is better; not known for lines with "reduced", "taken" and so on. */ clear: boolean }
-const gap = (mine: string, theirs: string, of: (t: string) => number | null): Gap | null => {
-  const a = of(mine), b = of(theirs)
-  return a === null || b === null ? null : { by: Math.round((a - b) * 100) / 100, clear: a >= 0 && b >= 0 && !/\b(reduced|less|taken|Requirements?)\b/i.test(mine) }
-}
-/** How much higher or lower a line on your item is than the same line on the listing. Lines without a match are left out; a stat from a rune is never matched with the same stat from a mod. */
+const gap = (line: string, a: number | null, b: number | null): Gap | null => (a === null || b === null ? null : { by: Math.round((a - b) * 100) / 100, clear: a >= 0 && b >= 0 && !/\b(reduced|less|taken|Requirements?)\b/i.test(line) })
+/**
+ * How much higher or lower a line on your item is than the same line on the listing. Lines without a match are left out; a stat from a rune is
+ * never matched with the same stat from a mod. A listing has two mods with the same line as one, your item has both: then their sums are compared.
+ */
 export function gaps(own: Paper, other: Paper): { mods: Map<ListingMod, Gap>; props: Map<string, Gap> } {
-  const num = (m: ListingMod) => m.stat?.replace(/^\w+\./, ''), mods = new Map<ListingMod, Gap>(), props = new Map<string, Gap>(), used = new Set<ListingMod>()
-  for (const m of own.mods) {
-    const t = num(m) && other.mods.find((x) => !used.has(x) && num(x) === num(m) && FIXED.has(x.kind) === FIXED.has(m.kind)), g = t ? gap(m.text, t.text, numberIn) : null
-    if (t) used.add(t)
-    if (g) mods.set(m, g)
+  const id = (m: ListingMod) => m.stat && `${m.stat.replace(/^\w+\./, '')} ${FIXED.has(m.kind)}`, mods = new Map<ListingMod, Gap>(), props = new Map<string, Gap>(), less = (m: ListingMod) => /\b(?:reduced|less)\b/.test(m.text)
+  for (const key of new Set(own.mods.map(id))) {
+    const mine = own.mods.filter((m) => key && id(m) === key), theirs = other.mods.filter((m) => key && id(m) === key), first = mine[0]
+    const sum = (l: ListingMod[]) => l.reduce<number | null>((s, m) => { const n = numberIn(m.text); return s === null || n === null ? null : s + (less(m) === less(first!) ? n : -n) }, 0)
+    if (!first || !theirs.length) continue
+    for (const [m, g] of mine.length === theirs.length ? mine.map((m, i) => [m, gap(m.text, numberIn(m.text), numberIn(theirs[i]!.text))] as const) : [[first, gap(first.text, sum(mine), sum(theirs))] as const]) if (g) mods.set(m, g)
   }
   for (const p of own.props) {
-    const name = /^([^:]+): /.exec(p)?.[1], t = name && other.props.find((x) => x.startsWith(`${name}: `)), g = t ? gap(p, t, mean) : null
+    const name = /^([^:]+): /.exec(p)?.[1], t = name && other.props.find((x) => x.startsWith(`${name}: `)), g = t ? gap(p, mean(p), mean(t)) : null
     if (g) props.set(p, g)
   }
   return { mods, props }

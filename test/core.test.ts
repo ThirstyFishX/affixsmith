@@ -5,7 +5,8 @@ import { test } from 'node:test'
 import { buildActions, type Action } from '../src/core/actions.ts'
 import { affixes, families, rollMany, rollable, slots } from '../src/core/engine.ts'
 import { checkTargets, nextSteps } from '../src/core/goal.ts'
-import { parseItem, template } from '../src/core/parse.ts'
+import { withoutNote } from '../src/core/note.ts'
+import { candidatesOf, parseItem, template } from '../src/core/parse.ts'
 import { reachAll } from '../src/core/reach.ts'
 import { effectOn, resolveSockets } from '../src/core/sockets.ts'
 import { sourcesOf } from '../src/core/sources.ts'
@@ -35,6 +36,16 @@ test('satır metni, ad ve değerle doğru tier bulunur', () => {
   const [lo, hi] = /\((\d+)-(\d+)\)/.exec(life.def!.x)!.slice(1).map(Number)
   assert.ok(52 >= lo! && 52 <= hi!, life.def!.x)
 })
+test('başlıksız kopya: satırlar sayılara en iyi uyan modlara bölünür', () => {
+  const plate = (...lines: string[]) => affixes(read(['Item Class: Body Armours', 'Rarity: Rare', 'Doom Shell', 'Fur Plate', '--------', 'Item Level: 82', '--------', ...lines].join('\r\n'))).map((m) => m.lines.length)
+  // Zırh ve can veren tek mod bu kadar yüksek gelmez: iki ayrı mod
+  assert.deepEqual([plate('110% increased Armour', '+180 to maximum Life'), plate('+180 to maximum Life', '110% increased Armour')], [[1, 1], [1, 1]])
+  assert.deepEqual(plate('41% increased Armour', '+45 to maximum Life'), [2], 'ikisi de aynı modun aralığında'); assert.deepEqual(plate('41% increased Armour', '+45 to maximum Life (fractured)'), [1, 1], 'biri kilitli, biri değil')
+  // Her modun kendi satırları, üç satırlı olanlar da, yine tek moddur
+  const pools = new Map(Object.entries(ds.bases).filter(([, b]) => b.k === 'Body Armour').map(([n, b]) => [b.p, [n, b] as const]))
+  for (const [n, b] of pools.values()) for (const d of candidatesOf(ds, b)) if (d.t && d.x.includes('\n')) assert.equal(affixes(read(['Item Class: Body Armours', 'Rarity: Rare', 'Doom Shell', n, '--------', 'Item Level: 82', '--------', ...d.x.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, '$1').split('\n')].join('\r\n'))).length, 1, d.id)
+  const hidden = read(S.RING_BASIC + '\r\nUnrevealed Desecrated Suffix Modifier').mods.at(-1)!; assert.deepEqual([hidden.pending, hidden.affix, hidden.desecrated], [true, 's', true])
+})
 test('başlıksız (basit) kopya aynı modları bulur', () => {
   const a = affixes(read(S.RING_BASIC)).map((m) => m.def!.id), b = affixes(read(S.RING_OPEN)).map((m) => m.def!.id)
   assert.deepEqual(a, b)
@@ -43,6 +54,17 @@ test('magic item: taban adı ve iki satırlı hibrit mod', () => {
   const it = read(S.BOW_MAGIC)
   assert.equal(it.base, 'Heavy Bow')
   assert.equal(affixes(it)[0]!.def!.id, 'LocalIncreasedPhysicalDamagePercentAndAccuracyRating1')
+})
+test('karakterin kullanamadığı item: oyunun ismin yerine yazdığı not okunmaz, item aynı kalır', () => {
+  const NOTE = 'You cannot use this item. Its stats will be ignored', all = Object.entries(S).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1].startsWith('Item Class: '))
+  const noted = (text: string) => { const l = text.split(/\r?\n/); return [...l.slice(0, 2), NOTE, '--------', ...l.slice(2)].join('\r\n') }
+  assert.ok(all.length > 10)
+  for (const [name, text] of all) assert.deepEqual(parseItem(ds, noted(text)), parseItem(ds, text), name)
+  // Craft yapılamayan şeylerde de ad not değil, eşyanın kendisi olmalı: arama o adla gider
+  const gem = ['Rarity: Gem', 'Fireball', '--------', 'Spell, Fire', 'Level: 12', '--------', 'Item Level: 1'].join('\n'), odd = parseItem(ds, gem.replace('Gem\n', `Gem\n${NOTE}\n--------\n`))
+  assert.deepEqual(odd, parseItem(ds, gem)); assert.ok(!odd.ok && odd.names?.includes('Fireball') && !JSON.stringify(odd).includes('cannot use'))
+  // Notu olmayan metin olduğu gibi kalır, tire satırı olmayan ya da item olmayan da
+  for (const text of [S.RING_RARE, 'Merhaba. Nasılsın\n--------\nx', 'You cannot use this item. Its stats will be ignored', '']) assert.equal(withoutNote(text), text)
 })
 test('alakasız metin ve başka dil ayırt edilir', () => {
   assert.deepEqual(parseItem(ds, 'merhaba'), { ok: false, why: 'not-item' })
@@ -277,6 +299,16 @@ test('hedef: iteme hiçbir yolla gelmeyen mod "mümkün" sayılmaz, rünle açı
   const r = checkTargets(wand, [ru], ds).statuses[0]!
   assert.equal(r.state, 'missing'); assert.match(r.why!, /önce rune gerekli: \w/)
   assert.equal(checkTargets(ring, [ru], ds).statuses[0]!.state, 'impossible')
+})
+test('değeri değişmiş sabit mod, "+4(3) to Level", kendi kademesiyle tanınır', () => {
+  let n = 0
+  for (const [base, cls] of [['Gold Amulet', 'Amulets'], ['Attuned Wand', 'Wands'], ['Gothic Quarterstaff', 'Quarterstaves'], ['Emerald', 'Jewels']] as const) for (const m of candidatesOf(ds, ds.bases[base] ?? Object.values(ds.bases).find((b) => b.c === cls)!)) {
+    if (!m.t || /\(\d/.test(m.x) || !/\d/.test(m.x)) continue
+    const lines = m.x.replace(/\d+(?:\.\d+)?/g, (v) => `${Math.round(Number(v) * 1.22) + 1}(${v})`), name = ds.bases[base] ? base : Object.entries(ds.bases).find(([, b]) => b.c === cls)![0]
+    const p = parseItem(ds, `Item Class: ${cls}\nRarity: Rare\nDoom Thing\n${name}\n--------\nItem Level: 82\n--------\n{ ${m.t === 'p' ? 'Prefix' : 'Suffix'} Modifier }\n${lines}\n--------\nSanctified`); assert.ok(p.ok, name)
+    const got = p.item.mods[0]!.def; assert.equal(got?.x, m.x, `${name}: ${lines}`); n++
+  }
+  assert.ok(n > 20, `${n} mod`)
 })
 test('Time-Lost jewel: yarıçap modları tanınır, pazar numarası normal jewel modununkinden farklıdır', () => {
   const it = read(S.TIME_LOST), ids = affixes(it).map((m) => m.def?.id)

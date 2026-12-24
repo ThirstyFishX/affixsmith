@@ -104,8 +104,14 @@ const link = (s) => new Map([...s.matchAll(/<a[^>]*class="[^"]*ItemClasses[^"]*"
 for (const [k, t] of trItems) { const e = enItems.get(k); if (e && e !== t) out.classes[foldTurkish(t)] = e }
 for (const [t, e] of Object.values(table.texts).map(([e, t]) => [t, e])) if (t !== e && !/[{]/.test(t)) out.texts[foldTurkish(t.replace(/[\s:—]+$|^[\s—]+/g, ''))] = e.replace(/[\s:—]+$|^[\s—]+/g, '')
 for (const [k, m] of [...heads].sort()) out.texts[k] ??= best(m)
+// The table has this word as a pattern, because a tier can follow it: "Tanımlanmamış (Kademe 3)"
+out.texts[foldTurkish(/[^\^(\\]+/.exec(table.patterns.UNIDENTIFIED[1])[0])] = 'Unidentified'
+// On none of these pages (poe2db.tw/tr/Prosperos_Coin)
+out.classes.sikke = 'Coin'; out.names["prospero'nun sikkesi"] = "Prospero's Coin"
 // What has no Turkish here is a line the game left in English, if the Turkish pages show it that way. The others are neither: nobody may take their words for what stands on an item
 const english = hash(fs.readdirSync(TR).map((f) => plain((read(TR + f) ?? '').replace(/\\"/g, '"').replace(/\\\//g, '/').replace(/\\u201[34]/g, '-'))).join('\n')).toLowerCase(), done = new Set(Object.values(out.lines).flatMap((e) => hash(e).toLowerCase().split('\n')))
 out.unsure = [...new Set(ds.mods.flatMap((m) => hash(m.x).split('\n')))].filter((l) => !done.has(l.toLowerCase()) && !english.includes(l.toLowerCase())).sort()
+// Some names were added for a patch before the pages of the table had them. What is known stays
+if (fs.existsSync(OUT)) { const was = JSON.parse(fs.readFileSync(OUT, 'utf8')); for (const k of ['names', 'uniques', 'affixes', 'classes']) out[k] = Object.fromEntries(Object.entries({ ...was[k], ...out[k] }).sort(([a], [b]) => (a < b ? -1 : 1))) }
 fs.writeFileSync(OUT, JSON.stringify(out, null, 0).replace(/","/g, '",\n"') + '\n')
 console.log(`${stat.pages} pages, ${stat.bad} pairs left out; ${Object.entries(out).map(([k, v]) => `${k} ${typeof v === 'string' ? v : Object.keys(v).length}`).join(', ')}; ${(fs.statSync(OUT).size / 1024) | 0} KB`)

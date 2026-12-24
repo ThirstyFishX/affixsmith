@@ -3,7 +3,7 @@ import { T, percent } from '../core/lang.ts'
 import { takesSockets } from '../core/actions-more.ts'
 import { needsOf } from '../core/compare.ts'
 import { dpsLines } from '../core/market.ts'
-import { rangeOf } from '../core/origin.ts'
+import { rangeOf, usualOf } from '../core/origin.ts'
 import type { BaseDef, Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
 import { Art, Holes, Legend, Level, Stars, Tip, aura, clean, flat, isLeague, side } from './parts.tsx'
 
@@ -89,8 +89,10 @@ export const Line = ({ kind, lines, affix, label, labels, tip, roll, stars, came
   {came ?? <span class="came" />}
   {x.range}
 </div>
-/** Stands where a prefix or suffix has its tier. The game gives Unique and implicit mods none, so the range the value rolled in is shown. sure: the copied text has ranges and nothing changed the values since, so a number without a range is the same on every copy. */
-export const spanLabel = (lines: string[], sure: boolean): string => rangeOf(lines).slice(0, 2).join('\n') || (sure && lines.some((l) => /\d/.test(l)) ? T('fixed', 'sabit') : '')
+/** Stands where a prefix or suffix has its tier. The game gives Unique and implicit mods none, so the range the value rolled in is shown, or the usual value if this one was changed. sure: the copied text has ranges and nothing changed the values since, so a number without a range is the same on every copy. */
+export const spanLabel = (lines: string[], sure: boolean): string => (rangeOf(lines).length ? rangeOf(lines) : usualOf(lines)).slice(0, 2).join('\n') || (sure && lines.some((l) => /\d/.test(l)) ? T('fixed', 'sabit') : '')
+/** What to say about that label: a value that was changed isn't a range. */
+export const spanTip = (lines: string[], tip: string): string => { const was = usualOf(lines); return rangeOf(lines).length || !was.length ? tip : T(`This value was changed, by a Vaal Orb for example. Other copies have ${was.join(' and ')}.`, `Bu değer değişmiş, örneğin Vaal Orb ile. Öbür kopyalarda ${was.join(' ve ')}.`) }
 /** A corruption can change the numbers of a Unique, also the ones that are the same on every other copy. */
 export const sureOf = (item: Item): boolean => item.rarity === 'Unique' && item.detailed && !item.corrupted
 export const RANGE_HEAD = T('Range', 'Aralık')

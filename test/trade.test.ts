@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { SEARCH_SEED, learn, othersToo, readyAt, spend } from '../src/core/limits.ts'
-import { readListing, unmark } from '../src/core/listings.ts'
+import { onClock, readListing, unmark } from '../src/core/listings.ts'
 import { bulkBody, goodCode } from '../src/core/bulk.ts'
 import { createTrade } from '../src/main/trade.ts'
 
@@ -63,6 +63,12 @@ test('arama sürerken başka iteme basınca yenisi hemen başlar; bırakılanın
   gates[0]!(); assert.equal((await a).ok, false); await tick(); assert.deepEqual([sent.length, totals.length], [2, 0], 'bırakılan aramanın ilanları istenmez, sayısı yazılmaz')
   gates[1]!(); await tick(); assert.deepEqual([sent.at(-1), sent.length, totals], ['ilan', 3, [23]]); gates[2]!(); const got = await b; assert.ok(got.ok && got.list.length === 1)
   const back = slow.search('Standard', q(1)); await tick(); assert.deepEqual(sent, ['ara 1', 'ara 2', 'ilan', 'ilan'], 'geri dönünce arama yinelenmez'); gates[3]!(); assert.ok((await back).ok)
+})
+test('pazar: geri sayım bilgisayarın saatine göredir, saat uygulama açıkken düzeltilse de', async () => {
+  const { trade, clock } = site(); for (let i = 0; i < 4; i++) assert.ok((await trade.search('Standard', other())).ok)
+  const s = trade.state(), H = 3_600_000, seen = onClock({ ...s, bulk: 0, lock: { until: clock.now + 600_000, why: 'site' } }, -3 * H)
+  assert.deepEqual([seen.until, seen.lock!.until, seen.rights.back[0], seen.rights.left], [s.until - 3 * H, clock.now + 600_000 - 3 * H, s.rights.back[0]! - 3 * H, s.rights.left]); assert.equal(seen.bulk, 0, 'beklenmiyorsa beklenmez'); assert.equal(onClock(s, 5).lock, null)
+  const main = fs.readFileSync(new URL('../src/main/main.ts', import.meta.url), 'utf8'); assert.equal(main.match(/'trade-state'/g)!.length, 3); assert.equal(main.match(/'trade-state', (tradeNow|onClock\()/g)!.length, 3, 'ekrana giden her durum çevrilir')
 })
 test('pazar: on saniyede en çok dört arama; süre dolunca yeniden açılır', async () => {
   const { trade, calls, clock } = site()
@@ -138,10 +144,10 @@ test('pazar: aynı internetten başkası da ararken yer bırakılır; kendi iste
 })
 test('pazar: 429 gelince yeniden denemez, yazılan süreyi bekler; yeniden açmak sayacı sıfırlamaz', async () => {
   const { trade, calls, clock, file } = site(() => ({ status: 429, headers: { 'retry-after': '1800', 'content-type': 'text/html' }, text: 'x' }))
-  const a = await trade.search('Standard', Q); assert.ok(!a.ok && a.why === 'wait' && a.until === clock.now + 1_800_000)
+  const a = await trade.search('Standard', Q); assert.ok(!a.ok && a.why === 'wait' && a.until === clock.now + 1_805_000)
   assert.equal((await trade.search('Standard', other())).ok, false); assert.equal(calls.length, 1)
   const again = createTrade({ file, now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: async () => { throw new Error('istek atılmamalıydı') } })
-  assert.equal(again.state().until, clock.now + 1_800_000); assert.equal((await again.search('Standard', Q)).ok, false)
+  assert.equal(again.state().until, clock.now + 1_805_000); assert.equal((await again.search('Standard', Q)).ok, false)
 })
 test('iki arama yoldayken site birini geri çevirirse öbürünün ilanları bile istenmez; süre ve neden, geç gelen yanıtla değişmez', async () => {
   const good = { status: 200, headers: {}, text: JSON.stringify({ id: 'Abc_1', total: 23, result: IDS }) }, limit = { status: 429, headers: { 'retry-after': '1800', 'x-rate-limit-rules': 'Ip' }, text: '{}' }, brief = { status: 429, headers: { 'retry-after': '10', 'x-rate-limit-rules': 'Ip' }, text: '{}' }, human = { status: 403, headers: { 'content-type': 'text/html' }, text: '<html>' }, down = null

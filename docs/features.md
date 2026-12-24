@@ -24,6 +24,8 @@ Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheap
 
 **Support gems in the Skills window.** The game doesn't copy those either. Switch on *The price key reads support gems from the screen* in **Settings > Shortcuts**, and your price key works on them too. If a press copies nothing, the app takes one picture of the game window, reads the gem's name on your PC and throws the picture away.
 
+**Prospero's Coins.** Your price key works on them too and searches with the coin's mods. They come Corrupted, so there is no crafting help for them.
+
 ## Crafting help
 
 ![Three screens: how the item was made and the ways to make one like it, the mods that can still land on it, and a crafting method with its steps](craft.png)

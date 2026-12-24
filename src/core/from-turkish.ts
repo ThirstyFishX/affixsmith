@@ -3,6 +3,8 @@
  * language only, the trade site is always asked in English, and the item is shown in the language of the app, whatever the game runs in.
  * The words come from data/game-turkish.json. A line that isn't known stays as it is; nothing is guessed.
  */
+import { asRange, withoutNote } from './note.ts'
+
 export interface GameTurkish {
   /** Labels, flags and rarities. */
   texts: Record<string, string>
@@ -87,7 +89,7 @@ export function createReader(t: GameTurkish) {
 
   /** The copy as an English game writes it. unknown: Turkish lines that stayed as they were. */
   function english(copy: string): { text: string; unknown: number } {
-    const all = copy.replace(/\r/g, '').split('\n').map((l) => l.trim()), out: string[] = [], foreign = (l: string) => /[çğıöşüÇĞİÖŞÜ]/.test(l)
+    const all = asRange(withoutNote(copy)).replace(/\r/g, '').split('\n').map((l) => l.trim()), out: string[] = [], foreign = (l: string) => /[çğıöşüÇĞİÖŞÜ]/.test(l)
     while (all.length && !all[0]) all.shift()
     const end = all.findIndex((l) => SEP.test(l)), head = all.slice(0, end < 0 ? all.length : end).filter(Boolean), rest = end < 0 ? [] : all.slice(end)
     let unknown = 0, rarity = ''
@@ -114,7 +116,7 @@ export function createReader(t: GameTurkish) {
       if (together) out.push(...together.split('\n').map((x) => x + parts[0]![1]))
       else if (h && !/"/.test(h[1]!) && parts.length === 1 && /^kirletilmiş (?:ön|son) ek$/.test(foldTurkish(parts[0]![0]))) out.push('Unrevealed Desecrated Modifier')
       else for (const [body, tags] of parts) {
-        const en = (h ? null : text(body)) ?? lineOf(body) ?? (h ? null : labelled(body)) ?? labelled(body) ?? (foreign(body) ? null : body.replace(/([a-z%])\.$/, '$1'))
+        const tier = /^(.+) \(Kademe (\d+)\)$/i.exec(body), en = (h ? null : text(body) ?? (tier && text(tier[1]!) ? `${text(tier[1]!)} (Tier ${tier[2]})` : null)) ?? lineOf(body) ?? (h ? null : labelled(body)) ?? labelled(body) ?? (foreign(body) ? null : body.replace(/([a-z%])\.$/, '$1'))
         if (en === null) unknown++
         out.push((en ?? body) + tags)
       }
@@ -125,7 +127,7 @@ export function createReader(t: GameTurkish) {
   /** "Mors Kalınlaştırılmış Kolezyum Zırhı": suffix, prefix, base. English writes the prefix first and the suffix last. */
   function magic(name: string, rest: string[]): string {
     bases ??= Object.keys(t.names).sort((a, b) => b.length - a.length)
-    const f = ` ${foldTurkish(name)}`, base = bases.find((b) => f.endsWith(` ${b}`)), of = (side: RegExp) => { const q = rest.map((l) => (side.test(l) ? /^\{[^"]*"([^"]+)"/.exec(l)?.[1] : undefined)).find(Boolean), n = q ? own(t.affixes, foldTurkish(q)) : undefined; return n?.length === 1 ? n[0] : undefined }
+    const f = ` ${foldTurkish(name)}`, base = bases.find((b) => f.startsWith(` ${b} - `) /* a coin: "Prospero's Coin - Called Shots" */) ?? bases.find((b) => f.endsWith(` ${b}`)), of = (side: RegExp) => { const q = rest.map((l) => (side.test(l) ? /^\{[^"]*"([^"]+)"/.exec(l)?.[1] : undefined)).find(Boolean), n = q ? own(t.affixes, foldTurkish(q)) : undefined; return n?.length === 1 ? n[0] : undefined }
     return base ? [of(/^\{[^"]*Ön Ek/i), t.names[base], of(/^\{[^"]*Son Ek/i)].filter(Boolean).join(' ') : name
   }
   return { english, lineOf, nameOf }

@@ -30,6 +30,7 @@ import { createScout } from './scout.ts'
 import { createShortcuts } from './shortcuts.ts'
 import { createSide } from './side.ts'
 import { createTrade } from './trade.ts'
+import { onClock } from '../core/listings.ts'
 import { hop } from './hop.ts'
 import { createUpgrade } from './upgrade.ts'
 import { createWire, type Send } from './wire.ts'
@@ -155,8 +156,8 @@ function createWindow(): void {
     if (quitting || reason === 'clean-exit') return
     log(`the window broke down (${reason})`)
     labels.hide()
-    const open = win?.isVisible(), wait = performance.now() - revived < 30_000 ? 30_000 : 500
-    clearTimeout(drawnSoon); opening.gone(); conceal(); if (open) reveal()
+    const open = opening.gone() || win?.isVisible(), wait = performance.now() - revived < 30_000 ? 30_000 : 500
+    clearTimeout(drawnSoon); conceal(); if (open) reveal()
     revived = performance.now() + wait
     setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload() }, wait)
   })
@@ -342,20 +343,21 @@ else {
       onChange: () => { if (!quitting) win?.webContents.send('prices-changed') },
     })
     scout.enable(config.prices)
+    const ahead = () => Date.now() - steady(), tradeNow = () => onClock(trade.state(), ahead()), answered = async <A extends object>(ask: Promise<A>): Promise<A> => { const a = await ask; return 'at' in a && typeof a.at === 'number' ? { ...a, at: a.at + ahead() } : a }
     const trade = createTrade({
       file: path.join(app.getPath('userData'), 'trade-limit.json'),
       fetch: (url, init) => wire(url, { ...init, signal: AbortSignal.timeout(15_000), cache: 'no-store' as const, headers: { Accept: 'application/json', 'User-Agent': agent, ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }) } }),
       now: steady,
       gesture: ticket.take,
       log,
-      onState: (s) => { if (!quitting) win?.webContents.send('trade-state', s) },
+      onState: (s) => { if (!quitting) win?.webContents.send('trade-state', onClock(s, ahead())) },
       onTotal: (n) => { if (!quitting) win?.webContents.send('trade-total', n) },
       allowed: () => config.listings,
     })
-    ipcMain.handle('trade-state', trade.state)
-    ipcMain.handle('trade-search', (_e, league: unknown, query: unknown) => trade.search(league, query))
-    ipcMain.handle('trade-bulk', (_e, league: unknown, code: unknown) => trade.bulk(league, code))
-    ipcMain.handle('trade-more', (_e, no: unknown) => trade.more(no))
+    ipcMain.handle('trade-state', tradeNow)
+    ipcMain.handle('trade-search', (_e, league: unknown, query: unknown) => answered(trade.search(league, query)))
+    ipcMain.handle('trade-bulk', (_e, league: unknown, code: unknown) => answered(trade.bulk(league, code)))
+    ipcMain.handle('trade-more', (_e, no: unknown) => answered(trade.more(no)))
     ipcMain.on('trade-open', (_e, no: unknown) => { const url = trade.page(no); if (url && !pace.take()) void shell.openExternal(url).catch(() => {}) })
     ipcMain.handle('prices', (_e, league: unknown) => prices.book(String(league)))
     ipcMain.handle('market-prices', (_e, league: unknown) => (NO_UPDATE ? null : scout.book(String(league))))
@@ -411,7 +413,7 @@ else {
       else if (name === 'keySearch') config.keySearch = on
       else if (name === 'gemLook') config.gemLook = on
       else if (name === 'moved') config.moved = []
-      else if (name === 'listings') { config.listings = on; win?.webContents.send('trade-state', trade.state()) }
+      else if (name === 'listings') { config.listings = on; win?.webContents.send('trade-state', tradeNow()) }
       else return
       saveConfig(); redrawTray(); win?.webContents.send('keys-changed')
     }
@@ -570,7 +572,8 @@ else {
     }
 
     // The window shows at launch, so the user can see that the app is running and which key to use.
-    if (!HIDDEN || (start.show && !gameOpen())) reveal()
+    // After an update somebody started by hand it comes back as promised, in front of the game too: it never takes the keyboard.
+    if (!HIDDEN || start.show) reveal()
     win!.once('ready-to-show', () => { if (DEMO) win?.webContents.send('demo'); if (ITEM_FILE) { const text = fs.readFileSync(ITEM_FILE, 'utf8'); setTimeout(() => win?.webContents.send('item-text', text, true), 600) } })
   })
 }

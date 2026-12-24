@@ -45,13 +45,15 @@ for (const s of stats) for (const m of s.matchers) {
 }
 for (const key of open) words.delete(key)
 
-const BIT = { rune: 1, implicit: 2, enchant: 4, explicit: 8 }, rows = new Map(), skills = new Map(), KINDS = ['explicit', 'fractured', 'desecrated'], kinds = new Map()
+const BIT = { rune: 1, implicit: 2, enchant: 4, explicit: 8 }, rows = new Map(), skills = new Map(), KINDS = ['explicit', 'fractured', 'desecrated', 'crafted'], kinds = new Map()
 for (const s of stats) {
+  // The site counts in the direction of its own text (ref). A few are named by the wording for values below zero, "#% reduced Flask Charges used": there "increased" is the opposite
+  const turned = !!s.matchers.find((m) => m.string === s.ref)?.negate
   for (const [kind, bit] of Object.entries(BIT)) for (const id of s.trade.ids[kind] ?? []) {
     const hash = /^\w+\.stat_(\d+)$/.exec(id)?.[1]
     if (!hash || choices.has(hash)) continue // the site only knows it together with a choice
     for (const m of s.matchers) {
-      const key = pattern(m), row = `${Number(hash).toString(36)}${m.negate ? '-' : ''} ${key}`
+      const key = pattern(m), row = `${Number(hash).toString(36)}${!!m.negate !== turned ? '-' : ''} ${key}`
       if (kind === 'explicit' && (ours.has(key) || /dnt/.test(key))) continue // the game data already knows it
       rows.set(row, (rows.get(row) ?? 0) | bit)
     }
@@ -80,7 +82,7 @@ put('trade-lines.ts', [
   ['const ODD: Record<string, string> = ', '\n', JSON.stringify(Object.fromEntries(odd))],
   ['const TWINS: Record<string, string[]> = ', '\n', JSON.stringify(Object.fromEntries(twins))],
 ])
-put('trade-kinds.ts', [["const KNOWN = new Map('", "'", [...kinds].map(([h, b]) => Number(h).toString(36) + b).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).join(' ')]])
+put('trade-kinds.ts', [["const KNOWN = new Map('", "'", [...kinds].map(([h, b]) => Number(h).toString(36) + b.toString(16)).sort((a, b) => a.length - b.length || (a < b ? -1 : 1)).join(' ')]])
 /** What all texts of a group start and end with is written once: "allocates *". */
 const shared = (all) => { const cut = (f) => { let n = 0; while (all.every((t) => t.length > n && f(t, n) === f(all[0], n))) n++; return n }, a = cut((t, i) => t[i]), b = Math.min(cut((t, i) => t[t.length - 1 - i]), Math.min(...all.map((t) => t.length)) - a - 1); return [all[0].slice(0, a), b > 0 ? all[0].slice(-b) : ''] }
 put('trade-choices.ts', [['const CHOICES = `', '`\n', raw([...choices].sort(([a], [b]) => a - b).flatMap(([hash, group]) => {

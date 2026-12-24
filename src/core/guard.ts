@@ -2,7 +2,8 @@
  * Safety net for the market search. limits.ts follows the limit the site reports; the rules here don't depend on the site or on
  * limits.ts, so even with a bug the number of requests can't go past them:
  *  1. Ceiling: nine tenths of what the site allows at most (26 in five minutes instead of 30, 540 in six hours instead of 600). When
- *     somebody else searches on the same connection, limits.ts stops at three quarters. Restarting the app doesn't reset it. The user sees
+ *     somebody else searches on the same connection, limits.ts stops at three quarters. Restarting the app doesn't reset it. In front of these
+ *     limits searches and listings are counted together, see BOTH; that makes 14 price checks in five minutes. The user sees
  *     it as searches left: there are 12, and one comes back every 15 seconds. Who searches without a break for hours gets them back more
  *     slowly (PACE), so that the six hours are never used up and nothing has to be closed. When all are gone, only the next one has to be
  *     waited for. There is no limit per hour or per day, because the site has none.
@@ -19,6 +20,21 @@ export const CEILING: Record<Kind, readonly (readonly [max: number, seconds: num
   search: [[4, 10], [13, 60], [26, 300], [540, 21_600]],
   fetch: [[5, 10], [16, 60], [34, 300], [330, 3600], [900, 21_600]],
 }
+/**
+ * Something in front of GGG's own limits counts searches and listings together, and it doesn't say so: on 24 December 2026 the 31st request within five
+ * minutes was refused in 19 ms, with "wait 600 seconds" and without the headers of GGG's limits, whose counters were half empty. So this many
+ * requests of both kinds may already have gone out in five minutes when a search or a page of listings follows, not more. A search leaves room for
+ * its listings.
+ */
+export const BOTH: Readonly<Record<Kind, number>> = { search: 26, fetch: 28 }
+/** Price checks in five minutes that this leaves room for. */
+export const CHECKS = (BOTH.search + 2) / 2
+const FIVE = 300, TEN = 600
+/**
+ * If it refuses all the same, it counts in another way than we know. For a day the app then stays `less` requests below what was refused, over five
+ * minutes and over ten. With fewer than `from` requests of our own it was somebody else on the same connection, and there is nothing to learn.
+ */
+const LEARN = { less: 3, from: 16 } as const
 /** Seconds of silence after the 1st, 2nd, 3rd... time in a day that the site said no; the last value repeats. */
 export const LADDER = [30, 120, 900, 3600, 21_600] as const
 /** Pauses (ms) after a search the site didn't understand or found too complex: with more than `over` of them in the time `within`. The first that fits counts. */
@@ -56,7 +72,7 @@ export interface Lock { until: number; why: 'long' | 'others' | 'site' }
 const SILENT = [5, 30, 120, 600] as const
 const step = (l: readonly number[], n: number) => l[Math.min(n, l.length) - 1]! * 1000
 
-export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; mark?: Mark; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; /** When the limit of the site was full, in the last hour. */ full?: number[]; silent: number; until: number }
+export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; mark?: Mark; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; /** When the limit of the site was full, in the last hour. */ full?: number[]; /** What was learned from a refusal in front of the limits, see LEARN: requests of both kinds in five and in ten minutes. */ front?: { five: number; ten: number; at: number } | undefined; silent: number; until: number }
 const times = (x: unknown, now: number, back = LONGEST): number[] => (Array.isArray(x) ? x : []).filter((t): t is number => Number.isFinite(t) && t > now - back).map((t) => Math.min(t, now)).sort((a, b) => a - b)
 
 /** saved: what is on disk. undefined means the first run; a record that can't be read counts as "just refused". */
@@ -71,7 +87,13 @@ export function createGuard(saved: unknown, start: number) {
   // Up to 0.28.0 a search the site didn't understand could close the app for hours. Such a pause ends with the update, but not if a real no or a full limit came at about the same time
   const last = state.faults.at(-1), real = Math.max(-Infinity, ...state.firm!, ...state.full!)
   if (last && state.until > start && Array.isArray(s.firm) && !state.silent && real < last - 60_000) state.until = Math.min(state.until, start + UNLOCK)
+  const f = s.front, sane = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= LEARN.from - LEARN.less && (n as number) <= 1000
+  if (f && sane(f.five) && sane(f.ten) && Number.isFinite(f.at)) state.front = { five: f.five, ten: f.ten, at: Math.min(f.at, start) }
   const pause = (now: number, ms: number) => { state.until = Math.max(state.until, now + ms) }
+  /** Requests of both kinds in the last ten minutes, oldest first. */
+  const both = (now: number): number[] => Object.values(state.sent).flatMap((l) => l.slice(l.length - after(l, now - TEN * 1000))).map((t) => Math.min(t, now)).sort((a, b) => a - b)
+  /** How many of them may already have gone out, in how many seconds, when a search follows; listings may go two further. */
+  const shared = (now: number): (readonly [most: number, seconds: number])[] => { const l = state.front; return l && l.at > now - DAY ? [[Math.min(BOTH.search, l.five - 2), FIVE], [l.ten - 2, TEN]] : [[BOTH.search, FIVE]] }
   /** When the last refusal came, a full limit too. An answer that comes during the silence after it belongs to it. */
   const refused = (now: number): number => Math.max(state.faults.at(-1) ?? 0, state.full?.at(-1) ?? 0) || now
   const since = (now: number): number => (state.until > now && !state.silent ? refused(now) : now)
@@ -82,6 +104,8 @@ export function createGuard(saved: unknown, start: number) {
       let at = state.until > now ? state.until : 0
       if (kind === 'search') { const n = leftAt(state.mark!, now); if (n < 1 - 1e-9) at = Math.max(at, Math.ceil(now + (1 - n) * state.mark!.every)) }
       for (const [max, sec] of CEILING[kind]) { if (after(sent, now - sec * 1000) >= max) at = Math.max(at, sent[sent.length - max]! + sec * 1000) }
+      const all = both(now)
+      for (const [most, sec] of shared(now)) { const m = most + BOTH[kind] - BOTH.search; if (after(all, now - sec * 1000) > m) at = Math.max(at, all[all.length - m - 1]! + sec * 1000) }
       return at
     },
     /** Called before the request, so it counts even if no answer ever comes. */
@@ -96,8 +120,9 @@ export function createGuard(saved: unknown, start: number) {
       const hard = new Set(state.firm), soft = state.faults.filter((t) => !hard.has(t))
       pause(now, Math.max(SOFT.find((x) => soft.filter((t) => t > now - x.within).length > x.over)?.wait ?? 0, asked)) // none: it came during the silence after a real no and belongs to it
     },
-    /** The search limit of the site is full, and it said how long to wait (asked). Two searches on their way at the same time are one. */
-    limited(now: number, asked: number): void {
+    /** The search limit of the site is full, and it said how long to wait (asked). Two searches on their way at the same time are one. front: not GGG's own limit, but what stands in front of it, see BOTH. */
+    limited(now: number, asked: number, front = false): void {
+      if (front) { const all = both(now), five = after(all, now - FIVE * 1000); if (five >= LEARN.from && five <= BOTH.fetch + 1) state.front = { five: five - LEARN.less, ten: after(all, now - TEN * 1000) - LEARN.less, at: now } }
       const at = since(now), before = times(state.full, now, FULL.within).filter((t) => t !== at)
       state.full = [...before, at]
       if (before.length + 1 >= FULL.most) { this.fault(now, true, asked + FULL.more); return }
@@ -115,9 +140,10 @@ export function createGuard(saved: unknown, start: number) {
     },
     /** Searches left, and the moments at which the used ones come back, one by one. */
     rights(now: number): Rights {
-      const sent = times(state.sent.search, now), { every } = state.mark!, n = leftAt(state.mark!, now), left = roomAt(sent, n, now), back: number[] = []
-      const moments = [...Array.from({ length: RIGHTS.max }, (_, k) => Math.ceil(now + (Math.floor(n + 1e-9) + 1 + k - n) * every)), ...CEILING.search.slice(2).flatMap(([, sec]) => sent.map((t) => t + sec * 1000))]
-      for (const at of moments.filter((t) => t > now).sort((a, b) => a - b)) { if (left + back.length >= RIGHTS.max) break; const then = roomAt(sent, Math.min(RIGHTS.max, n + (at - now) / every), at); while (left + back.length < then) back.push(at) }
+      const sent = times(state.sent.search, now), all = both(now), rules = shared(now), { every } = state.mark!, n = leftAt(state.mark!, now), back: number[] = []
+      const room = (n: number, at: number) => Math.min(roomAt(sent, n, at), ...rules.map(([most, sec]) => Math.max(0, Math.floor((most + 2 - after(all, at - sec * 1000)) / 2)))), left = room(n, now)
+      const moments = [...Array.from({ length: RIGHTS.max }, (_, k) => Math.ceil(now + (Math.floor(n + 1e-9) + 1 + k - n) * every)), ...CEILING.search.slice(2).flatMap(([, sec]) => sent.map((t) => t + sec * 1000)), ...rules.flatMap(([, sec]) => all.map((t) => t + sec * 1000))]
+      for (const at of moments.filter((t) => t > now).sort((a, b) => a - b)) { if (left + back.length >= RIGHTS.max) break; const then = room(Math.min(RIGHTS.max, n + (at - now) / every), at); while (left + back.length < then) back.push(at) }
       return { left, max: RIGHTS.max, back, every }
     },
     /** Is it keeping silent right now (not the same as a full limit). */

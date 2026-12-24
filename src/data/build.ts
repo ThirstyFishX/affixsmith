@@ -14,15 +14,17 @@ import { buildGuide } from './guide.ts'
 import { readTroops } from './troops.ts'
 import { kindsOnSite } from './trade-kinds.ts'
 import { lineStats } from './trade-lines.ts'
-import { isNegated, tradeHash } from './trade-hash.ts'
+import { isOpposite, tradeHash } from './trade-hash.ts'
 
 export const REPOE = 'https://repoe-fork.github.io/poe2/'
 export const P2DB = 'https://poe2db.tw/us/'
 /** Raise it when the format of the dataset changes: every format is published in its own folder. */
 export const SCHEMA = 7
+/** One more whenever the code here learns to read something new. Data that older code built is never used over what came with the app, however new it is. */
+export const MADE = 1
 
 /** null: no such page (404). Caching, pauses and retries are up to the caller. */
-export type Get = (url: string, file: string) => Promise<string | null>
+export type Get = (url: string, file: string, whole?: (text: string) => boolean) => Promise<string | null>
 type Any = any // raw JSON of the two sources
 
 const ATTRS = ['str', 'dex', 'int', 'str_dex', 'str_int', 'dex_int']
@@ -46,9 +48,12 @@ const CLASS_PAGE: Record<string, string | ((b: Any) => string | null)> = {
   // Craftable things that aren't gear
   Map: (b: Any) => (b.tags.includes('map_key_low') ? 'Waystones_low_tier' : b.tags.includes('map_key_medium') ? 'Waystones_mid_tier' : 'Waystones_top_tier'),
   TowerAugmentation: (b: Any) => b.name.replace(/ /g, '_'), Relic: (b: Any) => b.name.replace(/ /g, '_'),
+  AssassinCoin: () => null, // Prospero's Coin: comes Corrupted, so there is nothing to craft and no page to read
 }
+/** What the app calls a class whose name in the game files says nothing to a player. */
+const KIND: Record<string, string> = { AssassinCoin: 'Coin' }
 /** These classes have hidden mods without a text; they are left out of the pool. */
-const NEEDS_TEXT = new Set(['area', 'tablet', 'sanctum_relic'])
+const NEEDS_TEXT = new Set(['area', 'tablet', 'sanctum_relic', 'assassin_coin'])
 /** Lines of a Waystone mod that only tell what the mod pays for. */
 const REWARD = /more (Waystones found in Area|Rarity of Items found in this Area|Pack size|Magic and Rare Monsters|Effectiveness)$|^Rare Monsters have \S+ more chance/
 /**
@@ -197,6 +202,9 @@ export function rowMods(mods: Record<string, Any>, missing: Set<string>): (row: 
   }
 }
 
+/** "with a new guaranteed modifier", "with a new guaranteed Fractured Crafted modifier" */
+export const PROMISES = /\bguaranteed\s(?:[\w\s]*\s)?modifier\b/i
+
 /** An essence can say which weapons it is for: "augments a Rare Caster Weapon". A list that gives it a mod for something else is wrong. */
 export function fitsWeapon(says: string, k: string): boolean {
   const kind = /\bRare (Caster|Martial) Weapon\b/.exec(says.replace(/\s+/g, ' '))?.[1], caster = ['Wand', 'Staff'].includes(k)
@@ -229,7 +237,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     const own = [...groups].map(([g, minus], i) => {
       let h = hashCache.get(g)
       if (h === undefined) hashCache.set(g, (h = tradeHash(g.split('|'))))
-      return minus && isNegated(lines[i]!) ? -h : h
+      return isOpposite(h, groups.size === lines.length ? lines[i]! : lines.join(' '), minus) ? -h : h
     })
     let n = 0
     return lines.length === all.length || own.length !== lines.length ? own : all.map((l) => (REWARD.test(l) ? 0 : own[n++]!))
@@ -258,7 +266,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     outMods.push(askable({
       id, n: m.name, t: affix(m), l: m.required_level, g: m.groups, tags: m.implicit_tags,
       x: radius ? text.split('\n').map((l) => `${radius} Passive Skills in Radius also grant ${l}`).join('\n') : text, s: m.stats.map((s: Any) => [s.id, s.min, s.max]),
-      ...(['item', 'misc', 'flask', 'desecrated', 'conquerors', ...Object.keys(ownTables)].includes(m.domain) && m.text ? { h: hashesOf(m, radius) ?? undefined } : {}),
+      ...(['item', 'misc', 'flask', 'desecrated', 'conquerors', 'assassin_coin', ...Object.keys(ownTables)].includes(m.domain) && m.text ? { h: hashesOf(m, radius) ?? undefined } : {}),
     }))
     return outMods.length - 1
   }
@@ -307,7 +315,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   }
   log(`${wanted.length} bases, ${pages.size} poe2db pages`)
   for (const name of pages.keys()) {
-    const t = await get(P2DB + name, `p2db/${name}.html`)
+    const t = await get(P2DB + name, `p2db/${name}.html`, (x) => x.includes('ModsView({'))
     const v = t && modsView(t)
     if (!v) log(`  ! ${name}: no ModsView`)
     pages.set(name, v)
@@ -336,32 +344,39 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const bases: Dataset['bases'] = {}
   const checked = new Set<string>()
 
-  /** If the class page is empty: read the "Class | Modifier | Pre/Suf | Level" table on every essence and alloy page. */
-  const pageCache = new Map<string, [string, number][]>()
-  async function guaranteedFromCurrencyPages(pageName: string, normalIds: string[]): Promise<[string, number][]> {
+  /** What gives a mod according to the page of any class. */
+  const given = new Set([...pages.values()].flatMap((v) => ['essence', 'perfect_essence', 'liquid'].flatMap((sec): string[] => (v?.[sec] ?? []).filter((m: Any) => modsOf(m, sec === 'liquid').length).map((m: Any) => html(m.Name)))))
+  /** poe2db doesn't change all of its pages at once. An essence that promises a mod and is on the page of no class yet still has a page of its own. */
+  const alone = Object.values<Any>(baseItems).filter((b) => PROMISES.test(plain(b.properties?.description ?? '')) && b.release_state !== 'unreleased' && !given.has(b.name)).map((b): string => b.name)
+  if (alone.length) log(`  ! on no class page, read from their own: ${alone.join(', ')}`)
+
+  /** Reads the "Class | Modifier | Pre/Suf | Level" table on the pages of essences and alloys: of all of them if the class page is empty, otherwise of those no class page has. */
+  const pageCache = new Map<string, [string, number][]>(), texts = new Map<string, string | null>() // each page is asked for once, one that doesn't exist too
+  async function guaranteedFromCurrencyPages(pageName: string, normalIds: string[], only?: string[]): Promise<[string, number][]> {
     const done = pageCache.get(pageName)
     if (done) return done
-    const label = pageName.replace(/_/g, ' ')
-    const names = new Set<string>()
-    for (const v of pages.values()) for (const sec of ['essence', 'perfect_essence']) for (const m of v?.[sec] ?? []) names.add(html(m.Name))
+    const label = pageName.replace(/_/g, ' ').replace(/(?: (?:str|dex|int))+$/, '') // "Body Armours str" is the name of a page, the table says "Body Armours"
+    const names = new Set<string>(only ?? alone)
+    if (!only) for (const v of pages.values()) for (const sec of ['essence', 'perfect_essence']) for (const m of v?.[sec] ?? []) names.add(html(m.Name))
     const norm = (t: string) => t.replace(/[—–]/g, '-').replace(/\s+/g, ' ').trim()
     const all = Object.entries<Any>(mods).filter(([, m]) => affix(m) && m.domain === 'item').map(([id, m]) => ({ id, t: affix(m), req: Math.floor(m.required_level * 0.8), x: norm(plain(m.text)), g: m.groups }))
     const inPool = new Set(normalIds)
     /** Table row -> mod ids. "Required Level" is 0.8 times the mod level. */
     const match = (type: string, text: string, req: number): string[] => {
       const same = all.filter((m) => m.t === type && m.req === req)
-      const exact = same.filter((m) => m.x === text)
-      if (exact.length) return [(exact.find((m) => inPool.has(m.id)) ?? exact.find((m) => /^(Essence|Alloy)/.test(m.id)) ?? exact[0]!).id]
+      const exact = same.filter((m) => m.x === text), own = exact.find((m) => inPool.has(m.id)), any = exact.find((m) => /^(Essence|Alloy)/.test(m.id)) ?? exact[0]
+      if (own) return [own.id]
       if (text === 'Mark of the Abyssal Lord') return [type === 'p' ? 'EssenceAbyssPrefix' : 'EssenceAbyssSuffix']
       if (/Strength, Dexterity or Intelligence$/.test(text)) return same.filter((m) => inPool.has(m.id) && ['Strength', 'Dexterity', 'Intelligence'].includes(m.g[0])).map((m) => m.id)
       const range = /^(\(\d+-\d+\)%) increased Armour, Evasion and Energy Shield$/.exec(text)
-      if (range) return same.filter((m) => inPool.has(m.id) && m.g[0] === 'DefencesPercent' && m.x.startsWith(range[1]!)).map((m) => m.id)
-      return []
+      const defences = range ? same.filter((m) => inPool.has(m.id) && m.g[0] === 'DefencesPercent' && m.x.startsWith(range[1]!)).map((m) => m.id) : []
+      return defences.length ? defences : any ? [any.id] : []
     }
     const out: [string, number][] = []
     for (const name of names) {
       const slug = name.replace(/ /g, '_').replace(/'/g, '')
-      const t = await get(P2DB + slug, `p2db/${slug}.html`)
+      if (!texts.has(slug)) texts.set(slug, await get(P2DB + slug, `p2db/${slug}.html`).catch(() => null)) // one page less is no reason to have no data
+      const t = texts.get(slug)
       for (const row of t?.match(/<tr>[\s\S]*?<\/tr>/g) ?? []) {
         const cells = [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => html(c[1]!.replace(/<br\s*\/?>/g, ' ')))
         if (cells[0] !== label || cells.length < 4 || !/^(Prefix|Suffix)$/.test(cells[2]!)) continue
@@ -393,6 +408,8 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
       if (!weight.has(k)) weight.set(k, w)
     }
     const normalIds = pick(byDomain.normal, domain)
+    // The two versions of a coin's mod are both level 1, so the order says which one is tier 1: the one that goes higher
+    if (b.item_class === 'AssassinCoin') { const top = (id: string) => Math.max(0, ...mods[id].stats.map((x: Any) => Math.abs(x.max))); normalIds.sort((x, y) => top(y) - top(x)) }
     const wq: [number, number, number] = [0, 0, 0] // [from its own page, borrowed from another class, unknown]
     const normal = normalIds.map((id): [number, number] => {
       const m = mods[id]
@@ -423,7 +440,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
       for (const m of list) if (!done.has(`${m.name}|${m.id}`) && (suits(m) || !list.some((o: { name: string; id: string }) => o.name === m.name && suits(o)))) { done.add(`${m.name}|${m.id}`); guaranteed.push([m.name, intern(m.id)]) }
     }
 
-    if (pageName && !view) guaranteed.push(...(await guaranteedFromCurrencyPages(pageName, normalIds)))
+    if (pageName && (!view || alone.length)) guaranteed.push(...(await guaranteedFromCurrencyPages(pageName, normalIds, view ? alone : undefined)))
 
     /** Mods that need an extra tag (rune, Breach, Genesis Tree) and aren't in the normal pool. */
     const have = new Set(normalIds)
@@ -446,7 +463,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     }
     const key = JSON.stringify(pool)
     if (!poolKey.has(key)) { poolKey.set(key, pools.length); pools.push(pool) }
-    const rec = { c: itemClasses[b.item_class]?.name ?? b.item_class, k: b.item_class, l: b.drop_level, p: poolKey.get(key)!, page: pageName ?? null, a: art(b), z: [b.inventory_width, b.inventory_height] as [number, number] }
+    const rec = { c: itemClasses[b.item_class]?.name ?? b.item_class, k: KIND[b.item_class] ?? b.item_class, l: b.drop_level, p: poolKey.get(key)!, page: pageName ?? null, a: art(b), z: [b.inventory_width, b.inventory_height] as [number, number] }
     if (bases[b.name] && bases[b.name]!.p !== rec.p) log(`  ! same name, different pool: ${b.name}`)
     if (!bases[b.name] || rec.l > bases[b.name]!.l) bases[b.name] = rec
   }
@@ -483,10 +500,12 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
 
   // --- Unique mods: line pattern -> market id (only those known to exist on the site; leftovers of the first game are dropped)
   const uniqueLines: Dataset['uniqueLines'] = {}
-  for (const m of Object.values<Any>(mods)) {
-    if (m.generation_type !== 'unique' || !['item', 'misc', 'flask'].includes(m.domain) || !m.text) continue
+  const unique = (line: string, h: number) => { if (!kindsOnSite(h).includes('explicit')) return; const list = (uniqueLines[template(line)] ??= []); if (!list.includes(h)) list.push(h) }
+  for (const [id, m] of Object.entries<Any>(mods)) {
+    // desecrated: Heart of the Well and its like. What a Unique can turn into is a prefix or suffix for a few gloves
+    if (!(m.generation_type === 'unique' || /UniqueMutated/.test(id)) || !['item', 'misc', 'flask', 'desecrated', 'tablet'].includes(m.domain) || !m.text) continue
     const h = hashesOf(m), lines = plain(m.text).split('\n')
-    if (h?.length === lines.length) lines.forEach((l, i) => { if (kindsOnSite(h[i]!).includes('explicit')) { const list = (uniqueLines[template(l)] ??= []); if (!list.includes(h[i]!)) list.push(h[i]!) } })
+    if (h?.length === lines.length) lines.forEach((l, i) => unique(l, h[i]!)); else if (h?.length === 1) unique(lines.join(' '), h[0]!) // one filter for two lines: "Requires no charge to use" / "Cannot be used more than once per second"
   }
 
   // --- things that are sold but not used in crafting: only their picture and their price
@@ -498,7 +517,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const kindsIn = new Map<number, Set<string>>()
   for (const b of Object.values(bases)) kindsIn.set(b.p, (kindsIn.get(b.p) ?? new Set()).add(b.k))
   for (const [i, p] of pools.entries()) p.guaranteed = p.guaranteed.filter(([n]) => { const ok = [...kindsIn.get(i) ?? []].some((k) => fitsWeapon(currencies[n]?.d ?? '', k)); if (!ok) log(`  ! ${n}: not for ${[...kindsIn.get(i) ?? []].join(', ')}, left out`); return ok })
-  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, guide, ...(troops.length ? { troops } : {}), others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
+  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), made: MADE, mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, guide, ...(troops.length ? { troops } : {}), others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
   log(`mods ${outMods.length}, pools ${pools.length}, bases ${Object.keys(bases).length}, currencies ${Object.keys(currencies).length}, runes ${augs.length}`)
   log(`cross-check: ${JSON.stringify(stats)}`)
   for (const m of mismatch) log(`  differs: ${m}`)

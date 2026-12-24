@@ -5,10 +5,12 @@ import { test } from 'node:test'
 import { rateItem } from '../src/core/advice.ts'
 import { buildQuery, marketRows, presetEdits, runeLines, type Row } from '../src/core/market.ts'
 import { originOf } from '../src/core/origin.ts'
-import { parseItem } from '../src/core/parse.ts'
+import { parseItem, template } from '../src/core/parse.ts'
 import { ranking } from '../src/core/sift.ts'
 import { resolveSockets } from '../src/core/sockets.ts'
 import type { Dataset, Item } from '../src/core/types.ts'
+import { LESS } from '../src/data/trade-hash.ts'
+import { lineStats } from '../src/data/trade-lines.ts'
 
 /** Takılan her şey (Rune, Soul Core, Idol, Abyssal Eye, Congealed Mist) ve kolyelerin bütün anoint'leri: adı, resmi, değeri ve aramadaki satırı. Metinler oyunun yazdığı gibi kurulur. */
 const ds: Dataset = JSON.parse(fs.readFileSync('data/craft-data.json', 'utf8'))
@@ -39,6 +41,30 @@ test('takılan her taş, takılabildiği her item türünde: metinden tanınır,
 })
 /** Sitenin rune filtresi olmayan satırlar, sitenin 1.0.1'den sonraki listesiyle karşılaştırıldı. */
 const UNSEARCHABLE = 5
+
+/** Sitede filtresi hiç olmayan Bonded satırları. */
+const BARE = ['Bonded: Minions Leeching Life from their Hits also causes you to Leech 25% of that much Life', 'Bonded: 12% increased Skill Speed while on Low Mana', 'Bonded: Adds 1 to 16 Lightning damage to Attacks', 'Bonded: Adds 5 to 8 Cold damage to Attacks', 'Bonded: Cannot be Light Stunned while Channeling', 'Bonded: 100% increased Block chance against Projectiles']
+test('Bonded satırları: sitede filtresi olan hepsi aranır, sitenin ters sözle yazdıkları da', () => {
+  const bare = new Set<string>(); let n = 0
+  for (const a of ds.augments) for (const f of a.fx) for (let i = 0; i < f.b.length;) {
+    // İkiye bölünmüş cümle: ikinci satırın başında "Bonded" yazmaz
+    const wide = [3, 2].find((k) => i + k <= f.b.length && (lineStats(template(`Bonded: ${f.b.slice(i, i + k).join(' ')}`), 'rune').length || BARE.includes(`Bonded: ${f.b.slice(i, i + k).join(' ')}`))) ?? 1, line = `Bonded: ${f.b.slice(i, i + wide).join(' ')}`; i += wide; n++
+    if (!lineStats(template(line), 'rune').length) bare.add(line)
+  }
+  assert.ok(n > 400, String(n)); assert.deepEqual([...bare].sort(), [...BARE].sort())
+  const row = (k: string, l: string) => { const r = marketRows(ds, worn(k, [l])).find((x) => x.mark === 'rune'); return r && [r.ids.join(), r.value, r.flip] }
+  assert.deepEqual(row('Gloves', 'Bonded: 25% reduced Magnitude of Bleeding on You'), ['rune.stat_3144895835', 25, true]); assert.deepEqual(row('Body Armour', 'Bonded: 5% increased Spirit Reservation Efficiency of Skills'), ['rune.stat_3435915371', 5, false])
+  assert.deepEqual(row('Buckler', 'Bonded: 20% of damage Blocked is Recouped as Mana'), ['rune.stat_3475931631', null, false], 'sitenin sözünde sayı yok')
+})
+/** Oyunun kendisi "reduced" yazarken artı sayan üç filtre, ve eksi değere de aynı sözü yazan ikisi: bu ikisi hiçbir itemde yok. */
+const REDUCES = new Set([3855016469, 1443060084, 1745952865]), SAME = new Set([2017682521, 664606484])
+test('site satırları: aynı filtrenin "increased" ve "reduced" hali ters işaretlidir, adı "reduced" olanda "reduced" artıdır', () => {
+  const rows = [...fs.readFileSync('src/data/trade-lines.ts', 'utf8').matchAll(/^(\w+)([+-])(\d+) (.+)$/gm)].map((m) => ({ hash: parseInt(m[1]!, 36), plus: m[2] === '+', text: m[4]! })), by = new Map<string, typeof rows>(); let pairs = 0, named = 0
+  for (const r of rows) { const key = `${r.hash} ${r.text.replace(/\b(?:increased|reduced)\b/, '~')}`; by.set(key, [...by.get(key) ?? [], r]) }
+  for (const g of by.values()) { const up = g.filter((r) => /\bincreased\b/.test(r.text)), down = g.filter((r) => /\breduced\b/.test(r.text)); if (up.length === 1 && down.length === 1 && !SAME.has(up[0]!.hash)) { pairs++; assert.notEqual(up[0]!.plus, down[0]!.plus, down[0]!.text); assert.equal(down[0]!.plus, LESS.has(down[0]!.hash) || REDUCES.has(down[0]!.hash), down[0]!.text) } }
+  for (const m of ds.mods) for (const [i, l] of m.x.split('\n').entries()) { const h = m.h?.[i]; if (h && LESS.has(Math.abs(h)) && /\b(?:reduced|less)\b/.test(l)) { named++; assert.ok(h > 0, `${m.id}: ${l}`) } }
+  assert.ok(pairs > 100 && named > 10, `${pairs} çift, ${named} mod`)
+})
 
 test('1.0.1 ile gelenler: sitede filtresi olan satır aranır, olmayan hiç sorulmaz', () => {
   const ids = (i: Item) => marketRows(ds, i).flatMap((r) => r.any ?? r.ids).filter((x) => /^(?:explicit|fractured|desecrated|rune)\./.test(x))

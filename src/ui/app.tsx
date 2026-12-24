@@ -8,7 +8,7 @@ import { buildActions, type Action, type Group } from '../core/actions.ts'
 import { rateItem, type Judged, type Rating } from '../core/advice.ts'
 import { unknownItems } from '../core/coverage.ts'
 import { isSame, renew, type Edit } from '../core/change.ts'
-import { affixes, canBeRare, families, maxSlots, poolOf, slots, type Family } from '../core/engine.ts'
+import { affixes, canBeRare, canCraft, families, maxSlots, poolOf, slots, type Family } from '../core/engine.ts'
 import { ADVICE } from '../core/features.ts'
 import type { Ends } from '../core/army/ends.ts'
 import type { Target } from '../core/goal.ts'
@@ -39,11 +39,11 @@ import type { PlanKind, Rect } from '../core/army/panel.ts'
 import { ArmyLabels, ArmyPanel, armyLog, scanArmy, type ArmyScan } from './army.tsx'
 import { GuideWindow } from './guide.tsx'
 import { HowTo } from './howto.tsx'
-import { Tag, keptFor } from './listings.tsx'
+import { Notice, Tag, keptFor } from './listings.tsx'
 import { MakeTab } from './make.tsx'
 import { MarketTab, hasLeague, readSaved, writeSaved } from './market.tsx'
 import { MethodsTab, type View } from './methods.tsx'
-import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, Stale, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, sureOf, tagOf, tipOf } from './card.tsx'
+import { Block, Card, Facts, Figure, Line, RANGE_HEAD, Rolls, Stale, TIER_HEAD, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, spanTip, sureOf, tagOf, tipOf } from './card.tsx'
 import { Back, Money, Came, runeNote, auraOf, isLeague, Pips, Price, PriceContext, Rule, Skill, makePrices, since, clean, flat, setNames } from './parts.tsx'
 import type { Lab } from './plan.tsx'
 import { setPlanData } from './planner.ts'
@@ -189,7 +189,7 @@ function App() {
     const keys = () => { void window.helper.keys().then(setKeyState); void window.helper.options().then(setOptions) }
     keys(); window.helper.onKeys(keys)
     let fade = 0
-    window.helper.onMissed((why) => { if (why === 'same' && !last.current) return; const text = MISSED[why]; setMessage(text); clearTimeout(fade); if (why === 'same' || why === 'none' || why === 'unread' || why === 'ctrl' || why === 'alt' || why === 'click') fade = window.setTimeout(() => setMessage((m) => (m === text ? null : m)), why === 'none' ? 15_000 : 8000) })
+    window.helper.onMissed((why) => { if (why === 'same' && !last.current) return; const text = MISSED[why]; setMessage(text); clearTimeout(fade); if (why === 'same' || why === 'none' || why === 'unread' || why === 'ctrl' || why === 'alt' || why === 'click') fade = window.setTimeout(() => setMessage((m) => (m === text ? null : m)), why === 'none' || why === 'unread' ? 15_000 : 8000) })
     addEventListener('pointerdown', (e) => window.helper.typing(!!(e.target as Element).closest?.('select, textarea, input:not([type=checkbox], [type=range])')), true)
     window.helper.onDemo(() => setTimeout(() => showText(WAND_REAL, true), 400))
     manualRead = () => void window.helper.readClipboard().then((t) => showText(t, true))
@@ -226,7 +226,7 @@ function App() {
   const go = (t: Tab, at: Partial<Jump> = {}) => {
     const s = scroll.current, main = s?.querySelector('main')
     if (s && (t === 'market' || tab === 'market' || !main)) s.scrollTop = 0
-    else if (s && main) s.scrollTop = Math.min(s.scrollTop, Math.max(0, main.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop - tabs.current!.offsetHeight))
+    else if (s && main) s.scrollTop = Math.min(s.scrollTop, Math.max(0, main.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop - (tabs.current?.offsetHeight ?? 0)))
     setJump((j) => ({ ...at, tab: t, n: j.n + 1 }))
   }
 
@@ -276,6 +276,8 @@ function App() {
   }
   /** An unidentified Unique: it could be any of its base. */
   const unknown = item?.rarity === 'Unique' && item.unidentified
+  /** Nothing is ever crafted on it: there is only the item and the way to its price, no tabs. */
+  const closed = !!item && !canCraft(item), craftTab = closed && tab !== 'market' ? null : tab
   return (
     <PriceContext.Provider value={prices}><div class={`shell k-${item?.rarity ?? 'None'} ${item?.corrupted ? 'g-corrupted' : item?.mods.some((m) => m.desecrated) ? 'g-desecrated' : item?.mods.some((m) => m.fractured) ? 'g-fractured' : ''}`}>
       <header class="plate">
@@ -302,16 +304,18 @@ function App() {
       {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel ds={ds} page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'loot' ? <LootFilter ds={ds} scout={scout} league={where} at={asked?.names[0] ?? null} back={() => setPanel(null)} /> : panel === 'stash' ? <StashSearch ds={ds} item={item} back={() => setPanel(null)} /> : panel === 'army' ? <ArmyPanel ds={ds} keys={keyState.keys} scan={army} set={setArmy} back={() => setPanel(null)} toKeys={() => { setPage('keys'); setPanel('settings') }} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel('prices')} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} toRunes={() => setPanel('runes')} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
         : asked ? <div class="scroll"><main>{item && <Back to={item.name} rarity={item.rarity} on={() => setAsked(null)} />}{asked.unknown ? <Which of={asked} ds={ds} scout={scout} base={asked.unknown} auto={asked.auto} league={where} /> : <ThingView key={JSON.stringify([asked.names, asked.level, asked.area, asked.gem])} ds={ds} scout={scout} thing={asked} league={where} />}</main></div>
         : !item ? <Empty keys={keyState.keys} copies={options?.pressCopy !== false} /> : <div class="scroll" ref={scroll}>
-        {tab !== 'market' && <nav ref={tabs}>
+        {tab !== 'market' && !closed && <nav ref={tabs}>
           {TABS.map(([t, label]) => <button class={tab === t ? 'on' : ''} onClick={() => go(t)}>{label}</button>)}
         </nav>}
-        {tab !== 'market' && tab !== 'make' && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
+        {tab !== 'market' && (closed || tab !== 'make') && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
         <main class={tab === 'market' && !unknown ? 'flush' : ''}>
-          {tab === 'advice' && <AdviceTab ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} setTheme={setTheme} choice={choice} setChoice={setChoice} targets={targets} toggle={toggleTarget} setTargets={setTargets} lab={lab} toMods={() => go('mods')} toHow={() => go('how')} toItems={() => go('ways', { view: 'items' })} toBuilds={() => window.helper.openBuilds(league)} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} />}
-          {tab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={ADVICE ? (mods) => { setTargets(mods); setChoice('own'); go('advice') } : null} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
-          {tab === 'mods' && <ReachTab key={jump.n} ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} targets={targets} toggle={pickTarget} start={jump} lab={lab} toAdvice={ADVICE ? () => { setChoice('own'); go('advice') } : null} toMarket={() => go('market', { preset: 'goal' })} />}
-          {tab === 'ways' && <MethodsTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} view={jump.view ?? 'ways'} setView={(view, group) => setJump((j) => ({ tab: 'ways', n: j.n, view, ...(group ? { group } : {}) }))} group={jump.group} toMarket={(sockets) => go('market', { preset: 'base', sockets })} />}
-          {tab === 'make' && <MakeTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} trial={trials.length > 0} edit={edit} setEdit={setEdit} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} toSockets={() => go('ways', { view: 'socket' })} toItems={(group) => go('ways', { view: 'items', group })} />}
+          {!craftTab && <Notice locked title={T(`${item.base}: no crafting help`, `${item.base}: craft yardımı yok`)}><p>{T("These come Corrupted, so normal crafting doesn't work on them. You can still check the price.", 'Bunlar Corrupted gelir, normal craft işlemez. Fiyatına yine bakabilirsin.')}</p>
+            <button class="chip" onClick={() => go('market')}>{T('Check its price', 'Fiyatına bak')}</button></Notice>}
+          {craftTab === 'advice' && <AdviceTab ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} setTheme={setTheme} choice={choice} setChoice={setChoice} targets={targets} toggle={toggleTarget} setTargets={setTargets} lab={lab} toMods={() => go('mods')} toHow={() => go('how')} toItems={() => go('ways', { view: 'items' })} toBuilds={() => window.helper.openBuilds(league)} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} />}
+          {craftTab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={ADVICE ? (mods) => { setTargets(mods); setChoice('own'); go('advice') } : null} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
+          {craftTab === 'mods' && <ReachTab key={jump.n} ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} targets={targets} toggle={pickTarget} start={jump} lab={lab} toAdvice={ADVICE ? () => { setChoice('own'); go('advice') } : null} toMarket={() => go('market', { preset: 'goal' })} />}
+          {craftTab === 'ways' && <MethodsTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} view={jump.view ?? 'ways'} setView={(view, group) => setJump((j) => ({ tab: 'ways', n: j.n, view, ...(group ? { group } : {}) }))} group={jump.group} toMarket={(sockets) => go('market', { preset: 'base', sockets })} />}
+          {craftTab === 'make' && <MakeTab key={jump.n} ds={ds} item={item} actions={actions} lab={lab} trial={trials.length > 0} edit={edit} setEdit={setEdit} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} toSockets={() => go('ways', { view: 'socket' })} toItems={(group) => go('ways', { view: 'items', group })} />}
           {tab === 'market' && unknown && <Which of={item} ds={ds} scout={scout} base={item.base} auto={jump.search ? jump.press ?? jump.n + 0.5 : 0 /* never the number of another press */} league={where} />}
           {tab === 'market' && !unknown && <MarketTab key={jump.n} ds={ds} item={item} rating={rating} targets={jump.mods ?? targets} start={jump.preset ?? null} only={jump.mod ?? null} sockets={jump.sockets ?? 0} auto={jump.search ? jump.press ?? jump.n : 0} league={where} before={<Known ds={ds} scout={scout} item={item} trend={<Weekly scout={scout} item={item} league={where.name} />} />} trend={<Weekly scout={scout} item={item} league={where.name} />} />}
         </main>
@@ -335,6 +339,8 @@ let showText: (text: string, asked: boolean, then?: Go | null) => void = () => {
 let doAction: (a: Go | 'settings', same?: boolean) => void = () => {}
 let lookNow: (source: string, then: Go) => void = () => {}
 let shootNow: (source: string, h: number, what: PictureKey, again: boolean) => void = () => {}
+/** Seen in December 2026: with an item linked in chat, a press sometimes brings nothing. Why isn't known. */
+const LINKED = T(" The game doesn't always copy an item that is linked in chat.", ' Sohbette gösterilen itemi oyun her zaman kopyalamıyor.')
 const MISSED = {
   self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
@@ -342,8 +348,8 @@ const MISSED = {
   ctrl: T('Nothing was copied, because Ctrl was let go too early. Hover the item, hold Ctrl and press again.', 'Ctrl erken bırakıldığı için item kopyalanmadı. Itemin üstündeyken Ctrl basılı kalsın, öyle yeniden bas.'),
   alt: T('Nothing was copied, because Alt was let go too early. Hover the item, hold Alt and press again.', 'Alt erken bırakıldığı için item kopyalanmadı. Itemin üstündeyken Alt basılı kalsın, öyle yeniden bas.'),
   click: T('Nothing was copied, because a mouse button was down. Let go of it and press again.', 'Fare tuşu basılı olduğu için item kopyalanmadı. Bırakıp yeniden bas.'),
-  none: T('No item under the mouse. Hover an item and press again.', 'Farenin altında item yok. Bir itemin üstüne gelip yeniden bas.'),
-  unread: T("Nothing was copied, and there was no support gem's name to read on the screen. Hover the item or the gem and press again.", "Oyun bir şey kopyalamadı, ekranda okunacak bir support gem adı da yoktu. Itemin ya da gem'in üstüne gelip yeniden bas."),
+  none: T('No item under the mouse. Hover an item and press again.', 'Farenin altında item yok. Bir itemin üstüne gelip yeniden bas.') + LINKED,
+  unread: T("Nothing was copied, and there was no support gem's name to read on the screen. Hover the item or the gem and press again.", "Oyun bir şey kopyalamadı, ekranda okunacak bir support gem adı da yoktu. Itemin ya da gem'in üstüne gelip yeniden bas.") + LINKED,
   empty: T("The game didn't copy a new item, so you're still looking at the previous one. Hover the item and press again.", 'Oyun yeni bir item kopyalamadı, ekrandaki önceki item. Fareyi itemin üstüne getirip yeniden bas.'),
 }
 const Listed = (p: { ds: Dataset; scout: ScoutBook | null; league: League; back: () => void; toRunes: () => void; open: (r: Row) => void }) => <PricesPanel {...p} rows={usePriceList(p.ds, p.scout)} />
@@ -428,7 +434,7 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
   const worn = (sk.options[0] ?? []).map((a) => a.n), on: On = { base: item.base, corrupted: item.corrupted, runes: worn }
   /** The copied text names no runes, only their effects; some effects fit more than one rune. */
   const unclear = runeNote(sk)
-  const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label || (kind === 'unique' || kind === 'implicit' ? spanLabel([l], kind === 'unique' && sureOf(item)) : '')} tip={tip} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
+  const plain = (kind: string, l: string) => { const [label, tip] = tagOf(kind, item.corrupted); return <Line kind={kind} lines={[l]} label={label || (kind === 'unique' || kind === 'implicit' ? spanLabel([l], kind === 'unique' && sureOf(item)) : '')} tip={label ? tip : spanTip([l], tip)} roll={kind === 'rune' || kind === 'enchant' ? [] : rollOf([l])} came={<Came ds={ds} on={on} note={unclear} line={{ kind, text: clean(l) }} />} /> }
   return <section class="card">
     <Card title={item.name} rarity={item.name === item.base ? '' : item.rarity} sub={item.base} tall={item.baseDef!.z[1]} kinds={mods.map(auraOf)} flags={flags} fold={{ closed, set: (c) => { writeSaved({ itemFolded: c }); setClosed(c) }, brief: `${item.rarity} · ${item.base}` }}
       figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={sk.total} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} onEmpty={() => go('ways', { view: 'items', group: 'Runes and sockets' })} />}
@@ -440,9 +446,9 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
         {item.runes.map((l) => plain('rune', l))}</Block>}
       <Block head={mods.length ? TIER_HEAD(mods.some((m) => rating?.mods.some((j) => j.mod === m && j.verdict !== 'unknown'))) : unique.length && item.detailed && !item.corrupted ? RANGE_HEAD : undefined}>
         {item.rarity === 'Unique' && !item.corrupted && <Rolls of={rollOf(unique)} />}
-        {s.p.max + s.s.max > 0 && <div class="slots"><Pips s={s.p} label="Prefix" later={later ? later.p - s.p.max : 0} onClick={() => go('mods', { only: 'p' })} /><Rule /><Pips s={s.s} label="Suffix" later={later ? later.s - s.s.max : 0} onClick={() => go('mods', { only: 's' })} /></div>}
+        {s.p.max + s.s.max > 0 && <div class="slots"><Pips s={s.p} label="Prefix" later={later ? later.p - s.p.max : 0} onClick={canCraft(item) ? () => go('mods', { only: 'p' }) : undefined} /><Rule /><Pips s={s.s} label="Suffix" later={later ? later.s - s.s.max : 0} onClick={canCraft(item) ? () => go('mods', { only: 's' }) : undefined} /></div>}
         {unique.map((l) => plain('unique', l))}
-        {mods.map((m) => <CardMod ds={ds} on={on} mod={m} judged={rating?.mods.find((j) => j.mod === m)} fam={m.def ? famOf.get(m.def) : undefined} open={openMod === m} onOpen={() => setOpenMod(openMod === m ? null : m)} wanted={!!m.def && targets.includes(m.def)} toggle={toggle} go={go} />)}
+        {mods.map((m) => <CardMod ds={ds} on={on} mod={m} judged={rating?.mods.find((j) => j.mod === m)} fam={m.def ? famOf.get(m.def) : undefined} closed={!canCraft(item)} open={openMod === m} onOpen={() => setOpenMod(openMod === m ? null : m)} wanted={!!m.def && targets.includes(m.def)} toggle={toggle} go={go} />)}
         {!mods.length && !unique.length && <p class="hint">{T('No mods on it yet.', 'Üzerinde henüz mod yok.')}</p>}
       </Block>
     </Card>
@@ -453,7 +459,7 @@ function ItemCard({ ds, item, rating, trial, targets, toggle, go, scout, onSite 
 }
 const VERDICT = { good: T('Useful: ', 'İşe yarar: '), low: T('Weak: ', 'Zayıf: '), filler: T('Adds no value: ', 'Değer katmaz: '), unknown: '' }
 /** A mod line on the card: tier and demand on the left, its text in the middle, what added it on the right. A click opens its tiers and quick links. */
-function CardMod({ ds, on, mod, judged, fam, open, onOpen, wanted, toggle, go }: { ds: Dataset; on: On; mod: ItemMod; judged: Judged | undefined; fam: Family | undefined; open: boolean; onOpen: () => void; wanted: boolean; toggle: (m: ModDef) => void; go: (t: Tab, at?: Partial<Jump>) => void }) {
+function CardMod({ ds, on, mod, judged, fam, closed, open, onOpen, wanted, toggle, go }: { /** Nothing is crafted on this item, so there is no list of mods to go to. */ closed: boolean; ds: Dataset; on: On; mod: ItemMod; judged: Judged | undefined; fam: Family | undefined; open: boolean; onOpen: () => void; wanted: boolean; toggle: (m: ModDef) => void; go: (t: Tab, at?: Partial<Jump>) => void }) {
   const tier = fam?.tiers.find((t) => t.mod === mod.def)
   return <>
     <Line kind={mod.pending ? 'unrevealed' : auraOf(mod) || 'explicit'} lines={hiddenMod(mod)} affix={mod.affix} label={levelOf(mod, tier?.tier)} tip={tipOf(mod, tier && { tier: tier.tier, of: fam!.tiers.length })} roll={rollOf(mod.lines)}
@@ -466,7 +472,7 @@ function CardMod({ ds, on, mod, judged, fam, open, onOpen, wanted, toggle, go }:
       {mod.def && <p class="hint mid">{tier ? T(`Range of this tier: ${flat(mod.def)}`, `Bu kademenin aralığı: ${flat(mod.def)}`) : flat(mod.def)}{mod.fractured ? T(". Fractured: can't be removed.", '. Fractured: silinemez.') : ''}</p>}
       <div class="chips mid">
         {ADVICE && mod.def && <button class={`chip ${wanted ? 'on' : ''}`} onClick={() => toggle(mod.def!)}>{wanted ? T('In target', 'Hedefte') : T('Keep in target', 'Hedefte koru')}</button>}
-        {fam && fam.tiers.length > 1 && <button class="chip" onClick={() => go('mods', { q: fam.label.replace(/[#+%()]|\s\/\s/g, ' ').trim().replace(/\s+/g, ' ') })}>{T('All tiers', 'Tüm kademeler')}</button>}
+        {fam && fam.tiers.length > 1 && !closed && <button class="chip" onClick={() => go('mods', { q: fam.label.replace(/[#+%()]|\s\/\s/g, ' ').trim().replace(/\s+/g, ' ') })}>{T('All tiers', 'Tüm kademeler')}</button>}
         <button class="chip" onClick={() => go('market', { mod })}>{T('Check price', 'Fiyatına bak')}</button>
       </div></div>}
   </>

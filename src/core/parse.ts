@@ -1,5 +1,7 @@
+import { kindsOnSite } from '../data/trade-kinds.ts'
 import { lineStats } from '../data/trade-lines.ts'
 import type { Gem } from './gems.ts'
+import { asRange, withoutNote } from './note.ts'
 import { bareSkill } from './skill.ts'
 import type { BaseDef, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
 
@@ -30,9 +32,9 @@ export function template(text: string): string {
     .toLowerCase()
 }
 
-/** The rolled values in the line (without the ranges in brackets). */
+/** The rolled values in the line (without the ranges in brackets). Of a changed value, "39(50-50)", the one the mod gives. */
 function rolled(text: string): number[] {
-  return [...text.replace(/\([^)]*\)/g, '').matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Math.abs(Number(m[0])))
+  return [...text.replace(/-?\d+(?:\.\d+)?\((-?\d+(?:\.\d+)?)-\1\)/g, '$1').replace(/\([^)]*\)/g, '').matchAll(/-?\d+(?:\.\d+)?/g)].map((m) => Math.abs(Number(m[0])))
 }
 
 const templateCache = new WeakMap<ModDef, string>()
@@ -69,20 +71,20 @@ export function candidatesOf(ds: Dataset, base: BaseDef): ModDef[] {
   return [...new Set([...pool.normal.map((x) => x[0]), ...Object.values(pool.unlock).flat(), ...pool.desecrated, ...pool.breach, ...pool.genesis, ...pool.bloodmark, ...pool.guaranteed.map((x) => x[1])])].map((i) => ds.mods[i]!)
 }
 
+/** The mod of the list that fits these lines best, and how far off the rolls are from its ranges. */
+function nearest(list: ModDef[], mod: Pick<ItemMod, 'affix' | 'name' | 'lines'>): { m: ModDef; off: number } | null {
+  const all = mod.lines.join(' '), text = template(all), values = rolled(all), written = spans(all)
+  const right = list.filter((m) => !mod.affix || m.t === mod.affix), whole = right.filter((m) => modTemplate(m) === text)
+  let hits = whole.length ? whole.map((m) => ({ m, x: m.x, off: distance(m.x, values) })) : right.flatMap((m) => { const o = ownPart(m); return o?.t === text ? [{ m, x: o.x, off: distance(o.x, values) }] : [] })
+  const named = mod.name ? hits.filter((h) => h.m.n === mod.name) : []
+  if (named.length) hits = named
+  return hits.map((h) => ({ ...h, off: h.off + (written && spans(h.x) !== written ? 1e-6 : 0) })).sort((a, b) => a.off - b.off)[0] ?? null // 15 is in 10-15 and in 15-20: the copy says which
+}
 /** Links a line on the item to a mod in the data: by the text first, then by the name, last by the value range. The "Tier" number isn't trusted. */
 export function resolve(ds: Dataset, candidates: ModDef[], mod: Pick<ItemMod, 'affix' | 'name' | 'lines'>): ModDef | null {
-  const text = template(mod.lines.join(' '))
-  const values = rolled(mod.lines.join(' ')), written = spans(mod.lines.join(' '))
-  const pick = (list: ModDef[]) => {
-    const right = list.filter((m) => !mod.affix || m.t === mod.affix), whole = right.filter((m) => modTemplate(m) === text)
-    let hits = whole.length ? whole.map((m) => ({ m, x: m.x, off: distance(m.x, values) })) : right.flatMap((m) => { const o = ownPart(m); return o?.t === text ? [{ m, x: o.x, off: distance(o.x, values) }] : [] })
-    const named = mod.name ? hits.filter((h) => h.m.n === mod.name) : []
-    if (named.length) hits = named
-    return hits.map((h) => ({ ...h, off: h.off + (written && spans(h.x) !== written ? 1e-6 : 0) })).sort((a, b) => a.off - b.off)[0] ?? null // 15 is in 10-15 and in 15-20: the copy says which
-  }
-  const own = pick(candidates)
+  const own = nearest(candidates, mod)
   // A Tier 16 Waystone keeps the mods it had before it was raised, so the mods of its own tier may not fit the roll or the range
-  const any = !own || (own.off && ownPart(own.m)) ? pick(ds.mods) : null
+  const any = !own || (own.off && ownPart(own.m)) ? nearest(ds.mods, mod) : null
   return (any && (!own || any.off < own.off) ? any : own)?.m ?? null
 }
 
@@ -105,7 +107,7 @@ const gemOf = (lines: string[], level: string | undefined): Gem => ({ level: lev
 
 export function parseItem(ds: Dataset, text: string): ParseResult {
   // A range across zero is written "(-40-+40)": without the plus it reads like every other range
-  const lines = text.replace(/\r/g, '').replace(/\(([+-]?[\d.]+)-\+?(-?[\d.]+)\)/g, (_, a: string, b: string) => `(${a.replace('+', '')}-${b})`).split('\n').map((l) => l.trim().replace(/\s+[—–-]\s+Unscalable Value$/i, '').replace(CHOICE, '')) // the game's note that nothing raises this value
+  const lines = asRange(withoutNote(text)).replace(/\r/g, '').replace(/\(([+-]?[\d.]+)-\+?(-?[\d.]+)\)/g, (_, a: string, b: string) => `(${a.replace('+', '')}-${b})`).split('\n').map((l) => l.trim().replace(/\s+[—–-]\s+Unscalable Value$/i, '').replace(CHOICE, '')) // the game's note that nothing raises this value
   while (lines.length && !lines[0]) lines.shift()
   if (!lines.some((l) => SEP.test(l))) return { ok: false, why: 'not-item' }
   if (lines[0] === 'Rarity: Gem') lines.unshift('Item Class: Skill Gems') // some copies of a gem come without this line
@@ -216,32 +218,54 @@ function addLine(mod: ItemMod, raw: string): void {
   mod.lines.push(line)
 }
 
-/** Copy without headers: matched by the text alone; for hybrid mods two lines are tried together. A Unique's lines are its own, never a prefix or suffix. */
+const known = new WeakMap<Dataset, Map<string, number[]>>()
+/** The lines of all prefixes and suffixes that the site has as plain mods, too. Some Uniques roll mods like that: Heart of the Well, for example. */
+function modLines(ds: Dataset): Map<string, number[]> {
+  const have = known.get(ds)
+  if (have) return have
+  const out = new Map<string, number[]>(), add = (line: string, h: number) => { if (!h || !kindsOnSite(h).includes('explicit')) return; const key = template(line), list = out.get(key); if (!list) out.set(key, [h]); else if (!list.includes(h)) list.push(h) }
+  for (const m of ds.mods) { const lines = m.x.split('\n'); if (m.h?.length === lines.length) lines.forEach((l, i) => add(l, m.h![i]!)); else if (m.h?.length === 1) add(lines.join(' '), m.h[0]!) }
+  known.set(ds, out)
+  return out
+}
+/** The site's filters for a line that isn't a known prefix or suffix: what the game data says about Uniques, what the site has itself, and the same line as a prefix or suffix. Several can share their words; what fits the item is up to market.ts. */
+export const ownStats = (ds: Dataset, pattern: string): number[] => [...new Set([...ds.uniqueLines[pattern] ?? [], ...lineStats(pattern, 'explicit'), ...modLines(ds).get(pattern) ?? []])]
+
+/**
+ * Lines without headers as mods: of all the ways to split them, the one whose rolls fit the ranges best. "110% increased Armour" and "+180 to
+ * maximum Life" are two mods, because the one that gives both never rolls that high. If two ways fit as well, it's the one with fewer mods.
+ */
+function split(candidates: ModDef[], lines: string[]): ItemMod[] {
+  const own = lines.map((l) => { const m = blank(); addLine(m, l); return m }), best: { off: number; mods: ItemMod[] }[] = []
+  best[lines.length] = { off: 0, mods: [] }
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const { pending, fractured, desecrated, crafted, lines: [text] } = own[i]!, side = !pending ? null : /Prefix/i.test(text!) ? 'p' : /Suffix/i.test(text!) ? 's' : null, after = best[i + 1]!
+    best[i] = pending ? { off: after.off, mods: [{ ...own[i]!, affix: side, kind: side === 'p' ? 'prefix' : side === 's' ? 'suffix' : 'other', desecrated: !!side && /Desecrated/i.test(text!) }, ...after.mods] } : { off: after.off + 1e6, mods: after.mods } // a line nobody knows is left out
+    for (let n = 1; !pending && n <= 3 && i + n <= lines.length; n++) {
+      const part = own.slice(i, i + n)
+      if (part.some((m) => m.pending || m.fractured !== fractured || m.desecrated !== desecrated || m.crafted !== crafted)) break
+      const mod: ItemMod = { ...own[i]!, lines: part.flatMap((m) => m.lines) }, fit = nearest(candidates, mod), rest = best[i + n]!
+      if (!fit?.m.t || rest.off + fit.off + 1e-3 >= best[i]!.off) continue
+      best[i] = { off: rest.off + fit.off + 1e-3, mods: [{ ...mod, def: fit.m, affix: fit.m.t, kind: fit.m.t === 'p' ? 'prefix' : 'suffix', name: fit.m.n }, ...rest.mods] }
+    }
+  }
+  return best[0]!.mods
+}
+
+/** Copy without headers: matched by the text alone. A Unique's lines are its own, never a prefix or suffix. */
 function parseBasic(ds: Dataset, candidates: ModDef[], sections: string[][], unique: boolean): ItemMod[] {
   const out: ItemMod[] = []
   const from = sections.findIndex((s) => s.some((l) => l.startsWith('Item Level:')))
   const implicit: ItemMod = { ...blank(), kind: 'implicit' }
   for (const sec of sections.slice(from + 1)) {
-    for (let i = 0; i < sec.length; i++) {
-      if (/\(implicit\)$/i.test(sec[i]!)) { addLine(implicit, sec[i]!); continue }
-      if (/\((?:rune|added rune|enchant)\)$/i.test(sec[i]!)) continue
-      if (USES.test(sec[i]!) || ADDS.test(sec[i]!)) { addLine(implicit, sec[i]!); continue } // what a Tablet does: without its "(implicit)" in this kind of copy
-      if (unique) { if (ds.uniqueLines[template(sec[i]!)] ?? lineStats(template(sec[i]!), 'explicit')[0]) { const mod: ItemMod = { ...blank(), kind: 'unique' }; addLine(mod, sec[i]!); out.push(mod) } continue }
-      for (const n of [2, 1]) {
-        if (i + n > sec.length) continue
-        const mod = blank()
-        for (const l of sec.slice(i, i + n)) addLine(mod, l)
-        const def = mod.pending ? null : resolve({ ...ds, mods: [] }, candidates, mod)
-        if (!def?.t) continue
-        mod.def = def
-        mod.affix = def.t
-        mod.kind = def.t === 'p' ? 'prefix' : 'suffix'
-        mod.name = def.n
-        out.push(mod)
-        i += n - 1
-        break
-      }
+    const lines: string[] = []
+    for (const l of sec) {
+      if (/\(implicit\)$/i.test(l) || USES.test(l) || ADDS.test(l)) addLine(implicit, l) // what a Tablet does stands without its "(implicit)" in this kind of copy
+      else if (/\((?:rune|added rune|enchant)\)$/i.test(l)) continue
+      else if (!unique) lines.push(l)
+      else if (ownStats(ds, template(l)).length) { const mod: ItemMod = { ...blank(), kind: 'unique' }; addLine(mod, l); out.push(mod) }
     }
+    out.push(...split(candidates, lines))
   }
   return implicit.lines.length ? [implicit, ...out] : out
 }

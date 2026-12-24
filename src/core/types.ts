@@ -87,6 +87,8 @@ export interface Dataset {
   schema: number
   gameVersion: string
   builtAt: string
+  /** Which generation of the code built it (src/data/build.ts). Data from before 0.31.3 has no number. */
+  made?: number
   mods: ModDef[]
   pools: Pool[]
   bases: Record<string, BaseDef>

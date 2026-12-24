@@ -15,10 +15,12 @@ let ds: Dataset | null = null, text = '', actions: Action[] = [], byAction = new
 let worker: Worker | null = null, local = false, told = false, busy: Ask | null = null, queue: Ask[] = [], ids = 0, tell: () => void = () => {}
 let price: (n: string) => number | null = () => null
 const cache = new Map<string, Out>()
+/** Goes up with every new version of the data: what was worked out with the old one is asked for again. */
+let version = 0
 
 export function setPlanData(d: Dataset, raw: string, a: Action[]): void {
   ds = d; text = raw; actions = a; byAction = new Map(a.map((x) => [x.id, x])); byMod = new Map(d.mods.map((m) => [m.id, m]))
-  cache.clear(); stop()
+  cache.clear(); stop(); version++
 }
 function stop(): void { worker?.terminate(); worker = null; busy = null }
 /** When the window is hidden the worker is closed and its memory freed; it starts again when needed. */
@@ -61,7 +63,7 @@ export function useJobs(item: Item, wants: Want[], base: number, live: (n: strin
     queue = wants.map((w, i) => ({ key: keys[i]!, kind: w.kind ?? 'plan', groups: w.groups ? [...w.groups] : null, item, targets: w.targets, base, gone: w.gone ?? [], exact: !!w.exact })).filter((a) => (a.targets.length || a.gone.length || a.exact) && !cache.has(a.key) && a.key !== busy?.key)
     if (busy && !keys.includes(busy.key)) stop()
     next()
-  }, [keys.join('\n')])
+  }, [keys.join('\n'), version])
   return keys.map((k) => cache.get(k))
 }
 /** Plans for the given sets of targets. */

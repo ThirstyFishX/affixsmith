@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CEILING, RIGHTS, createGuard, markOf } from '../src/core/guard.ts'
+import { BOTH, CEILING, RIGHTS, createGuard, markOf } from '../src/core/guard.ts'
 import { createTrade } from '../src/main/trade.ts'
 import { createWire } from '../src/main/wire.ts'
 
@@ -25,21 +25,21 @@ test('hak: on iki item üst üste aranabilir, on saniyede dörtten hızlı olmam
   assert.ok(d.trade.state().rights.left >= 1)
 })
 test('hak: harcanan hak 15 saniyede bir, birer birer geri gelir', async () => {
-  const d = desk(); for (let i = 0; i < 6; i++) { await d.look(); d.clock.now += 3400 }
-  const seen: number[] = []; for (let i = 0; i < 6; i++) { seen.push(d.trade.state().rights.left); d.clock.now += RIGHTS.every }
-  assert.deepEqual(seen, [7, 8, 9, 10, 11, 12]); d.clock.now += RIGHTS.every; assert.deepEqual([d.trade.state().rights.left, d.trade.state().rights.back], [12, []])
+  const use = async (d: ReturnType<typeof desk>, many: number) => { for (let i = 0; i < many; i++) { await d.look(); d.clock.now += 3400 } }, watch = (d: ReturnType<typeof desk>, many: number) => Array.from({ length: many }, () => { const n = d.trade.state().rights.left; d.clock.now += RIGHTS.every; return n })
+  const d = desk(); await use(d, 2); assert.deepEqual(watch(d, 4), [10, 11, 12, 12]); d.clock.now += 300_000; assert.deepEqual([d.trade.state().rights.left, d.trade.state().rights.back], [12, []])
+  const e = desk(); await use(e, 8); assert.deepEqual(watch(e, 5), [5, 6, 6, 6, 6], 'beş dakikada 14 arama: sekizi gittiyse altısı kalır'); e.clock.now += 300_000; assert.equal(e.trade.state().rights.left, 12)
 })
-test('hak: hızlı kullanımda beş dakikada 26 aramada durur; ekranda sayılan geri geliş gerçekle aynıdır', async () => {
+test('hak: hızlı kullanımda beş dakikada 14 aramada durur; ekranda sayılan geri geliş gerçekle aynıdır', async () => {
   const d = desk(), searches = () => d.sent.filter((x) => x === 'search').length
   for (let s = 0; s < 240; s++) { if (!d.trade.state().until && d.trade.state().rights.left > 1) await d.look(); d.clock.now += 1000 }
-  assert.equal(searches(), 25); const r = d.trade.state().rights, t0 = d.clock.now; assert.equal(r.left, 1); assert.equal(r.back.length, 11)
+  assert.equal(searches(), 13); const r = d.trade.state().rights, t0 = d.clock.now; assert.equal(r.left, 1); assert.equal(r.back.length, 11)
   for (let s = 0; s < 400; s++) { d.clock.now = t0 + s * 1000; assert.equal(d.trade.state().rights.left, 1 + r.back.filter((t) => t <= d.clock.now).length, `${s}. saniye`) }
 })
 test('hak: bitince kilit yok, yalnızca sıradaki hak beklenir; kapatıp açmak hak kazandırmaz', async () => {
   const d = desk(); let last
   while (d.trade.state().rights.left) { d.clock.now = Math.max(d.clock.now, d.trade.state().until); last = await d.look(); if (d.trade.state().rights.left) d.clock.now += 3400 }
   assert.ok(last?.ok); assert.equal(d.sent.at(-1), 'fetch', 'son aramanın ilanları gelir'); const s = d.trade.state(); assert.equal(s.lock, null); assert.equal(s.rights.left, 0)
-  assert.ok(s.until > d.clock.now && s.until - d.clock.now <= RIGHTS.every, `${s.until - d.clock.now} ms`); const before = d.sent.length
+  assert.equal(d.sent.length, BOTH.fetch); assert.ok(s.until > d.clock.now && s.until <= 1e12 + 300_000, 'ilk arama beş dakika sonra geri gelir'); const before = d.sent.length
   while (d.clock.now < s.until - 1000) { d.clock.now += 1000; d.reopen(); assert.equal((await d.look()).ok, false); assert.equal((await d.trade.bulk('Standard', 'orb')).ok, false) }
   assert.equal(d.sent.length, before); d.clock.now = s.until; assert.ok((await d.look()).ok); assert.equal(d.trade.state().lock, null)
 })
@@ -112,8 +112,8 @@ test('hak: hep boş dönse de hiçbir sınır aşılmaz; ekranda sayılan geri g
 test('hak: hiç durmadan arayan da kilitlenmez; haklar yavaşlar, sitenin 6 saatlik sınırı aşılmaz, ara verince hız geri gelir', async () => {
   const d = desk(), at: number[] = [], t0 = d.clock.now; let longest = 0
   while (d.clock.now < t0 + 12 * 3_600_000) { const s = d.trade.state(); assert.equal(s.lock, null); longest = Math.max(longest, s.until - d.clock.now); d.clock.now = Math.max(d.clock.now + 1, s.until); assert.ok((await d.look()).ok); at.push(d.clock.now) }
-  assert.ok(longest <= 125_000, `en uzun ${longest} ms`); let old = 0; at.forEach((t, i) => { while (at[old]! <= t - 21_600_000) old++; assert.ok(i - old + 1 <= 540, String(i - old + 1)) })
-  const hour = (h: number) => at.filter((t) => t >= t0 + h * 3_600_000 && t < t0 + (h + 1) * 3_600_000).length; assert.ok(hour(0) > 180, `ilk saatte ${hour(0)}`); assert.ok(hour(5) >= 28)
+  assert.ok(longest <= 270_000, `en uzun ${longest} ms`); let old = 0; at.forEach((t, i) => { while (at[old]! <= t - 21_600_000) old++; assert.ok(i - old + 1 <= 540, String(i - old + 1)) })
+  const hour = (h: number) => at.filter((t) => t >= t0 + h * 3_600_000 && t < t0 + (h + 1) * 3_600_000).length; assert.ok(hour(0) >= 150, `ilk saatte ${hour(0)}`); assert.ok(hour(5) >= 28)
   assert.equal(d.trade.state().rights.every, 120_000); d.clock.now += 6 * 3_600_000; await d.look(); assert.equal(d.trade.state().rights.every, RIGHTS.every)
 })
 test('hak: sitenin beğenmediği aramalar gün boyu birikip uygulamayı kapatmaz', () => {

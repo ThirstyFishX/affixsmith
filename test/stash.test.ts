@@ -246,6 +246,11 @@ test('Favours: pencere stash sekmesinden ayırt edilir; hepsi gri de olsa, yaln�
     const r = readStash(s, icons); assert.equal(r.favours, want, how); assert.deepEqual(r.items.map((i) => i.names[0]).sort(), ['I0', 'I1', 'I2', 'I3'], how)
   }
 })
+test('renksiz tek bir ekipman duran sekme Favours penceresi sanılmaz; hepsi gri ekipman olan pencere yine tanınır', () => {
+  const H = 1440, step = 70, icons = mergeSame([0, 1, 2, 3].map((i) => iconOf(drawing(i + 31), [`I${i}`]))), gray = (seed: number): Picture => { const p = gearDrawing(seed, 1, 1); for (let o = 0; o < p.data.length; o += 4) { const l = 30 + 0.35 * (0.3 * p.data[o]! + 0.59 * p.data[o + 1]! + 0.11 * p.data[o + 2]!); p.data.set([l + 2, l + 1, l + 6], o) } return p }
+  const tab = (n: number) => { const s = blank(H, H, [3, 2, 3]); for (let i = 0; i < n; i++) { const X = 372 + i * 2 * step, Y = 379; put(s, blank(step - 1, step - 1, [6, 6, 30]), X, Y); wear(s, gray(70 + i), X, Y, 1, 1, step) } return readStash(s, icons) }
+  for (const [n, want] of [[1, undefined], [2, undefined], [4, true]] as const) { const r = tab(n); assert.equal(r.other.length, n, 'ekipman görülür'); assert.equal(r.favours, want, `${n} ekipman`) }
+})
 test('Favours: Unique, paran yetmediği için gri dursa da köşe süsü kapatsa da bulunur; gri taban ekipman fiyat almaz', () => {
   const size = [[2, 2], [1, 1], [2, 4], [2, 3]] as const, art = size.map(([w, h], i) => gearDrawing(i + 1, w, h)), base = gearDrawing(50, 2, 2), icons = [...art.map((a, i) => gearOf(a, [`U${i}`])), gearOf(base, [])], none = (H: number) => ({ picture: blank(Math.round(0.62 * H), H, [9, 8, 10]), x: 1.158 })
   for (const H of [1080, 1440]) for (const left of [0.283, 0.42]) for (const afford of [true, false]) {
@@ -260,7 +265,7 @@ test('Favours listesi: en değerlisi üstte, aynı item tek satır; belirsizlik 
   const { list, rest } = offersOf([one('Omen', 8), one('Orb', 3, { count: 3 }), one('Idol', 11), one('Orb', 2, { count: 2, sure: false }), one('Taç', 9, { unique: true }), { ...one('Chaos', 4), names: ['Chaos', 'Greater Chaos'], more: true }])
   assert.deepEqual(list.map((o) => [o.name, o.count, o.total, o.least, o.rough]), [['Idol', 1, 11, false, false], ['Taç', 1, 9, false, true], ['Omen', 1, 8, false, false], ['Orb', 5, 5, false, true], ['Chaos', 1, 4, true, false]]); assert.equal(rest, null)
   assert.equal(offersOf([one('Aynı', 1), one('Aynı', 2, { unique: true })]).list.length, 2, 'aynı adlı Unique ayrı durur'); assert.deepEqual(offersOf([]), { list: [], rest: null })
-  const many = offersOf(Array.from({ length: LINES + 3 }, (_, i) => one(`I${i}`, i + 1))); assert.equal(many.list.length, LINES - 1); assert.deepEqual(many.rest, { n: 4, total: 1 + 2 + 3 + 4 }); assert.equal(offersOf(Array.from({ length: LINES }, (_, i) => one(`I${i}`, i + 1))).rest, null, 'tam sığıyorsa özet satırı çıkmaz')
+  const many = offersOf(Array.from({ length: LINES + 3 }, (_, i) => one(`I${i}`, i + 1))); assert.equal(many.list.length, LINES - 1); assert.deepEqual(many.rest, { n: 4, total: 1 + 2 + 3 + 4, least: false, rough: false }); const vague = offersOf(Array.from({ length: LINES + 3 }, (_, i) => one(`I${i}`, i + 1, i === 1 ? { sure: false } : i === 2 ? { more: true } : {}))); assert.deepEqual([vague.rest!.least, vague.rest!.rough], [true, true], 'belirsizlik özet satırında da söylenir'); assert.equal(offersOf(Array.from({ length: LINES }, (_, i) => one(`I${i}`, i + 1))).rest, null, 'tam sığıyorsa özet satırı çıkmaz')
 })
 
 test('unique: flask azaldıkça resmi değişir; yarı dolusu yine bulunur, benzer tabanı ve başka bir flask fiyat almaz', () => {

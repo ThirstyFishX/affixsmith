@@ -694,6 +694,7 @@ Primordial Wand = İlksel Değnek | İlksel Değneği
 Prismatic Ring = Prizmatik Yüzük | Prizmatik Yüzüğü
 Profane Cleaver = Lanet Satırı
 Pronged Spear = Dişli Mızrak | Dişli Mızrağı
+Prospero's Coin = Prospero'nun Sikkesi
 Protector Bow = Koruyucu Yayı
 Pyrophyte Staff = Ateşkök Asası
 Quartered Crest Shield = Damalı Armalı Kalkan | Damalı Armalı Kalkanı

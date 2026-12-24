@@ -17,6 +17,7 @@ import { T } from '../core/lang.ts'
  *    request counts as a search too: it uses up the same ceiling and doesn't get its own allowance.
  *  - No timer, no refreshing on its own, no retries, no live watching.
  *  - A press on another item doesn't wait for the search before it: that one's listings aren't asked for anymore. No more than two are on their way.
+ *  - Searches and listings together stay below 30 in five minutes, because the site closes the connection for ten minutes there without saying so (BOTH in core/guard.ts).
  *  - It stops at nine tenths of the limit the site reports, at three quarters or earlier if others on the same connection are searching (core/limits.ts); it also has a ceiling of its own that
  *    doesn't depend on that limit (core/guard.ts).
  *  - Each time the site says no, the silence gets longer; a search that was refused, for whatever reason, is not sent again.
@@ -101,13 +102,16 @@ export function createTrade(d: TradeDeps) {
     /** The address itself is gone or closed. Seen on 18 December 2026, a week after PoE2 got its own trade site: 405 and no limit headers. */
     const closed = !json && !ours && !get('cf-mitigated') && [404, 405, 410].includes(r.status)
     const check = !closed && (!!get('cf-mitigated') || (r.status === 429 ? !ours && !after : !json && r.status < 500))
+    /** Refused in front of GGG's own limits, for a time it names itself: too many requests from this connection in a short time, see BOTH in guard.ts. */
+    const front = r.status === 429 && !ours && !!after && !check
     const silent = guard.resting(now)
-    if (r.status === 429 && ours && !check) guard.limited(now, Math.max(askedWait(after, now), book[kind].until - now)) // the header with the state of the limits may name a longer wait
+    if (r.status === 429 && (ours || front) && !check) guard.limited(now, Math.max(askedWait(after, now), book[kind].until - now), front) // the header with the state of the limits may name a longer wait
     else if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status), r.status === 429 ? askedWait(after, now) : 0)
     else if (r.status !== 200) guard.noAnswer(now)
     else guard.fine(now)
     const said = check ? T('The trade site wants to check that you are human. The app stops there and doesn\'t try to get past it.', 'Pazar sitesi insan olduğunu denetlemek istiyor. Uygulama burada durur, geçmeye çalışmaz.')
-      : closed ? T("The trade site isn't taking searches from apps at this address right now. It's not about you: there was no account in the request, and the site didn't mention a limit.", 'Pazar sitesi şu anda bu adresten uygulama araması kabul etmiyor. Seninle ilgili değil: istekte hesap bilgisi yoktu, site bir sınırdan da söz etmedi.') : ''
+      : closed ? T("The trade site isn't taking searches from apps at this address right now. It's not about you: there was no account in the request, and the site didn't mention a limit.", 'Pazar sitesi şu anda bu adresten uygulama araması kabul etmiyor. Seninle ilgili değil: istekte hesap bilgisi yoktu, site bir sınırdan da söz etmedi.')
+      : front ? T('The trade site itself paused your connection: too many searches came from it in a short time. It chose how long, and the app sends nothing until then. Your account has nothing to do with it.', 'Bağlantına bu arayı pazar sitesi verdi: kısa sürede çok arama geldi. Süreyi o belirledi, uygulama o zamana kadar hiç istek göndermez. Hesabınla ilgisi yok.') : ''
     if (said || !silent) last = said // the answer to another search, sent before the refusal, doesn't wipe the reason
     keep()
     d.log(`market: ${kind} ${r.status} in ${Math.round(now - asked)} ms, limit ${get('x-rate-limit-rules') ?? 'not given'} ${(get('x-rate-limit-rules') ?? '').split(',').map((x) => get(`x-rate-limit-${x.trim()}-state`) ?? '').join(' | ')}${kind === 'search' && body ? `, asked for ${shape(body)}` : ''}${r.status === 200 ? '' : `; ${get('content-type') ?? 'no type'}, ${get('server') ?? 'no server'}${get('cf-mitigated') ? ', browser check' : ''}, “${(/<title>([^<]{0,60})/i.exec(text)?.[1] ?? (json ? /"message"\s*:\s*"([^"]{0,90})/.exec(text)?.[1] : '') ?? '').trim()}”`}`)

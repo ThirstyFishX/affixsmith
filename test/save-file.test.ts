@@ -5,9 +5,10 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { saveFile } from '../src/main/save-file.ts'
 
-test('kayıt: yeni metin eskisinin yerini tek seferde alır, arkada yarım dosya kalmaz', () => {
+test('kayıt: yeni metin eskisinin yerini tek seferde alır, arkada yarım dosya kalmaz', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'save-')), f = path.join(dir, 'a.json')
   saveFile(f, '{"a":1}'); saveFile(f, '{"a":2}'); assert.equal(fs.readFileSync(f, 'utf8'), '{"a":2}'); assert.deepEqual(fs.readdirSync(dir), ['a.json'])
+  const w = t.mock.method(fs, 'writeFileSync'); saveFile(f, '{"a":3}'); assert.deepEqual(w.mock.calls[0]!.arguments[2], { flush: true }, 'yer değiştirmeden önce diske iner')
 })
 test('kayıt: eski dosyanın yerine geçilemezse (virüs programı tutuyorsa) üstüne yazılır; disk doluysa eski dosyaya dokunulmaz', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'save-')), f = path.join(dir, 'a.json'); saveFile(f, 'eski')

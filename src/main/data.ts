@@ -4,9 +4,10 @@ import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import { DATA_URL } from '../core/brand.ts'
 import { adoptNames } from '../core/coverage.ts'
+import type { Dataset } from '../core/types.ts'
 import { SCHEMA } from '../data/build.ts'
 import { summaryOf, type Changes } from '../data/compare.ts'
-import { DATA_FILE, MAX_PACKED, VERSION_FILE, readVersion } from '../data/remote.ts'
+import { DATA_FILE, MAX_PACKED, VERSION_FILE, isBetter, readVersion } from '../data/remote.ts'
 import type { SoloInput } from '../data/solo-worker.ts'
 import type { UpdateInput, UpdateMessage } from '../data/update-worker.ts'
 import { saveFile } from './save-file.ts'
@@ -24,13 +25,13 @@ const AGAIN_MS = 30_000
 const bundled = () => path.join(app.getAppPath(), 'data', 'craft-data.json')
 const own = () => path.join(app.getPath('userData'), 'craft-data.json')
 const stampFile = () => path.join(app.getPath('userData'), 'data-check.json')
-const head = (f: string) => { const d = JSON.parse(fs.readFileSync(f, 'utf8')); return { schema: d.schema as number, at: Date.parse(d.builtAt) } }
+const head = (f: string) => { const { schema, builtAt, made } = JSON.parse(fs.readFileSync(f, 'utf8')) as Dataset; return { schema, builtAt, ...(made ? { made } : {}) } }
 
-/** Downloaded data is used if it is newer than the data that came with the app and has the same format. */
+/** Downloaded data is used if it is newer than the data that came with the app, has the same format and wasn't built by older code. */
 function currentFile(): string {
   try {
     const mine = head(own())
-    if (mine.schema === SCHEMA && mine.at > head(bundled()).at) return own()
+    if (mine.schema === SCHEMA && isBetter(mine, head(bundled()))) return own()
   } catch { /* nothing downloaded yet, or broken */ }
   return bundled()
 }
@@ -66,7 +67,7 @@ export function createUpdater(d: { send: Send; log: (s: string) => void; onState
       const file = currentFile(), published = await get(VERSION_FILE, 10_000).catch((e: Error) => { if (SOLO && e.message === 'HTTP 404') return null; throw e })
       const v = published && readVersion(published.toString('utf8'))
       const changes = !v ? await work('solo-worker.cjs', { cacheDir: path.join(app.getPath('userData'), 'data-cache'), currentFile: file, outFile: own() })
-        : Date.parse(v.builtAt) > head(file).at ? await work('update-worker.cjs', { packed: await get(DATA_FILE, MAX_PACKED), sha256: v.sha256, currentFile: file, outFile: own() }) : null
+        : isBetter(v, head(file)) ? await work('update-worker.cjs', { packed: await get(DATA_FILE, MAX_PACKED), sha256: v.sha256, currentFile: file, outFile: own() }) : null
       const at = new Date().toISOString()
       d.log(`data${v ? '' : ' (built here)'}: ${changes ? `updated, ${summaryOf(changes)}` : 'up to date'}`)
       fails = 0

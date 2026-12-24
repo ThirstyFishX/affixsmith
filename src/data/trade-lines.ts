@@ -93,6 +93,7 @@ const LINES = `
 12gyl6d+8 players are cursed with temporal chains
 12iamfv+1 ¤% chance to create an additional remnant
 12msugb+1 bonded: ¤% increased mana cost efficiency
+12msugb-1 bonded: ¤% reduced mana cost efficiency
 12n7nyy+1 ¤ to level of all totem skill gems
 12nkcko-8 minions deal ¤% reduced damage if you've hit recently
 12ol5ws+8 ¤ to level of all skills with a strength requirement
@@ -137,13 +138,13 @@ const LINES = `
 13yt7r3-8 ¤% reduced rage cost efficiency
 13zti9v+1 bonded: ¤% increased projectile damage
 140zi4a+1 bonded: regenerate ¤ runic ward per second
-142qm9k+8 ¤% more minimum physical attack damage
+142qm9k-8 ¤% more minimum physical attack damage
 143a8v7+8 physical damage of enemies hitting you is lucky
 14588nj+2 parried lasts for an additional ¤ second
 14588nj+2 parried lasts for an additional ¤ seconds
 1479rt0+1 bonded: ¤% increased magnitude of shock you inflict
 148szgy+8 unstable breaches have ¤% increased chance to contain vruun, marshal of xesht
-149p3z+8 ¤% more damage taken if you have not been hit recently
+149p3z-8 ¤% more damage taken if you have not been hit recently
 14bwedt+1 aggravate bleeding on targets you critically hit with attacks
 14bwedt+9 ¤% chance to aggravate bleeding on targets you critically hit with attacks
 14cpkcu+10 ¤% surpassing chance for fissures to branch an additional time
@@ -220,7 +221,7 @@ const LINES = `
 163xwxg+1 bonded: ¤% increased duration of elemental ailments on enemies
 164gelr+1 can roll decay modifiers
 1662b4k+1 bonded: regenerate ¤% of maximum life per second while surrounded
-1664znl+8 players gain ¤% increased flask charges
+1664znl-8 players gain ¤% increased flask charges
 166a5d0+8 critical hits ignore non-negative enemy monster elemental resistances
 166h4vd+8 rare monsters have ¤ additional modifier
 166h4vd+8 rare monsters have ¤ additional modifiers
@@ -237,6 +238,7 @@ const LINES = `
 16k50wp-8 projectiles have ¤% reduced critical damage bonus against enemies within ¤m
 16o1t3t+1 runic ward regeneration rate is doubled
 16oflhs+8 notable passive skills in radius also grant ¤% increased slowing potency of debuffs on you
+16pawwo+8 has ¤ charm slot
 16rq7s8+1 archon recovery period expires ¤% faster
 16rq7s8-9 archon recovery period expires ¤% slower
 16t3zrj+8 map bosses are hunted by azmeri spirits
@@ -307,7 +309,7 @@ const LINES = `
 18rgdls-8 projectiles have ¤% reduced critical hit chance against enemies further than ¤m
 18s721d+8 attacks gain ¤% of damage as extra physical damage
 18t35je+1 gain ¤ rage on melee hit
-18usddr+8 ¤% increased armour break taken
+18usddr-8 ¤% increased armour break taken
 18wjyfv+1 ¤% to thorns critical hit chance
 18y3loc+8 notable passive skills in radius also grant ¤% increased dexterity
 1900395-8 banner skills have ¤% reduced duration
@@ -361,6 +363,7 @@ const LINES = `
 1a9u88t+3 gain ¤ life per enemy hit with attacks
 1a9u88t-11 lose ¤ life per enemy hit with attacks
 1adu9mz+1 bonded: buffs on you expire ¤% faster
+1adu9mz-1 bonded: buffs on you expire ¤% slower
 1agc48n+8 you count as on low life if you reached low life in the past ¤ second
 1akmw76+8 runic monsters are duplicated
 1akmw76+8 runic monsters in your maps are duplicated
@@ -497,7 +500,7 @@ const LINES = `
 1ebfx97+8 areas with map powerful map bosses contain ¤ additional shrines
 1ebfx97+8 areas with powerful map bosses contain an additional shrine
 1ebfx97+8 areas with powerful map bosses contain ¤ additional shrines
-1ed082d+8 ¤% more maximum mana
+1ed082d-8 ¤% more maximum mana
 1eflh9h+8 areas which contain breaches contain an additional breach
 1eflh9h+8 areas which contain breaches have ¤% chance to contain an additional breach
 1eflh9h+8 map contains an additional breach
@@ -556,6 +559,7 @@ const LINES = `
 1fzt38l+1 ¤% increased glory generation
 1fzt38l-9 ¤% reduced glory generation
 1g0e15n+1 bonded: ¤% increased magnitude of bleeding on you
+1g0e15n-1 bonded: ¤% reduced magnitude of bleeding on you
 1g0xce9+1 mana recovery from regeneration is also applied to runic ward
 1g2askb+1 ¤ to level of all nova skill gems
 1g2pisf+8 consume all power charges when you enter stealth to gain equivalent reaper's touch
@@ -700,8 +704,8 @@ const LINES = `
 1k7z2nd-8 ¤% reduced damage per minion
 1k8z8d5-8 ¤% reduced parried debuff duration
 1kcm9lp+8 increases and reductions to mana regeneration rate also apply to energy shield recharge rate
-1kcy1f1+1 ¤% increased effect of curses on you
-1kcy1f1-1 ¤% reduced effect of curses on you
+1kcy1f1+1 ¤% reduced effect of curses on you
+1kcy1f1-1 ¤% increased effect of curses on you
 1kd61c7-8 you and allies in your presence have ¤% reduced attack speed
 1kdeanm+2 runic ward recovery can overflow maximum runic ward
 1kfsa41+1 bonded: ¤% increased damage while shapeshifted
@@ -722,6 +726,7 @@ const LINES = `
 1kq4iob-8 you and allies in your presence have ¤% reduced accuracy rating
 1kq5in5+1 off-hand hits inflict runefather's challenge
 1ktnl9n+1 bonded: ¤% increased spirit reservation efficiency
+1ktnl9n+1 bonded: ¤% increased spirit reservation efficiency of skills
 1kwzbx6+2 ¤% to fire and lightning resistances
 1kx2jdx+1 ¤ physical damage taken from attack hits
 1kyuqd2+1 gain ¤ druidic prowess when you heavy stun a rare or unique enemy
@@ -742,6 +747,7 @@ const LINES = `
 1lgadcf-8 ¤% reduced pin buildup
 1lgw1pe+8 small passive skills in radius also grant ¤% reduced ignite duration on you
 1lhha0f+1 bonded: damage blocked is recouped as mana
+1lhha0f+1 bonded: ¤% of damage blocked is recouped as mana
 1ljyixi+2 charms applied to you have ¤% increased effect
 1ljyixi-10 charms applied to you have ¤% reduced effect
 1lkjozl+8 ¤% increased chance to poison
@@ -904,9 +910,9 @@ const LINES = `
 1qqch6y+12 ¤% increased rare monsters
 1qqch6y+4 map has ¤% increased number of rare monsters
 1qqds7c+8 pinned you inflict on rare or unique targets can be consumed ¤ times before being removed
-1qsco0j+8 ¤% more effect of curses on monsters
-1qv22lr+9 ¤% increased effect of shock on you
-1qv22lr-1 ¤% reduced effect of shock on you
+1qsco0j-8 ¤% more effect of curses on monsters
+1qv22lr+1 ¤% reduced effect of shock on you
+1qv22lr-9 ¤% increased effect of shock on you
 1r0rwv7+8 ¤% to maximum fire resistance per red support gem socketed
 1r0rwv7+8 ¤% to maximum fire resistance per ¤ red support gems socketed
 1r1321g-8 minions have ¤% reduced area of effect
@@ -934,7 +940,7 @@ const LINES = `
 1rg6lul-12 ¤% reduced stack size of simulacrum splinters found in your maps
 1rgl33g+1 bonded: ¤% increased attack speed while missing runic ward
 1rgvdov+1 minions have ¤% to chaos resistance
-1ri1lnr+8 ¤% increased slowing potency of debuffs on you if you've used a charm recently
+1ri1lnr-8 ¤% increased slowing potency of debuffs on you if you've used a charm recently
 1riwx7b-8 ¤% reduced duration of poisons you inflict when you've consumed a frenzy charge recently
 1rjf2j5-8 lose ¤ fragile regrowth each second
 1rjuvlb+1 bonded: ¤% increased movement speed while sprinting
@@ -1099,7 +1105,7 @@ const LINES = `
 1wxtfng+1 bonded: ¤% increased life and mana recovery from flasks
 1wydcu7+3 ¤% increased maximum life for each corrupted item equipped
 1wydcu7-3 ¤% reduced maximum life for each corrupted item equipped
-1x5awi2+8 players have ¤% more recovery rate of life and energy shield
+1x5awi2-8 players have ¤% more recovery rate of life and energy shield
 1x5rq2f+8 area contains ¤ additional packs of vaal monsters
 1x84c0e+1 after spending ¤ mana your next plant skill will be overgrown
 1x9yjfk-8 ¤% reduced damage with bows
@@ -1145,6 +1151,7 @@ const LINES = `
 1yceang+1 ¤% chance to block
 1ycowog-8 ¤% reduced magnitude of ignite inflicted with this weapon
 1ycqlwx+1 bonded: meta skills have ¤% increased reservation efficiency
+1ycqlwx-1 bonded: meta skills have ¤% reduced reservation efficiency
 1ydcwfk-8 ¤% reduced rarity of items dropped by map bosses
 1ye88yo+8 abyss pits in area are twice as likely to have rewards
 1ye88yo+8 abyss pits in area are ¤% less likely to have no rewards
@@ -1158,6 +1165,7 @@ const LINES = `
 1yiy7e0+2 skills generate ¤ glory when you warcry
 1yj8qgf+8 conquered small passive skills also grant ¤% increased life regeneration rate
 1yj8qgf-8 conquered small passive skills also grant ¤% reduced life regeneration rate
+1yjt6ib+8 ¤% chance to inflict exposure on hit
 1ykmrsz+1 bonded: ¤% increased effects of rage
 1ymazgi+8 hits have ¤% increased critical hit chance against you
 1ymgdoy+2 breaks ¤ armour on critical hit
@@ -1184,8 +1192,8 @@ const LINES = `
 22c5tk-4 ¤% reduced evasion rating
 259pif+1 bonded: minions have ¤% additional physical damage reduction
 25c0ks+2 can roll ring modifiers
-25zgiv+8 ¤% more damage taken of each elemental damage type per matching adaptation
-25zgiv-8 ¤% less damage taken of each elemental damage type per matching adaptation
+25zgiv+8 ¤% less damage taken of each elemental damage type per matching adaptation
+25zgiv-8 ¤% more damage taken of each elemental damage type per matching adaptation
 2adu0f+1 ¤% to chaos resistance for each corrupted item equipped
 2aeld2+3 traps have ¤% surpassing chance to rearm
 2aeugs+8 notable passive skills in radius also grant ¤% increased critical damage bonus with spears
@@ -1203,6 +1211,7 @@ const LINES = `
 2n3hvv-8 monsters sacrificed at ritual altars in map grant ¤% reduced tribute
 2ogzso+1 ¤% increased energy shield recharge rate per ¤ maximum runic ward
 2qoits+1 bonded: ¤% increased slowing potency of debuffs on you
+2qoits-1 bonded: ¤% reduced slowing potency of debuffs on you
 2t6jj7-8 ¤% reduced accuracy rating with bows
 2tgtvb-8 non-channelling skills have ¤% reduced spell critical hit chance per ¤ maximum life
 2va33v-8 meta skills gain ¤% reduced energy while on full mana
@@ -1221,7 +1230,7 @@ const LINES = `
 3k7me8+8 you cannot be shocked for ¤ second after being shocked
 3lkz6j+1 bonded: ¤% increased curse magnitudes
 3lujpq-8 ¤% reduced damage with shades
-3mr8on-8 enemies in your presence are slowed by ¤%
+3mr8on+8 enemies in your presence are slowed by ¤%
 3o043c+8 enemies take ¤% increased cold damage for each time you have consumed freeze from them in the past ¤ seconds
 3oun0t+8 inflict elemental exposure to enemies ¤ metres in front of you for ¤ seconds, every ¤ seconds while raised
 3r5e13+1 companions gain onslaught for ¤ second on hitting your marked targets
@@ -1398,7 +1407,7 @@ const LINES = `
 8tnodk+8 inflict elemental exposure on hit
 8unkgb+2 ¤% increased projectile speed with this weapon
 8unkgb-10 ¤% reduced projectile speed with this weapon
-8w801r+8 ¤% more spirit
+8w801r-8 ¤% more spirit
 8ww8g9+1 grenades have ¤% chance to activate a second time
 8ww8g9+9 grenades activate a second time
 8xwyvm+1 minions in your presence have onslaught while you are on low runic ward
@@ -1434,6 +1443,7 @@ const LINES = `
 9qdv53+8 map has ¤ additional random modifiers
 9qdv53+8 your maps have ¤ additional random modifier
 9qu3zr+1 bonded: curse zones erupt after ¤% increased delay
+9qu3zr-1 bonded: curse zones erupt after ¤% reduced delay
 9rxfxg+4 ¤ to level of all fire spell skills
 9tz7qe+1 remove a damaging ailment when you use a command skill
 9vose7+1 bonded: ¤% increased stun buildup while shapeshifted
@@ -1463,8 +1473,8 @@ agox5d+8 ¤% increased chance vaal beacons summon additional monsters
 agox5d-8 ¤% reduced chance vaal beacons summon additional monsters
 agpvym+1 allies in your presence have ¤% increased movement speed
 aidqdk+1 bonded: gain ¤% of damage as extra physical damage
-anoxts+2 ¤% increased flask charges used
-anoxts-2 ¤% reduced flask charges used
+anoxts+2 ¤% reduced flask charges used
+anoxts-2 ¤% increased flask charges used
 aqeuzv+1 ¤% increased movement speed when on low life
 aqeuzv-1 ¤% reduced movement speed when on low life
 arl0j1+8 skills can build and retain combo regardless of weapon set
@@ -1524,8 +1534,8 @@ cjmhx-8 herald skills deal ¤% reduced damage
 cjxwke+1 bonded: ¤% increased critical hit chance with ambushing skills
 cm16hh+4 ¤ life gained when you block
 cm16hh-4 lose ¤ life when you block
-cm4m7n+1 ¤% more mana regeneration rate
-cm4m7n-1 ¤% less mana regeneration rate
+cm4m7n+1 ¤% less mana regeneration rate
+cm4m7n-1 ¤% more mana regeneration rate
 cmjpqy+1 bonded: ¤% increased charm charges gained
 cppm8y+1 bonded: ¤% increased effect of consecrated ground you create
 cpx44z+1 causes double stun buildup
@@ -1542,8 +1552,8 @@ ctrqjf+8 map contains an additional azmeri spirit
 cu6j7g+1 ¤ to level of all herald skill gems
 cxpx79+1 ¤% increased magnitude of non-damaging ailments you inflict
 cxpx79-9 ¤% reduced magnitude of non-damaging ailments you inflict
-czkt73+8 ¤% more poison duration
-czkt73-8 ¤% less poison duration
+czkt73+8 ¤% less poison duration
+czkt73-8 ¤% more poison duration
 czrib-8 ¤% reduced rarity of items dropped by enemies killed with a critical hit
 d1tj9w+7 ¤% increased mana regeneration rate
 d1tj9w-7 ¤% reduced mana regeneration rate
@@ -1696,8 +1706,8 @@ gsly1+8 favours deferred at ritual altars in area reappear ¤% sooner
 gsly1+8 favours deferred at ritual altars reappear ¤% sooner
 gsnbwj-8 ¤% reduced armour from equipped body armour
 gup50x-8 ¤% reduced damage per curse on you
-gvueqp+1 ¤% more maximum life
-gvueqp-1 ¤% less maximum life
+gvueqp+1 ¤% less maximum life
+gvueqp-1 ¤% more maximum life
 gzz8kv-8 non-channelling skills deal ¤% reduced spell damage per ¤ maximum life
 h0eavy+2 projectile attacks chain an additional time
 h0eavy+2 projectile attacks have ¤% chance to chain
@@ -1780,8 +1790,8 @@ jbwjmj+8 natural rare monsters in area have ¤ extra abyssal modifiers
 jf0ji5-8 ¤% reduced cast speed if you've dealt a critical hit recently
 jfjcqn+8 delirium fog in area lasts ¤ additional seconds before dissipating
 jfjcqn+8 delirium fog in your maps lasts ¤ additional seconds before dissipating
-jgq2j2+8 undead minions have ¤% increased reservation
-jgq2j2-8 undead minions have ¤% reduced reservation
+jgq2j2+8 undead minions have ¤% reduced reservation
+jgq2j2-8 undead minions have ¤% increased reservation
 jivbtk-8 ¤% reduced effect of archon buffs on you
 jjdxco-8 ¤% reduced damage with maces
 jjfobu+3 ¤ to maximum rage
@@ -1825,15 +1835,16 @@ kwoxhg+8 ¤% more damage against heavy stunned enemies
 kwoxhg-8 ¤% less damage against heavy stunned enemies
 kxzmxm+8 notable passive skills in radius also grant ¤% increased attack speed with spears
 kzrbsh+8 map contains zekoa, the headcrusher and many packs of brutish quadrapeds
-l03wgg+8 ¤% increased magnitude of ignite on you
+l03wgg-8 ¤% increased magnitude of ignite on you
 l27p4o+1 gain ¤ druidic prowess for every ¤ total rage spent
-l32k1a+8 ¤% more damage
+l32k1a-8 ¤% more damage
 l3qb6x+8 ¤% increased gold found in this area
 l3qb6x+8 ¤% increased gold found in your maps
 l3qb6x-8 ¤% reduced gold found in map
 l3qb6x-8 ¤% reduced gold found in this area
 l3qb6x-8 ¤% reduced gold found in your maps
 l5nt56+1 bonded: ¤% increased effect of non-damaging ailments on you
+l5nt56-1 bonded: ¤% reduced effect of non-damaging ailments on you
 l85nbu+8 conquered small passive skills also grant ¤% increased elemental ailment threshold
 l85nbu-8 conquered small passive skills also grant ¤% reduced elemental ailment threshold
 lb3qlj+8 attacks gain ¤% of damage as extra chaos damage
@@ -1866,6 +1877,7 @@ m2dja5+1 bonded: ¤% increased arrow speed
 m31m1n-8 ¤% reduced explicit physical modifier magnitudes
 m63u9e+1 bonded: ¤% increased accuracy rating
 m78c21+1 bonded: ¤% increased reservation efficiency of minion skills
+m78c21-1 bonded: ¤% reduced reservation efficiency of minion skills
 m99xpa+8 deferring favours at ritual altars costs ¤% increased tribute
 m99xpa+8 deferring favours at ritual altars in area costs ¤% increased tribute
 m99xpa+8 deferring favours at ritual altars in map costs ¤% increased tribute
@@ -2009,12 +2021,13 @@ ps71ub+8 ¤% of life recovery from flasks also applies to mana
 psqtpu+10 causes daze buildup equal to ¤% of damage dealt
 puvb97+8 avoid chaos damage from hits
 pxw32z+1 bonded: charms gain ¤ charge per second
+pxw32z+1 bonded: charms gain ¤ charges per second
 py1vi4+2 recover ¤ runic ward when you block
 py1vi4-10 lose ¤ runic ward when you block
 py7a8h-8 empowered attacks deal ¤% reduced damage
 py8j3e-8 ¤% reduced parry damage
-pz727j+2 ¤% increased charm charges used
-pz727j-2 ¤% reduced charm charges used
+pz727j+2 ¤% reduced charm charges used
+pz727j-2 ¤% increased charm charges used
 pz9vog+1 bonded: gain ¤% of physical damage as extra chaos damage
 q09tvn+8 gain ¤ frenzy charge every ¤ seconds while at maximum sacrificial flame
 q0lngs+3 adds ¤ to ¤ fire damage to attacks
@@ -2048,7 +2061,7 @@ qx73am+8 small passive skills in radius also grant ¤% reduced shock duration on
 qya36c+8 gain ¤% of damage as extra lightning damage against frozen targets
 qzmwgu+1 bonded: ¤% increased projectile speed
 qzn9h9-8 ¤% reduced skill speed while in storm skills you use yourself
-r0oml8+8 ¤% more maximum life
+r0oml8-8 ¤% more maximum life
 r4zkyy+10 area contains ¤% increased number of runic monster markers
 r4zkyy+10 ¤% increased number of runic monster markers
 r4zkyy+2 map contains ¤% increased number of runic monster markers
@@ -2104,6 +2117,7 @@ svhtup-2 ¤% increased elemental ailment duration on you
 svuvq3-8 enemies hindered by you take ¤% reduced chaos damage
 syujix+8 monsters inflict ¤ grasping vines on hit
 syy89n+1 bonded: ¤% increased runic ward cost efficiency
+syy89n-1 bonded: ¤% reduced runic ward cost efficiency
 t0juus+2 adds ¤ to ¤ lightning damage to attacks
 t1238q+3 targets can be affected by ¤ of your poisons at the same time
 t1zhm6+1 bonded: ¤% increased stun recovery
@@ -2142,7 +2156,7 @@ tril11+2 freeze you inflict can be consumed ¤ times before being removed
 trxjmr+1 hits against you have no critical damage bonus while on consecrated ground
 ttn5ii+2 ¤% increased bolt speed
 ttn5ii-2 ¤% reduced bolt speed
-ttuoy9+8 ¤% more armour, evasion and energy shield
+ttuoy9-8 ¤% more armour, evasion and energy shield
 turbp6+1 companions have ¤% increased maximum life
 turbp6-9 companions have ¤% reduced maximum life
 tv0zmb+1 ¤% increased reservation efficiency of minion skills
@@ -2285,13 +2299,14 @@ xrk1ff+3 physical damage is pinning
 xu3sj5+1 ¤% surpassing chance for slam skills you use yourself to cause an aftershock
 xxb6g3+8 enemies you kill while they are affected by abyssal wasting grant ¤% increased flask charges
 xxmkne+1 bonded: ¤% increased life regeneration rate
+xxmkne-1 bonded: ¤% reduced life regeneration rate
 y02fo4+8 ¤% increased attack speed while leeching
 y02fo4-8 ¤% reduced attack speed while leeching
 y02hxb+2 attacks cannot inflict bleeding
 y02hxb+2 attacks have ¤% chance to inflict bleeding
 y02hxb+2 attacks inflict bleeding
 y5qu63+8 ¤% increased effectiveness of monsters in your maps
-y5qu63+8 ¤% reduced effectiveness of monsters in your maps
+y5qu63-8 ¤% reduced effectiveness of monsters in your maps
 y70ki+8 ¤% increased experience gain in your maps
 y70ki-8 ¤% reduced experience gain in map
 y70ki-8 ¤% reduced experience gain in your maps
@@ -2327,7 +2342,7 @@ zbg2p0+8 notable passive skills in radius also grant hits have ¤% increased cri
 zbvotf+8 ¤% to all elemental resistances per rune in your equipment
 ze0cz1+1 corrupting will always result in change
 zeke97+1 bonded: ¤% increased parry damage
-zi5d6d+8 ¤% more movement speed
+zi5d6d-8 ¤% more movement speed
 zjgiyd+1 ¤ to level of all warcry skill gems
 zm22jn+3 ¤ intelligence requirement
 zmkza8+4 ¤% increased damage
@@ -2355,6 +2370,7 @@ export function lineStats(pattern: string, kind: keyof typeof BITS): number[] {
 const WORDS = new Set(`
 abyssal wasting you inflict also gives targets ¤% chance to explode on death, dealing a tenth of their life as physical damage
 after spending ¤ mana your next plant skill will be overgrown
+bonded: ¤% of damage blocked is recouped as mana
 chaos resistance of enemies in your presence is ¤
 convert ¤% of maximum energy shield to maximum divinity
 create a fragment of divinity in your presence every ¤ seconds

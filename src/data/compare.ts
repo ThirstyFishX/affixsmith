@@ -2,6 +2,14 @@ import { T, s } from '../core/lang.ts'
 import { oldAreas } from '../core/guide.ts'
 import type { Dataset } from '../core/types.ts'
 
+/** What there is a lot of, and how much of it new data must have at least. Data made before 0.17 has no guide, and the troops came later. */
+const COUNTS: [what: string, of: (d: Dataset) => number | null, least: number][] = [
+  ['mods', (d) => d.mods.length, 0.8], ['item bases', (d) => Object.keys(d.bases).length, 0.9], ['runes', (d) => d.augments.length, 0.8], ['currencies', (d) => Object.keys(d.currencies).length, 0.8],
+  ['guaranteed mods', (d) => d.pools.reduce((n, p) => n + p.guaranteed.length, 0), 0.8], ['Verisium Anvil recipes', (d) => d.forge.length, 0.8], ['Reforging Bench recipes', (d) => d.bench.length, 0.8], ['anoints', (d) => d.notables.length, 0.8],
+  ['Runeshape combinations', (d) => d.runeshapes?.length ?? 0, 0.8], ['areas of the campaign guide', (d) => d.guide?.areas.length ?? null, 0.8], ['troops', (d) => d.troops?.length ?? null, 0.8],
+]
+/** What the new data has less of. least: only what fell below its limit. */
+const lost = (prev: Dataset, next: Dataset, least: boolean): string[] => COUNTS.flatMap(([what, of, min]) => { const a = of(prev) ?? 0, b = of(next); return b !== null && b < (least ? a * min : a) ? [`${what}: ${b} instead of ${a}`] : [] })
 const knownShare = (d: Dataset) => { let known = 0, all = 0; for (const p of d.pools) { known += p.wq[0] + p.wq[1]; all += p.wq[0] + p.wq[1] + p.wq[2] } return all ? known / all : 0 }
 
 /**
@@ -9,25 +17,21 @@ const knownShare = (d: Dataset) => { let known = 0, all = 0; for (const p of d.p
  * working one. null: no problem. The text goes to the log and to the data workflow, not to the window.
  */
 export function rejectReason(prev: Dataset, next: Dataset): string | null {
-  const shrunk = (what: string, a: number, b: number, min: number) => (b < a * min ? `${what}: ${b} instead of ${a}` : null)
-  const bases = (d: Dataset) => Object.keys(d.bases).length
-  return shrunk('mods', prev.mods.length, next.mods.length, 0.8)
-    ?? shrunk('item bases', bases(prev), bases(next), 0.9)
-    ?? shrunk('runes', prev.augments.length, next.augments.length, 0.8)
-    ?? shrunk('currencies', Object.keys(prev.currencies).length, Object.keys(next.currencies).length, 0.8)
-    ?? shrunk('guaranteed mods', prev.pools.reduce((n, p) => n + p.guaranteed.length, 0), next.pools.reduce((n, p) => n + p.guaranteed.length, 0), 0.8)
-    ?? shrunk('Verisium Anvil recipes', prev.forge.length, next.forge.length, 0.8)
-    ?? shrunk('Reforging Bench recipes', prev.bench.length, next.bench.length, 0.8)
-    ?? shrunk('anoints', prev.notables.length, next.notables.length, 0.8)
-    ?? shrunk('Runeshape combinations', prev.runeshapes?.length ?? 0, next.runeshapes.length, 0.8)
-    ?? (next.guide ? shrunk('areas of the campaign guide', prev.guide?.areas.length ?? 0, next.guide.areas.length, 0.8) : null) // data made before 0.17 has none; the one that came with the app stays
-    ?? (next.troops ? shrunk('troops', prev.troops?.length ?? 0, next.troops.length, 0.8) : null)
+  return lost(prev, next, true)[0]
     ?? (next.pools.some((p) => !p.normal.length) ? 'empty mod pool' : null)
     ?? (knownShare(next) < knownShare(prev) - 0.15 ? `known weights: ${(knownShare(next) * 100).toFixed(0)}% instead of ${(knownShare(prev) * 100).toFixed(0)}%` : null)
 }
 
-/** The same apart from the build date? */
-export const sameData = (a: Dataset, b: Dataset): boolean => JSON.stringify({ ...a, builtAt: '' }) === JSON.stringify({ ...b, builtAt: '' })
+/**
+ * The same question when some pages could not be asked for again. Their copies on disk may be older than the data that is out, from before a
+ * patch even, and then the new data goes a step back: nothing may get less with such pages.
+ */
+export const rejectStale = (prev: Dataset, next: Dataset): string | null => { const less = lessThan(prev, next); return less && `made from old pages, ${less}` }
+/** What the new data has less of than the old; null: nothing. */
+export const lessThan = (prev: Dataset, next: Dataset): string | null => lost(prev, next, false).join(', ') || null
+
+/** The same apart from when and by which code it was built? */
+export const sameData = (a: Dataset, b: Dataset): boolean => { const said = ({ builtAt: _, made: __, ...d }: Dataset) => JSON.stringify(d); return said(a) === said(b) }
 
 /** What kind of thing was added, renamed or removed. */
 export type Change = 'item' | 'works' | 'renamed' | 'rune' | 'runeWorks' | 'unique' | 'skill' | 'recipe' | 'base' | 'runeshape' | 'mod' | 'changed' | 'lostMod' | 'lostRuneshape' | 'lostItem' | 'guide' | 'guideOld' | 'troop' | 'troopWorks'

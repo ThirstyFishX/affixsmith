@@ -22,7 +22,7 @@ test('yeni veri yalnızca sağlaması tutuyor, biçimi doğru ve eksiksizse kabu
 })
 test('sürüm dosyası: beklenmeyen içerik kullanılmaz', () => {
   const good = { schema: SCHEMA, builtAt: ds.builtAt, gameVersion: '1.0', sha256: 'a'.repeat(64), app: '1.2.3' }
-  assert.deepEqual(readVersion(JSON.stringify(good)), good)
+  assert.deepEqual(readVersion(JSON.stringify({ ...good, made: 2 })), { ...good, made: 2 }); assert.deepEqual(readVersion(JSON.stringify(good)), { ...good, made: 0 }, 'numarasız dosya eski kodundur')
   assert.equal(readVersion(JSON.stringify({ ...good, app: 'https://evil.example' })).app, null)
   for (const bad of [{ ...good, schema: SCHEMA + 1 }, { ...good, sha256: 'x' }, { ...good, builtAt: 'dün' }, {}]) assert.throws(() => readVersion(JSON.stringify(bad)))
   assert.throws(() => readVersion('<html>'))

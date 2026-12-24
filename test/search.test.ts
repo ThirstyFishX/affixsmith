@@ -4,8 +4,8 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { gaps, paperOf } from '../src/core/compare.ts'
 import { readListing, type Listing } from '../src/core/listings.ts'
-import { askOf, covers } from '../src/core/sift.ts'
-import { buildQuery, chosenRows, hasHidden, headOf, listingQuery, loosened, marketRows, marks, marksOf, numberIn, plainQuery, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
+import { askOf, covers, off } from '../src/core/sift.ts'
+import { buildQuery, chosenRows, hasHidden, headOf, listingQuery, loosened, marketRows, marks, marksOf, numberIn, plainQuery, presetEdits, twinsOf, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
 import { parseItem, template } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { pageOf } from '../src/core/pages.ts'
@@ -64,7 +64,7 @@ test('arama: Mirrored, Fractured ve Sanctified düğmeleri; craft edilen itemde 
   const loose = ask(S.WAND_REAL, on(), { fractured: true }), plain = ask(S.WAND_REAL, on()), kinds = (a: typeof loose) => new Set(a.ids.map((x) => x.id.split('.')[0]))
   assert.ok(kinds(loose).has('fractured') && !kinds(loose).has('desecrated') && !kinds(plain).has('fractured')); assert.equal(loose.q.stats.length, 1); assert.equal(loose.q.stats[0]!.type, 'count')
   const own = read(S.RING_RARE), rows = marketRows(ds, own), text = (f: Partial<Form>) => JSON.stringify((buildQuery(own, rows, on()(rows), { ...FORM, ...f }) as Q).query.stats)
-  assert.ok(own.mods.some((m) => m.fractured)); assert.equal(text({ fractured: true }), text({}), 'kendi modu zaten fractured: o mod aranır')
+  assert.ok(own.mods.some((m) => m.fractured)); assert.equal(text({ fractured: true }), text({}).replace('pseudo.pseudo_total_fire_resistance', 'fractured.stat_3372524247'), 'kendi modu zaten fractured: o mod aranır')
 })
 test('Wiki ve PoE2DB sayfaları: adres itemin İngilizce adından, başka bir yere çıkamaz', () => {
   assert.deepEqual([pageOf('wiki', "Alpha's Howl", 'en'), pageOf('db', "Alpha's Howl", 'en'), pageOf('db', "Alpha's Howl", 'tr')], ["https://www.poe2wiki.net/wiki/Alpha's_Howl", 'https://poe2db.tw/us/Alphas_Howl', 'https://poe2db.tw/tr/Alphas_Howl'])
@@ -108,6 +108,7 @@ test('tek ilanı sitede açma: işaretler sitenin yazdığı gibi, adres tarayı
   const values = (x: Listing) => (listingQuery(ds, x) as unknown as Q).query.stats[0]!.filters.map((f) => (f as { value?: { min: number; max: number } }).value)
   const red = ds.mods.flatMap((m) => m.x.split('\n').map((x, i) => [x, m.h?.[i] ?? 0] as const)).find(([x, h]) => h < 0 && /^\(\d+-\d+\)% reduced /.test(x))!
   assert.deepEqual(values(l([['-28% to [Resistances|Fire Resistance]', '3372524247'], ['Adds 5 to 12 [Fire] Damage to [Attack|Attacks]', '1573130764'], ['Regenerate 3.4 [Life] per second', '3325883026'], [red[0].replace(/\(\d+-\d+\)/, '25'), String(-red[1])]])), [{ min: -28, max: -28 }, { min: 8.5, max: 8.5 }, { min: 3.35, max: 3.45 }, { min: -25, max: -25 }])
+  assert.deepEqual(values(l([['17% reduced [Flask] [Charges] used', '644456512']])), [{ min: 17, max: 17 }], 'adı "reduced" olan filtre')
   assert.deepEqual(values(l([['+30 to [Intelligence]', '328541901']], {}, [{ name: '[Quality] ([Attack] Modifiers)', values: [['+20%', 1]] }])), [undefined], 'katalizörlü itemde sayı sorulmaz')
   const many = l(Array.from({ length: 16 }, (_, i): [string, string] => [`+${i + 10} to [Intelligence]`, `32854190${i}`]), { name: 'Uzun Bir İsim', sockets: [{}, {}, {}], corrupted: true, duplicated: true })
   assert.ok(tradeUrl('Runes of Aldur', listingQuery(ds, many) as Q).length <= MAX_URL)
@@ -122,6 +123,25 @@ test('tablo sütunu: ilanın değeri doğru satırdan okunur; rünün satırı m
   const mine = paperOf(it, rows, () => null, []), g = gaps(l, mine).mods, by = (x: RegExp) => g.get(l.mods.find((m) => x.test(m.text))!)
   assert.deepEqual([by(/more Spell/)?.by, by(/30%/)?.by, by(/9%/)], [-26, 6, undefined])
   assert.equal(numberIn('5% increased Attack Speed per 20 Dexterity'), 5); assert.equal(numberIn('Adds 5 to 12 Fire Damage'), 8.5); assert.equal(numberIn('Deal no Elemental Damage'), null)
+})
+const rare = (cls: string, base: string, ...mods: string[]) => ['Item Class: ' + cls, 'Rarity: Rare', 'Doom Shell', base, '--------', 'Item Level: 82', '--------', ...mods].join('\r\n')
+const CUIRASS = rare('Body Armours', 'Rusted Cuirass', '{ Prefix Modifier "Crocodile\'s" }', '41(39-42)% increased Armour', '+46(42-49) to maximum Life', '{ Prefix Modifier "Rotund" }', '+110(100-119) to maximum Life', '{ Suffix Modifier "of the Kiln" }', '+43(41-45)% to Fire Resistance')
+test('aynı satırı veren iki mod: sitede toplamı tek satırdır, o toplam aranır ve ilanla o karşılaştırılır', () => {
+  const life = (p: 'quick' | 'wide', worth: (r: Row) => number) => ask(CUIRASS, (rows) => presetEdits(rows, p, 10, worth)).ids.find((x) => x.id.endsWith('stat_3299347043'))?.value?.min
+  // Uygulama ikisinden hangisini değerli bulursa bulsun
+  for (const best of ['+46', '+110']) assert.deepEqual([life('quick', (r) => (r.label.startsWith(best) ? 2 : 0)), life('wide', (r) => (r.label.startsWith(best) ? 2 : 0))], [156, 141], best)
+  const it = read(CUIRASS), rows = marketRows(ds, it), one = rows.find((r) => r.label.startsWith('+46'))!, all = presetEdits(rows, 'quick', 0, () => 2)
+  assert.equal(twinsOf(rows, one).length, 2); assert.ok(chosenRows(rows, off(rows, all, one)).every((x) => !/maximum Life/.test(x.row.label)), 'biri kapanınca ikisi de kapanır')
+  const l = readListing({ id: 'a', listing: { price: { amount: 1, currency: 'exalted' }, account: { name: 'Deneme#0000' } }, item: { name: 'Doom Shell', baseType: 'Rusted Cuirass', rarity: 'Rare', ilvl: 82, explicitMods: [['41% increased [Armour]', '1062208444'], ['+150 to maximum Life', '3299347043']].map(([description, n]) => ({ description, hash: `stat.explicit.stat_${n}`, mods: [{}] })) } }) as Listing, mine = paperOf(it, rows, () => null, [])
+  assert.deepEqual([...gaps(mine, l).mods].map(([m, g]) => [m.text, g.by]), [['41% increased Armour', 0], ['+46 to maximum Life', 6]]); assert.deepEqual([...gaps(l, mine).mods.values()].map((g) => g.by), [0, -6])
+})
+test('aynı filtreyi biri artıran, biri azaltan iki mod: sitedeki sayı farklarıdır', () => {
+  const text = rare('Jewels', 'Time-Lost Ruby', '{ Prefix Modifier "a" }', '16(15-25)% increased Effect of Small Passive Skills in Radius', '{ Prefix Modifier "b" }', 'Upgrades Radius to Large', '25% reduced Effect of Small Passive Skills in Radius'), { ids, rows } = ask(text, (r) => presetEdits(r, 'quick', 0, () => 2)), f = ids.filter((x) => x.id.endsWith('stat_1060572482'))
+  assert.equal(rows.filter((r) => r.ids[0]?.endsWith('stat_1060572482')).length, 2); assert.deepEqual(f.map((x) => x.value), [{ min: -9 }])
+})
+test('Fractured itemi Birebir ararken kilitli modun kendisi aranır, toplamı değil', () => {
+  const fire = (f: Partial<Form>) => ask(S.RING_RARE, on(), f).ids.map((x) => x.id).filter((x) => /fire_resistance|3372524247/.test(x))
+  assert.deepEqual([fire({ fractured: true }), fire({})], [['fractured.stat_3372524247'], ['pseudo.pseudo_total_fire_resistance']])
 })
 test('site filtreleri: rün satırlarının ve yeteneklerin karşılığı bilinir', () => {
   assert.deepEqual([skillStats('Unleash'), skillStats('Azmerian Wolf'), skillStats('Yok Böyle Yetenek')], [['skill.unleash'], ['skill.summon_azmerian_wolf'], []])

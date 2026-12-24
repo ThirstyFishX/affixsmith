@@ -1,7 +1,7 @@
 import type { Rating } from './advice.ts'
 import { normalPool, poolOf, slots, tiersOf } from './engine.ts'
 import type { Listing } from './listings.ts'
-import { DEFENCE, HITS, UNSEEN, anyTotalIn, chosenRows, marks, rangeIn, valueIn, wants, type Edit, type Form, type Mark, type Row } from './market.ts'
+import { DEFENCE, HITS, UNSEEN, anyTotalIn, chosenRows, marks, rangeIn, twinsOf, valueIn, wants, type Edit, type Form, type Mark, type Row } from './market.ts'
 import { skillOf, type Told } from './skill.ts'
 import type { Dataset, Item, ModDef } from './types.ts'
 import { starsOf } from './value.ts'
@@ -90,4 +90,4 @@ export function findable(ds: Dataset, item: Item, rows: Row[], edits: Record<str
   return e
 }
 /** Without this filter. Two mods with the same line are one filter, so both go. */
-export const off = (rows: Row[], edits: Record<string, Edit>, r: Row): Record<string, Edit> => ({ ...edits, ...Object.fromEntries(rows.filter((x) => x.id === r.id || (x.kind === 'mod' && r.kind === 'mod' && x.mark === r.mark && x.ids.join() === r.ids.join())).map((x) => [x.id, { ...edits[x.id]!, on: false }])) })
+export const off = (rows: Row[], edits: Record<string, Edit>, r: Row): Record<string, Edit> => { const own = rows.find((x) => x.id === r.id); return { ...edits, ...Object.fromEntries((own ? twinsOf(rows, own) : []).map((x) => [x.id, { ...edits[x.id]!, on: false }])) } }

@@ -4,9 +4,11 @@ import fs from 'node:fs'
 import { test } from 'node:test'
 import { readListing } from '../src/core/listings.ts'
 import { addable, buildQuery, marketRows, presetEdits, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
+import { usualOf } from '../src/core/origin.ts'
 import { parseItem } from '../src/core/parse.ts'
 import { DEAD, GRIP, dragged, gripSide, stepped, unitOf } from '../src/core/scrub.ts'
 import type { Dataset } from '../src/core/types.ts'
+import { askedKinds } from '../src/data/trade-kinds.ts'
 import { skillStats } from '../src/data/trade-lines.ts'
 import * as S from './samples.ts'
 
@@ -66,4 +68,37 @@ test('sayı kutusu: sağ ucundaki ‹ › işareti tıklayınca birer birer değ
   assert.deepEqual([gripSide(10, 50), gripSide(50 - GRIP - 1, 50), gripSide(50 - GRIP, 50), gripSide(50 - GRIP / 2 - 1, 50), gripSide(50 - GRIP / 2, 50), gripSide(49, 50)], [0, 0, -1, -1, 1, 1])
   assert.deepEqual([stepped(13, 1, { unit: 1 }), stepped(13, -1, { unit: 1 }), stepped(1.35, 1, { unit: 0.01 }), stepped(1.35, -1, { unit: 0.01 })], [14, 12, 1.36, 1.34])
   assert.deepEqual([stepped(0, -1, { unit: 1 }), stepped(-10, -1, { unit: 1 }), stepped(20, 1, { unit: 1, max: 20 }), stepped(5, -1, { unit: 1, min: 5 })], [0, -11, 20, 5])
+})
+
+test('Heart of the Well: her satırı aranır, sıradan bir modla aynı sözü taşıyanlar da', () => {
+  const text = (head: string) => `Item Class: Jewels\nRarity: Unique\nHeart of the Well\nDiamond\n--------\nItem Level: 82\n--------\n${['Charms applied to you have 22(15-25)% increased Effect', 'Minions gain 10(10-15)% of their maximum Life as Extra maximum Energy Shield', 'Minions have 3(2-3)% increased Attack and Cast Speed', 'Minions have 12(6-12)% increased Critical Hit Chance'].map((l) => head + l).join('\n')}`
+  for (const [what, data] of [['yeni veri', ds], ['eski veri', { ...ds, uniqueLines: {} }]] as const) for (const head of ['{ Unique Modifier }\n', '']) {
+    const p = parseItem(data, text(head).replace(/\n/g, '\r\n')); assert.ok(p.ok)
+    assert.deepEqual(marketRows(data, p.item).filter((r) => r.kind === 'mod').map((r) => [r.ids.join(), r.value]), [['explicit.stat_3480095574', 22], ['explicit.stat_943702197', 10], ['explicit.stat_3091578504', 3], ['explicit.stat_491450213', 12]].slice(what === 'eski veri' ? 2 : 0), `${what} ${head}`)
+  }
+})
+const PALM = (head: string) => `Item Class: Sceptres\nRarity: Unique\nGuiding Palm of the Heart\nShrine Sceptre\n--------\nSpirit: 61 (augmented)\n--------\nItem Level: 82\n--------\nGrants Skill: Level 18 Purity of Fire\n--------\n${['39(50)% reduced Spirit', 'Gain 30(25)% of Damage as Extra Fire Damage', 'Allies in your Presence deal 16(15-23) to 24(28-35) added Attack Fire Damage', '57(50)% of your Base Life Regeneration is granted to Allies in your Presence', '+22(20-30) to Strength', '29(25)% increased Light Radius', 'Grants effect of Guided Meteoric Shrine'].map((l) => head + l).join('\n')}\n--------\nCorrupted`.replace(/\n/g, '\r\n')
+test('değeri değişmiş Unique, "39(50)% reduced Spirit": her satırı seçilir ve itemdeki değeriyle aranır', () => {
+  for (const head of ['{ Unique Modifier }\n', '']) {
+    const p = parseItem(ds, PALM(head)); assert.ok(p.ok); const rows = marketRows(ds, p.item).filter((r) => r.mod?.kind === 'unique')
+    assert.deepEqual(rows.map((r) => [r.label, r.value, !!r.changed]), [['39% reduced Spirit', 39, true], ['Gain 30% of Damage as Extra Fire Damage', 30, true], ['Allies in your Presence deal 16 to 24 added Attack Fire Damage', 20, false], ['57% of your Base Life Regeneration is granted to Allies in your Presence', 57, true], ['+22 to Strength', 22, false], ['29% increased Light Radius', 29, true], ['Grants effect of Guided Meteoric Shrine', null, false]], head)
+    // Kendiliğinden yalnız aralığı olanlar açılır, değişmiş olanı oyuncu seçer; reduced Spirit azken iyidir, tavanı aranır
+    const e = presetEdits(rows, 'wide', 10, () => 1); assert.deepEqual(rows.filter((r) => e[r.id]!.on).map((r) => r.value), [20, 22]); assert.deepEqual([e[rows[0]!.id], e[rows[1]!.id]], [{ on: false, min: '', max: '42' }, { on: false, min: '27', max: '' }])
+    const ask = JSON.stringify(buildQuery(p.item, rows, { [rows[0]!.id]: { on: true, min: '', max: '42' }, [rows[1]!.id]: { on: true, min: '27', max: '' } }, { league: 'L', scope: 'type', rarity: 'any', corrupted: true } as Form)); assert.match(ask, /"explicit\.stat_3984865854","value":\{"min":-42\}/); assert.match(ask, /"explicit\.stat_3015669065","value":\{"min":27\}/)
+    assert.deepEqual([usualOf([p.item.mods[0]!.lines[0]!]), usualOf(['16(15-23) to 24(28-35)']), usualOf(['25(25-25)%'])], [['50'], [], []])
+  }
+})
+test('Unique kemerde tek charm slotu, Unique eldivende "Dazes on Hit": o item türünün filtresi seçilir', () => {
+  const ids = (cls: string, base: string, line: string) => { const p = parseItem(ds, `Item Class: ${cls}\nRarity: Unique\nTest\n${base}\n--------\nItem Level: 80\n--------\n{ Unique Modifier }\n${line}`.replace(/\n/g, '\r\n')); assert.ok(p.ok); return marketRows(ds, p.item).filter((r) => r.kind === 'mod').flatMap((r) => r.ids) }
+  const of = (k: string) => Object.entries(ds.bases).find(([, b]) => b.k === k)![0]
+  assert.deepEqual(ids('Belts', of('Belt'), 'Has +1(0-2) Charm Slot'), ['explicit.stat_2582079000']); assert.deepEqual(ids('Belts', of('Belt'), 'Has +2(0-2) Charm Slots'), ['explicit.stat_2582079000'])
+  assert.deepEqual(ids('Gloves', of('Gloves'), 'Dazes on Hit'), ['explicit.stat_3146310524']); assert.deepEqual(ids('Quarterstaves', of('Warstaff'), 'Dazes on Hit'), ['explicit.stat_2933846633'])
+})
+test('sitede olmayan tür sorulmaz: essence\'in üç savunmalı modu, corrupted Relic', () => {
+  assert.deepEqual([askedKinds(3523867985, 'crafted'), askedKinds(1583320325, 'enchant'), askedKinds(3299347043, 'crafted')[0], askedKinds(3299347043, 'enchant')], [['explicit', 'fractured', 'desecrated'], [], 'crafted', ['enchant']])
+})
+test('"reduced" adlı filtreler: sitenin sözü yönünde sayılır', () => {
+  const rows = (cls: string, base: string, body: string) => { const p = parseItem(ds, `Item Class: ${cls}\nRarity: Rare\nDoom Lash\n${base}\n--------\nItem Level: 80\n--------\n${body}`.replace(/\n/g, '\r\n')); assert.ok(p.ok); return marketRows(ds, p.item).filter((r) => /reduced/.test(r.label)).map((r) => [r.ids[0], r.value, r.flip]) }
+  assert.deepEqual(rows('Belts', 'Mail Belt', '12% reduced Flask Charges used (implicit)'), [['implicit.stat_644456512', 12, false]])
+  assert.deepEqual(rows('Belts', 'Ornate Belt', '13% reduced Charm Charges used (implicit)'), [['implicit.stat_1570770415', 13, false]])
 })

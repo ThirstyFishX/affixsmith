@@ -46,6 +46,9 @@ export interface Bulk { ok: true; at: number; no: number; total: number; list: O
 export type BulkAnswer = Bulk | ({ ok: false } & Problem)
 export interface TradeState { /** When the next search is possible; 0 if it is now. */ until: number; /** The same for bulk listings. */ bulk: number; /** The limit isn't full; it is pausing because the site refused or didn't answer. */ resting: boolean; /** The user agreed to listings inside the app. */ allowed: boolean; /** The price screen is locked: no searches left, or the site refused; then text says what is known about it. */ lock: (Lock & { text?: string }) | null; rights: Rights }
 
+/** The same moments on another clock. The app counts its waits on one that nobody can set back; the window shows them with the clock of the computer, and that one may be put right while the app runs. */
+export const onClock = (s: TradeState, ahead: number): TradeState => { const at = (t: number): number => (t ? t + ahead : 0); return { ...s, until: at(s.until), bulk: at(s.bulk), lock: s.lock && { ...s.lock, until: at(s.lock.until) }, rights: { ...s.rights, back: s.rights.back.map(at) } } }
+
 type Any = Record<string, any>
 export const str = (x: unknown): string => (typeof x === 'string' ? x.slice(0, 400) : '')
 const arr = (x: unknown): any[] => (Array.isArray(x) ? x.slice(0, 60) : [])

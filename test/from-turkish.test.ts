@@ -68,6 +68,15 @@ test('Türkçe kopya: her örnek item, İngilizce kopyasıyla aynı okunur ve si
   }
   assert.ok(n >= 8 && changed === n, `${n} örnek`)
 })
+test('Türkçe kopya: kullanılamayan itemin adından önceki not, Türkçesi bilinmese de atlanır', () => {
+  let n = 0
+  for (const [name, en] of Object.entries(S)) {
+    if (typeof en !== 'string' || !/^\s*Item Class: /.test(en)) continue
+    const l = turkish(en.trim()).split('\n'), noted = [...l.slice(0, 2), 'Bu eşyayı kullanamazsın. Özellikleri yok sayılacak', '--------', ...l.slice(2)].join('\r\n')
+    assert.deepEqual(reader.english(noted), reader.english(l.join('\r\n')), name); n++
+  }
+  assert.ok(n >= 8, `${n} örnek`)
+})
 test('Türkçe kopya: bilinen her satırda her sayı bir kez ve kendi yerinde çıkar', () => {
   const bad: string[] = []
   for (const [k, v] of Object.entries(t.lines)) {
@@ -101,4 +110,14 @@ test('Türkçe kopya: sorun bildiriminde çeviri değil, oyunun yazdığı metin
   const about = { version: '1.2.3', setup: true, data: '1.0.0.5.3', lang: 'tr', terms: 'tr', game: 'tr' } as const
   for (const c of [S.RING_RARE, S.WAND_REAL, S.ROBE, S.SCREAM]) { const own = turkish(c), r = reportOf(about, own); assert.ok(!r.cut, String(r.url.length)); assert.ok(r.item && r.text.endsWith(own.trim())) }
   assert.match(fs.readFileSync('src/main/main.ts', 'utf8'), /turkishCopy && turkishCopy\.english === item \? turkishCopy\.own : item\)/)
+})
+test('tanımlanmamış item Türkçe oyunda da öyle okunur, gizli modların kademesi de', () => {
+  const item = (cls: string, rarity: string, base: string, last: string) => { const p = parseItem(ds, reader.english(['Eşya Sınıfı: ' + cls, 'Nadirlik: ' + rarity, base, '--------', 'Eşya Seviyesi: 80', '--------', last].join('\r\n')).text); assert.ok(p.ok, base); return [p.item.unidentified, p.item.hiddenTier] }
+  assert.deepEqual([item('Yüzük', 'Nadir', names.get('Gold Ring')!, 'Tanımlanmamış'), item(classes.get('Bows')!, 'Büyülü', names.get('Heavy Bow')!, 'Tanımlanmamış (Kademe 3)'), item('Yüzük', 'Nadir', names.get('Gold Ring')!, 'Bozulmuş')], [[true, 0], [true, 3], [false, 0]])
+})
+test('Türkçe kopya: değeri değişmiş satır, "%30(25)", İngilizcesi gibi okunur', () => {
+  const list = Object.entries(t.lines).filter(([k]) => k.split('¤').length === 2); assert.ok(list.length > 1000, `${list.length} satır`)
+  const text = reader.english(['Eşya Sınıfı: Yüzük', 'Nadirlik: Eşsiz', 'Deneme', names.get('Gold Ring')!, '--------', 'Eşya Seviyesi: 80', '--------', ...list.flatMap(([k]) => ['{ Eşsiz Değiştirici }', k.replace('¤', '30(25)')]), '--------', 'Bozulmuş'].join('\r\n')).text, p = parseItem(ds, text); assert.ok(p.ok)
+  const got = p.item.mods.map((m) => m.lines.join(' ')); assert.equal(got.length, list.length)
+  list.forEach(([k, en], i) => assert.ok(template(got[i]!) === template(en.replace(/\{\d+\}/g, '30')) && got[i]!.includes('30(25-25)'), `${k}: ${got[i]}`))
 })

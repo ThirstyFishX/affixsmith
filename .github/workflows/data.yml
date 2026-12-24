@@ -29,10 +29,10 @@ jobs:
         with:
           node-version: 26
       - name: Pages downloaded last time
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache
-          key: pages-${{ github.run_id }}
+          key: pages-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: pages-
       - name: Published data
         run: |
@@ -51,6 +51,15 @@ jobs:
           APP_VERSION="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null | sed -n 's/^v//p')"
           export APP_VERSION
           node scripts/publish-data.mjs published $FORCE
+      # Here and not at the end of the run: one that fails because of something kept by hand has the newest pages, too. Without them the next
+      # run would build the data from the pages before the patch. After a build that was turned down they are not kept: something is wrong with them
+      - name: Keep the pages for next time
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache
+          key: pages-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Publish
         env:
           MESSAGE: ${{ steps.build.outputs.message }}

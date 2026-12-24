@@ -4,13 +4,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { gzipSync } from 'node:zlib'
 import type { Dataset } from '../src/core/types.ts'
-import { P2DB, REPOE, askable, chanceNow, fitsWeapon, onSite, rowMods } from '../src/data/build.ts'
+import { MADE, P2DB, PROMISES, REPOE, askable, chanceNow, fitsWeapon, onSite, rowMods } from '../src/data/build.ts'
 import { buildActions } from '../src/core/actions.ts'
 import { OUT_OF_SCOPE, adoptNames, unknownItems } from '../src/core/coverage.ts'
-import { changesOf, rejectReason, sameData, summaryOf } from '../src/data/compare.ts'
+import { changesOf, lessThan, rejectReason, rejectStale, sameData, summaryOf } from '../src/data/compare.ts'
 import { handsNeeded, untranslated } from '../src/data/hands.ts'
-import { createSource } from '../src/data/source.ts'
+import { accept, isBetter, readVersion, sha256 } from '../src/data/remote.ts'
+import { agesFor, createSource, pagesFrom, waitsForMore } from '../src/data/source.ts'
 
 const load = (): Dataset => JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8'))
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'craft-'))
@@ -51,6 +53,7 @@ test('yama elle tutulan bir şeyi eksik bırakınca sahibine bir kez haber veril
   has('campaign guide', 'Mud Burrow'); has('no crafting method', 'Orb of Tests'); has('no category', 'Whip'); has('no filter', 'Hiç görülmemiş 5 satır'); has('works differently', 'Chaos Orb ("Bambaşka'); assert.ok(!said.join().includes('Relic satırı')); assert.equal(said.length, 5)
   assert.deepEqual(untranslated(a, b, tr), ['Orb of Tests', 'Test Whip'], 'yalnızca günlüğe yazılır, iş akışını kırmızı yapmaz')
   assert.deepEqual(handsNeeded(b, b), [], 'aynı şey için ikinci kez haber verilmez')
+  assert.deepEqual(handsNeeded(a, b, [], b).map((l) => l.split(',')[0]), ['works differently now'], 'uygulamayla gelen veride olan şeye sürümden önce bakılmıştır')
 })
 test('oyun bir eşyanın adını değiştirince yöntem çalışmaya devam eder, bildirim bunu söyler', () => {
   const a = load(), text = JSON.stringify(a).split('"Fracturing Orb"').join('"Orb of Locks"'), b = JSON.parse(text) as Dataset
@@ -92,19 +95,65 @@ test('indirici: değişmeyen dosyayı yeniden indirmez, yabancı adrese gitmez, 
   assert.equal(await createSource(dir, { ...now, repoe: Infinity }).get(`${REPOE}x`, 'x'), 'v1')
   assert.equal(calls.length, 2, 'süresi dolmamış dosya hiç sorulmaz')
 
-  answer = (u) => new Response(u.endsWith('Rings') ? 'eski' : 'eski2')
+  const page = (s: string) => `<html>${s}</html>`
+  answer = (u) => new Response(page(u.endsWith('Rings') ? 'eski' : 'eski2'))
   for (const n of ['Rings', 'Belts']) await createSource(dir, now).get(`${P2DB}${n}`, `${n}.html`)
   answer = () => new Response('hayır', { status: 429 })
   const p = createSource(dir, now)
-  assert.equal(await p.get(`${P2DB}Rings`, 'Rings.html'), 'eski'); assert.equal(await p.get(`${P2DB}Belts`, 'Belts.html'), 'eski2')
-  assert.equal(calls.length, 5, '429 sonrası aynı siteye ikinci istek gitmez')
+  assert.equal(await p.get(`${P2DB}Rings`, 'Rings.html'), page('eski')); assert.equal(await p.get(`${P2DB}Belts`, 'Belts.html'), page('eski2'))
+  assert.equal(calls.length, 5, '429 sonrası aynı siteye ikinci istek gitmez'); assert.equal(p.stats.stale, 2)
+})
+test('indirici: boş ya da yarım gelen sayfa eldeki iyi kopyanın yerine geçmez', async (t) => {
+  let body = '<html>ModsView({"a":1})</html>'
+  t.mock.method(globalThis, 'fetch', async () => new Response(body)); t.mock.method(globalThis, 'setTimeout', (f: () => void) => { queueMicrotask(f); return 0 })
+  const dir = tmp(), now = { repoe: 0, pages: 0, currencyPages: 0 }, whole = (x: string) => x.includes('ModsView({'), ask = (s = createSource(dir, now)) => s.get(`${P2DB}Rings`, 'Rings.html', whole).then((x) => [x, s.stats.stale])
+  const good = body; assert.deepEqual(await ask(), [good, 0])
+  for (body of ['', '<html>ModsView({"a"', '<html>bakımdayız</html>']) assert.deepEqual(await ask(), [good, 1], body)
+  // Elde hiç kopya yoksa gelen neyse o; ama saklanmaz, sonraki çalışma yeniden sorar
+  body = '<html>bakımdayız</html>'; const s = createSource(dir, now); assert.equal(await s.get(`${P2DB}Belts`, 'Belts.html', whole), body); assert.equal(fs.readdirSync(dir).some((f) => /Belts/.test(f)), false)
+})
+test('eski sayfalarla yapılan veri, çıkmış verinin gerisine düşüyorsa yayınlanmaz', () => {
+  const a = load(), less = { ...a, forge: a.forge.slice(5) }, more = { ...a, notables: [...a.notables, a.notables[0]!] }
+  assert.equal(rejectReason(a, less), null, 'azalma küçük: sayfalar yeniyse yama kaldırmıştır'); assert.match(rejectStale(a, less)!, /Verisium Anvil recipes/); assert.deepEqual([rejectStale(a, a), rejectStale(a, more)], [null, null])
 })
 
+test('oyun değişmeden veride bir şey azalırsa bir gün beklenir; ertesi gün de aynıysa ya da oyun değiştiyse yayınlanır', () => {
+  const a = load(), less = lessThan(a, { ...a, notables: a.notables.slice(3) }), dir = tmp(), H = 3_600_000, t = 1_800_000_000_000
+  assert.match(less!, /^anoints: \d+ instead of \d+$/); assert.equal(lessThan(a, a), null)
+  assert.deepEqual([0, 1, 12, 20].map((h) => waitsForMore(dir, less, t + h * H)), [true, true, true, true]); assert.equal(waitsForMore(dir, less, t + 21 * H), false, 'o zamana kadar bütün sayfalar yeniden sorulmuştur')
+  assert.equal(waitsForMore(dir, null, t + 22 * H), false); assert.equal(waitsForMore(dir, less, t + 23 * H), true, 'arada düzeldiyse süre baştan başlar'); assert.equal(waitsForMore(dir, `${less}, runes: 1 instead of 2`, t + 60 * H), true, 'başka bir eksilme'); assert.equal(waitsForMore(dir, less, t), true, 'saat geri alınmışsa')
+  const job = fs.readFileSync(new URL('../scripts/publish-data.mjs', import.meta.url), 'utf8'); assert.match(job, /const less = old && !force && prev\.gameVersion === next\.gameVersion \? lessThan\(prev, next\) : null, waits = waitsForMore\(cache, less\)/); assert.match(job, /const same = waits \|\|/)
+})
+test('eski kodun yaptığı veri, ne kadar yeni olursa olsun, uygulamayla gelenin yerine geçmez', () => {
+  const ship = load(); assert.equal(ship.made, MADE, 'data/craft-data.json bu kodla yapılmış olmalı')
+  const later = new Date(Date.parse(ship.builtAt) + 3_600_000).toISOString(), of = (made: number | undefined, builtAt = later) => { const { made: _, ...d } = load(); return { ...d, builtAt, ...(made === undefined ? {} : { made }) } }
+  assert.deepEqual([isBetter(of(undefined), ship), isBetter(of(MADE), ship), isBetter(of(MADE + 1), ship), isBetter(of(MADE, ship.builtAt), ship)], [false, true, true, false])
+  const pack = (d: Dataset) => { const b = gzipSync(JSON.stringify(d)); return [b, sha256(b)] as const }
+  assert.throws(() => accept(ship, ...pack(of(undefined))), /older code/); assert.equal(accept(ship, ...pack(of(MADE + 1))).changes, null, 'yalnız sürümü değişen veri haber verilmez')
+  const file = (more: object) => readVersion(JSON.stringify({ schema: ship.schema, builtAt: later, gameVersion: '1', sha256: '0'.repeat(64), app: null, ...more })); assert.deepEqual([file({}).made, file({ made: 3 }).made], [0, 3])
+})
 test('yeni Runeshape gelince haber verilir, liste eksik inerse yeni veri alınmaz', () => {
   const a = load(), b = load(); b.runeshapes.push({ n: 'Deneme Orb', q: 2, l: [70, null], r: ['Rage', 'Time'] }); const gone = b.runeshapes.shift()!
   const c = changesOf(a, b), of = (w: string) => c.lines.find((l) => l.what === w)?.names
   assert.deepEqual(of('runeshape'), ['2x Deneme Orb (Rage + Time)']); assert.equal(of('lostRuneshape')?.length, 1); assert.ok(of('lostRuneshape')![0]!.includes(gone.n)); assert.equal(rejectReason(a, b), null)
   assert.match(rejectReason(a, { ...a, runeshapes: a.runeshapes.slice(0, 100) }) ?? '', /Runeshape combinations/)
+})
+
+test('pages from before a patch are never used for the new version, and a week long all of them are asked for daily', () => {
+  const dir = tmp(), H = 3_600_000, t = 1_800_000_000_000
+  assert.deepEqual(agesFor(dir, '1.0.1', t), { repoe: 0, pages: H, currencyPages: H }, 'nobody knows what these pages are from')
+  pagesFrom(dir, '1.0.1', t); assert.deepEqual(agesFor(dir, '1.0.1', t + H), { repoe: 0, pages: 20 * H, currencyPages: 20 * H })
+  pagesFrom(dir, '1.0.1', t + 100 * H) // the same version again: the week goes on
+  assert.equal(agesFor(dir, '1.0.1', t + 7 * 24 * H).currencyPages, 7 * 24 * H)
+  assert.deepEqual(agesFor(dir, '1.0.2', t + H), { repoe: 0, pages: H, currencyPages: H }); assert.equal(agesFor(dir, null, t + H).pages, 20 * H)
+  // The workflow keeps the pages before the step that may fail
+  const yml = fs.readFileSync(new URL('../.github/workflows/data.yml', import.meta.url), 'utf8')
+  assert.ok(yml.indexOf('cache/save@') > yml.indexOf('publish-data.mjs') && yml.indexOf('cache/save@') < yml.indexOf('kept by hand still fits')); assert.doesNotMatch(yml, /cancelled\(\)|always\(\)/, 'the pages of a build that was turned down are not kept')
+})
+
+test('whatever promises a guaranteed mod has one in the data that ships', () => {
+  const ds = load(), given = new Set(ds.pools.flatMap((p) => p.guaranteed.map(([n]) => n))), says = Object.entries(ds.currencies).filter(([, c]) => PROMISES.test(c.d)).map(([n]) => n)
+  assert.ok(says.length > 100); assert.deepEqual(says.filter((n) => !given.has(n)), [])
 })
 
 test('a new mod the site has no filter for yet is never asked for', () => {

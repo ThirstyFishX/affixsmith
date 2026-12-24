@@ -144,10 +144,10 @@ That's why the app asks you once before the first search. A request goes out onl
 <details>
 <summary><b>How many searches you have, and what happens if the site says no</b></summary>
 
-- You have **12 searches**. One comes back every 15 seconds, up to 26 searches in five minutes. After 150 searches in six hours they come back more slowly, so that you stay below the site's own limit of 600. There's no limit per hour or per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
+- You have **12 searches**. One comes back every 15 seconds, up to 14 searches in five minutes. A little above that the trade site closes your connection for ten minutes, and it doesn't say so beforehand. After 150 searches in six hours they come back more slowly, so that you stay below the site's own limit of 600. There's no limit per hour or per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
 - The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
 - In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too.
-- If the limit of the site is full, the site says how long to wait. The app sends nothing for that long, plus five seconds.
+- If the limit of the site is full, or it closes your connection for a while, the site says how long to wait. The app sends nothing for that long, plus five seconds.
 - If the site can't read a search or finds it too complex, the app waits about ten seconds, and ten minutes at most if that keeps happening.
 - If the site blocks a request, or its limit is full three times in an hour, the app sends nothing for at least 5 minutes, and longer if it happens again the same day: 10 minutes the second time, then up to 6 hours. If the site asks for a longer break, the app keeps to that.
 - It stops before the limits the site itself sends with every answer: at nine tenths, or at three quarters if somebody else is searching, too. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.

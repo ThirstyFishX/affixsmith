@@ -21,7 +21,11 @@ test('açılış uzarsa bir kez söylenir; gizlenen ya da istenmeyen pencere ken
   x.o.gone(); x.o.want(); x.late(); assert.deepEqual(x.seen, ['hâlâ açılıyor'], 'ikinci kez söylenmez'); x.o.drawn(); assert.deepEqual(x.seen, ['hâlâ açılıyor', 'pencere'])
   const y = setup(); y.o.drawn(); assert.deepEqual(y.seen, [], 'gizli başlangıç')
 })
+test('sayfa, pencere daha görünmeden çökerse bekleyen istek kaybolmaz', () => {
+  const x = setup(); x.o.want(); assert.equal(x.o.gone(), true); x.o.drop(); x.o.want(); x.o.drawn(); assert.deepEqual(x.seen, ['pencere']); assert.equal(x.o.gone(), false, 'görünen pencereyi kimse beklemiyor')
+  const y = setup(); assert.equal(y.o.gone(), false); y.o.drop(); y.o.drawn(); assert.deepEqual(y.seen, [], 'gizliyken çökerse gizli kalır')
+})
 test('kural: pencereyi gösteren tek yer açılış kuralı', () => {
-  const main = fs.readFileSync('src/main/main.ts', 'utf8')
+  const main = fs.readFileSync('src/main/main.ts', 'utf8'); assert.match(main, /const open = opening\.gone\(\) \|\| win\?\.isVisible\(\)/)
   assert.equal(main.match(/win[!?]?\.(show|showInactive|restore|maximize)\(/g)!.length, 1); assert.match(main, /show: \(\) => \{ if \(win && !win\.isVisible\(\)\) \{ win\.showInactive\(\)/)
 })
