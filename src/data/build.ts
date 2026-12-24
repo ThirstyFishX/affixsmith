@@ -8,11 +8,12 @@
  */
 import { WEAPONS } from '../core/engine.ts'
 import { template } from '../core/parse.ts'
-import type { Augment, Dataset } from '../core/types.ts'
+import type { Augment, Dataset, ModDef } from '../core/types.ts'
 import type { Runeshape } from '../core/rewards.ts'
 import { buildGuide } from './guide.ts'
 import { readTroops } from './troops.ts'
 import { kindsOnSite } from './trade-kinds.ts'
+import { lineStats } from './trade-lines.ts'
 import { isNegated, tradeHash } from './trade-hash.ts'
 
 export const REPOE = 'https://repoe-fork.github.io/poe2/'
@@ -50,6 +51,25 @@ const CLASS_PAGE: Record<string, string | ((b: Any) => string | null)> = {
 const NEEDS_TEXT = new Set(['area', 'tablet', 'sanctum_relic'])
 /** Lines of a Waystone mod that only tell what the mod pays for. */
 const REWARD = /more (Waystones found in Area|Rarity of Items found in this Area|Pack size|Magic and Rare Monsters|Effectiveness)$|^Rare Monsters have \S+ more chance/
+/**
+ * How often a mod comes up can't be read from the game's files: every weight there is 0 or 1. The numbers are poe2db's, and after a patch they can stay as they
+ * were. What the patch notes say is applied here, and only while the page still has the number from before (1.0.1: Cast Speed 25% and the four damage types
+ * about 50% more often, Life Regeneration 20% less often).
+ */
+const CHANCES: { id: RegExp; on: string[]; was: number; now: number }[] = [
+  { id: /^CastSpeedJewellery\d/, on: ['Ring', 'Amulet'], was: 1000, now: 1250 },
+  { id: /^(?:Fire|Cold|Lightning|Chaos)DamagePercent\d/, on: ['Ring'], was: 500, now: 750 },
+  { id: /^LifeRegeneration\d/, on: ['Ring', 'Amulet'], was: 1000, now: 800 },
+]
+export const chanceNow = (id: string, kind: string, w: number): number => CHANCES.find((c) => c.was === w && c.on.includes(kind) && c.id.test(id))?.now ?? w
+
+/** Does the site have a filter for every line of this mod? Relics have a kind of their own there, and what a Vaal Orb adds is an implicit or an enchant. */
+export function onSite(m: Pick<ModDef, 'id' | 'x' | 'h'>): boolean {
+  const lines = m.x.split('\n')
+  return m.id.startsWith('Sanctum') || (m.h ?? []).every((h, i) => (h ? kindsOnSite(h).length > 0 : REWARD.test(lines[i] ?? ''))) || lines.every((l) => (['implicit', 'enchant'] as const).some((k) => lineStats(template(l), k).length))
+}
+/** The same mod with 0 for a line the site has no filter for (a new mod after a patch): asked for all the same, it would make the site refuse the whole search. */
+export const askable = <M extends Pick<ModDef, 'id' | 'x' | 'h'>>(m: M): M => (m.h && !onSite(m) ? { ...m, h: m.h.map((h) => (h && kindsOnSite(h).length ? h : 0)) } : m)
 const JEWELS = new Set(['Ruby', 'Emerald', 'Sapphire', 'Diamond', 'Time-Lost Ruby', 'Time-Lost Emerald', 'Time-Lost Sapphire', 'Time-Lost Diamond'])
 
 /** "[Crafted|Crafted] x" / "[Fire] x" markup to plain text. */
@@ -235,11 +255,11 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
     if (!m) return -1
     modIndex.set(id, outMods.length)
     const radius = radiusOf(id, m), text = plain(m.text) || UNTOLD[id] || ''
-    outMods.push({
+    outMods.push(askable({
       id, n: m.name, t: affix(m), l: m.required_level, g: m.groups, tags: m.implicit_tags,
       x: radius ? text.split('\n').map((l) => `${radius} Passive Skills in Radius also grant ${l}`).join('\n') : text, s: m.stats.map((s: Any) => [s.id, s.min, s.max]),
       ...(['item', 'misc', 'flask', 'desecrated', 'conquerors', ...Object.keys(ownTables)].includes(m.domain) && m.text ? { h: hashesOf(m, radius) ?? undefined } : {}),
-    })
+    }))
     return outMods.length - 1
   }
 
@@ -379,7 +399,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
       const k = `${m.name}|${m.required_level}|${affix(m)}`
       const full = `${k}|${m.groups.join(',')}`
       const own = weight.get(full) ?? weight.get(k) ?? 0
-      const w = own > 1 ? own : anyWeight.get(full) ?? 0
+      const w = chanceNow(id, b.item_class, own > 1 ? own : anyWeight.get(full) ?? 0)
       wq[own > 1 ? 0 : w ? 1 : 2]++
       return [intern(id), w] // 0 = weight unknown
     })

@@ -3,8 +3,8 @@ import { unknownItems } from '../core/coverage.ts'
 import { type GameTurkish } from '../core/from-turkish.ts'
 import { hasCategory } from '../core/market.ts'
 import { template } from '../core/parse.ts'
-import type { Dataset, Item, ModDef } from '../core/types.ts'
-import { kindsOnSite } from './trade-kinds.ts'
+import type { Dataset, Item } from '../core/types.ts'
+import { onSite } from './build.ts'
 import { lineStats } from './trade-lines.ts'
 
 /**
@@ -13,8 +13,6 @@ import { lineStats } from './trade-lines.ts'
  * out and never guesses, and the data workflow tells the owner once (scripts/publish-data.mjs).
  */
 export function handsNeeded(prev: Dataset, next: Dataset, /** Troops the app knows by sight (data/troop-looks.json). */ seen: readonly string[] = []): string[] {
-  /** Relics have a kind of their own there, and what a Vaal Orb adds is an implicit or an enchant. */
-  const onSite = (m: ModDef) => m.id.startsWith('Sanctum') || (m.h ?? []).every((h) => !h || kindsOnSite(h).length > 0) || m.x.split('\n').every((l) => (['implicit', 'enchant'] as const).some((k) => lineStats(template(l), k).length))
   const about: Record<string, (d: Dataset) => string[]> = {
     'campaign guide, src/data/guide-text.ts': (d) => d.guide?.gaps ?? [],
     'no crafting method yet, src/core/actions.ts': (d) => unknownItems(d, buildActions(d)),

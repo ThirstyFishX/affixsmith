@@ -48,8 +48,8 @@ test('kemiğin gösterilen şansı denemede çıkanla aynı: yer boşken de item
   assert.ok(vials.length >= 2 && vials.every((w) => Math.abs(w.p * vials.length - 1) < 1e-9), 'Bloodvial tek mod getirir, üçünden biri seçilmez')
 })
 test('ağırlığı bilinmeyen kademe en yakın kademesinin ağırlığını alır, her yerde aynı', () => {
-  const it = white('Heavy Bow'), raw = new Map(poolOf(ds, it).normal.map(([i, w]) => [ds.mods[i]!, w])), all = new Map(weights(ds, it).map((x) => [x.mod, x.w])), crit = families(ds, it).find((f) => /Critical Hit Chance/.test(f.label) && f.tiers.some((t) => !raw.get(t.mod)))!
-  assert.ok(crit, 'örnek değişmiş'); const known = crit.tiers.filter((t) => raw.get(t.mod)); for (const t of crit.tiers) assert.equal(all.get(t.mod), raw.get(t.mod) || raw.get(known.reduce((a, b) => (Math.abs(b.mod.l - t.mod.l) < Math.abs(a.mod.l - t.mod.l) ? b : a)).mod))
+  const it = white('Gold Ring'), raw = new Map(poolOf(ds, it).normal.map(([i, w]) => [ds.mods[i]!, w])), all = new Map(weights(ds, it).map((x) => [x.mod, x.w])), some = families(ds, it).find((f) => f.tiers.some((t) => !raw.get(t.mod)) && f.tiers.some((t) => raw.get(t.mod)))!
+  assert.ok(some, 'örnek değişmiş'); const known = some.tiers.filter((t) => raw.get(t.mod)); for (const t of some.tiers) assert.equal(all.get(t.mod), raw.get(t.mod) || raw.get(known.reduce((a, b) => (Math.abs(b.mod.l - t.mod.l) < Math.abs(a.mod.l - t.mod.l) ? b : a)).mod))
   assert.ok([...all.values()].every((w) => w > 0))
 })
 test('Mark of the Abyssal Lord: kemik işareti siler, plan bunu sonraki adımlarda da bilir', () => {

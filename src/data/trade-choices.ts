@@ -3,7 +3,7 @@
  * "stat_264262054|13". Without the choice the site doesn't know the filter and refuses the whole search. scripts/site-lines.mjs writes the list.
  * A group starts with "=", the stat number in base 36 and the words its lines share, with * for the rest. Then one line per choice: its
  * number, the kinds it has on the site (1 explicit + 2 fractured + 4 desecrated + 8 crafted + 16 enchant) and the rest of the words.
- * Source: the site's own list, from Sidekick (MIT), 2026-12-21.
+ * Source: the site's own list, from poe2-synergy-finder (MIT), 2026-12-24.
  */
 const CHOICES = `
 =4dc1wm legacy of *
@@ -435,7 +435,7 @@ const CHOICES = `
 2113 27 martial artistry
 2134 27 toxic tolerance
 2138 27 spiral into insanity
-2226 16 apostle of decay
+2226 25 apostle of decay
 2335 27 turn the clock forward
 2344 27 dimensional weakspot
 2394 27 blade flurry
@@ -447,14 +447,14 @@ const CHOICES = `
 2814 27 engineered blaze
 2843 25 tolerant equipment
 2863 27 perpetual freeze
-2967 16 eternal agony
+2967 25 eternal agony
 2999 27 final barrage
 3188 27 revenge
 3215 27 melding
 3348 25 spirit of the wolf
 3492 27 void
 3567 27 raw mana
-3608 16 battle dance
+3608 25 battle dance
 3663 25 kaom's blessing
 3688 27 dynamism
 3698 25 spike pit
@@ -484,7 +484,7 @@ const CHOICES = `
 4985 25 flip the script
 5009 27 seeing stars
 5191 27 bond of the wolf
-5207 16 dissimulation
+5207 25 dissimulation
 5227 27 escape strategy
 5257 27 echoing frost
 5284 27 shredding force
@@ -523,7 +523,7 @@ const CHOICES = `
 7604 27 rapid strike
 7651 27 pierce the heart
 7668 27 crushing fear
-7706 16 crypt acolyte
+7706 25 crypt acolyte
 7777 27 breaking point
 7782 25 touch of the grave
 7809 27 wild storm
@@ -557,6 +557,7 @@ const CHOICES = `
 9444 27 one with the storm
 9472 27 catapult
 9535 27 brinerot ferocity
+9609 16 prospero's pact
 9652 25 mending deflection
 9736 27 insulated treads
 9863 27 knight of izaro
@@ -565,7 +566,7 @@ const CHOICES = `
 9928 27 embracing frost
 9968 27 feel the earth
 10029 27 repulsion
-10048 16 greatsword
+10048 25 greatsword
 10169 25 unfettered
 10201 25 short temper
 10265 27 javelin
@@ -627,14 +628,14 @@ const CHOICES = `
 14602 25 specialised shots
 14761 27 warlord leader
 14777 25 bravado
-14799 16 necrolyte
+14799 25 necrolyte
 14865 25 grandstanding
 14934 27 spiral into mania
 14945 27 growing swarm
 15030 27 consistent intake
 15083 27 power conduction
 15114 27 boundless growth
-15287 16 might of the ossuary
+15287 25 might of the ossuary
 15374 27 hale heart
 15435 16 perpetual motion
 15443 27 endured suffering
@@ -649,15 +650,16 @@ const CHOICES = `
 16142 25 deep freeze
 16150 27 inspiring ally
 16256 27 ether flow
-16330 16 a thirst for more
+16330 25 a thirst for more
+16395 16 harmony of elements
 16466 27 mental alacrity
 16499 27 lingering whispers
 16618 27 jack of all trades
 16626 27 impact area
 16790 27 efficient casting
-16820 16 heart of the brave
+16820 25 heart of the brave
 16940 27 arcane nature
-16981 16 for justice
+16981 25 for justice
 17029 27 blade catcher
 17150 27 general's bindings
 17229 27 silent guardian
@@ -680,7 +682,7 @@ const CHOICES = `
 18086 27 breath of ice
 18157 25 tempered defences
 18308 27 bleeding out
-18357 16 torturer's thrill
+18357 25 torturer's thrill
 18397 27 savoured blood
 18419 25 tawhoa's cultivation
 18496 27 lasting trauma
@@ -689,13 +691,13 @@ const CHOICES = `
 19044 27 arcane intensity
 19125 27 potent incantation
 19156 27 immaterial
-19183 16 strike true
-19195 16 grounded chalice
+19183 25 strike true
+19195 25 grounded chalice
 19206 16 deceptive coin
 19236 27 projectile bulwark
 19249 27 valako's tempest
 19337 27 precision salvo
-19391 16 sweeping flame
+19391 25 sweeping flame
 19442 27 prolonged assault
 19546 27 favourable odds
 19644 27 left hand of darkness
@@ -728,7 +730,7 @@ const CHOICES = `
 21748 27 impending doom
 21784 25 pack encouragement
 21816 16 blade capacitor
-21877 16 whispers from the dark
+21877 25 whispers from the dark
 22532 25 fearful paralysis
 22626 27 irreparable
 22726 25 storm's rebuke
@@ -758,7 +760,7 @@ const CHOICES = `
 24120 27 mental toughness
 24240 27 time manipulation
 24344 25 viridi's will
-24387 16 dekhara swiftness
+24387 25 dekhara swiftness
 24438 27 ngamahu's scorching
 24483 27 direct approach
 24491 27 invocated echoes
@@ -789,7 +791,7 @@ const CHOICES = `
 26331 25 harsh winter
 26339 25 ancestral artifice
 26356 27 primed to explode
-26363 16 weary traveller
+26363 25 weary traveller
 26447 25 refocus
 26479 27 steadfast resolve
 26518 27 cold nature
@@ -802,7 +804,7 @@ const CHOICES = `
 27290 27 heavy blade
 27303 27 vulgar methods
 27388 27 aspiring genius
-27417 17 prospero's pact
+27417 25 explosives expert
 27434 27 archon of the storm
 27491 27 heavy buffer
 27513 27 material solidification
@@ -832,7 +834,7 @@ const CHOICES = `
 29372 27 sudden infuriation
 29514 27 cluster bombs
 29527 27 first approach
-29530 16 solaris' wrath
+29530 25 solaris' wrath
 29726 16 catalytic trigger
 29762 27 guttural roar
 29800 27 shocking limit
@@ -942,7 +944,7 @@ const CHOICES = `
 36507 27 vile mending
 36623 27 convalescence
 36630 27 non lethal
-36776 16 veil beyond death
+36776 25 veil beyond death
 36808 27 spiked shield
 36931 27 concussive attack
 36976 27 marked for death
@@ -1044,7 +1046,7 @@ const CHOICES = `
 43633 27 energising archon
 43677 27 crippling toxins
 43711 25 thornhide
-43791 25 rallying icon
+43791 27 rallying icon
 43829 27 advanced munitions
 43854 25 all for one
 43939 27 melting flames
@@ -1063,7 +1065,7 @@ const CHOICES = `
 44914 25 eye for trouble
 44917 27 self mortification
 44952 27 made to last
-44974 25 hail
+44974 27 hail
 45013 27 press the advantage
 45177 25 strike true
 45244 27 refills
@@ -1126,12 +1128,12 @@ const CHOICES = `
 49088 27 armed force
 49214 25 blood of the wolf
 49356 27 first principle of the hollow
-49467 16 vampiric embrace
+49467 25 vampiric embrace
 49550 27 prolonged fury
 49618 27 deadly flourish
 49661 27 perfectly placed knife
 49740 25 shattered crystal
-49770 16 blade transistor
+49770 25 blade transistor
 49984 27 spellblade
 50062 27 barrier of venarius
 50239 25 mutewind agility
@@ -1203,8 +1205,8 @@ const CHOICES = `
 53941 27 shimmering
 54031 27 the great boar
 54148 25 smoke inhalation
-54425 16 celestial concoction
-54603 16 cataclysm
+54425 25 celestial concoction
+54603 25 cataclysm
 54640 27 constricting
 54805 25 hindered capabilities
 54814 27 profane commander
@@ -1213,14 +1215,14 @@ const CHOICES = `
 54990 27 bloodletting
 54998 25 protraction
 55060 27 shrapnel
-55114 16 specialty sapper
+55114 25 specialty sapper
 55131 27 light on your feet
 55149 27 pure chaos
 55180 27 relentless fallen
 55193 27 subterfuge mask
 55308 25 sling shots
 55375 27 licking wounds
-55449 16 stopping power
+55449 25 stopping power
 55450 25 rallying form
 55568 25 forthcoming
 55708 27 electric amplification
@@ -1298,12 +1300,12 @@ const CHOICES = `
 60692 27 echoing flames
 60764 27 feathered fletching
 60878 25 lightning storm
-60955 16 kaom's roar
+60955 25 kaom's roar
 60992 27 nurturing guardian
 61026 27 crystalline flesh
 61104 25 staggering wounds
 61112 27 roll and strike
-61197 16 sanguine rite
+61197 25 sanguine rite
 61309 25 redblade discipline
 61338 27 breath of lightning
 61354 27 infernal limit
@@ -1344,8 +1346,8 @@ const CHOICES = `
 64050 27 marathon runner
 64119 27 rapid reload
 64240 27 battle fever
-64321 16 stomped
-64326 16 danger close
+64321 25 stomped
+64326 25 danger close
 64415 27 shattering daze
 64443 27 impact force
 64525 25 easy target

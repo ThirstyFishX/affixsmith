@@ -6,6 +6,7 @@ import { choiceStats } from './trade-choices.ts'
  * One line: the stat number in base 36, "-" if the site keeps the value with the opposite sign and "+" if not, 1 rune + 2 implicit + 4 enchant +
  * 8 explicit, the text.
  * Source: Exiled Exchange 2 (MIT), 2026-12-21.
+ * What patch 1.0.1 added, and rune lines that were missing: the site's own list, from poe2-synergy-finder (MIT), 2026-12-24.
  */
 const LINES = `
 100963m+2 culling strike against unique enemies
@@ -267,6 +268,7 @@ const LINES = `
 17fo12e+8 wind skills which can be boosted by elemental ground surfaces count as being boosted by shocked ground
 17hbze-8 minions have ¤% reduced skill speed with command skills
 17l56wm+1 base critical hit chance for attacks with weapons is ¤%
+17lbtu5+8 you are unaffected by ignite
 17ma5jy-8 ¤% reduced armour break duration
 17ns0ik-8 ¤% reduced totem damage per curse on you
 17reyj0+2 inflict abyssal wasting on hit
@@ -303,6 +305,7 @@ const LINES = `
 18qfi20+8 notable passive skills in radius also grant ¤% increased critical hit chance for spells
 18qlitv+8 ¤% chance to aggravate bleeding on targets you hit with attacks
 18rgdls-8 projectiles have ¤% reduced critical hit chance against enemies further than ¤m
+18s721d+8 attacks gain ¤% of damage as extra physical damage
 18t35je+1 gain ¤ rage on melee hit
 18usddr+8 ¤% increased armour break taken
 18wjyfv+1 ¤% to thorns critical hit chance
@@ -340,6 +343,7 @@ const LINES = `
 19p9vys+6 ¤% chance to maim on hit
 19shqzd+8 ¤% increased spell physical damage
 19shqzd-8 ¤% reduced spell physical damage
+19u0wyc+8 map contains xilozoma, the maw-beast and many packs of beasts infused with the elements
 19xa9ue+8 ¤% of elemental damage is taken from mana before life
 19xhkdx+8 ¤% increased quantity of waystones found
 19y4am7+8 ¤% increased quantity of hiveblood found
@@ -610,6 +614,7 @@ const LINES = `
 1hp5dl4+8 lightning damage of enemies hitting you is lucky during effect
 1hq3dl0+8 ancestrally boosted attacks deal ¤% increased damage
 1hvgup8+1 when you generate an endurance charge, allies in your presence generate that charge instead
+1hvj8ub+1 bonded: ¤% to thorns critical hit chance
 1hxzq0y+7 ¤ to dexterity
 1i0quwj+1 bonded: ¤% increased thorns damage
 1i1um34+1 ¤ to level of all grenade skill gems
@@ -618,6 +623,7 @@ const LINES = `
 1i7puje+1 gain ¤% of damage as extra lightning damage
 1iawfbv-8 ¤% reduced attack speed with quarterstaves
 1iceget+1 bonded: storm skills have ¤ to limit
+1ie9l75+8 map contains karash, the dune dweller and many packs of arachnoids
 1ieoftm+10 ¤% increased expedition explosive radius
 1ieoftm+10 ¤% increased expedition explosive radius in map
 1ieoftm-10 ¤% reduced expedition explosive radius
@@ -719,6 +725,7 @@ const LINES = `
 1kwzbx6+2 ¤% to fire and lightning resistances
 1kx2jdx+1 ¤ physical damage taken from attack hits
 1kyuqd2+1 gain ¤ druidic prowess when you heavy stun a rare or unique enemy
+1kyvx0t+8 hulking form
 1l1823m+1 bonded: ¤% to cold resistance
 1l1qql0+1 bonded: minions have ¤% increased area of effect
 1l27ef8+8 ¤% chance to blind chilled enemies on hit
@@ -831,6 +838,7 @@ const LINES = `
 1onm7f+5 ¤% increased presence area of effect
 1onm7f-5 ¤% reduced presence area of effect
 1oo1i9a-8 ¤% reduced shock duration
+1orh0zi+8 cannot be applied to hunting grounds
 1os6ftp+3 strikes deal splash damage
 1osogxp+7 ¤% to maximum cold resistance
 1osx0kc+2 used when you start bleeding
@@ -845,7 +853,8 @@ const LINES = `
 1p4frw0+7 gain ¤ life per enemy killed
 1p4frw0-7 lose ¤ life per enemy killed
 1p6jxhk+2 used when you become shocked
-1p8ys73+8 intimidate enemies on block for ¤ second
+1p8ys73+9 intimidate enemies on block for ¤ second
+1p8ys73+9 intimidate enemies on block for ¤ seconds
 1pdb4n6-8 invocated spells deal ¤% less damage
 1pkevu2+2 ammunition skills load ¤% increased number of bolts
 1pkevu2-2 ammunition skills load ¤% reduced number of bolts
@@ -1079,6 +1088,7 @@ const LINES = `
 1wpvn93+8 ¤% to maximum lightning resistance per green support gem socketed
 1wpvn93+8 ¤% to maximum lightning resistance per ¤ green support gems socketed
 1wrc30c+8 abyss pits spawn all monsters as at least magic
+1ws10me+8 ¤% of damage with werewolf and ice fragment skills converted to lightning damage
 1wsb4c6-8 ¤% reduced warcry cooldown recovery rate
 1wsybm3+2 area contains ¤ additional chest marker
 1wsybm3+2 area contains ¤ additional chest markers
@@ -1235,6 +1245,7 @@ const LINES = `
 3yigvt-10 ¤% reduced stun buildup
 3ypnxs+8 requires no charge to use
 3z5lae+8 area contains ¤ additional packs of undead
+3zhco5+8 ¤% of damage from hits is taken from your nearest shade's life before you
 40gkmq-8 ¤% reduced chance to inflict bleeding
 40v2a2+1 bonded: ¤ to level of all attack skills
 45ln0l+8 when collecting an elemental infusion, gain another different elemental infusion
@@ -1257,6 +1268,7 @@ const LINES = `
 4f390l-8 map has ¤% reduced chance to contain a summoning circle
 4f390l-8 ¤% reduced chance of summoning circles
 4fakwp+1 spell damage penetrates ¤% of enemy elemental resistances while on low runic ward
+4h47z+8 skills detonated by detonators deal ¤% more damage
 4jk4kn-8 ¤% reduced critical spell damage bonus
 4k0waw+3 maximum quality is ¤%
 4ktkf8+8 gain ¤% increased critical hit chance each second, up to ¤%. this critical hit chance is lost whenever you critically hit
@@ -1332,6 +1344,7 @@ const LINES = `
 6r3c3w+1 bonded: ¤% to maximum fire resistance
 6tki4b+9 ¤% more attack damage
 6tki4b-1 ¤% less attack damage
+6yiek2+1 allies in your presence regenerate mana equal to ¤% of your maximum mana per second
 71r3ts+1 each runic inscription from your curse skills causes you to regenerate mana per second equal to ¤% of that skill's mana cost
 72mrcx-8 ¤% reduced damage with crossbows
 73i1db-8 banner skills have ¤% reduced area of effect
@@ -1406,6 +1419,7 @@ const LINES = `
 96dfcc+1 ¤ charm slots
 96tdwe+8 lose ¤% of current runic ward when effect ends to gain ¤% of that amount as guard for ¤ seconds
 98rdqg+8 players are cursed with elemental weakness
+9ainhz+1 bonded: ¤% increased parry hit area of effect
 9cupyd-8 ¤% reduced knockback distance
 9d179h+1 attacks with this weapon have added cold damage equal to ¤% to ¤% of maximum mana
 9ey2kz+2 ¤% to all maximum resistances
@@ -1507,6 +1521,7 @@ cforv5+1 ¤% increased stun threshold if you've been stunned recently
 cforv5-1 ¤% reduced stun threshold if you've been stunned recently
 ciq7sh+1 ¤ to ¤ lightning thorns damage
 cjmhx-8 herald skills deal ¤% reduced damage
+cjxwke+1 bonded: ¤% increased critical hit chance with ambushing skills
 cm16hh+4 ¤ life gained when you block
 cm16hh-4 lose ¤ life when you block
 cm4m7n+1 ¤% more mana regeneration rate
@@ -1518,6 +1533,7 @@ cq976u+1 bonded: ¤ maximum life per level
 cqqrjc+1 bonded: loads an additional bolt
 cqu6st+1 minions have ¤% increased maximum life
 cqu6st-1 minions have ¤% reduced maximum life
+croxkp+8 non-channelling spells cost an additional ¤% of your maximum mana
 csus36+3 ¤ to maximum runic ward
 ct6d7y-8 ¤% reduced life regeneration rate per soul
 ctrqjf+8 areas with powerful map bosses contain an additional azmeri spirit
@@ -1564,6 +1580,8 @@ dr37pd+1 bonded: ¤% increased guard gained
 ds1234+8 notable passive skills in radius also grant gain ¤% of damage as extra cold damage
 dskrj3+1 bonded: minions have ¤% increased movement speed
 duagfv+7 regenerate ¤% of maximum life per second
+dvk07w+1 allies in your presence regenerate life equal to ¤% of your maximum life per second
+dvmvsi+1 bonded: regenerate ¤% of maximum life per second while sprinting
 dvqq9v+1 bonded: minions revive ¤% faster
 dxheem+8 bolts fired by crossbow attacks have ¤% chance to not expend ammunition if you've reloaded recently
 e1iuw5-8 enemies frozen by you take ¤% reduced damage
@@ -1602,6 +1620,7 @@ epqqf9+2 ¤% of blood loss on enemies leeched as life on killing blow
 epy1u5+8 ¤ to limit for lightning skills
 erd5dm-8 ¤% reduced chance to be afflicted by ailments when hit
 et71w9+8 increases and reductions to cold and fire damage in radius are transformed to apply to lightning damage
+ewbx76+8 contains an additional shrine to romira
 ewe4r1-8 delirium fog in map spawns ¤% reduced mirror shards
 ewfpu9+1 bonded: minions have ¤% to all elemental resistances
 ewmrjn+1 gain ¤ endurance charge on reaching low life, only once every ¤ seconds
@@ -1651,6 +1670,7 @@ g1n1ag+5 ¤% increased skill speed
 g1n1ag-5 ¤% reduced skill speed
 g1sr76+8 conquered small passive skills also grant ¤% increased armour
 g1sr76-8 conquered small passive skills also grant ¤% reduced armour
+g3sh4m+1 hits daze enemies that are on full life
 g52t8s+1 bonded: archon recovery period expires ¤% faster
 g9p61o+3 ¤% increased maximum life
 g9p61o-3 ¤% reduced maximum life
@@ -1726,6 +1746,7 @@ i1b9bi-8 breaches in map spawn ¤% reduced magic monsters
 i1b9bi-8 breaches in your maps spawn ¤% reduced magic monsters
 i2qina+1 ¤% of melee physical damage taken reflected to attacker
 i3qv4r+8 skills which can be boosted by elemental ground surfaces can also be boosted by blood ground
+i44jto+8 inflicts molten gold on hit if you have heavy stunned a target in the past ¤ seconds
 i8jia3+4 life flasks gain ¤ charges per second
 i8rx5+10 you can apply ¤ additional curses
 i8rx5+2 you can apply an additional curse
@@ -1751,7 +1772,7 @@ itygz3+8 monster damage penetrates ¤% of cold resistance
 izazq2+1 ¤ to level of all lightning skills
 j0vucf+1 ¤% of damage from hits is taken from your damageable companion's life before you
 j4qyss+10 parried debuff lasts for an additional ¤ seconds
-j4qyss+2 parried debuff lasts for an additional ¤ second
+j4qyss+3 parried debuff lasts for an additional ¤ second
 j55r3g+8 ¤% surpassing chance for slam skills to cause an aftershock
 j9pi58+8 ¤% increased attack speed with spears
 j9pi58-8 ¤% reduced attack speed with spears
@@ -1770,6 +1791,7 @@ jrnuig+1 ¤% increased energy shield from equipped body armour
 jsz3p3+2 buried blades are ancestrally boosted
 jt1fiu+1 ¤ to armour per ¤ spirit
 juupti-8 ¤% reduced bonuses gained from equipped quiver
+jyxau9+1 use a random charm when you deflect a hit
 jyy2wj+2 ¤% increased arrow speed
 jyy2wj-10 ¤% reduced arrow speed
 k0ut0y+8 breaches have ¤% increased monster density
@@ -1802,6 +1824,7 @@ kw7wac+4 when stealing ¤, instead gain a random shrine buff for ¤ seconds
 kwoxhg+8 ¤% more damage against heavy stunned enemies
 kwoxhg-8 ¤% less damage against heavy stunned enemies
 kxzmxm+8 notable passive skills in radius also grant ¤% increased attack speed with spears
+kzrbsh+8 map contains zekoa, the headcrusher and many packs of brutish quadrapeds
 l03wgg+8 ¤% increased magnitude of ignite on you
 l27p4o+1 gain ¤ druidic prowess for every ¤ total rage spent
 l32k1a+8 ¤% more damage
@@ -1813,6 +1836,7 @@ l3qb6x-8 ¤% reduced gold found in your maps
 l5nt56+1 bonded: ¤% increased effect of non-damaging ailments on you
 l85nbu+8 conquered small passive skills also grant ¤% increased elemental ailment threshold
 l85nbu-8 conquered small passive skills also grant ¤% reduced elemental ailment threshold
+lb3qlj+8 attacks gain ¤% of damage as extra chaos damage
 lcpggh+1 ¤ to armour per strength
 ldgupd+8 ¤% increased effect of small passive skills
 ldgupd-8 ¤% reduced effect of small passive skills
@@ -1923,6 +1947,7 @@ oag5e3+8 your maps contain ¤ additional shrines
 oc9vwr-8 ¤% less spell damage while wielding a melee weapon
 ognkon+1 bonded: ¤% of damage is taken from mana before life
 ohkaji+1 one of your persistent minions revives when an offering expires
+oig2cr+1 ¤% increased damage while on low mana
 oig2cr-8 ¤% reduced damage while on low mana
 oiigw9+1 bonded: fissure skills have ¤ to limit
 oirjjo+8 inactive ammunition skills overload a bolt every ¤ seconds
@@ -2020,6 +2045,7 @@ qrx8r+5 ¤% increased life regeneration rate
 qrx8r-13 ¤% reduced life regeneration rate
 qvdtgm+1 transforms all fire, cold and lightning modifiers on the item into equivalent chaos modifiers
 qx73am+8 small passive skills in radius also grant ¤% reduced shock duration on you
+qya36c+8 gain ¤% of damage as extra lightning damage against frozen targets
 qzmwgu+1 bonded: ¤% increased projectile speed
 qzn9h9-8 ¤% reduced skill speed while in storm skills you use yourself
 r0oml8+8 ¤% more maximum life
@@ -2190,6 +2216,7 @@ vs92a+8 ¤% increased spirit reservation efficiency
 vs92a-8 ¤% reduced spirit reservation efficiency of skills
 vvkbkz+1 can roll soul modifiers
 vwpra4+8 targets you have extracted impale from cannot ever recover life
+vy3ovw+1 drop blood ground while moving, dealing ¤% of your maximum life per second as physical damage
 vz9cfw+1 destroys all augment sockets on the item to create a jewel socket
 w111b7+1 gain ¤% of physical damage as extra fire damage
 w1fa3h+1 you recoup ¤% of damage taken by your offerings as life
@@ -2204,6 +2231,8 @@ w8w30w+8 ¤% chance when a charm is used to use another charm without consuming 
 wawhey+8 ¤% more ignite duration
 wawhey-8 ¤% less ignite duration
 wb099b+2 ¤ to maximum darkness
+wb0ts4+8 you are unaffected by poison
+wd1ih2+8 your skills treat electrocuted targets as though also frozen can consume electrocution from targets as though it was freeze
 wg192n+2 cannot use projectile attacks
 wgyfuh+1 can have ¤ additional crafted modifier
 wgyfuh+1 can have ¤ additional crafted modifiers
@@ -2223,6 +2252,7 @@ wro4eq+1 bonded: regenerate ¤% of maximum life per second
 wtenrn+1 enemies you curse take ¤% increased damage
 wtff3p+1 bonded: ¤% increased withered magnitude
 wtl9ec+8 monsters have ¤% increased shock chance
+wvlne6+8 essence monsters in map are bloodbound
 wy3l3z+1 ¤ to level of all mark skills
 wz06u2+1 deal ¤% of overkill damage to enemies within ¤ metres of the enemy killed
 wzd80r+8 enemy critical hit chance against you is unlucky
@@ -2276,6 +2306,7 @@ yfiqp1-8 ¤% reduced effect of socketed augment items
 yg7621-8 enemies you mark take ¤% reduced damage
 ygxff+8 ¤ metres to dodge roll distance if you've dodge rolled recently
 ylapeu+1 inflicts bleeding on hit
+ynl27w+8 non-channelling spells gain ¤% of damage as extra fire damage for each ¤ current mana you have
 yqfmj2+1 bonded: ¤% of maximum life converted to energy shield
 ysfwjo+8 eat a soul when you hit a unique enemy, no more than once every second
 ysgjdy+3 ¤% increased effect of arcane surge on you
@@ -2295,6 +2326,7 @@ zb1cfg+1 bonded: ¤% chance for damage of enemies hitting you to be unlucky
 zbg2p0+8 notable passive skills in radius also grant hits have ¤% increased critical hit chance against you
 zbvotf+8 ¤% to all elemental resistances per rune in your equipment
 ze0cz1+1 corrupting will always result in change
+zeke97+1 bonded: ¤% increased parry damage
 zi5d6d+8 ¤% more movement speed
 zjgiyd+1 ¤ to level of all warcry skill gems
 zm22jn+3 ¤ intelligence requirement
@@ -2329,6 +2361,7 @@ create a fragment of divinity in your presence every ¤ seconds
 curses you inflict spread to enemies within ¤ metres when cursed enemy dies
 defend with ¤% of armour
 defend with ¤% of armour during effect
+drop blood ground while moving, dealing ¤% of your maximum life per second as physical damage
 drop shocked ground while moving, lasting ¤ seconds
 enemies in your presence gain ¤ gruelling madness each second
 energy shield recharge starts after spending a total of ¤ mana, no more than once every ¤ seconds
@@ -2352,6 +2385,7 @@ has ¤ socket
 ignites inflicted with this weapon spread to other enemies that stay within ¤ metres for ¤ seconds
 ignites you inflict spread to other enemies that stay within ¤ metres for ¤ seconds
 inflict elemental exposure to enemies ¤ metres in front of you for ¤ seconds, every ¤ seconds while raised
+inflicts molten gold on hit if you have heavy stunned a target in the past ¤ seconds
 inherent rage loss starts ¤ second later
 intimidate enemies for ¤ seconds on hit
 maximum base critical hit chance for spells is ¤%
@@ -2573,7 +2607,7 @@ const ASKED = new Map(`
 `.trim().split('\n').map((l) => { const i = l.indexOf(' '); return [l.slice(i + 1), l.slice(0, i).split(',').map(Number)] as const }))
 export const askedNumbers = (pattern: string): readonly number[] | undefined => ASKED.get(pattern)
 
-const SLUGS = new Set("Abyssal Pact|Alchemist's Boon|Anchor Drop|Arcane Parry|Archmage|Arctic Cyclone|Arctic Tomb|Attrition|Barkskin|Barrier Invocation|Bastion of Light|Batwing Brume|Beetle Swarm|Berserk|Blazing Glare|Blazing Vortex|Blessing of Lunaris|Blood Sacrifice|Bone Blast|Bonespear Field|Briarpatch|Bunkerbuster|Cast on Block|Cast on Charm Use|Cast on Dodge|Cast on Elemental Ailment|Cast on Minion Death|Charge Regulation|Chayula's Grasp|Cloak of Darkness|Coiling Bolts|Combat Frenzy|Consecrate|Convalescence|Crackling Palm|Crushing Earth|Crushing Fear|Curtain Call|Dancing Mirages|Discipline|Elemental Conflux|Elemental Invocation|Enervating Nova|Eternal Rage|Eternal Screams|Fangs of Agnar|Feast of Flesh|Feral Invocation|Fireball|Firebolt|Flamewalker|Freezing Shards|Fulmination|Fungal Terrain|Galvanic Field|Gemini Surge|Geyser|Ghost Dance|Grim Bargain|Harbinger of Madness|Heart of Ice|Herald of Ash|Herald of Blood|Herald of Ice|Herald of Plague|Herald of Thunder|His Foul Emergence|His Winnowing Flame|Holyflame Link|Icestorm|Idle Hands|Impurity|Infernal Step|Iron Ward|Jagged Edge|Life Remnants|Lightless Stalker|Lightning Bolt|Lingering Illusion|Magma Barrier|Malice|Mana Drain|Mana Remnants|Mana Tempest|Mirror of Refraction|Molten Crash|Oaksworn Flame|Overwhelming Presence|Parry|Perfect Draw|Perfect Squall|Phantasmal Arrow|Pinnacle of Power|Plague Bearer|Power Leylines|Power Siphon|Purity of Fire|Purity of Ice|Purity of Lightning|Radiance|Raging Spirits|Raise Husk|Ravenous Swarm|Reap|Reaper's Invocation|Release Toxins|Rend|Righteous Descent|Runic Tempering|Sacrifice|Sand Blink|Sanguine Revelry|Savage Fury|Scavenged Plating|Seething Metal|Self Sacrifice|Serpent Bearer|Shadow Illusion|Shadowstep|Shard Scavenger|Shard of Winter|Shattering Spite|Shred|Siege of Sands|Sigil of Power|Siphon Elements|Siren's Scales|Solar Orb|Soulrend|Spirits of Solerai|Starborn Onslaught|Stone Ward|Suspend in Time|Tasalio's Charge|Tear Through Reality|The Stars Answer|Time of Need|Trail of Caltrops|Transience|Trinity|Unleash|Valako's Charge|Volatile Dead|Warmth|Werewolf Pack|Wind Dancer|Withering Presence|Wolf Pack".split('|'))
+const SLUGS = new Set("Abyssal Pact|Alchemist's Boon|Anchor Drop|Arcane Parry|Archmage|Arctic Cyclone|Arctic Tomb|Attrition|Barkskin|Barrier Invocation|Bastion of Light|Batwing Brume|Beetle Swarm|Berserk|Blazing Glare|Blazing Vortex|Blessing of Lunaris|Blood Sacrifice|Bone Blast|Bonespear Field|Briarpatch|Bunkerbuster|Cast on Block|Cast on Charm Use|Cast on Dodge|Cast on Elemental Ailment|Cast on Minion Death|Charge Regulation|Chayula's Grasp|Cloak of Darkness|Coiling Bolts|Combat Frenzy|Consecrate|Convalescence|Crackling Palm|Crushing Earth|Crushing Fear|Curtain Call|Dancing Mirages|Discipline|Elemental Conflux|Elemental Invocation|Enervating Nova|Eternal Rage|Eternal Screams|Fangs of Agnar|Feast of Flesh|Feral Invocation|Fireball|Firebolt|Flamewalker|Freezing Shards|Fulmination|Fungal Terrain|Galvanic Field|Gemini Surge|Geyser|Ghost Dance|Grim Bargain|Harbinger of Madness|Heart of Ice|Herald of Ash|Herald of Blood|Herald of Ice|Herald of Plague|Herald of Thunder|His Foul Emergence|His Winnowing Flame|Holyflame Link|Icestorm|Idle Hands|Impurity|Infernal Step|Iron Ward|Jagged Edge|Kinetic Overload|Life Remnants|Lightless Stalker|Lightning Bolt|Lingering Illusion|Magma Barrier|Malice|Mana Drain|Mana Remnants|Mana Tempest|Mirror of Refraction|Molten Crash|Oaksworn Flame|Overwhelming Presence|Parry|Perfect Draw|Perfect Squall|Phantasmal Arrow|Pinnacle of Power|Plague Bearer|Power Leylines|Power Siphon|Purity of Fire|Purity of Ice|Purity of Lightning|Radiance|Raging Spirits|Raise Husk|Ravenous Swarm|Reap|Reaper's Invocation|Release Toxins|Rend|Righteous Descent|Runic Tempering|Sacrifice|Sand Blink|Sanguine Revelry|Savage Fury|Scavenged Plating|Seething Metal|Self Sacrifice|Serpent Bearer|Shadow Illusion|Shadowstep|Shard Scavenger|Shard of Winter|Shattering Spite|Shred|Siege of Sands|Sigil of Power|Siphon Elements|Siren's Scales|Solar Orb|Soulrend|Spirits of Solerai|Starborn Onslaught|Stone Ward|Stormhunt|Suspend in Time|Tasalio's Charge|Tear Through Reality|The Stars Answer|Time of Need|Trail of Caltrops|Transience|Trinity|Unleash|Valako's Charge|Volatile Dead|Warmth|Werewolf Pack|Wind Dancer|Withering Presence|Wolf Pack".split('|'))
 /** Skills whose id isn't simply their name. */
 const ODD: Record<string, string> = {"Accelerated Growth":"triggered_explosive_growth_spell_on_drench","Arctic Armour":"new_new_arctic_armour","Arohongui's Bloodmoon":"arohongui_blood_moon","Azmerian Swarms":"azmerian_swarm","Azmerian Wolf":"summon_azmerian_wolf","Black Powder Blitz":"black_powder_blitz_reservation","Blink":"blink_reservation","Blood Nova":"triggered_blood_nova_from_life_flask","Blood Pool":"triggered_sand_disk_blood_ground","Bloodmoon Crystals":"triggered_blood_moon_crystal","Burning Effigy":"flame_effigy","Bursting Fen Toad":"exploding_poison_toad","Cackling Companions":"hyena_cackle","Candlemaker's Incinerate":"candlemakers_incinerate_player","Cast on Critical":"cast_on_critical_strike","Chaos Bolt":"chaosbolt","Chaotic Surge":"chaos_surge","Compose Requiem":"requiem_ammo","Conduit":"trap_lightning_beam","Crater":"triggered_crater_from_endurance_charge","DNT Poison Coating":"poison_coating","Decompose":"corpse_cloud","Defiance Banner":"defiance_banner_reservation","Dread Banner":"dread_banner_reservation","Elemental Discharge":"triggered_elemental_discharge_on_consume_ignite","Ember Fusillade":"unique_dusk_vigil_triggered_blazing_cluster","Empower Medallion":"empowered_medallion","Enduring Legacy":"enduring_legacy_reservation","Feasting Blade":"blood_harvest_reservation","Flesh Chunks":"triggered_flesh_chunks_on_kill","Frostflame":"frostflame_reservation","Future-Past":"future_past","Grasp of Darkness":"engulfed_in_darkness","Guillotine":"guillotine_drop","Herald of the Royal Queen":"atziri_herald","His Grave Command":"grave_command","His Scattering Calamity":"scattering_calamity","His Vile Intrusion":"vile_disruption","Ice Fragments":"triggered_ice_fragments_attack_on_hit","Impaling Blade":"triggered_impaling_blade_on_stun","Living Bomb":"living_bomb_player","Load Graven Stakes":"graven_stakes_ammo","Maul":"bear_maul","Midnight Zenith":"midnight_star","Mist Raven":"summon_mist_raven","Molten Shower":"triggered_molten_shower","Moonbeam":"triggered_empowered_moonbeam_from_power_charge","Mountain's Wake":"triggered_mountains_wake","Poison Pustule":"triggered_toxic_pustule_on_poison","Projected Mirage":"mirage_archer","Raise Shield":"shield_block","Rhoa Mount":"summon_rhoa_mount","Rite of Restoration":"sigil_of_life","Scrap Collector":"parts_scavenger","Skeletal Warrior Minion":"summon_skeleton_warrior","Skittering Stone":"triggered_hatching_elementals_on_slam","Soaring Midnight":"nightfall_soaring_midnight","Spark":"unique_earthbound_triggered_spark","Spellslinger":"spellslinger_invocation","Spiralling Conspiracy":"summon_spiraling_conspiracy","Spirit Vessel":"spirit_vessel_companion","Spirits of Ngamahu":"summon_spirit_of_ngamahu","Storm Caster":"byrnabas_tornado_lightning","Thundergod's Wrath":"cast_lightning_spell_on_hit","Thunderous Impact":"triggered_thunderous_impact","Untether":"abyssal_living_bomb","War Banner":"war_banner_reservation","Wildwood's Gifts":"ancient_gifts"}
 /** Skills the site has two filters for; the name doesn't say which of them an item has. From Sidekick's list (MIT), like trade-choices.ts. */

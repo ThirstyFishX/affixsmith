@@ -3,6 +3,9 @@
  *   node scripts/site-lines.mjs <stats.ndjson> <trade-stats.json>
  * The first is renderer/public/data/en/stats.ndjson of Exiled Exchange 2 (MIT), the second data/poe2/en/trade-stats.json of Sidekick (MIT).
  * The site itself is never asked.
+ * After patch 1.0.1 neither of them was new enough. The new filters came from calc/gamedata/trade.json of poe2-synergy-finder (MIT), the site's
+ * own list of 2026-12-24, and were added to what was there. Before you run this again, make sure that both files are newer than that; the tests
+ * for 1.0.1 (test/socketed.test.ts) fail if something got lost.
  */
 import fs from 'node:fs'
 import { template } from '../src/core/parse.ts'

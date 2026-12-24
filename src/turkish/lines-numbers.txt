@@ -55,6 +55,7 @@ additional Elemental Infusion of the same type = aynı türden bir Elemental Aş
 #% maximum Player Resistances = Oyuncuların Maksimum Dirençlerine %#
 #% Surpassing Chance for Fissures to Branch an additional time = Çatlaklar %# şansla bir kez daha dallanır (%100'ü aşabilir)
 #% Surpassing Chance to gain a Puppet Master stack whenever you use a Command Skill = Her Emir Yeteneği kullanışında %# şansla bir Kukla Ustası yığını kazanırsın (%100'ü aşabilir)
+#% increased Effect of Puppet Master = Kukla Ustası Etkisi %# artar
 #% Surpassing chance for Empowered Slams to cause an Aftershock = Kuvvetlendirilmiş Çarpmalar %# şansla Artçı Şok oluşturur (%100'ü aşabilir)
 #% Surpassing chance for Mace Slam Skills you use yourself to cause an Aftershock = Kendi kullandığın Topuz Çarpma Yetenekleri %# şansla Artçı Şok oluşturur (%100'ü aşabilir)
 #% Surpassing chance for Slam Skills to cause an Aftershock = Çarpma Yetenekleri %# şansla Artçı Şok oluşturur (%100'ü aşabilir)

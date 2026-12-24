@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import type { Dataset } from '../src/core/types.ts'
-import { P2DB, REPOE, fitsWeapon, rowMods } from '../src/data/build.ts'
+import { P2DB, REPOE, askable, chanceNow, fitsWeapon, onSite, rowMods } from '../src/data/build.ts'
 import { buildActions } from '../src/core/actions.ts'
 import { OUT_OF_SCOPE, adoptNames, unknownItems } from '../src/core/coverage.ts'
 import { changesOf, rejectReason, sameData, summaryOf } from '../src/data/compare.ts'
@@ -105,6 +105,21 @@ test('yeni Runeshape gelince haber verilir, liste eksik inerse yeni veri alınma
   const c = changesOf(a, b), of = (w: string) => c.lines.find((l) => l.what === w)?.names
   assert.deepEqual(of('runeshape'), ['2x Deneme Orb (Rage + Time)']); assert.equal(of('lostRuneshape')?.length, 1); assert.ok(of('lostRuneshape')![0]!.includes(gone.n)); assert.equal(rejectReason(a, b), null)
   assert.match(rejectReason(a, { ...a, runeshapes: a.runeshapes.slice(0, 100) }) ?? '', /Runeshape combinations/)
+})
+
+test('a new mod the site has no filter for yet is never asked for', () => {
+  const ds = load(), life = ds.mods.find((m) => m.h?.length === 1 && !m.x.includes('\n') && /to maximum Life$/.test(m.x))!, fresh = { id: 'Fresh1', x: 'Critical Hits sing\nfor 5 seconds', h: [4294967291] }
+  assert.equal(askable(life), life); assert.deepEqual(askable(fresh).h, [0]); assert.deepEqual(askable({ ...fresh, h: [life.h![0]!, 4294967291] }).h, [life.h![0]!, 0])
+  assert.equal(onSite(askable(fresh)), false, 'the owner still hears about it')
+  // Every filter in the data that ships is one the site has
+  assert.deepEqual(ds.mods.filter((m) => askable(m) !== m && m.h!.some((h, i) => askable(m).h![i] !== h)).map((m) => m.id), [])
+})
+
+test('the chances that patch 1.0.1 changed on Rings and Amulets, as long as the page has the old ones', () => {
+  assert.deepEqual([chanceNow('CastSpeedJewellery1', 'Amulet', 1000), chanceNow('ChaosDamagePercent6', 'Ring', 500), chanceNow('LifeRegeneration10__', 'Amulet', 1000)], [1250, 750, 800])
+  assert.deepEqual([chanceNow('LifeRegeneration1', 'Belt', 1000), chanceNow('FireDamagePercent1', 'Ring', 620), chanceNow('CastSpeedJewellery2', 'Ring', 0), chanceNow('Strength1', 'Ring', 1000)], [1000, 620, 0, 1000], 'other items, a newer number and one nobody knows stay')
+  const ds = load(), of = (k: string) => ds.pools[Object.values(ds.bases).find((b) => b.k === k)!.p]!.normal.map(([i, w]) => [ds.mods[i]!.id, w] as const)
+  for (const k of ['Ring', 'Amulet']) for (const [id, w] of of(k)) assert.equal(chanceNow(id, k, w), w, `${k} ${id}: the data that ships has the new one`)
 })
 
 test('an essence that names its weapons gets no mod for anything else', () => {

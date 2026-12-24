@@ -37,8 +37,19 @@ test('takılan her taş, takılabildiği her item türünde: metinden tanınır,
   assert.ok(twins.size <= 2, [...twins].join('\n')) // aynı metni yazan iki taş: ipucu ikisini de söyler
   assert.ok(unsearchable.size <= UNSEARCHABLE, [...unsearchable].join('\n')) // sitede karşılığı olmayan satırlar
 })
-/** Sitenin rune filtresi olmayan satırlar, iki kaynakla karşılaştırıldı. */
-const UNSEARCHABLE = 12
+/** Sitenin rune filtresi olmayan satırlar, sitenin 1.0.1'den sonraki listesiyle karşılaştırıldı. */
+const UNSEARCHABLE = 5
+
+test('1.0.1 ile gelenler: sitede filtresi olan satır aranır, olmayan hiç sorulmaz', () => {
+  const ids = (i: Item) => marketRows(ds, i).flatMap((r) => r.any ?? r.ids).filter((x) => /^(?:explicit|fractured|desecrated|rune)\./.test(x))
+  const bat = (k: string) => { const f = ds.augments.find((a) => a.n === 'Bat Idol')!.fx.find((x) => x.k.includes(k))!; return [...f.x, ...f.b!.map((l, i) => (i ? l : `Bonded: ${l}`))] }
+  assert.deepEqual(ids(worn('Boots', bat('Boots'))), ['rune.stat_1931730620', 'rune.stat_839196018']); assert.deepEqual(ids(worn('Sceptre', bat('Sceptre'))), [])
+  const blood = (k: string, x: string) => worn(k, [], `{ Suffix Modifier "of the Sanguar" (Tier: 1) }\n${x}\n{ Prefix Modifier "Heavy" (Tier: 8) }\n45(40-49)% increased Physical Damage`)
+  for (const i of [blood('Staff', 'Empowered Spells inflict Corrupted Blood on\nHit equal to 25(20-30)% of Damage Dealt'), blood('Bow', 'Critical Hits with this weapon inflicts Corrupted Blood on\nHit equal to 24(21-27)% of Damage Dealt')]) {
+    assert.ok(i.mods.some((m) => m.name === 'of the Sanguar' && m.def), 'mod tanınır'); assert.ok(!/3731939127|1027907703/.test(JSON.stringify(ids(i))), 'site bilmediği filtre yüzünden bütün aramayı geri çevirir')
+  }
+  for (const [x, id] of [['25(20-30)% increased Effect of Puppet Master', '2692607668'], ['Allies in your Presence Regenerate 3 Rage per second if you have gained Rage Recently', '678416802']] as const) assert.deepEqual(ids(worn('Sceptre', [], `{ Suffix Modifier "of Blood" (Tier: 1) }\n${x}`)), [`explicit.stat_${id}`, `fractured.stat_${id}`])
+})
 
 test('aynı rune birden çok sokette: toplam başka bir karışıma da uysa önce o gösterilir', () => {
   let n = 0
@@ -67,14 +78,18 @@ const LIFE = '{ Prefix Modifier "Stalwart" (Tier: 5) }\n+52(40-59) to maximum Li
 test('her anoint: satırı okunur, üç Emotion\'ı sırasıyla ve resimleriyle bulunur, sitedeki seçeneği gönderilir', () => {
   const by = new Map<string, Dataset['notables']>(); for (const n of ds.notables) by.set(n.n, [...by.get(n.n) ?? [], n])
   assert.ok(ds.notables.length >= 959 && by.size >= 957, `${ds.notables.length} tarif, ${by.size} ad`); assert.equal(new Set(ds.notables.map((n) => n.e.join())).size, ds.notables.length, 'her tarif tek bir Notable verir')
-  const options = new Set<string>(), twice: string[] = []
+  const options = new Set<string>(), twice: string[] = [], missing: string[] = []
   for (const [name, all] of by) {
     const item = amulet(name, LIFE), row = marketRows(ds, item).find((r) => r.mark === 'enchant'), from = originOf(ds, { base: item.base, corrupted: false, runes: [] }, { kind: 'enchant', text: `Allocates ${name}` })
     assert.ok(item.extras.includes(`Allocates ${name}`), name)
     if (all.length === 1) assert.deepEqual([from?.by, from?.names, from?.art.every(Boolean)], ['anoint', all[0]!.e, true], name); else { twice.push(name); assert.equal(from, null, `${name}: hangisi olduğu yazmaz, yanlış tarif gösterilmez`) }
+    if (!row) { missing.push(name); continue }
     assert.equal(row?.ids.length, all.length, `${name}: ${row?.ids}`); for (const i of row!.ids) { assert.match(i, /^enchant\.stat_2954116742\|\d+$/); assert.ok(!options.has(i), `${name}: ${i} başka bir anoint'in`); options.add(i) }
   }
   assert.deepEqual(twice.sort(), ['Devastation', 'Strike True'], 'aynı adı taşıyan iki ayrı Notable')
+  assert.deepEqual(missing, ['Infinite Incantation'], 'sitenin kendi listesinde de seçeneği yok (1.0.1); böyle bir anoint aranmaz, satırı da çıkmaz')
+  const chosen = (n: string) => marketRows(ds, amulet(n, LIFE)).find((r) => r.mark === 'enchant')!.ids.map((x) => x.split('|')[1])
+  assert.deepEqual([chosen("Prospero's Pact"), chosen('Explosives Expert')], [['9609'], ['27417']], '1.0.1 eski numarayı Explosives Expert\'e verdi')
 })
 test('anoint aramayı kendiliğinden daraltmaz: aynı kolye anoint\'li ve anoint\'siz aynı aramayı yapar; istenirse seçilir', () => {
   const on = (i: Item, wide: 'wide' | 'quick') => { const rows = marketRows(ds, i), e = presetEdits(rows, wide, 10, i.rarity === 'Unique' ? () => 1 : ranking(ds, i, rateItem(ds, i))); return { rows, e, labels: rows.filter((r) => e[r.id]!.on).map((r: Row) => r.label) } }

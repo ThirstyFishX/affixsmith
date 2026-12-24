@@ -209,6 +209,7 @@ Parried Debuff Duration = Savuşturulma Etkisinin Süresi
 Parried Debuff Magnitude = Savuşturulma Etkisinin Gücü
 Jagged Ground Duration = Kırılmış Zemin Süresi
 Grenade Detonation Time = Bombaların Patlama Süresi
+Trap Detonation Time = Tuzakların Patlama Süresi
 Detonation Time = Patlama Süresi
 Armour Break Duration = Zırh Kırma Süresi
 Armour Break taken = Uğranan Zırh Kırma
