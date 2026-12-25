@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld('helper', {
   upgrade: () => ipcRenderer.invoke('upgrade') as Promise<'ok' | 'page' | 'failed'>,
   readClipboard: () => ipcRenderer.invoke('read-clipboard') as Promise<string>,
   hide: () => ipcRenderer.send('hide'),
-  sideSize: (height: number) => ipcRenderer.send('side-size', height),
+  sideSize: (name: string, height: number) => ipcRenderer.send('side-size', name, height),
   guide: () => ipcRenderer.invoke('guide') as Promise<Event[]>,
   onGuide: (f: (events: Event[]) => void) => { const on = (_e: unknown, events: Event[]) => f(events); ipcRenderer.on('guide', on); return () => { ipcRenderer.off('guide', on) } },
   onGuideKey: (f: () => void) => { const on = () => f(); ipcRenderer.on('guide-key', on); return () => { ipcRenderer.off('guide-key', on) } },

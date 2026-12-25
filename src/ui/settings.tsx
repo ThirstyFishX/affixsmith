@@ -7,7 +7,7 @@ import { oldAreas } from '../core/guide.ts'
 import type { Dataset } from '../core/types.ts'
 import { CLICK_AWAY, COPY_THEN, type ClickAway, type CopyThen, type Moved } from '../core/keys.ts'
 import { LeagueMenu, type League } from './league.tsx'
-import { forgetHabits, habitsNow, keepsHabits, setHabits } from './market.tsx'
+import { forgetHabits, habitsNow, keepsHabits, readSaved, setHabits, writeSaved } from './market.tsx'
 import { Back, Menu } from './parts.tsx'
 import { AFTER } from '../core/habits.ts'
 import { LANGS, T, s as plural, type Lang } from '../core/lang.ts'
@@ -37,6 +37,13 @@ function GuideOption({ ds, on, state, set }: { ds: Dataset; on: boolean; state: 
   </>
 }
 
+/** What a price check starts with. On the price screen it can be changed for one item. */
+const MARGINS = (): [string, string][] => [['0', T('Exact values', 'Birebir')], ...['10', '20', '30', '50'].map((n): [string, string] => [n, T(`Up to ${n}% lower`, `%${n} düşük olabilir`)])]
+function StartOption() {
+  const [margin, setMargin] = useState(() => readSaved().margin), name = T('How a price check starts', 'Fiyat araması nasıl başlasın')
+  return <div class="keyrow tall"><span class="text"><b>{name}</b><small>{T("Exact looks for at least the values of your item. A lower limit finds more listings, but worse ones too: a +2 to a level can then find +1.", "Birebir, en az itemindeki değerleri arar. Sınırı düşürürsen daha çok ilan çıkar ama daha kötüleri de gelir: +2 level ararken +1 çıkabilir.")}</small></span><Menu name={name} value={String(margin)} list={MARGINS()} on={(v) => setMargin(writeSaved({ margin: Number(v) }).margin)} /></div>
+}
+
 /** The mods the player always switches on or off, which the price screen does for them. */
 function HabitsOption() {
   const [on, setOn] = useState(keepsHabits), [n, setN] = useState(() => Object.values(habitsNow()).filter((h) => h.n >= AFTER).length)
@@ -62,6 +69,7 @@ export function SettingsPanel({ ds, page, setPage, keys, options, league, back }
         <Toggle on={options.listings} name={T('Show listings inside the app', 'İlanları uygulamada göster')} hint={T('Uses a service of the trade site that GGG hasn\'t documented for apps. Low risk, not zero. When this is off, searches only open on the site.', 'Pazar sitesinin GGG tarafından uygulamalar için belgelenmemiş servisini kullanır. Riski düşüktür, sıfır değildir. Kapalıyken aramalar yalnızca sitede açılır.')} set={set('listings')} />
         <div class="keyrow tall"><span class="text"><b>{T('When Ctrl+Alt+C brings a new item', 'Ctrl+Alt+C yeni item getirince')}</b><small>{T('To check the price in one press, pick “search listings too”. Every new item uses up one search.', 'Tek basışta fiyat bakmak için “ilanları da ara”yı seç. Her yeni item bir arama hakkı harcar.')}</small></span><Menu name={T('When Ctrl+Alt+C brings a new item', 'Ctrl+Alt+C yeni item getirince')} value={options.copyThen} list={COPY_THEN()} on={(v) => window.helper.setOption('copyThen', v)} /></div>
         <div class="keyrow tall"><span class="text"><b>{T('When you click back into the game', 'Oyuna tıklayınca pencere')}</b><small>{T('Your key brings the window back with everything still in it. What you follow in the game stays open: a crafting plan, your army, Runeshape rewards and the stash search.', 'Tuşun pencereyi geri getirir, içindekiler durur. Oyunda takip ettiklerin açık kalır: craft planı, ordun, Runeshape ödülleri ve stash araması.')}</small></span><Menu name={T('When you click back into the game', 'Oyuna tıklayınca pencere')} value={options.clickAway} list={CLICK_AWAY()} on={(v) => window.helper.setOption('clickAway', v)} /></div>
+        <StartOption />
         <HabitsOption />
         <Toggle on={options.openOnCopy} name={T('Open the window with Ctrl+C', 'Ctrl+C ile pencereyi aç')} hint={T('When this is off, the window only opens with its own shortcut or Ctrl+Alt+C.', 'Kapalıyken pencere yalnızca kendi tuşuyla veya Ctrl+Alt+C ile açılır.')} set={set('openOnCopy')} />
         <GuideOption ds={ds} on={options.guide} state={options.guideState} set={set('guide')} />

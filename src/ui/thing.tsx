@@ -18,7 +18,7 @@ import { Art, GemHoles, Menu, Money, pictureOf, shown, since } from './parts.tsx
 import { artOf, baseArt, uniqueOf, usePriceList } from './prices.tsx'
 
 /** Something you don't craft but want the price of: orb, gem, rune, map fragment or a unique picked from the list. */
-export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The level of the areas it opens: a Barya, an Ultimatum, a Logbook. */ area?: number; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined }
+export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The level of the areas it opens: a Barya, an Ultimatum, a Logbook. */ area?: number; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined; /** Opened from the drops of this key: the way back leads there. */ from?: Thing }
 /** Searches asked for by a press that were started: coming back to a screen must not start one again. */
 const started = new Set<number>()
 /** Whether this press still has to start its search; true once. */

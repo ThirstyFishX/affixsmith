@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { gaps, paperOf } from '../src/core/compare.ts'
 import { readListing, type Listing } from '../src/core/listings.ts'
 import { askOf, covers, off } from '../src/core/sift.ts'
-import { buildQuery, chosenRows, hasHidden, headOf, listingQuery, loosened, marketRows, marks, marksOf, numberIn, plainQuery, presetEdits, twinsOf, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
+import { buildQuery, chosenRows, firstWay, formOf, hasHidden, headOf, listingQuery, loosened, marketRows, marks, marksOf, numberIn, plainQuery, presetEdits, twinsOf, valueIn, type Edit, type Form, type Row } from '../src/core/market.ts'
 import { parseItem, template } from '../src/core/parse.ts'
 import type { Dataset } from '../src/core/types.ts'
 import { pageOf } from '../src/core/pages.ts'
@@ -248,4 +248,15 @@ test('Barya, Ultimatum ve Logbook: bölge seviyesi okunur ve aranır', () => {
   const p = parseItem(ds, 'Item Class: Trial Coins\nRarity: Currency\nDjinn Barya\n--------\nArea Level: 75\nNumber of Trials: 4\n--------\nItem Level: 75'); assert.ok(!p.ok); assert.deepEqual([p.area, p.names, p.level], [75, ['Djinn Barya'], undefined])
   const ask = (area: Edit | null) => (plainQuery({ type: 'Djinn Barya', area }) as { query: { filters?: object } }).query.filters
   assert.deepEqual(ask({ on: true, min: '75', max: '' }), { misc_filters: { filters: { area_level: { min: 75 } } } }); assert.equal(ask({ on: false, min: '75', max: '' }), undefined); assert.equal(ask(null), undefined)
+})
+
+test('arama birebir başlar: rarity itemdeki gibi, değerler düşürülmez; +2 level arayan +1 bulmaz', () => {
+  const of = (rarity: string, base = 'Solar Amulet', cls = 'Amulets') => read([`Item Class: ${cls}`, `Rarity: ${rarity}`, ...(rarity === 'Magic' ? [`Hoarder's ${base} of the Fletcher`] : rarity === 'Normal' ? [base] : ['Doom Shell', base]), '--------', 'Item Level: 81', ...(rarity === 'Normal' ? [] : ['--------', '{ Prefix Modifier "Hoarder\'s" (Tier: 1) }', '17(15-18)% increased Rarity of Items found', '{ Suffix Modifier "of the Fletcher" (Tier: 2) }', '+2 to Level of all Projectile Skills'])].join('\n'))
+  const start = (item: ReturnType<typeof read>, margin = 0, only = false) => { const rows = marketRows(ds, item), p = firstWay(item, margin), q = (buildQuery(item, rows, presetEdits(rows, p, margin || 10, () => 2), { league: 'Standard', ...formOf(item, p, only) }) as any).query; return { p, type: q.type, rarity: q.filters.type_filters.filters.rarity.option, ilvl: q.filters.type_filters.filters.ilvl?.min, mins: q.stats[0].filters.map((f: any) => f.value?.min) } }
+  assert.deepEqual(start(of('Magic')), { p: 'quick', type: 'Solar Amulet', rarity: 'magic', ilvl: undefined, mins: [17, 2] })
+  assert.deepEqual(start(of('Rare')), { p: 'quick', type: undefined, rarity: 'rare', ilvl: undefined, mins: [17, 2] })
+  assert.deepEqual(start(of('Normal')), { p: 'base', type: 'Solar Amulet', rarity: 'normal', ilvl: 81, mins: [] }, 'beyaz itemin değeri tabanı ve item level')
+  assert.deepEqual([start(of('Magic'), 10), start(of('Normal'), 50).p], [{ p: 'wide', type: undefined, rarity: 'magic', ilvl: undefined, mins: [16, 2] }, 'base'], 'ayardan düşük başlatılırsa da rarity seçili')
+  assert.deepEqual([start(of('Magic'), 0, true).type, start(of('Magic'), 0, true).rarity], [undefined, 'magic'], 'tek modun aramasında taban fark etmez')
+  const u = read(S.UNIQUE), hidden = read(['Item Class: Rings', 'Rarity: Rare', 'Gold Ring', '--------', 'Item Level: 80', '--------', 'Unidentified'].join('\n')); assert.deepEqual([formOf(u, 'quick').rarity, formOf(u, 'wide').rarity, formOf(hidden, 'wide').rarity, formOf(hidden, 'wide').scope], ['any', 'any', 'rare', 'type'])
 })

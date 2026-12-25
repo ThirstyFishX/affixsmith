@@ -2,7 +2,7 @@ import { useMemo } from 'preact/hooks'
 import type { PriceBook } from '../core/price.ts'
 import { T } from '../core/lang.ts'
 import type { ScoutBook } from '../core/scout.ts'
-import { byPicture, gearOf, LOOKALIKES, type GearIcon } from '../core/stash/gear.ts'
+import { byPicture, CELLS, cellsBy, gearOf, LOOKALIKES, type GearIcon } from '../core/stash/gear.ts'
 import type { IconGroup } from '../core/stash/icons.ts'
 import { ITEM_BG } from '../core/stash/image.ts'
 import { offersOf } from '../core/stash/offers.ts'
@@ -33,11 +33,12 @@ function pictures(ds: Dataset, scout: ScoutBook | null, book: PriceBook | null):
   for (const n of names) { const a = n && !unique.has(n) && iconByName(ds, n); if (a) out.set(a, [...out.get(a) ?? [], n]) }
   return out
 }
-/** The uniques by their picture, also those without a price, and without a name the bases that look like one. */
-function gearPictures(ds: Dataset, scout: ScoutBook | null): Map<string, string[]> {
-  const out = byPicture([...Object.entries(ds.uniqueArt), ...(scout?.quotes ?? []).filter((q) => q.k === 'Unique' && !ds.uniqueArt[q.n]).map((q) => [q.n, q.a] as const)], ds.bases)
+/** The uniques by their picture, also those without a price, and without a name the bases that look like one. With them everything else that takes several cells, like Origin Core: next to each other their backgrounds are one large box, and only a look at every cell finds them. */
+function gearPictures(ds: Dataset, scout: ScoutBook | null, book: PriceBook | null): Map<string, { names: string[]; size?: readonly [number, number] | undefined; thing?: true }> {
+  const all = [...Object.entries(ds.uniqueArt), ...(scout?.quotes ?? []).filter((q) => q.k === 'Unique' && !ds.uniqueArt[q.n]).map((q): [string, string | undefined, string?] => (q.b ? [q.n, q.a, q.b] : [q.n, q.a]))], out = byPicture(all, ds.bases), sizes = cellsBy(all, ds.uniques ?? {}, ds.bases)
   for (const n of LOOKALIKES) { const a = ds.bases[n]?.a ?? iconByName(ds, n); if (a && !out.has(a)) out.set(a, []) }
-  return out
+  const large = [...pictures(ds, scout, book)].filter(([a]) => { const s = seen.get(a); return !out.has(a) && !!s && s.w * s.h > 1 })
+  return new Map([...[...out].map(([a, names]) => [a, { names, size: sizes.get(a) }] as const), ...large.map(([a, names]) => [a, { names, size: CELLS[names[0]!], thing: true as const }] as const)])
 }
 /** The pixels of a picture, on this color or see-through. */
 async function pixels(path: string, behind?: readonly number[]): Promise<Picture> {
@@ -64,10 +65,10 @@ export async function readyIcons(ds: Dataset, scout: ScoutBook | null, book: Pri
   return have.length && have.length >= all.size * 0.9 ? mergeSame(have) : null
 }
 /** The same for the uniques. Without some of them the others are still found; without most of them it isn't worth it. */
-export async function readyGear(ds: Dataset, scout: ScoutBook | null, tell: (done: number, of: number) => void = () => {}): Promise<GearIcon[]> {
-  const all = gearPictures(ds, scout)
-  await loadAll(all.keys(), gear, async (p) => { gear.set(p, gearOf(await pixels(p), [])) }, tell)
-  const have = [...all].flatMap(([p, names]) => { const g = gear.get(p); return g ? [{ ...g, names }] : [] })
+export async function readyGear(ds: Dataset, scout: ScoutBook | null, book: PriceBook | null, tell: (done: number, of: number) => void = () => {}): Promise<GearIcon[]> {
+  const all = gearPictures(ds, scout, book)
+  await loadAll(all.keys(), gear, async (p) => { gear.set(p, gearOf(await pixels(p), [], all.get(p)!.size)) }, tell)
+  const have = [...all].flatMap(([p, { names, thing }]) => { const g = gear.get(p); return g ? [{ ...g, names, ...(thing ? { thing } : {}) }] : [] })
   return have.length >= all.size * 0.8 ? have : []
 }
 /** show: gets what is known so far. The stacks come first; if the uniques can't be looked for, they stay as they are. */
@@ -106,7 +107,7 @@ export async function scanStash(ds: Dataset, scout: ScoutBook | null, book: Pric
   })
   if (!icons) return { error: T("the item pictures couldn't be downloaded", 'item resimleri indirilemedi') }
   if (performance.now() - at > STALE_MS) return { busy: T('Ready. Press the key again.', 'Hazır. Tuşa yeniden bas.') } // the stash may show something else by now
-  return read({ picture, bag: { picture: right, x: wide - right.width / right.height }, icons }, (tell) => readyGear(ds, scout, (n, of) => { if (of > 50 && n % 10 === 0) tell(T(`Getting the pictures of the uniques, only needed the first time: ${n} of ${of}`, `Unique resimleri alınıyor, yalnızca ilk seferde gerekir: ${n} / ${of}`)) }), show).catch((e: Error) => ({ error: e.message }))
+  return read({ picture, bag: { picture: right, x: wide - right.width / right.height }, icons }, (tell) => readyGear(ds, scout, book, (n, of) => { if (of > 50 && n % 10 === 0) tell(T(`Getting the pictures of the uniques, only needed the first time: ${n} of ${of}`, `Unique resimleri alınıyor, yalnızca ilk seferde gerekir: ${n} / ${of}`)) }), show).catch((e: Error) => ({ error: e.message }))
 }
 
 /** The Favours window closes when the character walks away; a click next to it takes the prices of any tab. */

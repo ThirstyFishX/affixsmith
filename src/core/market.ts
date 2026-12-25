@@ -302,8 +302,10 @@ export function addable(ds: Dataset, item: Item, wholeClass: boolean): Row[] {
 
 /** Only listings you can buy at once: the others are often old, or the seller doesn't answer. */
 const SALE = 'securable'
-/** quick: with the values on the item; wide: with the tolerance taken off; base: without the mods on it; goal: the targeted mods. */
+/** quick: with the values on the item, this is how a search starts; wide: with the tolerance taken off; base: without the mods on it; goal: the targeted mods. */
 export type Preset = 'quick' | 'wide' | 'base' | 'goal'
+/** How a search starts. margin: how much lower the values may be, in percent; 0: an exact search. A white item to craft on has no values: it's worth what its base and its item level are. */
+export const firstWay = (item: Item, margin: number): Preset => (item.rarity === 'Normal' && !!CATEGORY[item.baseDef!.k] && !/^(?:Map|TowerAugmentation|Relic|UtilityFlask)$/.test(item.baseDef!.k) ? 'base' : margin ? 'wide' : 'quick')
 export interface Edit { on: boolean; min: string; max: string }
 /** What an item can be besides Corrupted, with the site's name for it. */
 const MARKS = { mirrored: 'mirrored', fractured: 'fractured_item', sanctified: 'sanctified', twice: 'twice_corrupted', cultivated: 'mutated', unrevealed: 'veiled', foreseeing: 'foreseeing' } as const
@@ -330,6 +332,17 @@ export const marksOf = (item: Item, same: boolean): Required<Marks> => ({
   mirrored: item.mirrored ? same || null : item.rarity === 'Normal' || item.rarity === 'Unique' ? null : false, fractured: (same && isFractured(item)) || null, sanctified: (same && item.sanctified) || null,
   twice: (same && item.twice) || null, unrevealed: (same && hasHidden(item)) || null, foreseeing: (same && item.foreseeing) || null, cultivated: null, // an item doesn't say it was cultivated, as far as is known
 })
+/**
+ * What a search asks for besides its rows. The rarity is that of the item: a mod has another price on a Magic item than on a Rare one. An exact search wants everything else the
+ * item is as well, and for a white or a Magic one, which is bought to craft on, the same base. only: the search is about a single mod of the item, so the base doesn't matter.
+ */
+export function formOf(item: Item, preset: Preset, only = false): Omit<Form, 'league'> {
+  const exact = preset === 'quick' && !only, own = preset === 'quick' || preset === 'wide', rarity = item.rarity.toLowerCase() as Lowercase<Rarity>
+  return {
+    scope: preset === 'base' || (exact && item.rarity !== 'Rare') || !hasCategory(item) || item.unidentified ? 'type' : 'class',
+    rarity: preset === 'base' ? 'normal' : item.unidentified || (own && item.rarity !== 'Unique') ? rarity : 'any', corrupted: own && item.corrupted, ...marksOf(item, exact),
+  }
+}
 /** The player wants a Fractured item and theirs isn't: then the locked mod may be any of the chosen ones. */
 export const anyFractured = (rows: Row[], f: Form): boolean => f.fractured === true && !rows.some((r) => r.mod?.fractured)
 /** Whole numbers are rounded up: +3 levels stays 3 with a tolerance of 10%. */
@@ -372,28 +385,25 @@ export function totalsOf(rows: Row[], r: Row, all: Row[]): Row[] {
   if (/^[\d.]+% increased Runic Ward$/.test(r.label)) return [at('ward')].filter((x) => !!x)
   return DEFENCE.test(r.label) ? DEFENCES.flatMap(([id, name]) => (r.label.includes(name) ? at(id) ?? [] : [])) : []
 }
-/** How many filters a search for similar items starts with. Adding one later costs no search, taking one away does. */
+/** How many filters a search starts with. Adding one later costs no search, taking one away does. That's also why the item level, the sockets and the quality aren't among them: with all of that at once most good Rares would find nothing. */
 const START = 4
-
-/** What an exact search asks for besides the mods. */
-const BODY = ['ilvl', 'rune_sockets', 'quality']
 
 /** A Notable put on with Liquid Emotions. Whoever buys the item can put on another, so it only narrows a search when the player picks it. */
 const isAnoint = (r: Row): boolean => r.mark === 'enchant' && /^Allocates /.test(r.label)
 
 /** Which rows start switched on for each preset. worth: 2 and up for a mod that's good here, the best ones highest; 1 for a weak one, 0 for one that isn't worth searching. */
 export function presetEdits(rows: Row[], preset: Preset, tolerance: number, worth: (r: Row) => number): Record<string, Edit> {
-  // Similar items: the good mods, filled up to three with weak ones; a useless mod isn't searched because it would skew the price. An item
+  // The good mods, filled up to three with weak ones; a useless mod isn't searched because it would skew the price. An item
   // with nothing but useless mods gets a single one: all of them at once would find nothing. The mods of a Waystone only make it harder,
   // it's bought for its tier and what it yields.
   const loose = (r: Row) => r.mark === 'rune' || r.mark === 'implicit' || r.mark === 'skill' || isAnoint(r), rolls = rows.filter((r) => r.mod?.kind === 'unique' && !r.fixed && !r.changed && r.value !== null)
   const mods = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t') && !loose(r) && r.mod?.kind !== 'unique'), best = [...mods].sort((a, b) => worth(b) - worth(a)), top = best.filter((r) => worth(r) >= 2), rest = best.filter((r) => worth(r) > 0 && worth(r) < 2)
   const some = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], tier = rows.find((r) => r.id === 'map_tier'), yields = rows.filter((r) => r.id in WAYSTONE).sort((a, b) => b.value! - a.value!)
-  const picked = tier ? yields.slice(0, preset === 'wide' ? 2 : undefined) : some.length ? some : mods.slice(0, 1)
+  const picked = tier ? yields.slice(0, preset === 'wide' || preset === 'quick' ? 2 : undefined) : some.length ? some : mods.slice(0, 1)
   // Each total takes one place, however many mods are in it; the more good ones, the higher it stands
   const places = new Map<string, { list: Row[]; w: number }>()
   for (const r of picked) { const t = totalsOf(rows, r, picked), list = t.length ? t : [r]; const key = list.map((x) => `${x.mark ?? ''}${x.ids.join() || x.id}`).join(' '); const was = places.get(key); places.set(key, { list: [...new Set([...(was?.list ?? []), ...list])], w: was ? was.w + (worth(r) >= 2 ? 0.25 : 0) : worth(r) }) }
-  const keep = new Set([...places.values()].sort((a, b) => b.w - a.w).slice(0, preset === 'wide' ? START : undefined).flatMap((x) => x.list))
+  const keep = new Set([...places.values()].sort((a, b) => b.w - a.w).slice(0, preset === 'wide' || preset === 'quick' ? START : undefined).flatMap((x) => x.list))
   // A Unique: its name says enough. If only a few of its values can roll, those too; with more, you pick the ones that matter.
   if (rolls.length <= 3 || !rolls.some((r) => r.span)) for (const r of rolls.slice(0, 3)) keep.add(r)
   // Several of the same Legacy are what a Mageblood is bought for
@@ -407,7 +417,7 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   const pay = preset === 'quick' ? 0 : tolerance
   return Object.fromEntries(rows.map((r) => {
     const goal = r.id.startsWith('t')
-    const on = preset === 'goal' ? goal : preset === 'base' ? ['ilvl', 'rune_sockets'].includes(r.id) && (r.id !== 'rune_sockets' || (r.value ?? 0) > 1) : keep.has(r) || (preset === 'quick' && BODY.includes(r.id) && !r.absent)
+    const on = preset === 'goal' ? goal : preset === 'base' ? ['ilvl', 'rune_sockets'].includes(r.id) && (r.id !== 'rune_sockets' || (r.value ?? 0) > 1) : keep.has(r)
     return [r.id, { on, ...(r.value !== null && (goal || asIs(r)) ? { min: String(r.value), max: r === tier ? String(r.value) : '' } : fieldsOf(r, pay)) }]
   }))
 }

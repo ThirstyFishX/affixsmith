@@ -53,7 +53,7 @@ function shapes(w: number, h: number, close: boolean): Shape[] {
 
 /** Another number it could be, and how much less alike that one is. */
 export interface Other { n: number; cost: number }
-export interface Num { n: number; /** Likeness of the least clear digit, and how far ahead of the next digit it is. */ low: number; gap: number; /** What else it could be, the likeliest first. */ others: Other[] }
+export interface Num { n: number; /** How many digits, and the column of the picture where they start. */ long: number; from: number; /** Likeness of the least clear digit, and how far ahead of the next digit it is. */ low: number; gap: number; /** What else it could be, the likeliest first. */ others: Other[] }
 /** A digit this much less alike isn't what is written there; and how many other numbers are kept. */
 const RIVAL = 0.3, OTHERS = 12
 /** A part of the picture as ink: 0 is the ground, 1 the lightest point. null: nothing light on something dark. */
@@ -63,11 +63,33 @@ function inkOf(img: Picture, x: number, y: number, w: number, h: number): Ink | 
   if (gw < 4 || gh < 6) return null
   const g = new Float32Array(gw * gh)
   let white = 0, sum = 0
-  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const o = ((Y + j) * img.width + X + i) * 4, v = Math.min(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!); g[j * gw + i] = v; sum += v; if (v > white) white = v }
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const o = ((Y + j) * img.width + X + i) * 4; g[j * gw + i] = Math.min(img.data[o]!, img.data[o + 1]!, img.data[o + 2]!) }
+  unframe(g, gw, gh)
+  for (const v of g) { sum += v; if (v > white) white = v }
   const ground = [...g].sort((a, b) => a - b)[Math.floor(g.length * 0.4)]!
   if (white - ground < 45 || sum / g.length > ground + (white - ground) * 0.6) return null
   for (let i = 0; i < g.length; i++) g[i] = Math.max(0, (g[i]! - ground) / (white - ground))
   return { g, gw, gh }
+}
+/** The box of a number has a thin light frame, and the place looked at can be a pixel or two off: a line along a whole edge isn't a digit. */
+function unframe(g: Float32Array, w: number, h: number): void {
+  const dark = Math.min(...g), light = (at: number) => g[at]! > dark + 40, row = (y: number) => Array.from({ length: w }, (_, x) => y * w + x), column = (x: number) => Array.from({ length: h }, (_, y) => y * w + x)
+  for (const [line, all] of [[row, h], [column, w]] as const) for (const at of [0, 1, 2, all - 3, all - 2, all - 1]) { const of = line(at); if (of.filter(light).length > of.length * 0.92) for (const k of of) g[k] = dark }
+}
+/** Is there a stroke as high as a 1 in two or three columns from here? The frame around the number is higher. It can be pale: a thin 1 on a small picture is no more than this. */
+function strokeAt({ g, gw, gh }: Ink, tall: number, from: number): boolean {
+  let run = 0, most = 0
+  for (let y = 0; y < gh; y++) { let v = 0; for (let x = Math.max(0, from); x < Math.min(gw, from + Math.max(2, Math.round(tall * 0.15))); x++) v = Math.max(v, g[y * gw + x]!); run = v > PALE ? run + 1 : 0; most = Math.max(most, run) }
+  return most >= tall * 0.7 && most <= tall * 1.15
+}
+const PALE = 0.2
+/** Does a pale 1 stand in front of this number, which starts at this column of the picture? Both ways to read leave it out. */
+export function oneBefore(img: Picture, x: number, y: number, w: number, h: number, tall: number, first: number): boolean {
+  const ink = inkOf(img, x, y, w, h), to = first - Math.max(0, Math.round(x)), wide = Math.max(2, Math.round(tall * 0.15))
+  if (!ink) return false
+  // Between the 1 and the next digit is the dot, so there are columns without a stroke
+  for (let from = Math.max(0, Math.floor(to - tall * 0.9)), gap = Math.round(to - tall * 0.2); from + wide <= gap; from++) if (strokeAt(ink, tall, from) && !strokeAt(ink, tall, gap)) return true
+  return false
 }
 /** The first way to read: every digit is cut out and compared with the shapes on its own. */
 function cutOut({ g, gw, gh }: Ink, tall: number, loose: boolean): Num | null {
@@ -118,19 +140,27 @@ function cutOut({ g, gw, gh }: Ink, tall: number, loose: boolean): Num | null {
   const cuts: { from: number; was: number; of: Digit[]; cost: number }[] = []
   for (const [a, b] of pieces) { const x = cutUp(a, b); if (x.or.length && x.ahead < RIVAL) cuts.push({ from: digits.length, was: x.of.length, of: x.or, cost: x.ahead }); digits.push(...x.of) }
   const count = digits.length
-  if (loose) { while (digits.length && digits[0]!.s < CLEAR) digits.shift(); while (digits.length && digits.at(-1)!.s < CLEAR) digits.pop() }
+  /** What was dropped at the right end though it stands right behind the last digit: maybe it is a blurred one, and 75.018 isn't 7501. */
+  const tail: Digit[] = []
+  if (loose) {
+    while (digits.length && digits[0]!.s < CLEAR) digits.shift()
+    while (digits.length && digits.at(-1)!.s < CLEAR) { const x = digits.pop()!; if (digits.length && x.a - digits.at(-1)!.b < tall * 0.4) tail.unshift(x); else tail.length = 0 }
+  }
   if (!digits.length || digits.length > 7) return null
   // One digit read wrong, or two
   const n = Number(digits.map((x) => x.d).join('')), swaps = digits.flatMap((x, i) => x.or.map((o) => ({ i, by: (o.d - x.d) * 10 ** (digits.length - 1 - i), cost: o.cost })))
   const other = digits.length === count ? cuts.map((c) => ({ n: Number([...digits.slice(0, c.from), ...c.of, ...digits.slice(c.from + c.was)].map((x) => x.d).join('')), cost: c.cost })) : []
-  const others = [...other, ...swaps.map((a) => ({ n: n + a.by, cost: a.cost })), ...swaps.flatMap((a) => swaps.filter((b) => b.i > a.i).map((b) => ({ n: n + a.by + b.by, cost: a.cost + b.cost })))].filter((o) => o.n > 0).sort((a, b) => a.cost - b.cost).slice(0, OTHERS)
-  return { n, others, low: Math.min(...digits.map((x) => x.s)), gap: Math.min(...digits.map((x) => x.gap), ...cuts.map((c) => c.cost / 2)) }
+  const more = tail.length && digits.length + tail.length < 8 ? [{ n: Number([...digits, ...tail].map((x) => x.d).join('')), cost: 0.02 }] : []
+  const others = [...more, ...other, ...swaps.map((a) => ({ n: n + a.by, cost: a.cost })), ...swaps.flatMap((a) => swaps.filter((b) => b.i > a.i).map((b) => ({ n: n + a.by + b.by, cost: a.cost + b.cost })))].filter((o) => o.n > 0).sort((a, b) => a.cost - b.cost).slice(0, OTHERS)
+  return { n, long: digits.length, from: digits[0]!.a, others, low: Math.min(...digits.map((x) => x.s)), gap: more.length ? 0 : Math.min(...digits.map((x) => x.gap), ...cuts.map((c) => c.cost / 2)) }
 }
 
 /** A digit drawn on the pixels of the picture, a part of a pixel to the right and down. top: where it starts, from the top of a 0. e: how much ink it has. */
 interface Patch { digit: number; w: number; h: number; top: number; v: Float32Array; e: number }
 /** A digit is drawn at this many places between two pixels, in both directions. BLUR: how far the light of a pixel reaches over its edge. MORE: what one more digit costs, in pixels of ink. */
 const STEPS = 2, BLUR = 0.12, MORE = 4
+/** The dot or comma after the thousands, where a 0 is 13 pixels high: its width, where it starts and how high it is without and with the tail of a comma. */
+const DOT = -1, POINT = { w: 2.7, top: 10.8, tall: [2.7, 4.6], /** It is so small that it can't cost as much as a digit. */ more: 0.25 }
 const drawings = new Map<string, Patch[][]>()
 /** All digits as they look where digits are this tall, for every place between two pixels: first the one down, then all of them. */
 function drawAll(unit: number): Patch[][] {
@@ -150,17 +180,24 @@ function drawAll(unit: number): Patch[][] {
       }
       return { digit: t.digit, w, h, top, v, e: v.reduce((a, b) => a + b * b, 0) }
     })
-  }))
+  }).concat(POINT.tall.flatMap((tall) => {
+    const y = down / STEPS + POINT.top * unit, top = Math.floor(y), h = Math.ceil(y + tall * unit) - top
+    return Array.from({ length: STEPS }, (_, right): Patch => {
+      const x = right / STEPS, w = Math.ceil(x + POINT.w * unit - 0.15), v = new Float32Array(w * h), share = (at: number, from: number, to: number) => Math.max(0, Math.min(at + 1, to) - Math.max(at, from))
+      for (let j = 0; j < h; j++) for (let c = 0; c < w; c++) v[j * w + c] = share(c, x, x + POINT.w * unit) * share(j + top, y, y + tall * unit)
+      return { digit: DOT, w, h, top, v, e: v.reduce((a, b) => a + b * b, 0) }
+    })
+  })))
   drawings.set(key, made)
   return made
 }
 /** The second way: the digits are drawn next to each other so that as little as possible of the picture is left over. Digits that touch don't matter to it. */
-function drawOver({ g, gw, gh }: Ink, tall: number): Omit<Num, 'low' | 'gap'> | null {
+function drawOver({ g, gw, gh }: Ink, tall: number, dots = true): Pick<Num, 'n' | 'long' | 'others'> & { /** The columns of the dot after the thousands. */ dot?: [number, number] } | null {
   const unit = tall / 13.5, every = drawAll(unit), zero = 13 * unit, reach = Math.ceil(2.4 * unit), more = MORE * unit * unit
   /** How much less is left over with this digit here than without it, turned around: the lower the better. */
   const change = (p: Patch, x: number, top: number): number => { let s = p.e; const y = top + p.top; for (let j = Math.max(0, -y); j < p.h && y + j < gh; j++) for (let i = 0; i < p.w; i++) s -= 2 * p.v[j * p.w + i]! * g[(y + j) * gw + x + i]!; return s }
   let best: { left: number; of: { p: Patch; x: number }[]; down: number; top: number } | null = null
-  for (let down = 0; down < STEPS; down++) for (let top = 1; top + zero < gh + 1; top++) {
+  for (let down = 0; down < STEPS; down++) for (let top = -1; top + zero < gh + 1; top++) {
     const y0 = Math.max(0, top - reach), y1 = Math.min(gh, Math.ceil(top + zero + reach)), bare = Float32Array.from({ length: gw }, (_, i) => { let s = 0; for (let j = y0; j < y1; j++) s += g[j * gw + i]! ** 2; return s })
     // From the left to the right: the least that can be left over up to every column
     const left = new Float32Array(gw + 1).fill(Infinity), from: { p: Patch | null; x: number }[] = []
@@ -170,8 +207,8 @@ function drawOver({ g, gw, gh }: Ink, tall: number): Omit<Num, 'low' | 'gap'> | 
       if (bare[x]! + (bare[x + 1] ?? 0) < 0.25) continue
       for (const p of every[down]!) {
         const end = x + p.w
-        if (end > gw) continue
-        let s = left[x]! + more + change(p, x, top)
+        if (end > gw || (!dots && p.digit === DOT)) continue
+        let s = left[x]! + (p.digit === DOT ? more * POINT.more : more) + change(p, x, top)
         for (let i = x; i < end; i++) s += bare[i]!
         if (s < left[end]!) { left[end] = s; from[end] = { p, x } }
       }
@@ -181,14 +218,19 @@ function drawOver({ g, gw, gh }: Ink, tall: number): Omit<Num, 'low' | 'gap'> | 
     for (let x = gw; x > 0; x = from[x]!.x) { const { p, x: at } = from[x]!; if (p) of.unshift({ p, x: at }) }
     if (of.length) best = { left: left[gw]!, of, down, top }
   }
-  if (!best || best.of.length > 7) return null
-  const { of, down, top } = best, n = Number(of.map((o) => o.p.digit).join('')), others: Other[] = []
+  if (!best) return null
+  const { of, down, top } = best, points = of.filter((o) => o.p.digit === DOT), dot = points[0], long = of.length - points.length
+  // Only the thousands have one, so three digits follow it
+  if (dot && (points.length > 1 || of.indexOf(dot) !== of.length - 4 || of.length < 5)) return drawOver({ g, gw, gh }, tall, false)
+  if (long > 7) return null
+  const n = Number(of.map((o) => (o === dot ? '' : o.p.digit)).join('')), others: Other[] = []
   for (const [k, { p: own, x }] of of.entries()) {
-    const start = k ? of[k - 1]!.x + of[k - 1]!.p.w : 0, end = of[k + 1]?.x ?? gw, least = new Map<number, number>()
-    for (const p of every[down]!) for (let at = Math.max(start, x - 2); at <= x + 2 && at + p.w <= end; at++) { const s = change(p, at, top); if (s < (least.get(p.digit) ?? Infinity)) least.set(p.digit, s) }
-    for (const [d, s] of least) { const cost = (s - least.get(own.digit)!) / own.e; if (d !== own.digit && cost < 2 * RIVAL) others.push({ n: n + (d - own.digit) * 10 ** (of.length - 1 - k), cost }) }
+    if (own.digit === DOT) continue
+    const place = 10 ** (of.length - 1 - k - (dot && k < of.indexOf(dot) ? 1 : 0)), start = k ? of[k - 1]!.x + of[k - 1]!.p.w : 0, end = of[k + 1]?.x ?? gw, least = new Map<number, number>()
+    for (const p of every[down]!) if (p.digit !== DOT) for (let at = Math.max(start, x - 2); at <= x + 2 && at + p.w <= end; at++) { const s = change(p, at, top); if (s < (least.get(p.digit) ?? Infinity)) least.set(p.digit, s) }
+    for (const [d, s] of least) { const cost = (s - least.get(own.digit)!) / own.e; if (d !== own.digit && cost < 2 * RIVAL) others.push({ n: n + (d - own.digit) * place, cost }) }
   }
-  return { n, others }
+  return { n, long, others, ...(dot ? { dot: [dot.x, dot.x + dot.p.w] as [number, number] } : {}) }
 }
 
 /**
@@ -197,9 +239,14 @@ function drawOver({ g, gw, gh }: Ink, tall: number): Omit<Num, 'low' | 'gap'> | 
  * loose: ornaments may stand to the left and right of it; what doesn't look like a digit is dropped at both ends. once: only the first way, much faster. null: there is no number.
  */
 export function readNumber(img: Picture, x: number, y: number, w: number, h: number, tall: number, loose = false, once = loose): Num | null {
-  const ink = inkOf(img, x, y, w, h), one = ink && cutOut(ink, tall, loose)
-  if (!ink || !one || once) return one
-  const two = drawOver(ink, tall)
+  const ink = inkOf(img, x, y, w, h), first = ink && cutOut(ink, tall, loose), two = first && !once ? drawOver(ink, tall) : null
+  // A dot that touches the digit before it makes it another one, 2. looks like 56: without the dot both parts are read again
+  const bare = ink && two?.dot ? cutOut({ ...ink, g: ink.g.map((v, i) => (i % ink.gw >= two.dot![0] && i % ink.gw < two.dot![1] ? 0 : v)) }, tall, loose) : null
+  let one = bare ?? first
+  if (!ink || !one) return one
+  one = { ...one, from: one.from + Math.max(0, Math.round(x)) }
+  if (once) return one
+  if (two?.dot && two.long !== one.long) one = { ...one, n: two.n, long: two.long, others: [{ n: one.n, cost: 0.02 }] }
   if (two?.n === one.n) return { ...one, low: Math.max(one.low, AGREED.low), gap: Math.max(one.gap, AGREED.gap) }
   const others = new Map(two ? [[two.n, 0.02]] : [])
   for (const [of, dear] of [[one.others, 0], [two?.others ?? [], 0.05]] as const) for (const o of of) others.set(o.n, Math.min(others.get(o.n) ?? Infinity, o.cost + dear))

@@ -1,4 +1,5 @@
 import { PLACES, type Army, type Stack } from './fight.ts'
+import type { Other } from './digits.ts'
 import type { Screen, Seen } from './screen.ts'
 import { siegePlace, type Siege } from './siege.ts'
 import type { Troop } from './troops.ts'
@@ -34,9 +35,9 @@ export function join(old: Board, s: Screen, by: Troops): Board {
   const { away, stale: _, siege: before, ...rest } = old
   if (s.kind === 'mission') {
     // The own Power is from the last battlefield. Whoever fell there is missing in it now, or the army would count as larger than it is
-    const mine = recount(old, s.strip ?? []), was = powerOf(old.own, by), now = powerOf(mine.own, by), power = old.shown.own === null || !was || was === now ? old.shown.own : old.shown.own * now / was
-    const foes = settle(fixed(again(enemy!, old, s.power.enemy), old.enemy, true), s.power.enemy, by, s.enemy), siege = before?.hand && isSameEnemy(old, { ...EMPTY, enemy: foes }) ? before : s.siege
-    return { ...rest, ...mine, reserve: away ?? old.reserve, enemy: foes, shown: { own: power, enemy: s.power.enemy }, met: 'mission', ...(siege ? { siege } : {}) }
+    const mine = recount(old, s.strip ?? []), was = powerOf(old.own, by), left = powerOf(mine.own, by), power = old.shown.own === null || !was || was === left ? old.shown.own : old.shown.own * left / was
+    const shown = s.power.enemy, maybe = s.power.maybe ?? [], now = fixed(again(enemy!, old, shown), old.enemy, true), foes = shown === null ? guessed(now, maybe, by, s.enemy) : settle(now, shown, by, s.enemy), siege = before?.hand && isSameEnemy(old, { ...EMPTY, enemy: foes }) ? before : s.siege
+    return { ...rest, ...mine, reserve: away ?? old.reserve, enemy: foes, shown: { own: power, enemy: shown }, met: 'mission', ...(siege ? { siege } : {}) }
   }
   // The map without a mission: whoever was fought last isn't the enemy any more
   if (s.kind === 'map') { const { met: _m, ...now } = rest, mine = settle(fixed(own!, old.own, false), s.power.own, by, s.own); return { ...now, own: mine, reserve: away ?? old.reserve, enemy: null, shown: { enemy: null, own: null } } }
@@ -83,15 +84,15 @@ export const powerOf = (cells: readonly (Cell | null)[], by: Troops): number => 
 function settle(cells: (Cell | null)[], shown: number | null, by: Troops, read: readonly (Seen | null)[] | null): (Cell | null)[] {
   if (shown === null) return cells
   if (!cells.every((c) => !c || !!stackOf(c, by))) return shareOut(cells, shown, by)
-  const certain = (l: (Cell | null)[]) => l.map((c) => (c && !c.sure ? { ...c, sure: true } : c)), near = (l: (Cell | null)[]) => l.map((c): Cell | null => (c && !c.sure ? { ...c, near: true } : c)), off = shown - powerOf(cells, by), vague = cells.filter((c) => c && !c.sure).length
+  const certain = (l: (Cell | null)[]) => l.map((c) => (c && !c.sure ? { ...c, sure: true } : c)), off = shown - powerOf(cells, by), vague = cells.filter((c) => c && !c.sure).length
   if (Math.abs(off) <= 1) return certain(cells)
   if (vague === 1) {
     const i = cells.findIndex((c) => c && !c.sure), c = cells[i]!, p = by.get(c.id!)!.p, n = c.n + Math.round(off / p)
     // It has to have something to do with what was read
     if (n > 0 && Math.abs(off - (n - c.n) * p) <= 1 && inCommon(String(c.n), String(n)) * 2 >= String(n).length) return certain(cells.map((x, k) => (k === i ? { ...c, n } : x)))
   }
-  const right = explain(cells, off, by, read)
-  return right ? near(right) : shareOut(cells, shown, by)
+  const right = explain(cells, shown, by, read)
+  return right ? right.cells.map((c) => (c && !c.sure ? { ...c, near: true } : c)) : shareOut(cells, shown, by)
 }
 /** How many digits two numbers have in common, in the same order. */
 function inCommon(a: string, b: string): number {
@@ -99,25 +100,43 @@ function inCommon(a: string, b: string): number {
   for (const x of a) row = row.reduce<number[]>((r, up, k) => [...r, k === 0 ? 0 : x === b[k - 1] ? row[k - 1]! + 1 : Math.max(up, r[k - 1]!)], [])
   return row[b.length]!
 }
-/** How much likelier one explanation has to be than the next one. */
-const LIKELIER = 0.06
-/** The Power says that something was read wrong. Up to three of the unclear numbers are swapped for what else they could be: if the sum is right then, and nothing as likely gives the same, that is probably what stands there. */
-function explain(cells: (Cell | null)[], off: number, by: Troops, read: readonly (Seen | null)[] | null): (Cell | null)[] | null {
-  const swaps = cells.flatMap((c, i) => { const s = read?.[i]; return c && !c.sure && s?.or && s.id === c.id && s.n === c.n ? s.or.map((o) => ({ i, n: o.n, cost: o.cost, by: (o.n - c.n) * by.get(c.id!)!.p })) : [] })
-  let ways: { cost: number; of: typeof swaps }[] = []
-  const go = (from: number, of: typeof swaps, left: number, cost: number) => {
-    if (of.length && Math.abs(left) <= 1) { ways.push({ cost, of }); return }
-    if (of.length < 3) for (let k = from; k < swaps.length; k++) { const s = swaps[k]!; if (s.i !== of.at(-1)?.i) go(k + 1, [...of, s], left - s.by, cost + s.cost) }
-  }
-  go(0, [], off, 0)
-  ways = ways.sort((a, b) => a.cost - b.cost)
-  return ways[0] && (!ways[1] || ways[1].cost >= ways[0].cost + LIKELIER) ? cells.map((c, i) => { const s = ways[0]!.of.find((x) => x.i === i); return s ? { ...c!, n: s.n } : c }) : null
+/**
+ * The Power says that something was read wrong. Every number that wasn't clear has a few others it could be: of all the ways to choose, the likeliest one that gives exactly the sum is taken. That is probably what stands there, but it can be a coincidence.
+ * Half of the troops are put together at a time, so that there are only a few thousand sums to match.
+ */
+function explain(cells: (Cell | null)[], shown: number, by: Troops, read: readonly (Seen | null)[] | null): { cost: number; cells: (Cell | null)[] } | null {
+  interface Way { sum: number; cost: number; of: number[] }
+  const ways = cells.map((c, i) => {
+    if (!c) return [{ n: 0, cost: 0, p: 0 }]
+    const s = read?.[i], p = by.get(c.id!)!.p, or = s?.or && s.id === c.id && s.n === c.n && !c.sure ? s.or : []
+    return [{ n: c.n, cost: 0 }, ...or].filter((o) => o.n * p <= shown).map((o) => ({ ...o, p }))
+  })
+  /** Of the ways with the same sum only the likeliest counts. */
+  const half = (from: number, to: number) => { let all = new Map<number, Way>([[0, { sum: 0, cost: 0, of: [] }]]); for (const l of ways.slice(from, to)) { const next = new Map<number, Way>(); for (const w of all.values()) for (const o of l) { const sum = w.sum + o.n * o.p, cost = w.cost + o.cost; if (sum <= shown + 1 && cost < (next.get(sum)?.cost ?? Infinity)) next.set(sum, { sum, cost, of: [...w.of, o.n] }) } all = next } return all }
+  const mid = ways.length >> 1, left = half(0, mid), right = half(mid, ways.length); let best: Way | null = null
+  for (const l of left.values()) for (const off of [0, -1, 1]) { const r = right.get(shown + off - l.sum); if (r && l.cost + r.cost < (best?.cost ?? Infinity)) best = { sum: shown + off, cost: l.cost + r.cost, of: [...l.of, ...r.of] } }
+  return best && { cost: best.cost, cells: cells.map((c, i) => (c && c.n !== best.of[i] ? { ...c, n: best.of[i]!, sure: false } : c)) }
+}
+/** How far all of it together may be from what was read, and how many numbers may be unclear: beyond that a wrong Power fits just as well. What a Power that is this much less likely would still have to be close to, and how close. */
+const GUESS = { cost: 0.35, many: 5, rival: 0.15, apart: 0.02 }
+/**
+ * The Power on the card wasn't clear either. Of what it could be, the one that goes best with the troops counts. If none does, but only its last digits are in doubt, it is still good enough to share out.
+ * Every unclear number keeps its question mark, and the Power is never taken for one that was read.
+ */
+function guessed(cells: (Cell | null)[], maybe: readonly Other[], by: Troops, read: readonly (Seen | null)[] | null): (Cell | null)[] {
+  const near = (l: (Cell | null)[]) => l.map((c): Cell | null => (c && !c.sure ? { ...c, near: true } : c))
+  if (!maybe.length || !cells.every((c) => !c || !!by.get(c.id ?? ''))) return cells
+  let best: { cost: number; cells: (Cell | null)[] } | null = null
+  if (cells.filter((c) => c && !c.sure).length <= GUESS.many) for (const m of maybe) { const e = explain(cells, m.n, by, read); if (e && m.cost + e.cost < (best?.cost ?? GUESS.cost)) best = { cost: m.cost + e.cost, cells: e.cells } }
+  if (best) return near(best.cells)
+  const all = maybe.filter((m) => m.cost < GUESS.rival).map((m) => m.n), most = Math.max(...all)
+  return most - Math.min(...all) <= most * GUESS.apart ? shareOut(cells, all[0]!, by) : cells
 }
 /** Everybody is known, but some numbers weren't clear: they share the Power that the others leave, the way they were read. Good enough to plan with; the numbers keep their question mark. */
 function shareOut(cells: (Cell | null)[], shown: number, by: Troops): (Cell | null)[] {
   const all = cells.filter((c) => c !== null), vague = all.filter((c) => !c.sure), power = (c: Cell) => by.get(c.id ?? '')?.p ?? 0
   if (!vague.length || all.some((c) => !power(c) || (c.sure && c.n < 1))) return cells
-  const typical = shown / all.length, part = (c: Cell) => (c.n > 0 ? c.n * power(c) : typical), left = shown - all.reduce((a, c) => a + (c.sure ? c.n * power(c) : 0), 0), k = left / vague.reduce((a, c) => a + part(c), 0)
+  const typical = shown / all.length, left = shown - all.reduce((a, c) => a + (c.sure ? c.n * power(c) : 0), 0), /** A number that alone would be more than what is left says nothing. */ part = (c: Cell) => (c.n > 0 && c.n * power(c) < left ? c.n * power(c) : typical), k = left / vague.reduce((a, c) => a + part(c), 0)
   // Further off than this, somebody else must be wrong too
   return k < 0.4 || k > 2.5 ? cells : cells.map((c) => (c && !c.sure ? { ...c, n: Math.max(1, Math.round(part(c) * k / power(c))), near: true } : c))
 }

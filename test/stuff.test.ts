@@ -11,6 +11,7 @@ import { METHODS, suits } from '../src/core/howto.ts'
 import { parseItem } from '../src/core/parse.ts'
 import { reachAll } from '../src/core/reach.ts'
 import { tryVaal, vaalOutcomes } from '../src/core/simulate.ts'
+import { BOSS_DROPS, dropsOf } from '../src/core/boss-drops.ts'
 import { beside } from '../src/core/place.ts'
 import { notHere, recipeStates } from '../src/core/recipes.ts'
 import type { Dataset } from '../src/core/types.ts'
@@ -94,6 +95,19 @@ test('"Unscalable Value" notu satırın parçası sayılmaz', () => {
 test('kendi itemin ana pencerenin sağında açılır; sığmazsa solda, hiç sığmazsa geniş olan yanda', () => {
   const area = { x: 0, y: 0, width: 1920, height: 1040 }, at = (x: number, w = 480) => beside({ x, y: 60, width: w, height: 800 }, area, 380, 600).x
   assert.deepEqual([at(100), at(1000), at(1400), at(300, 1300)], [588, 1488, 1012, 1540])
+})
+test("boss'tan düşenler penceresi ana pencerenin solunda açılır; sığmazsa sağda, hiç sığmazsa geniş olan yanda; sürüklendiği yerde kalır", () => {
+  const area = { x: 0, y: 0, width: 1920, height: 1040 }, at = (x: number, w = 480, off?: { dx: number; dy: number }) => beside({ x, y: 60, width: w, height: 800 }, area, 300, 500, off, 'left').x
+  assert.deepEqual([at(1400), at(700), at(100), at(0), at(280, 1400), at(200, 1500)], [1092, 392, 588, 488, 0, 1620]); assert.equal(at(700, 480, { dx: 500, dy: 0 }), 1200)
+})
+test("boss anahtarları: her anahtar ve düşen her item oyunun verisinde var, bir anahtar tek yere götürür", () => {
+  const known = new Set([...Object.values(ds.priceIds), ...Object.values(ds.uniques ?? {}).flat()]), keys = BOSS_DROPS.flatMap((b) => b.keys)
+  for (const b of BOSS_DROPS) { for (const n of [...b.keys, ...b.drops]) assert.ok(known.has(n), n); assert.equal(new Set(b.drops).size, b.drops.length, b.from); assert.ok(b.drops.every((d) => !b.keys.includes(d)), b.from) }
+  assert.equal(new Set(keys).size, keys.length); assert.equal(dropsOf(['Origin Core'])?.from, 'The Arbiter of Divinity'); assert.equal(dropsOf(['Chaos Orb', 'Simulacrum'])?.from, 'Simulacrum'); assert.equal(dropsOf(['Chaos Orb']), undefined)
+  // Yamayla yeni bir anahtar gelirse burada görülür: ya listesi yazılır ya da neden olmadığı bilinir
+  const OLD = /^Breachlord's|^Vial of Fate$/ // anahtar olmayanlar. Reliquary anahtarlarının kasasında ne olduğunu yazan bir kaynak yok
+  const without = [...new Set(Object.values(ds.priceIds))].filter((n) => /Signet$|(Crisis|Calamity) Fragment$|^Origin (Core|Spark|Cradle)$| Fate$|Triskelion|^Breach(stone|lord)|Invitation$|^Simulacrum$|^Idol of Estazunti$|^An Audience/.test(n) && !dropsOf([n]) && !OLD.test(n))
+  assert.deepEqual(without.sort(), [])
 })
 
 test('flask ve charm: Rare olamaz; öneriler, yollar, Vaal ve anlatımlar buna uyar', () => {

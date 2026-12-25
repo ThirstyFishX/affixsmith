@@ -1,17 +1,16 @@
 import { screen, type BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
-import { T } from '../core/lang.ts'
 import { beside, type Offset } from '../core/place.ts'
 import { inFront } from './foreground.ts'
 
 /**
- * The window with your own item: sits to the right of the main window and moves, hides and shows with it. It only exists while it is open; it runs in the same
+ * A small window next to the main one, for your own item (right) or what a boss drops (left): it moves, hides and shows with it. It only exists while it is open; it runs in the same
  * process, so it doesn't need as much memory as a separate program. Like the main window it doesn't take the keyboard.
  */
-export function createSide(win: BrowserWindow, d: { /** Stay on top, don't take the keyboard. */ quiet: (w: BrowserWindow) => void; saved: () => Offset | undefined; save: (o: Offset) => void; /** Give the keyboard back to the game. */ release: () => void }) {
+export function createSide(win: BrowserWindow, d: { where: 'left' | 'right'; title: () => string; /** Stay on top, don't take the keyboard. */ quiet: (w: BrowserWindow) => void; saved: () => Offset | undefined; save: (o: Offset) => void; /** Give the keyboard back to the game. */ release: () => void }) {
   let side: BrowserWindow | null = null
-  const put = (width: number, height: number) => side?.setBounds(beside(win.getBounds(), screen.getDisplayMatching(win.getBounds()).workArea, width, height, d.saved()))
+  const put = (width: number, height: number) => side?.setBounds(beside(win.getBounds(), screen.getDisplayMatching(win.getBounds()).workArea, width, height, d.saved(), d.where))
   const follow = () => { if (side) { const b = side.getBounds(); put(b.width, b.height) } }
-  const options = (): BrowserWindowConstructorOptions => ({ frame: false, show: false, skipTaskbar: true, minWidth: 260, minHeight: 160, backgroundColor: '#100d0a', title: T('Comparison', 'Karşılaştırma') })
+  const options = (): BrowserWindowConstructorOptions => ({ frame: false, show: false, skipTaskbar: true, minWidth: 260, minHeight: 160, backgroundColor: '#100d0a', title: d.title() })
   const adopt = (w: BrowserWindow) => {
     side = w
     d.quiet(w)

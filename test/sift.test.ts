@@ -99,18 +99,19 @@ test('toplam resistance rünü ve implicit\'i de sayar, site gibi; ilanda sayı 
 test('waystone: canavarları zorlaştıran modlar değil, tier ve en yüksek iki getirisi aranır', () => {
   const it = read(['Item Class: Waystones', 'Rarity: Rare', 'Hex Route', 'Waystone (Tier 15)', '--------', 'Waystone Tier: 15', 'Waystone Drop Chance: +85% (augmented)', 'Item Rarity: +40% (augmented)', 'Pack Size: +12% (augmented)', '--------', 'Item Level: 80', '--------', '{ Prefix Modifier "Infernal" (Tier: 1) }', 'Monsters deal 17(15-19)% of Damage as Extra Fire'].join('\n')), rows = marketRows(ds, it), rank = ranking(ds, it, rateItem(ds, it))
   const on = (p: 'wide' | 'quick') => { const e = presetEdits(rows, p, 10, rank); return rows.filter((r) => e[r.id]!.on).map((r) => `${r.id} ${e[r.id]!.min}-${e[r.id]!.max}`).sort() }
-  assert.deepEqual(on('wide'), ['map_bonus 77-', 'map_iir 36-', 'map_tier 15-15']); assert.deepEqual(on('quick'), ['ilvl 80-', 'map_bonus 85-', 'map_iir 40-', 'map_packsize 12-', 'map_tier 15-15'])
+  assert.deepEqual(on('wide'), ['map_bonus 77-', 'map_iir 36-', 'map_tier 15-15']); assert.deepEqual(on('quick'), ['map_bonus 85-', 'map_iir 40-', 'map_tier 15-15'])
 })
 
 test('yalnızca değersiz modu olan itemde tek mod aranır: hepsi birden hiçbir şey bulmazdı', () => {
   const { rows, edits } = wide(item('Belts', 'Wide Belt', ['2 to 4 Physical Thorns damage', '6 Life Regeneration per second', '14% reduced Charm Charges used'])); assert.equal(chosenRows(rows, edits).length, 1)
 })
 
-test('birebir: item level, socket ve quality de işaretli gelir, itemde olmayan gelmez; geniş aramadan sonra hak harcamaz', () => {
+test('birebir: item level, socket ve quality işaretli gelmez, hepsi birden boş sonuç verirdi; sonradan işaretlenince hak harcamaz', () => {
   const make = (sockets: string) => read(['Item Class: Body Armours', 'Rarity: Rare', 'Test Item', 'Vile Robe', '--------', 'Quality: +20% (augmented)', 'Energy Shield: 600 (augmented)', ...(sockets ? ['--------', `Sockets: ${sockets}`] : []), '--------', 'Item Level: 79', '--------', '{ Prefix Modifier "x" (Tier: 2) }', '+100 to maximum Life', '{ Suffix Modifier "x" (Tier: 2) }', '+40% to Cold Resistance'].join('\n'))
-  const body = (it: ReturnType<typeof read>, p: 'quick' | 'wide') => { const rows = marketRows(ds, it), e = presetEdits(rows, p, 10, () => 2); return ['ilvl', 'rune_sockets', 'quality'].map((id) => (e[id]?.on ? e[id]!.min : '')) }
-  assert.deepEqual([body(make('S S'), 'quick'), body(make(''), 'quick'), body(make('S S'), 'wide')], [['79', '2', '20'], ['79', '', '20'], ['', '', '']])
-  const it = make('S S'), rows = marketRows(ds, it), ask = (p: 'quick' | 'wide', f: Partial<Form>) => askOf(rows, presetEdits(rows, p, 10, () => 2), { ...FORM, ...f }), wider = ask('wide', { scope: 'class' }), exact = ask('quick', { scope: 'type' }); assert.equal(covers(wider, exact, rows), true)
+  const BODY = ['ilvl', 'rune_sockets', 'quality']
+  const it = make('S S'), rows = marketRows(ds, it), start = presetEdits(rows, 'quick', 10, () => 2), all = { ...start, ...Object.fromEntries(BODY.map((id) => [id, { ...start[id]!, on: true }])) }
+  assert.deepEqual([BODY.filter((id) => start[id]!.on), BODY.map((id) => start[id]!.min)], [[], ['79', '2', '20']])
+  const wider = askOf(rows, start, FORM), exact = askOf(rows, all, { ...FORM, scope: 'type' }); assert.equal(covers(wider, exact, rows), true); assert.equal(covers(exact, wider, rows), false)
   const l: Listing = { ...listing(rows, [[/maximum Life/, 100], [/Cold Resistance/, 40]]), base: 'Vile Robe', ilvl: 79, sockets: 2, quality: 20, props: ['Quality: +20%', 'Energy Shield: 600'] }
   assert.equal(passes(l, it, rows, exact, wider), true); for (const less of [{ ilvl: 70 }, { sockets: 1 }, { props: ['Energy Shield: 600'] }]) assert.equal(passes({ ...l, ...less }, it, rows, exact, wider), false, JSON.stringify(less))
 })

@@ -1,5 +1,5 @@
 import type { Picture } from '../plates.ts'
-import { readNumber, type Num, type Other } from './digits.ts'
+import { oneBefore, readNumber, type Num, type Other } from './digits.ts'
 import { createFinder, isFound, type Finder, type Found, type Look } from './look.ts'
 import type { Ends } from './ends.ts'
 import { siegeAsked, siegeOf, type Siege } from './siege.ts'
@@ -19,7 +19,7 @@ export interface Screen {
   enemy: (Seen | null)[] | null; own: (Seen | null)[] | null
   reserve: Seen[]
   /** The Power the game shows; placed: of the troops that already stand on the battlefield. null: not on this screen, or it couldn't be read. */
-  power: { own: number | null; enemy: number | null; placed: number | null }
+  power: { own: number | null; enemy: number | null; placed: number | null; /** The enemy's isn't certain: what it could be, the likeliest first. */ maybe?: Other[] }
   /** Middle of the eight places on the ground, in the order of the rows; null: they weren't found. */
   places: { x: number; y: number }[] | null
   /** The eight places of the own army in the army window. */
@@ -37,7 +37,7 @@ export interface Screen {
 }
 const H = 1440
 /** From one card to the next, in pixels at a game height of 1440, and where the number is on a card. */
-const STEP = { x: 135, y: 117 }, NUMBER = { x: 42, y: 81, w: 44, h: 18, tall: 13.5 }
+const STEP = { x: 135, y: 117 }, NUMBER = { x: 42, y: 79, w: 44, h: 20, tall: 13.5 }, /** The same for 1.704: where thousands get a dot or a comma, four digits need more room. */ WIDER = { ...NUMBER, x: 38, w: 50 }
 /** The number under a round mark. */
 const UNDER = { x: 4, y: 65, w: 51, h: 21, tall: 17 }
 /** The same for an own troop that stands on the field, from the middle of its place. */
@@ -75,8 +75,22 @@ function powerIn(img: Picture, x: number, y: number, a: typeof STRIP_POWER, k: n
   const read = (size: number) => { const n = num(img, x, y, { ...a, tall: a.tall * size }, true, k, false); return clear(n) ? n!.n : null }, large = read(SIZES[0]!), small = read(SIZES[1]!)
   return large !== null && small !== null && large !== small ? null : large ?? small ?? read(SIZES[2]!)
 }
+/** The number on a card. Four digits are read again with more room. If there is a 1 in front of three digits, they are four: both ways to look at it have to agree on that, or the number isn't certain. */
+function numberOn(img: Picture, f: Found): Num | null {
+  const k = unitOf(f), n = num(img, f.x, f.y, NUMBER, false, k)
+  if (!n || n.long < 3) return n
+  const one = n.long === 3 && oneBefore(img, f.x + WIDER.x * k, f.y + WIDER.y * k, WIDER.w * k, WIDER.h * k, WIDER.tall * k, n.from)
+  if (n.long === 3 && !one) return n
+  const wide = num(img, f.x, f.y, WIDER, false, k), whole = wide?.long === 4 ? wide : null
+  if (clear(whole) && (one ? whole!.n === 1000 + n.n : !clear(n) || whole!.n === n.n)) return whole
+  const best = whole ?? n, others = new Map<number, number>(), add = (n: number, cost: number) => { if (n !== best.n) others.set(n, Math.min(cost, others.get(n) ?? Infinity)) }
+  for (const o of best.others) add(o.n, o.cost)
+  if (one) add(1000 + n.n, 0.02)
+  if (whole) { add(n.n, 0.02); for (const o of n.others) add(o.n, o.cost + 0.02) }
+  return { ...best, gap: 0, others: [...others].map(([n, cost]) => ({ n, cost })).sort((a, b) => a.cost - b.cost).slice(0, 16) }
+}
 function seen(img: Picture, f: Found, at: typeof NUMBER): Seen {
-  const n = num(img, f.x, f.y, at, false, at === NUMBER ? unitOf(f) : undefined), known = isFound(f), h = img.height
+  const n = at === NUMBER ? numberOn(img, f) : num(img, f.x, f.y, at), known = isFound(f), h = img.height
   return { id: known ? f.id : null, n: n?.n ?? 0, sure: known && clear(n), ...(n?.others.length ? { or: n.others } : {}), x: f.x / h, y: f.y / h, w: f.w / h, h: f.h / h * (at === NUMBER ? 1.5 : 1) }
 }
 /** Is there a frame of an enemy around this card? Theirs is red, the others are the color of metal. Green and blue are compared with each other, so a pale or a dark screen gives the same answer. */
@@ -204,7 +218,7 @@ function missionOf(img: Picture, looks: readonly Look[], c: Cards): Screen | nul
     if (one && !framed(img, first.x, first.y + STEP.y * k, k)) first.y -= STEP.y * k
   }
   const b = blockOf(img, c, foes, first, 2), total = num(img, first.x, first.y, CARD_POWER, true, k), h = img.height, name = titleOf(img, first, k)
-  return { ...NOTHING, kind: 'mission', enemy: [...b.slice(4), ...b.slice(0, 4)], power: { own: null, enemy: clear(total) ? total!.n : null, placed: null }, card: { x: (first.x + MIDDLE * k) / h, y: (name ? name.y - 28 * k : first.y - 330 * k) / h, title: name?.picture ?? null }, strip: stripOf(img, looks, c, low + STEP.y * k), ends: cardEnds(img, first, name?.y ?? null, k), ...(siegeAsked(img, first.x + MIDDLE * k, first.y, k) ? { siege: { at: null } } : {}) }
+  return { ...NOTHING, kind: 'mission', enemy: [...b.slice(4), ...b.slice(0, 4)], power: { own: null, enemy: clear(total) ? total!.n : null, placed: null, ...(total && !clear(total) ? { maybe: [{ n: total.n, cost: 0 }, ...total.others] } : {}) }, card: { x: (first.x + MIDDLE * k) / h, y: (name ? name.y - 28 * k : first.y - 330 * k) / h, title: name?.picture ?? null }, strip: stripOf(img, looks, c, low + STEP.y * k), ends: cardEnds(img, first, name?.y ?? null, k), ...(siegeAsked(img, first.x + MIDDLE * k, first.y, k) ? { siege: { at: null } } : {}) }
 }
 /** The button of a mission's card, from its first place: it stands lower when a siege weapon is asked for, and is taken to be there if its text can't be seen: higher up are the places for the siege weapons. And the cross at the top right, from the name. */
 const ATTACK = { y: [722, 805], w: 230, h: 62 }, CROSS = { x: 645, y: 71, half: 36 }

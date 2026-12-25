@@ -3,7 +3,7 @@ import { CELL, findItems, NAVY, panelRect, type Box } from './cells.ts'
 import { calibrate, hdrColors, sameColors, trueColors, type Calibration } from './colors.ts'
 import { readCountByTemplates } from './count.ts'
 import { DIGITS } from './digit-shapes.ts'
-import { favoursAt } from './favours.ts'
+import { favoursAt, WINDOW } from './favours.ts'
 import { createGreyed } from './grey.ts'
 import { CLOSE, FAR, HDR, identify, type IconGroup } from './icons.ts'
 import { coarse, distance, FINE, signature } from './image.ts'
@@ -29,8 +29,8 @@ const SAME = 4
 const NEAR_SUM = 2 * SAME * 16 * 16 * 3
 /** Brightness levels tried for the white of digits and tier marks: thin strokes are grey on small screens. */
 const LEVELS = [1, 0.8, 0.65, 0.5]
-/** Never stacks, so there is no number in the cell. Everything else shows one even for a single piece. */
-const SINGLE = /\bKey$|\bLogbook\b|^Uncut |\bWombgift$/
+/** Never stacks, so there is no number in the cell: above all what opens the way to a boss. Everything else shows one even for a single piece. From the game's data; what has a stack size there, like Call of the Shadows, a Logbook or Yriel's Key, isn't in here. */
+export const SINGLE = new RegExp([/\bReliquary Key\b/, /^Cryptic Key$/, /^Uncut /, /\bWombgift$/, /\b(Crisis|Calamity) Fragment$/, /^(Cowardly|Deadly|Victorious) Fate$/, /\bStarlit Ore$/, /^Origin (Spark|Cradle|Core)$/, /^Sevira's \w+ Signet$/, /^(An Audience with the King|Head of the King|Breachstone|Breachlord Sac|Simulacrum|Raven's Reflection|Kulemak's Invitation|The Triskelion Reforged|Shattered Triskelion|Sacred Bloom|Mark of Silas)$/].map((r) => r.source).join('|'))
 /** The background of an item, but not the thin lines between the cells of the Favours window. */
 const NO_LINES = { ...NAVY, rg: 9 }
 /** The Favours window offers these one at a time. */
@@ -42,6 +42,8 @@ const ORNAMENT = { side: 0.18, share: 0.45, other: 0.25, start: 0.175, one: 0.13
 const MOST = 0.6
 /** The cells of the inventory, in picture heights: always 12 by 5 and in the same place, counted from the right edge of the game. Measured in pictures of the game. */
 export const GRID = { right: 0.6, top: 0.5475, step: 0.0487, across: 12, down: 5 }
+/** The cells of a normal stash tab, in picture heights from the top left corner of the game: 12 by 12, or twice as many of half the size. One row more, for a tab inside a folder, which stands lower. */
+export const TAB = { left: 0.0153, top: 0.1174, across: 12, down: 13 }
 /** A cell with nothing in it is one dark color. This many of them mean that the inventory is open, even if no item in it shows its background. */
 const FLAT = 16, FREE = 12
 
@@ -65,7 +67,7 @@ export function mergeSame(icons: IconGroup[]): IconGroup[] {
 export function readStash(img: Picture, icons: IconGroup[], bag?: Bag, early?: (tab: StashReading) => void): StashReading {
   const area = panelRect(img.width, img.height), left = calibrate(img, icons), cal = left.cells.items.length ? left : calibrate(img, icons, { ...area, w: img.width }), whole = { ...area, w: img.width - area.x }, side = Math.round(CELL * img.height), start = favoursAt(img, GRID.step * img.height, cal.cells.items)
   // The frame around the gray items of the Favours window makes their cells look smaller. With more of them than others the size comes out wrong, and what the player can afford fits no icon
-  const wrong = Math.abs(cal.cells.cell - side) > 1, sized = wrong ? { ...cal, cells: { ...cal.cells, cell: side } } : cal, seen = readCells(start ? sized : cal, icons, whole, !!start)
+  const wrong = Math.abs(cal.cells.cell - side) > 1, sized = wrong ? { ...cal, cells: { ...cal.cells, cell: side } } : cal, seen = readCells(start ? sized : cal, icons, whole, start)
   const tab = wrong && !start && seen.favours ? readCells(sized, icons, whole) : seen
   // Dark blue spots of the game's world, with no window in front of them
   const open = tab.items.length > 0 || cal === left, first: StashReading = start ? { ...tab, favours: true, start: { x: start.x / img.height, y: start.y / img.height }, note: cal.note } : open ? { ...tab, note: cal.note } : { items: [], other: [], cell: 0, note: cal.note }
@@ -82,7 +84,7 @@ type Read = Omit<StashReading, 'note'>
 const NOTHING: Read = { items: [], other: [], cell: 0 }
 
 /** Looks at single cells of a picture whose colors are known, and keeps what it finds. */
-function createLooks(cal: Calibration, icons: IconGroup[], cell: number) {
+function createLooks(cal: Calibration, icons: IconGroup[], cell: number, /** It is known to be the inventory or the Favours window. */ window = false) {
   const H = cal.img.height, out: Seen[] = []
   const reader = new TemplateReader(DIGITS, H), shapes = shapesFor(DIGITS, cell), byShape = createShapes(cal.icons), real = createProof(icons, cal.icons), greyed = createGreyed(icons), /** The digits are as tall as their shapes. */ native = Math.abs(H / DIGITS.height - 1) < 0.02
   const amount = (box: Box, names: string[]): { count: number; sure: boolean; /** There's no number in the cell. */ none?: true } => {
@@ -126,7 +128,10 @@ function createLooks(cal: Calibration, icons: IconGroup[], cell: number) {
     return { box, at, loose: best > (cal.icons[0]?.gain ? HDR.near : CLOSE.distance) && apart < FAR.apart, group: byColor, ...grey, grey: !!grey?.group }
   }
   const put = (f: { group: IconGroup; at: Box; box: Box; grey: boolean }) => { const { group, at, box, grey } = f; if (grey || offered(box)) offers++; const names = group.names.length > 1 && !grey && ornate(box, 1) ? byTierCovered(group.names, bars(at)) : byTier(group.names, group.names.length > 1 && !grey ? marks(at) : 0); out.push({ x: box.x / H, y: box.y / H, w: box.w / H, h: box.h / H, names, ...(grey ? { count: 1, sure: names.every((n) => ONE.test(n) || SINGLE.test(n)) } : count(box, group.names)) }) }
-  const count = (box: Box, names: string[]) => { const a = amount(box, names); return { count: a.count, sure: a.sure } }
+  /** Is it a cell of a normal tab? The other tabs have places of their own for some items. */
+  const plain = (b: Box): boolean => { const step = GRID.step * H / (cell < CELL * H * 0.7 ? 2 : 1), off = (v: number) => Math.abs(v - Math.round(v)) < 0.1; return off((b.x - TAB.left * H) / step) && off((b.y - TAB.top * H) / step) }
+  /** What never stacks has a number only in the tabs with a place of its own for it. Anywhere else a bright part of its icon can look like one, and a key would be worth nine times as much. */
+  const count = (box: Box, names: string[]) => { const a = amount(box, names), one = names.every((n) => SINGLE.test(n)), here = one && (window || plain(box)); return { count: here || (one && !a.sure) ? 1 : a.count, sure: a.sure || here } }
   const taken = (b: Box) => out.some((o) => Math.abs(o.x * H - b.x) < cell * 0.7 && Math.abs(o.y * H - b.y) < cell * 0.7)
   /** The boxes that don't have a known item in them. */
   const others = (boxes: Box[]): Spot[] => boxes.filter((b) => !out.some((o) => { const x = (o.x + o.w / 2) * H, y = (o.y + o.h / 2) * H; return x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h })).map((b) => ({ x: b.x / H, y: b.y / H, w: b.w / H, h: b.h / H }))
@@ -134,7 +139,7 @@ function createLooks(cal: Calibration, icons: IconGroup[], cell: number) {
   const doubtful = (f: { box: Box; loose: boolean; group: IconGroup | null }) => f.loose && !!f.group && !f.group.names.every((n) => SINGLE.test(n)) && !!amount(f.box, f.group.names).none
   /** For when something covers the top of the Favours window (favours.ts), so only what lies in it can tell: ornaments, or gray because the player can't afford it. Nothing in a stash tab has them. It misses a window with an Omen the player can afford and hardly anything else. Gear is only asked if nothing else is known; the lines of that window can cut it into cells, and then one of them has the first ornament and another one the second. One or two gray boxes say nothing: there is gear without any color, alone in a tab. */
   const favours = (unknown: Box[]): boolean => (out.length ? offers >= out.length * MOST : unknown.length > 0 && (([0, 1] as const).every((c) => unknown.some((b) => orange(b, c) > ORNAMENT.share)) || (unknown.length > 2 && unknown.filter(dim).length >= unknown.length * MOST)))
-  return { out, look, put, taken, others, doubtful, favours }
+  return { out, look, put, taken, others, doubtful, favours, plain }
 }
 
 /** An icon between two ornaments can cut the background of its cell in two, and each half looks like an item. Two boxes that fit into one cell together are that cell, or it would be counted twice. */
@@ -161,17 +166,19 @@ function backed(img: Picture, b: Box): boolean {
   for (let y = b.y + 2; y < b.y + b.h - 2; y += step) for (let x = b.x + 2; x < b.x + b.w - 2; x += step) { const o = (y * img.width + x) * 4, l = img.data[o + 2]!; all++; if (l >= 16 && l <= 60 && l - img.data[o + 1]! >= 6 && img.data[o]! <= 40) some++ }
   return some > all * 0.1
 }
-/** The items in one window. whole: where to look for items that hide the lines between them; offers: it is known to be the Favours window. */
-function readCells(cal: Calibration, icons: IconGroup[], whole: Box, offers = false): Read {
-  const H = cal.img.height, { cell } = cal.cells, items = oneEach(cal.cells.items, cell)
+/** The items in one window. whole: where to look for items that hide the lines between them; start: the first cell, if it is known to be the Favours window. */
+function readCells(cal: Calibration, icons: IconGroup[], whole: Box, start: { x: number; y: number } | null = null): Read {
+  const H = cal.img.height, { cell } = cal.cells, offers = !!start, items = oneEach(cal.cells.items, cell)
   if (!items.length) return NOTHING
-  const { out, look, put, taken, others, doubtful, favours } = createLooks(cal, icons, cell)
+  const { out, look, put, taken, others, doubtful, favours, plain } = createLooks(cal, icons, cell, offers)
   const isFavours = (unknown: Box[]) => offers || favours(unknown), found = items.map((b) => look(b)), good = found.filter((f) => f.group).map((f) => f.box)
   // An icon that leaves little of the background free can put its box half a cell off: try the rows and columns of the cells around it
   const near = (v: number, all: number[]) => [v, ...new Set(all.filter((x) => x !== v && Math.abs(x - v) < cell * 0.6))], free = (b: Box) => !good.some((g) => Math.abs(g.x - b.x) < cell * 0.7 && Math.abs(g.y - b.y) < cell * 0.7)
   const unknown: Box[] = []
   for (const f of found) {
     let { group, at, box, grey } = f
+    // There are only a few icons of several cells, so any gear is a little like one of them; what is left unsure here gets a closer look with the uniques (gear.ts)
+    if (f.loose && (box.w > cell * 1.5 || box.h > cell * 1.5)) group = null
     if (!group && box.w < cell * 1.5 && box.h < cell * 1.5) search: for (const y of near(box.y, good.map((g) => g.y))) for (const x of near(box.x, good.map((g) => g.x))) {
       const again = { x, y, w: cell, h: cell }, r = free(again) && (x !== box.x || y !== box.y) ? look(again) : null
       if (r?.group) { ({ group, at, box, grey } = r); good.push(box); break search }
@@ -190,9 +197,11 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box, offers = fa
     const large = unknown.filter((b) => b.w > cell * 1.5 || b.h > cell * 1.5), looked = (b: Box) => items.some((o) => Math.abs(o.x - b.x) <= 2 && Math.abs(o.y - b.y) <= 2)
     for (const box of besides(out.map((o) => ({ x: Math.round(o.x * H), y: Math.round(o.y * H), w: cell, h: cell })), cell)) {
       if (box.x + cell > cal.img.width || box.y + cell > H || taken(box) || looked(box) || large.some((o) => box.x < o.x + o.w && box.x + cell > o.x && box.y < o.y + o.h && box.y + cell > o.y)) continue
-      if (!backed(cal.picture, box)) continue
+      // Where the cells are is known in a normal tab, so there an icon may hide all of its background
+      const sure = backed(cal.picture, box)
+      if (!sure && !plain(box)) continue
       const s = signature(cal.picture, box.x, box.y, cell, cell), f = Math.max(...s) - Math.min(...s) > FLAT ? look(box, cell, false) : null
-      if (!f?.group || doubtful(f)) continue
+      if (!f?.group || doubtful(f) || (!sure && f.loose)) continue
       put({ ...f, group: f.group })
       const half = unknown.findIndex((o) => Math.abs(o.x - box.x) < cell * 0.8 && Math.abs(o.y - box.y) < cell * 0.8) // what was seen of this cell before
       if (half >= 0) unknown.splice(half, 1)
@@ -209,6 +218,13 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box, offers = fa
       if (f?.group) put({ ...f, group: f.group })
     }
   }
+  // Where the cells of the Favours window are is known as well: whatever covers the background of its own cell is found there
+  if (start) for (let k = 0; k < WINDOW.across * WINDOW.down; k++) {
+    const step = GRID.step * H, box = { x: Math.round(start.x + (k % WINDOW.across) * step), y: Math.round(start.y + Math.floor(k / WINDOW.across) * step), w: cell, h: cell }
+    if (box.x + cell > cal.img.width || box.y + cell > H || out.some((o) => box.x + cell / 2 > o.x * H && box.x + cell / 2 < (o.x + o.w) * H && box.y + cell / 2 > o.y * H && box.y + cell / 2 < (o.y + o.h) * H)) continue
+    const s = signature(cal.picture, box.x, box.y, cell, cell), f = Math.max(...s) - Math.min(...s) > FLAT ? look(box, cell, true, true) : null
+    if (f?.group && !f.loose && !doubtful(f)) put({ ...f, group: f.group })
+  }
   return { items: out, other: others(unknown), cell: cell / H, ...(isFavours(unknown) ? { favours: true } : {}) }
 }
 
@@ -224,8 +240,8 @@ function readGrid(cal: Calibration, icons: IconGroup[]): Read {
   const cells = Array.from({ length: GRID.across * GRID.down }, (_, k) => ({ x: x0 + (k % GRID.across) * step, y: y0 + Math.floor(k / GRID.across) * step })), at = (c: { x: number; y: number }): Box => ({ x: Math.round(c.x + dx), y: Math.round(c.y + dy), w: side, h: side })
   const full = cells.filter((c) => { const b = at(c), s = signature(cal.picture, b.x, b.y, side, side); return Math.max(...s) - Math.min(...s) > FLAT })
   if (!boxes.length && cells.length - full.length < FREE) return NOTHING
-  const { out, look, put, others, doubtful } = createLooks(cal, icons, side)
-  for (const b of boxes) if (b.w > side * 1.5 || b.h > side * 1.5) { const f = look(b, side, false); if (f.group) put({ ...f, group: f.group }) }
+  const { out, look, put, others, doubtful } = createLooks(cal, icons, side, true)
+  for (const b of boxes) if (b.w > side * 1.5 || b.h > side * 1.5) { const f = look(b, side, false); if (f.group && !f.loose) put({ ...f, group: f.group }) }
   const large = [...out], inLarge = (b: Box) => large.some((o) => { const x = (b.x + b.w / 2) / H, y = (b.y + b.h / 2) / H; return x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h })
   const looked = full.filter((c) => !inLarge(at(c))).map((c) => ({ c, f: look(at(c), side, false) })), found = looked.filter(({ f }) => f.group)
   // The icons show to the pixel where the cells are, and the amounts are read from there

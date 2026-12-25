@@ -92,11 +92,11 @@ test('kural: ekran yalnızca Runeshape, stash ve ordu tuşlarıyla, bir de oyunc
   const { PICTURE_KEYS, DEFAULT_KEYS } = await import('../src/core/keys.ts'); assert.deepEqual(PICTURE_KEYS, ['runes', 'stash', 'army']); for (const k of PICTURE_KEYS) assert.equal(DEFAULT_KEYS[k], undefined, 'tuşu kullanıcı kendisi seçer')
   for (const f of [/gem-name\.ts$/, /gem-line\.ts$/, /reader\.ts$/, /ocr-worker\.ts$/, /shoot\.ts$/, /runes\.tsx$/, /ui.stash\.tsx$/, /stash-worker\.ts$/, /core.stash.scan\.ts$/, /core.stash.gear\.ts$/, /ui.army\.tsx$/, /army-worker\.ts$/, /core.army.look\.ts$/, /core.army.digits\.ts$/, /core.army.screen\.ts$/, /core.army.board\.ts$/, /core.army.plan\.ts$/, /core.army.fight\.ts$/, /core.army.siege\.ts$/, /core.army.panel\.ts$/, /main.panel\.ts$/]) assert.doesNotMatch(code.find(([x]) => f.test(x))![1], /\bfs\.(write|append|create)|https?:|\bfetch\(|net\.|localStorage|toDataURL|convertToBlob/, String(f))
 })
-test('kural: oyunun üstündeki fiyatlara tıklanamaz, klavyeyi almazlar; pencere açan tek yer sayfanın kendi dört boş penceresi', () => {
+test('kural: oyunun üstündeki fiyatlara tıklanamaz, klavyeyi almazlar; pencere açan tek yer sayfanın kendi beş boş penceresi', () => {
   const labels = code.find(([f]) => /main.labels\.ts$/.test(f))![1], main = code.find(([f]) => /main.main\.ts$/.test(f))![1]
   assert.match(labels, /focusable: false/); assert.match(labels, /n\.setIgnoreMouseEvents\(true\)/); assert.doesNotMatch(labels, /setIgnoreMouseEvents\(false|\.focus\(|\.show\(\)/); assert.match(labels, /showInactive\(\)/)
-  assert.deepEqual(code.flatMap(([, s]) => [...s.matchAll(/\bopen\('([^']*)', '([^']*)'/g)].map((m) => `${m[1]} ${m[2]}`)).sort(), ['about:blank guide', 'about:blank labels', 'about:blank panel', 'about:blank side']); assert.equal(main.match(/action: 'allow'/g)!.length, 1)
-  for (const f of [/main.guide\.ts$/, /main.panel\.ts$/]) { const s = code.find(([x]) => f.test(x))![1]; assert.doesNotMatch(s, /\.focus\(|\.show\(\)/); assert.match(s, /showInactive\(\)/); assert.match(s, /d\.release\(\)/) } // rehber de oyunun önüne geçmez, klavyeyi almaz
+  assert.deepEqual(code.flatMap(([, s]) => [...s.matchAll(/\bopen\('([^']*)', '([^']*)'/g)].map((m) => `${m[1]} ${m[2]}`)).sort(), ['about:blank drops', 'about:blank guide', 'about:blank labels', 'about:blank panel', 'about:blank side']); assert.equal(main.match(/action: 'allow'/g)!.length, 1)
+  for (const f of [/main.guide\.ts$/, /main.panel\.ts$/, /main.side\.ts$/]) { const s = code.find(([x]) => f.test(x))![1]; assert.doesNotMatch(s, /\.focus\(|\.show\(\)/); assert.match(s, /showInactive\(\)/); assert.match(s, /d\.release\(\)/) } // rehber de oyunun önüne geçmez, klavyeyi almaz
 })
 test('kural: yayındaki uygulama günlük tutmaz, eskisini siler; yalnızca koddan çalışan kopya yazar', () => {
   const main = fs.readFileSync('src/main/main.ts', 'utf8'), at = main.indexOf('function log('), body = main.slice(at, main.indexOf('\n}\n', at))

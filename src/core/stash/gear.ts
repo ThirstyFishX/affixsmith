@@ -1,18 +1,29 @@
 import type { Picture } from '../plates.ts'
 import { WINDOW } from './favours.ts'
 import { ITEM_BG } from './image.ts'
-import { GRID, middle, type Bag, type Seen, type StashReading } from './scan.ts'
+import { GRID, TAB, middle, type Bag, type Seen, type StashReading } from './scan.ts'
 import type { Spot } from './taken.ts'
 
 /** Finds the uniques in the open inventory and in a stash tab by their pictures. Rare and magic gear has the picture of its base, which says nothing about what it's worth, so it is left alone. */
 
 /** Bases, and a few runes, that look a little like a unique, or a part of them does. Their pictures are compared too, so that a plain Claymore doesn't get the price of a Shiversting. All flasks are among them. Measured over all item pictures, drawn in every way the game draws them (Look) and at several screen sizes. */
-export const LOOKALIKES = ['Arched Greataxe', 'Sanctified Staff', 'Urn Relic', 'Lesser Life Flask', 'Medium Life Flask', 'Greater Life Flask', 'Grand Life Flask', 'Giant Life Flask', 'Colossal Life Flask', 'Gargantuan Life Flask', 'Transcendent Life Flask', 'Ultimate Life Flask', 'Lesser Mana Flask', 'Medium Mana Flask', 'Greater Mana Flask', 'Grand Mana Flask', 'Giant Mana Flask', 'Colossal Mana Flask', 'Gargantuan Mana Flask', 'Transcendent Mana Flask', 'Ultimate Mana Flask', 'Anemic Flask', 'Ceremonial Halberd', 'Warding Rune of Bodyguards', 'Warding Rune of Equinox', 'Warding Rune of Hollowing', 'Warding Rune of Obsession', 'Warding Rune of Salvaging', 'Amber Amulet', 'Amethyst Charm', 'Amethyst Ring', 'Arming Longsword', 'Aromatic Sceptre', 'Ashen Staff', 'Aureate Targe', 'Barbed Spear', 'Bastard Sword', 'Blackfire Crossbow', 'Bladed Spear', 'Broad Spear', 'Broadsword', 'Chiming Staff', 'Chronal Sceptre', 'Claymore', 'Commander Sword', 'Construct Hammer', 'Corroded Longsword', 'Dark Blade', 'Dedalian Crossbow', 'Delirium Tablet', 'Devotional Sceptre', 'Diamond', 'Dread Hatchet', 'Druidic Staff', 'Dusk Amulet', 'Esoteric Crossbow', 'Expedition Tablet', 'Falchion', 'Feathered Targe', 'Felled Greatclub', 'Flourished Longsword', 'Forge Maul', 'Forked Spear', 'Golden Hoop', 'Golden Obi', 'Gothic Sword', 'Grounding Charm', 'Hardwood Spear', 'Hefty Quarterstaff', 'Helix Spear', 'Hooded Mask', 'Hunting Spear', 'Icicle Flail', 'Iron Ring', 'Ironhead Spear', 'Jade Amulet', 'Kopis', 'Lament Amulet', 'Long Quarterstaff', 'Montante', 'Monument Greataxe', 'Morning Star', 'Paralysing Staff', 'Pearlescent Amulet', 'Pelage Targe', 'Penumbra Amulet', 'Phantom Kris', 'Prismatic Ring', 'Regalia Longsword', 'Rending Halberd', 'Ringed Buckler', 'Rippled Longsword', 'Runic Shortsword', 'Sacrificial Regalia', 'Sanctuary Sword', 'Sectarian Crest Shield', 'Sentinel Greathelm', 'Slaughter Blade', 'Slicing Quarterstaff', 'Smooth Quarterstaff', 'Spiritbone Crown', 'Stalking Belt', 'Stellar Amulet', 'Striking Spear', 'Talon Claw', 'Thawing Charm', 'Torment Club', 'Twilight Longsword', 'Twisted Amulet', 'Umbral Garb', 'Vampiric Longsword', 'War Spear', 'Warrior Greathelm', 'Wayward Crest Shield', 'Winged Spear', 'Wrapped Quarterstaff']
+export const LOOKALIKES = ['Arched Greataxe', 'Sanctified Staff', 'Urn Relic', 'Lesser Life Flask', 'Medium Life Flask', 'Greater Life Flask', 'Grand Life Flask', 'Giant Life Flask', 'Colossal Life Flask', 'Gargantuan Life Flask', 'Transcendent Life Flask', 'Ultimate Life Flask', 'Lesser Mana Flask', 'Medium Mana Flask', 'Greater Mana Flask', 'Grand Mana Flask', 'Giant Mana Flask', 'Colossal Mana Flask', 'Gargantuan Mana Flask', 'Transcendent Mana Flask', 'Ultimate Mana Flask', 'Anemic Flask', 'Ceremonial Halberd', 'Warding Rune of Bodyguards', 'Warding Rune of Equinox', 'Warding Rune of Hollowing', 'Warding Rune of Obsession', 'Warding Rune of Salvaging', 'Amber Amulet', 'Amethyst Charm', 'Amethyst Ring', 'Arming Longsword', 'Aromatic Sceptre', 'Anima Quarterstaff', 'Ashen Staff', 'Aureate Targe', 'Aeonic Quarterstaff', 'Barbed Spear', 'Barrier Quarterstaff', 'Bastard Sword', 'Blackfire Crossbow', 'Bladed Spear', 'Bladed Trap', 'Broad Spear', 'Broadsword', 'Chiming Staff', 'Chronal Sceptre', 'Claymore', 'Commander Sword', 'Construct Hammer', 'Corroded Longsword', 'Crackling Quarterstaff', 'Crescent Quarterstaff', 'Dark Blade', 'Dedalian Crossbow', 'Delirium Tablet', 'Devotional Sceptre', 'Diamond', 'Dread Hatchet', 'Druidic Staff', 'Dusk Amulet', 'Esoteric Crossbow', 'Expedition Tablet', 'Falchion', 'Feathered Targe', 'Felled Greatclub', 'Flourished Longsword', 'Forge Maul', 'Forked Spear', 'Golden Hoop', 'Golden Obi', 'Gothic Quarterstaff', 'Gothic Sword', 'Graceful Quarterstaff', 'Grounding Charm', 'Hardwood Spear', 'Hefty Quarterstaff', 'Helix Spear', 'Hooded Mask', 'Hunting Spear', 'Icicle Flail', 'Iron Ring', 'Ironhead Spear', 'Jade Amulet', 'Kopis', 'Lament Amulet', 'Long Quarterstaff', 'Montante', 'Monument Greataxe', 'Morning Star', 'Paralysing Staff', 'Pearlescent Amulet', 'Pelage Targe', 'Penumbra Amulet', 'Phantom Kris', 'Prismatic Ring', 'Regalia Longsword', 'Rending Halberd', 'Ringed Buckler', 'Rippled Longsword', 'Runic Shortsword', 'Sacrificial Regalia', 'Sanctuary Sword', 'Sectarian Crest Shield', 'Sentinel Greathelm', 'Slaughter Blade', 'Slicing Quarterstaff', 'Smooth Quarterstaff', 'Spiritbone Crown', 'Stalking Belt', 'Steelpoint Quarterstaff', 'Stellar Amulet', 'Striking Spear', 'Talon Claw', 'Thawing Charm', 'Torment Club', 'Twilight Longsword', 'Twisted Amulet', 'Umbral Garb', 'Vampiric Longsword', 'War Spear', 'Warrior Greathelm', 'Wayward Crest Shield', 'Winged Spear', 'Wrapped Quarterstaff']
+
+/** Things that take fewer or more cells in the game than their picture is made for. The game draws it as large as it fits, in the middle. */
+export const CELLS: Readonly<Record<string, readonly [number, number]>> = { 'Head of the King': [2, 1] }
 
 /** The names of the uniques by their picture. A few have the very picture of a base, Loreweave that of every Ancient Mail: then it can't tell them apart, and they get no name, like the base, since a wrong price is worse than none. The data has a plain Ring as well, with the picture of Kalandra's Touch. It is taken for that one: nobody seems to have found a plain one. */
-export function byPicture(uniques: Iterable<readonly [name: string, picture: string | undefined]>, bases: Readonly<Record<string, { a?: string | null }>>): Map<string, string[]> {
+export function byPicture(uniques: Iterable<readonly [name: string, picture: string | undefined, base?: string | undefined]>, bases: Readonly<Record<string, { a?: string | null }>>): Map<string, string[]> {
   const out = new Map<string, string[]>(), plain = new Set(Object.entries(bases).filter(([n]) => n !== 'Ring').map(([, b]) => b.a))
   for (const [n, a] of uniques) if (a) out.set(a, plain.has(a) ? [] : [...new Set([...out.get(a) ?? [], n])])
+  return out
+}
+
+/** The cells an item takes in the game, by its picture. */
+export function cellsBy(uniques: Iterable<readonly [name: string, picture: string | undefined, base?: string | undefined]>, on: Readonly<Record<string, readonly string[]>>, bases: Readonly<Record<string, { a?: string | null; z: readonly [number, number] }>>): Map<string, readonly [number, number]> {
+  const out = new Map<string, readonly [number, number]>(), home = new Map(Object.entries(on).flatMap(([b, l]) => l.map((n) => [n, b] as const)))
+  for (const b of Object.values(bases)) if (b.a && !out.has(b.a)) out.set(b.a, b.z)
+  for (const [n, a, b] of uniques) { const z = bases[home.get(n) ?? b ?? '']?.z; if (a && z) out.set(a, z) }
   return out
 }
 
@@ -22,12 +33,21 @@ const ROUGH = 4, POINTS = 2 * ROUGH
 const AROUND = 0.15
 /** The background of what the character can't use. A dark item on it is far from its picture on the usual one. red: how much more of it than of the other colors a point of it has; some: this share of the points means that it may be that one. */
 const UNUSABLE = { ground: [40, 2, 2], red: 3, some: 0.04 } as const
+/** The background of the item under the mouse, in the same way: green. The pointer and the two keys next to it cover a part of it, which COVERED allows for; they can pass for the ornaments of a flask, so none is looked for there. */
+const HOVERED = { ground: [6, 40, 5], green: 3, some: 0.12 } as const
 /** What is worth a closer look; what counts as found, stricter for the small ones (SMALL cells at most), since many things look like a ring; and how far behind every other picture has to be. If it fits better than PERFECT, TIMES as far as it is itself from fitting completely is enough: some swords differ from their base only in the hilt. */
 const MAYBE = 0.4, FOUND = 0.9, FOUND_SMALL = 0.93, SMALL = 2, AHEAD = 0.05, PERFECT = 0.98, TIMES = 2
 /** Sockets are drawn over an item while Alt is held, and the key can be one with Alt. So a large item also counts as found if it fits this well without the part that fits worst, and nothing else does nearly as well. */
 const COVERED = { part: 0.3, found: 0.945, ahead: 0.12, cells: 3, bands: [] }
-/** A flask is drawn as full as it is, so the same goes for the part of it that is empty. Next to nothing else is one cell wide and two high. Those in the Favours window are full. */
+/** A flask is drawn as full as it is, so the same goes for the part of it that is empty. Next to nothing else is one cell wide and two high. */
 const DRUNK = { part: 0.4, found: 0.94, ahead: 0.15, bands: [[0.1, 0.35], [0.15, 0.55]] as const }
+/**
+ * Those in the Favours window are empty: of what makes up most of the picture nothing is left. In return the ornaments in two of its corners say that something of this very size lies there, which can only be a flask, and none of the plain ones comes
+ * as close to a unique as that one does itself. gray: without its colors less tells them apart.
+ */
+const OFFERED = { part: 0.4, found: 0.84, ahead: 0.1, bands: [[0.2, 0.7]] as const, gray: { found: 0.95, ahead: 0.04 } }
+/** Its size in cells. */
+const FLASK = '1x2'
 /** A cell with less contrast than this between its points has nothing in it. */
 const FLAT = 40
 /** How far the grid may be off, in points of the closer look. */
@@ -35,23 +55,24 @@ const SHIFTS = [0, -0.25, 0.25, -0.5, 0.5]
 /**
  * The Favours window of a Ritual draws what the player can't afford without its colors and see-through. Gear has an ornament in its top left and its bottom right corner, an orange one if they can afford it; one that was kept for later has a thin frame and
  * a seal in the bottom right corner. light, cover: how bright the gray is, and how much of the background it hides, measured in pictures of the game; corner: points of the closer look an ornament takes; orange: how much more red than blue shows an orange
- * one; flat, found, small: FLAT, FOUND and FOUND_SMALL for the gray ones, which have no color to tell them apart; color: how far apart the colors of a gray point can be, and how many of them may be further.
+ * one; metal, tint: a gray one has more red than this and next to no other color; flat, found, small: FLAT, FOUND and FOUND_SMALL for the gray ones, which have no color to tell them apart; color: how far apart the colors of a gray point can be, and how many of them may be further.
  */
-const OFFER = { light: 0.56, cover: 0.68, corner: 3, orange: 38, flat: 14, found: 0.93, small: 0.95, color: 9, share: 0.06 }
+const OFFER = { light: 0.56, cover: 0.68, corner: 3, orange: 38, metal: 30, tint: 12, flat: 14, found: 0.93, small: 0.95, color: 9, share: 0.06 }
 /** Pixels per cell in the item pictures, and the empty margin around them. */
 const CELL_PX = 104, MARGIN_PX = 4
 
 /** One picture of gear. w, h: its size in cells; rough, close: its colors and how much of each point is the item, red green blue and share. names: none for a picture that is no unique, it only keeps its base from being taken for one. */
-export interface GearIcon { names: string[]; w: number; h: number; rough: Float32Array; close: Float32Array }
+export interface GearIcon { names: string[]; /** Not a unique but a thing that takes several cells and never stacks: a key of a boss, an ore. */ thing?: true; w: number; h: number; rough: Float32Array; close: Float32Array }
 /** Where the inventory is in the picture, in its pixels: the top left corner, the side of a cell and the number of cells. */
 export interface Grid { x: number; y: number; step: number; across: number; down: number }
 
-/** The average color of each of n by m points of this part of the picture. */
+/** The average color of each of n by m points of this part of the picture. clear: it has a see-through background, and there is nothing but that outside of it. */
 function points(p: Picture, x0: number, y0: number, w: number, h: number, n: number, m: number, clear = false): Float32Array {
   const out = new Float32Array(n * m * 4), { data, width, height } = p
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const l = Math.max(0, Math.round(x0 + i * w / n)), r = Math.min(width, Math.max(l + 1, Math.round(x0 + (i + 1) * w / n))), t = Math.max(0, Math.round(y0 + j * h / m)), b = Math.min(height, Math.max(t + 1, Math.round(y0 + (j + 1) * h / m))), o = (j * n + i) * 4
-    let a = 0, some = 0
+    const L = Math.round(x0 + i * w / n), R = Math.max(L + 1, Math.round(x0 + (i + 1) * w / n)), U = Math.round(y0 + j * h / m), D = Math.max(U + 1, Math.round(y0 + (j + 1) * h / m)), l = Math.max(0, L), r = Math.min(width, R), t = Math.max(0, U), b = Math.min(height, D), o = (j * n + i) * 4
+    let a = 0, some = clear ? (R - L) * (D - U) - Math.max(0, r - l) * Math.max(0, b - t) : 0
+    for (let c = 0; c < 3; c++) out[o + c] = ITEM_BG[c]! * some
     for (let y = t; y < b; y++) for (let x = l; x < r; x++) {
       const k = (y * width + x) * 4, share = clear ? data[k + 3]! / 255 : 1
       for (let c = 0; c < 3; c++) out[o + c]! += data[k + c]! * share + ITEM_BG[c]! * (1 - share)
@@ -67,10 +88,15 @@ function half(a: Float32Array, n: number, m: number): Float32Array {
   for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) out[((j >> 1) * (n >> 1) + (i >> 1)) * 4 + c]! += a[(j * n + i) * 4 + c]! / 4
   return out
 }
-/** What a picture of gear looks like when it is small. pic: with its transparent background. */
-export function gearOf(pic: Picture, names: string[]): GearIcon {
-  const cells = (n: number) => Math.max(1, Math.round((n - MARGIN_PX) / CELL_PX)), w = cells(pic.width), h = cells(pic.height), edge = pic.width > CELL_PX && (pic.width - MARGIN_PX) % CELL_PX === 0 ? MARGIN_PX / 2 : 0
-  const close = points(pic, edge, edge, pic.width - 2 * edge, pic.height - 2 * edge, w * POINTS, h * POINTS, true)
+/**
+ * What a picture of gear looks like when it is small. pic: with its transparent background. size: the cells the item takes, if that is known. The picture can be made for fewer of them: that of a Quarterstaff is one wide, that of a Focus
+ * two high, and the game puts it in the middle of the cells. A few have another number of pixels for a cell, those of the relics for example.
+ */
+export function gearOf(pic: Picture, names: string[], size?: readonly [number, number]): GearIcon {
+  const cells = (n: number) => Math.max(1, Math.round((n - MARGIN_PX) / CELL_PX)), [w, h] = size ?? [cells(pic.width), cells(pic.height)], edge = pic.width > CELL_PX && (pic.width - MARGIN_PX) % CELL_PX === 0 ? MARGIN_PX / 2 : 0
+  let wide = pic.width - 2 * edge, tall = pic.height - 2 * edge
+  if (w !== cells(pic.width) || h !== cells(pic.height)) { const per = Math.max(wide / w, tall / h); wide = per * w; tall = per * h }
+  const close = points(pic, (pic.width - wide) / 2, (pic.height - tall) / 2, wide, tall, w * POINTS, h * POINTS, true)
   return { names, w, h, close, rough: half(close, w * POINTS, h * POINTS) }
 }
 /** How alike a part of the grid and a picture are: 1 is the same. A brighter or paler screen doesn't matter. without: leaves out this share of the item, where it fits worst. bands: rows, as shares of the height, that may be the part to leave out; the search for it starts at each of them as well. */
@@ -106,26 +132,36 @@ function insideOf(n: number, m: number, gray: boolean): Uint8Array {
   const c = OFFER.corner, edge = gray ? 1 : 0
   return Uint8Array.from({ length: n * m }, (_, at) => { const i = at % n, j = Math.floor(at / n); return (i < c && j < c) || (i >= n - c && j >= m - c) || i < edge || j < edge || i >= n - edge || j >= m - edge ? 0 : 1 })
 }
+/** Does an item as large as a flask lie on these cells of the Favours window? It has its ornaments in two corners and nothing in the others; if something ends in the upper cell or begins in the lower one, there is one in the middle as well. */
+function flaskAt(grid: Float32Array, wide: number, x: number, y: number, n: number, m: number, gray: boolean): boolean {
+  const point = (i: number, j: number) => { const o = ((y + j) * wide + x + i) * 4, r = grid[o]!, more = r - grid[o + 2]!; return gray ? r > OFFER.metal && Math.abs(more) < OFFER.tint : more > OFFER.orange }
+  const mark = (i: number, j: number) => [0, 1, 2, 3].some((k) => point(i + k % 2, j + (k >> 1)))
+  return mark(0, 0) && mark(n - 2, m - 2) && !point(n - 1, 0) && !point(0, m - 1) && !point(n - 1, m / 2 - 1) && !point(0, m / 2)
+}
 /** The ways the game draws an item: in color or gray, and on which background. */
-type Look = 'plain' | 'red' | 'gray' | 'grayred'
+type Look = 'plain' | 'red' | 'green' | 'gray' | 'grayred' | 'graygreen'
 /** Which of them can be in this part of the grid. offers: it is in the Favours window; without its ornaments an item that has no color itself would pass for a gray one. */
 function looksAt(grid: Float32Array, wide: number, x: number, y: number, n: number, m: number, /** The points that count in the Favours window. */ offers?: Uint8Array): Look[] {
   const first = (y * wide + x) * 4, gray = !!offers && grid[first]! - grid[first + 2]! <= OFFER.orange
-  let navy = 0, red = 0, all = 0, ground = 0
+  let navy = 0, red = 0, all = 0, ground = 0, under = 0
   for (let at = 0; at < n * m; at++) {
     if (offers && !offers[at]) continue
     const o = ((y + Math.floor(at / n)) * wide + x + at % n) * 4, r = grid[o]!, g = grid[o + 1]!, b = grid[o + 2]!, { color } = OFFER
     all++
     if (r >= UNUSABLE.red * Math.max(g, b, 4)) ground++
+    if (g >= HOVERED.green * Math.max(r, b, 4)) under++
     if (Math.abs(r - g) > color || r - b > color || b - r > 40) navy++ // no gray on the usual background
     if (Math.abs(g - b) > color || g - r > color || r - g > 45) red++ // nor on the red one
   }
-  return gray && navy <= all * OFFER.share ? ['gray'] : gray && red <= all * OFFER.share ? ['grayred'] : ground > all * UNUSABLE.some ? ['plain', 'red'] : ['plain']
+  const usual: Look[] = ground > all * UNUSABLE.some ? ['plain', 'red'] : ['plain']
+  // A green item can stand on any background
+  if (under > all * HOVERED.some) return [...(gray ? ['graygreen' as const] : []), ...usual, 'green']
+  return gray && navy <= all * OFFER.share ? ['gray'] : gray && red <= all * OFFER.share ? ['grayred'] : usual
 }
 /** The same picture, drawn in another of these ways. */
 function drawn(i: GearIcon, look: Look): GearIcon {
   if (look === 'plain') return i
-  const gray = look !== 'red', ground = look === 'gray' ? ITEM_BG : UNUSABLE.ground
+  const gray = look.startsWith('gray'), ground = look === 'gray' ? ITEM_BG : look.endsWith('green') ? HOVERED.ground : UNUSABLE.ground
   const draw = (a: Float32Array): Float32Array => {
     const out = a.slice()
     for (let o = 0; o < a.length; o += 4) {
@@ -138,7 +174,7 @@ function drawn(i: GearIcon, look: Look): GearIcon {
 }
 
 /** x, y, w, h: its cells. names: none if it is a base. */
-export interface Match { x: number; y: number; w: number; h: number; names: string[]; score: number }
+export interface Match { x: number; y: number; w: number; h: number; names: string[]; thing?: true; score: number }
 /** The uniques in the cells of the grid that hold no known stack. offers: it's the grid of the Favours window. */
 export function findGear(pic: Picture, grid: Grid, icons: readonly GearIcon[], taken: (x: number, y: number) => boolean, offers = false): Match[] {
   const { across, down, step } = grid, wide = across * POINTS, tall = down * POINTS, looks = new Map<string, { close: Float32Array; rough: Float32Array }>()
@@ -157,11 +193,12 @@ export function findGear(pic: Picture, grid: Grid, icons: readonly GearIcon[], t
       for (let j = 0; j < icon.h && free; j++) for (let i = 0; i < icon.w; i++) { if (taken(x + i, y + j)) { free = false; break } empty &&= flat[(y + j) * across + x + i]! }
       if (!free || empty) continue
       const k = `${icon.w}x${icon.h}`, best = looksOf(k, icon.w * POINTS, icon.h * POINTS).map((l) => { const d = set(l)[i]!; return { icon: d, score: alike(first.rough, wide / 2, x * ROUGH, y * ROUGH, d.rough, icon.w * ROUGH, icon.h * ROUGH) } }).reduce((a, b) => (b.score > a.score ? b : a))
-      if (best.score >= MAYBE) sizes.set(k, [...sizes.get(k) ?? [], best])
+      if (best.score >= MAYBE || (offers && k === FLASK)) sizes.set(k, [...sizes.get(k) ?? [], best])
     }
     for (const [k, list] of sizes) {
       const gray = looks.get(k)![0]!.startsWith('gray')
-      const near = list.sort((a, b) => b.score - a.score).slice(0, 6), { w, h } = near[0]!.icon, loose = w === 1 && h === 2 ? (offers ? null : DRUNK) : w * h >= COVERED.cells ? COVERED : null
+      const { w, h } = list[0]!.icon, loose = k === FLASK ? (!offers ? DRUNK : looks.get(k)!.includes('green') || !flaskAt(first.close, wide, x * POINTS, y * POINTS, w * POINTS, h * POINTS, gray) ? null : gray ? { ...OFFERED, ...OFFERED.gray } : OFFERED) : w * h >= COVERED.cells ? COVERED : null
+      const near = list.sort((a, b) => b.score - a.score).slice(0, offers && k === FLASK && loose ? list.length : 6)
       const fits = near.map(({ icon }) => {
         const n = icon.w * POINTS, m = icon.h * POINTS; let score = 0, on = first.close
         for (const dx of SHIFTS) for (const dy of SHIFTS) { const l = at(dx, dy).close, v = alike(l, wide, x * POINTS, y * POINTS, icon.close, n, m, 0, [], only(n, m, gray)); if (v > score) { score = v; on = l } }
@@ -172,7 +209,7 @@ export function findGear(pic: Picture, grid: Grid, icons: readonly GearIcon[], t
       const close = fits.filter((f) => f.icon !== plain.icon && plain.score - f.score < AHEAD), twin = (f: { icon: GearIcon }) => gray && plain.score >= OFFER.small && plain.icon.names.length > 0 && f.icon.names.length > 0
       const clear = close.every((f) => twin(f) || (plain.score >= PERFECT && plain.score - f.score >= TIMES * (1 - plain.score))), got = plain.score >= (w * h > SMALL ? (gray ? OFFER.found : FOUND) : gray ? OFFER.small : FOUND_SMALL) && clear ? plain : loose && most.score >= loose.found && most.ahead >= loose.ahead ? most : null
       const twins = got === plain ? close.filter(twin).flatMap((f) => f.icon.names) : []
-      if (got) all.push({ x, y, w, h, names: [...got.icon.names, ...twins], score: got === plain ? got.score : got.score - 0.1 })
+      if (got) all.push({ x, y, w, h, names: [...got.icon.names, ...twins], ...(got.icon.thing ? { thing: true } : {}), score: got === plain ? got.score : got.score - 0.1 })
     }
   }
   // The one that fits best gets its cells first. A base takes its cells too: a part of it must not become something else
@@ -181,8 +218,6 @@ export function findGear(pic: Picture, grid: Grid, icons: readonly GearIcon[], t
   return out
 }
 
-/** The cells of a normal stash tab, in picture heights from the top left corner of the game: 12 by 12, or twice as many of half the size. One row more, for a tab inside a folder, which stands lower. */
-const TAB = { left: 0.0153, top: 0.1174, across: 12, down: 13 }
 /** The uniques in one window, as items for the list. known: what was already read in it: its cells are left alone, and it shows to the pixel where the grid is. unknown: what no icon fits. Its boxes can be off, so without anything known the usual place of the grid is tried as well. placed: the grid is where it has to be, but for a pixel or two. */
 function inWindow(pic: Picture, grid: Grid, known: readonly Spot[], unknown: readonly Spot[], icons: readonly GearIcon[], favours = false, placed = false): Seen[] {
   const H = pic.height, { step } = grid, off = (v: number, from: number) => { const n = (v * H - from) / step; return (n - Math.round(n)) * step }, shift = (by: readonly Spot[]) => ({ x: middle(by.map((s) => off(s.x, grid.x))), y: middle(by.map((s) => off(s.y, grid.y))) })
@@ -193,7 +228,7 @@ function inWindow(pic: Picture, grid: Grid, known: readonly Spot[], unknown: rea
     const found = findGear(pic, { ...grid, x, y }, icons, (cx, cy) => full.has(`${cx},${cy}`), favours).filter((m) => m.names.length)
     if (found.length > best.found.length) best = { found, x, y }
   }
-  return best.found.map((m) => ({ x: (best.x + m.x * step) / H, y: (best.y + m.y * step) / H, w: m.w * step / H, h: m.h * step / H, names: m.names, count: 1, sure: true, unique: true }))
+  return best.found.map((m) => ({ x: (best.x + m.x * step) / H, y: (best.y + m.y * step) / H, w: m.w * step / H, h: m.h * step / H, names: m.names, count: 1, sure: true, ...(m.thing ? {} : { unique: true }) }))
 }
 /** Adds the uniques in the tab and in the inventory to what was read. */
 export function withUniques(read: StashReading, tab: Picture, bag: Bag, icons: readonly GearIcon[]): StashReading {

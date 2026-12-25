@@ -3,6 +3,13 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.32.0', date: T('25 December 2026', '25 Aralık 2026'), items: [
+    T('Price check: a search starts with exactly what your item has now. A +2 item finds +2 items, and a Magic one finds Magic ones. You can still loosen it for the item on the screen, or pick another start in Settings > General.', "Fiyat kontrolü: arama artık itemin tam kendi değerleriyle başlıyor. +2 item +2'leri, Magic item Magic'leri bulur. Ekrandaki item için yine gevşetebilir, başlangıcı Ayarlar > Genel'den değiştirebilirsin."),
+    T('Boss keys: price one, and a window on the left shows what that boss can drop, with prices. Click a drop to open its own price page. The list is written by hand, so something may be missing. Reliquary Keys have none.', "Boss anahtarları: birinin fiyatına bakınca soldaki pencere o boss'tan neler düşebileceğini fiyatlarıyla gösterir. Birine tıklayınca kendi fiyat sayfası açılır. Liste elle yazıldı, eksiği olabilir. Reliquary Key'lerin listesi yok."),
+    T('Stash key and Favours: Unique Foci and Quarterstaffs, most Unique flasks in the Favours and the large boss keys get their price now. So does a larger Unique under your mouse; small ones and flasks need the mouse off them.', "Stash tuşu ve Favours: Unique Focus ve Quarterstaff'lar, Favours'taki Unique flask'ların çoğu ve büyük boss anahtarları artık fiyat alıyor. Farenin altındaki büyük Unique'ler de öyle; küçükler ve flask'lar için fareyi çek."),
+    T('Army help: an Enemy Power with a dot in it, like 74.722, could not be read. That is fixed.', 'Ordu yardımı: 74.722 gibi noktalı Enemy Power okunamıyordu. Düzeldi.'),
+    T('With a price key like Alt+E, press the keys all at once: if Alt is already down, the game often copies nothing. The app tells you that now instead of saying there was no item.', 'Alt+E gibi bir fiyat tuşunda tuşlara aynı anda bas: Alt önceden basılıysa oyun çoğu zaman kopyalamıyor. Uygulama artık "item yok" yerine bunu söylüyor.'),
+  ] },
   { version: '0.31.5', date: T('25 December 2026', '25 Aralık 2026'), items: [
     T("Shortcuts: you can pick a skill key like Ctrl+D now. The app still warns you, and a button under the warning takes the key anyway. While the app is running, the game won't see that key, so a skill on it won't work.", 'Tuşlar: artık Ctrl+D gibi bir skill tuşunu da seçebilirsin. Uygulama yine uyarır, uyarının altındaki düğmeyle tuşu yine de alırsın. Uygulama çalışırken oyun o tuşu görmez, o tuştaki skill çalışmaz.'),
   ] },

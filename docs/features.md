@@ -20,6 +20,10 @@
 
 Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has without using a search. It remembers what you always switch on or off.
 
+A search starts with exactly the values your item has. You can loosen that for the item on the screen, or for every search in **Settings > General**.
+
+**Boss keys.** Price one, and a second window on the left shows what that boss can drop, with prices, the best first. Click a drop to open its price page; the window itself uses no search. The lists are written by hand from PoE2DB and Maxroll, so something may be missing, and Reliquary Keys have none.
+
 **The skill an item grants.** The game doesn't copy how many support gems that skill can hold. Hold Alt over the skill's name in the game to see it, then click that many circles in the app: only listings with the same number stay, and no search is used.
 
 **Support gems in the Skills window.** The game doesn't copy those either. Switch on *The price key reads support gems from the screen* in **Settings > Shortcuts**, and your price key works on them too. If a press copies nothing, the app takes one picture of the game window, reads the gem's name on your PC and throws the picture away.
@@ -53,7 +57,7 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 
 - **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
 - **Prices on the items:** press your key with a stash tab, your inventory or the Favours of a Ritual open. The Runeshape list has a key of its own. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. Loreweave and Caged Mammoth look exactly like a plain base, so they get no price this way. What has no list price gets a **?**, like tablets, waystones, rare and magic gear: hover it and press your price key.
-- **The Favours of a Ritual** also get a list next to the prices: everything with a list price, the best first, and what it adds up to. The gray ones you can't afford yet are in it too. Take an item, and it leaves the list; close the window or walk away, and the prices go.
+- **The Favours of a Ritual** also get a list next to the prices: everything with a list price, the best first, and what it adds up to. The gray ones you can't afford yet are in it too. Take an item, and it leaves the list; close the window or walk away, and the prices go. Keep the mouse off the items: what's under it is covered, and small ones can't be read then.
 - **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
 
 ![An inventory with a price on each Unique and each stack of currency, and above it the total of the stacks and the total of the Uniques](uniques.jpg)
@@ -119,6 +123,6 @@ You pick and change the keys in **Settings > Shortcuts**. If one is taken or bel
 A click back into the game hides the window, and your key brings it back as it was. What you follow in the game stays open: a crafting plan, your army, Runeshape rewards and the stash search. **Settings > General** changes that: always hide it, or never.
 
 > [!IMPORTANT]
-> In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Let go of Ctrl before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy.
+> In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Let go of Ctrl before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy. Press its keys all at once: if Alt is already down, the game often doesn't copy.
 
 What the app presses in the game, and how that fits the rules, is on the main page: [Is it allowed?](../README.md#is-it-allowed)

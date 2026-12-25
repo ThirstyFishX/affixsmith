@@ -5,7 +5,7 @@ import { paperOf, type Paper } from '../core/compare.ts'
 import { slots, tiersOf } from '../core/engine.ts'
 import { T, locale, percent, s as plural } from '../core/lang.ts'
 import type { Answer, Found, Listing, Problem } from '../core/listings.ts'
-import { DEEPER, anyFractured, asIs, buildQuery, chosenRows, fieldsOf, hasCategory, hasHidden, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, runeLines, targetRows, totalsOf, twinsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
+import { DEEPER, anyFractured, asIs, buildQuery, chosenRows, fieldsOf, firstWay, formOf, hasCategory, hasHidden, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, runeLines, targetRows, totalsOf, twinsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
 import { habitKey, habitOf, learn, readHabits, type Habits, type Switched } from '../core/habits.ts'
 import type { On } from '../core/origin.ts'
 import { atLeast, isSkill, skillOf, type Told } from '../core/skill.ts'
@@ -20,10 +20,12 @@ import { Group, Head, MineRow, Pill, YesNo } from './mine.tsx'
 import { NumberField } from './number-field.tsx'
 import { Art, Came, TellSockets, runeNote, auraOf, isLeague, clean } from './parts.tsx'
 
-export type Saved = Pick<Form, 'league'> & { tolerance: number; /** The preset picked last. */ way: 'quick' | 'wide'; /** Your own item stands in a small window next to an open listing. */ compare: boolean; /** The item card on the crafting pages is closed. */ itemFolded: boolean; /** In an open listing: also the lines that all listings share. */ same: boolean }
+export type Saved = Pick<Form, 'league'> & { /** How much lower than on the item the values may be when a search starts, in percent; 0: an exact search. */ margin: number; /** Your own item stands in a small window next to an open listing. */ compare: boolean; /** The item card on the crafting pages is closed. */ itemFolded: boolean; /** In an open listing: also the lines that all listings share. */ same: boolean }
 interface Recent { at: number; label: string; league: string; query: string; of: object; ask?: Ask | undefined }
-const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', tolerance: 10, way: 'wide', compare: false, itemFolded: false, same: false }
+const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', margin: 0, compare: false, itemFolded: false, same: false }
 export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('market') ?? '{}') } } catch { return DEFAULTS } }
+/** How much lower the values may be once the player wants similar items and hasn't said how much. */
+const LOWER = 10
 /** Is there a saved league? It's written together with the other choices. */
 export const hasLeague = (): boolean => (localStorage.getItem('market') ?? '').includes('"league"')
 export const writeSaved = (x: Partial<Saved>): Saved => { const n = { ...readSaved(), ...x }; localStorage.setItem('market', JSON.stringify(n)); return n }
@@ -54,7 +56,7 @@ const COLUMN: Record<Row['kind'], number> = { stat: 0, mod: 1, sum: 1, base: 2 }
 /** The ways to search, with what each one does. */
 const PRESETS: Record<Preset, [name: string, what: (tolerance: number, unique: boolean) => string]> = {
   base: [T('Crafting base', 'Üretim tabanı'), () => T('Ignores the mods: a white item on the same base, with the same item level', 'Modlar sayılmaz: aynı taban, aynı item level, beyaz item')],
-  quick: [T('Exact', 'Birebir'), (_, unique) => (unique ? T('At least the values, item level, sockets and quality of your item', 'Değerler, item level, socket ve quality en az itemindeki kadar') : T('The same base, with at least the values, item level, sockets and quality of your item', 'Aynı taban; değerler, item level, socket ve quality en az itemindeki kadar'))],
+  quick: [T('Exact', 'Birebir'), (_, unique) => (unique ? T('At least the values of your item', 'Değerler en az itemindeki kadar') : T('The rarity of your item, and at least its values', 'Rarity itemindekiyle aynı, değerler en az itemindeki kadar'))],
   wide: [T('Similar', 'Benzer'), (t, unique) => (unique ? T(`Values may be lower by up to ${t}% of the range they roll in`, `Değerler, gelebileceği aralığın en çok %${t}'i kadar düşük olabilir`) : T(`Values may be up to ${t}% lower, which finds more listings`, `Değerler en çok %${t} düşük olabilir, daha çok ilan bulunur`))],
   goal: [T('My picks', 'Seçtiklerim'), () => T('The mods you picked yourself', 'Kendi seçtiğin modlar')],
 }
@@ -102,8 +104,8 @@ export function Results({ free = false, found: some, none, ds, s, text, count, w
 /** Price check: the item's card is also the filter; you click mods to choose what to search for. */
 export function MarketTab({ ds, item, rating, targets, start, only, sockets, auto, league, before, trend }: { /** Search asked for by shortcut: if not 0 and not done before, it runs once, with the filters on screen. */ auto: number; ds: Dataset; item: Item; rating: Rating | null; targets: ModDef[]; start: Preset | null; /** The mod picked on the card: only that one starts switched on. */ only: ItemMod | null; /** Fewest sockets wanted on the crafting base; 0 means as many as the item has. */ sockets: number; league: League; /** What is known about the price before a search. */ before?: ComponentChildren; trend?: ComponentChildren }) {
   const [saved, setSaved] = useState<Saved>(readSaved), save = (x: Partial<Saved>) => setSaved(writeSaved(x))
-  const [preset, setPreset] = useState<Preset>(start ?? saved.way)
-  const [local, setLocal] = useState<Pick<Form, 'scope' | 'rarity' | 'corrupted' | Mark>>({ scope: 'class', rarity: 'any', corrupted: item.corrupted, ...marksOf(item, false) })
+  const [preset, setPreset] = useState<Preset>(start ?? firstWay(item, saved.margin))
+  const [local, setLocal] = useState<Omit<Form, 'league'>>(() => formOf(item, preset, !!only))
   const [panel, setPanel] = useState(false), [recent, setRecent] = useState<Recent[]>(recentSearches), s = useSearch(ds, item, league)
   const [edits, setEdits] = useState<Record<string, Edit>>({})
   const given = useMemo(() => [...targetRows(targets), ...marketRows(ds, item)], [ds, item, targets]), /** Lines the player added on this screen. */ [added, setAdded] = useState<Row[]>([]), fresh = useRef<string | null>(null)
@@ -114,43 +116,45 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const unique = item.rarity === 'Unique'
   /** The player's habits, as they were before this item, and what was switched on this one by hand. */
   const known = useMemo(habitsNow, [item]), twice = useMemo(() => counted.has(sameItem(item)), [item]), hand = useRef<Record<string, boolean>>({}), plainly = useRef<Record<string, Edit>>({})
+  /** The search is about what the item has. */
+  const byMods = preset === 'quick' || preset === 'wide'
   /** Says so on a line that is on or off because the player always has it that way. */
-  const yours = (r: Row) => { const h = preset === 'wide' && !unique && !only && !isGoal(r) && !added.includes(r) ? habitOf(known, habitKey(item.cls, r)) : null; return h !== null && h === !!edits[r.id]?.on && h !== !!plainly.current[r.id]?.on && <em class="yours" title={h ? T(`You always switch this on for ${item.cls}, so the app does it for you. Switch it off once and the app forgets.`, `Bunu ${item.cls} için hep açıyorsun, artık uygulama açıyor. Bir kere kapatırsan unutur.`) : T(`You always switch this off for ${item.cls}, so the app does it for you. Switch it on once and the app forgets.`, `Bunu ${item.cls} için hep kapatıyorsun, artık uygulama kapatıyor. Bir kere açarsan unutur.`)}>{T('your pick', 'senin seçimin')}</em> }
+  const yours = (r: Row) => { const h = byMods && !unique && !only && !isGoal(r) && !added.includes(r) ? habitOf(known, habitKey(item.cls, r)) : null; return h !== null && h === !!edits[r.id]?.on && h !== !!plainly.current[r.id]?.on && <em class="yours" title={h ? T(`You always switch this on for ${item.cls}, so the app does it for you. Switch it off once and the app forgets.`, `Bunu ${item.cls} için hep açıyorsun, artık uygulama açıyor. Bir kere kapatırsan unutur.`) : T(`You always switch this off for ${item.cls}, so the app does it for you. Switch it on once and the app forgets.`, `Bunu ${item.cls} için hep kapatıyorsun, artık uygulama kapatıyor. Bir kere açarsan unutur.`)}>{T('your pick', 'senin seçimin')}</em> }
   const always = (r: Row): number => worth(r) + (habitOf(known, habitKey(item.cls, r)) ? 10 : 0)
   const switched = (r: Row, on: boolean) => {
     turn(r, on)
-    if (preset !== 'wide' || unique || only || isGoal(r) || added.includes(r) || !keepsHabits()) return
+    if (!byMods || unique || only || isGoal(r) || added.includes(r) || !keepsHabits()) return
     hand.current = { ...hand.current, [r.id]: on }
     const by: Switched[] = given.flatMap((x) => (x.id in hand.current ? [{ key: habitKey(item.cls, x), base: !!plainly.current[x.id]?.on, now: hand.current[x.id]! }] : []))
     counted.add(sameItem(item)); localStorage.setItem(HABITS, JSON.stringify(learn(known, by, twice)))
   }
-  /** Loosened for this item only. The slider is for every item. */
-  const [looser, setLooser] = useState<number | null>(null), tolerance = looser ?? saved.tolerance
+  /** Set for this item only. How every item starts is in the settings: a margin that stayed on from the last item is easily overlooked, and then +2 to a level finds +1. */
+  const [looser, setLooser] = useState<number | null>(null), tolerance = looser ?? (saved.margin || LOWER)
   const apply = (p: Preset, kept: Row[] = added, margin = tolerance) => {
     setPreset(p)
-    const all = presetEdits(rows, p, margin, worth), wide = p === 'wide' && !unique, bare = wide ? findable(ds, item, rows, all, worth) : all
+    const all = presetEdits(rows, p, margin, worth), own = p === 'quick' || p === 'wide', picks = own && !unique, bare = picks ? findable(ds, item, rows, all, worth) : all
     // What the player always switches comes first, and the mods picked by the app make room for it
-    const mine = wide && !only ? Object.fromEntries(rows.flatMap((r) => { const h = isGoal(r) || kept.includes(r) ? null : habitOf(known, habitKey(item.cls, r)); return h === null ? [] : [[r.id, { ...all[r.id]!, on: h }]] })) : {}
-    const own = Object.keys(mine).length ? findable(ds, item, rows, { ...all, ...mine }, always) : bare, e = chosenRows(rows, own).length ? own : bare
+    const mine = picks && !only ? Object.fromEntries(rows.flatMap((r) => { const h = isGoal(r) || kept.includes(r) ? null : habitOf(known, habitKey(item.cls, r)); return h === null ? [] : [[r.id, { ...all[r.id]!, on: h }]] })) : {}
+    const learned = Object.keys(mine).length ? findable(ds, item, rows, { ...all, ...mine }, always) : bare, e = chosenRows(rows, learned).length ? learned : bare
     plainly.current = bare
-    if (only && (p === 'quick' || p === 'wide')) for (const r of rows) e[r.id]!.on = twinsOf(rows, r).some((x) => x.mod === only)
+    if (only && own) for (const r of rows) e[r.id]!.on = twinsOf(rows, r).some((x) => x.mod === only)
     if (sockets && p === 'base' && e.rune_sockets) e.rune_sockets = { on: true, min: String(sockets), max: '' }
     // What the player added stays the way it is
     setEdits((was) => ({ ...e, ...Object.fromEntries(kept.flatMap((r) => (was[r.id] ? [[r.id, was[r.id]!]] : []))) }))
-    setLocal(({ scope: p === 'base' || (p === 'quick' && !only) || !hasCategory(item) || item.unidentified ? 'type' : 'class', rarity: p === 'base' ? 'normal' : item.unidentified ? item.rarity.toLowerCase() as Form['rarity'] : 'any', corrupted: (p === 'quick' || p === 'wide') && item.corrupted, ...marksOf(item, p === 'quick' && !only) }))
+    setLocal(formOf(item, p, !!only))
   }
-  /** Switches to the wide search first, then the mod that matters least goes, then the margin gets wider. */
+  /** Switches to similar items first, then the mod that matters least goes, then a Magic item may be a Rare one, then the margin gets wider. */
   const ease = () => {
-    if (preset !== 'wide') { choose('wide'); return }
+    if (preset !== 'wide') { apply('wide'); return }
     if (marks.some((m) => local[m])) { setLocal({ ...local, ...marksOf(item, false) }); return }
     const least = unique ? null : weakest(rows, edits, always)
     if (least) { setEdits(without(rows, edits, least)); return }
+    if (local.rarity === 'magic' && !item.unidentified) { setLocal({ ...local, rarity: 'any' }); return }
     const more = Math.min(50, tolerance + 15)
     setLooser(more); lower(more)
   }
-  const choose = (p: Preset) => { apply(p); if (p === 'quick' || p === 'wide') save({ way: p }) }
   const [ready, setReady] = useState(false)
-  useEffect(() => { hand.current = {}; setAdded([]); setLooser(null); apply(start === 'goal' && !targets.length ? saved.way : start ?? saved.way, [], saved.tolerance); setReady(true) }, [given])
+  useEffect(() => { hand.current = {}; setAdded([]); setLooser(null); const { margin } = readSaved(), way = firstWay(item, margin); apply(start === 'goal' && !targets.length ? way : start ?? way, [], margin || LOWER); setReady(true) }, [given])
   useEffect(() => { if (auto && ready && auto !== lastAuto) { lastAuto = auto; if (!s.left) search() } }, [ready, auto])
   /** A mod the item already has is only switched on; any other one becomes a line of its own, without a number until one is typed. */
   const add = (r: Row) => {
@@ -224,8 +228,8 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   /** A small button for what an item can be besides Corrupted. A click goes on to the next choice: only such items, none of them, doesn't matter. */
   const mark = (m: Mark, name: string, more = '') => { const v = local[m]; return <YesNo key={m} name={name} v={v ?? null} press={() => setLocal({ ...local, [m]: v === null ? true : v ? false : null })} title={(v === null ? T(`Doesn't matter. Click to search only for ${name} items`, `Fark etmez. Yalnızca ${name} olanları aramak için tıkla`) : v ? T(`Only ${name} items. Click to leave them out`, `Yalnızca ${name} olanlar. Onları çıkarmak için tıkla`) : T(`No ${name} items. Click if it doesn't matter`, `${name} olanlar çıkmaz. Fark etmiyorsa tıkla`)) + more} /> }
   const ways: Preset[] = [...(unique || item.unidentified ? [] : ['base' as const]), 'quick', 'wide', ...(goals.length ? ['goal' as const] : [])]
-  const lower = (t: number) => { if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && !asIs(r)) set(r.id, fieldsOf(r, t)) }, widen = (t: number) => { setLooser(null); save({ tolerance: t }); lower(t) }
-  const base = !unique && hasCategory(item), free0 = slots(item), /** A mod has another price on a white or a Magic item, so those can be compared among themselves. */ rarity = local.rarity !== 'any' ? local.rarity : item.rarity === 'Normal' || item.rarity === 'Magic' || item.unidentified ? item.rarity.toLowerCase() as Form['rarity'] : null
+  const lower = (t: number) => { if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && !asIs(r)) set(r.id, fieldsOf(r, t)) }, widen = (t: number) => { setLooser(t); lower(t) }
+  const base = !unique && hasCategory(item), free0 = slots(item), rarity = local.rarity !== 'any' ? local.rarity : item.rarity.toLowerCase()
   const pills = <div class="pills">
     {base && <Pill on={local.scope === 'type'} title={T(`Only ${item.base}. When this is off, any ${item.cls} counts.`, `Yalnızca ${item.base}. Kapalıyken bütün ${item.cls} aranır.`)} press={() => setLocal({ ...local, scope: local.scope === 'type' ? 'class' : 'type' })}><span lang="en">{item.base}</span></Pill>}
     {fact('ilvl', `Item Level ${item.ilvl}`, 'Item Level')}
@@ -234,7 +238,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     {fact('quality', `Quality ${percent(about.quality?.value ?? 0)}`, 'Quality')}
     {fact('empty_p', T(`${free0.p.open} free prefix${free0.p.open === 1 ? '' : 'es'}`, `${free0.p.open} boş prefix`), T('Free prefixes', 'Boş prefix'))}
     {fact('empty_s', T(`${free0.s.open} free suffix${free0.s.open === 1 ? '' : 'es'}`, `${free0.s.open} boş suffix`), T('Free suffixes', 'Boş suffix'))}
-    {!unique && rarity && <Pill on={local.rarity !== 'any'} title={local.rarity === 'any' ? T(`Any rarity. Click to search only for ${rarity} items`, `Rarity fark etmez. Yalnızca ${rarity} olanları aramak için tıkla`) : T(`Only ${rarity} items. Click if it doesn't matter`, `Yalnızca ${rarity} olanlar. Fark etmiyorsa tıkla`)} press={() => setLocal({ ...local, rarity: local.rarity === 'any' ? rarity : 'any' })}>{rarity[0]!.toUpperCase() + rarity.slice(1)}</Pill>}
+    {!unique && <Pill on={local.rarity !== 'any'} title={local.rarity === 'any' ? T(`Any rarity. Click to search only for ${rarity} items`, `Rarity fark etmez. Yalnızca ${rarity} olanları aramak için tıkla`) : T(`Only ${rarity} items. Click if it doesn't matter`, `Yalnızca ${rarity} olanlar. Fark etmiyorsa tıkla`)} press={() => setLocal({ ...local, rarity: local.rarity === 'any' ? rarity as Form['rarity'] : 'any' })}>{rarity[0]!.toUpperCase() + rarity.slice(1)}</Pill>}
     <YesNo name="Corrupted" v={local.corrupted} title={local.corrupted ? T('Click to search for items that are not corrupted', 'Corrupted olmayanları aramak için tıkla') : T('Click to search for corrupted items', 'Corrupted olanları aramak için tıkla')} press={() => setLocal({ ...local, corrupted: !local.corrupted, ...Object.fromEntries(DEEPER.map((m) => [m, null])) })} />
     {local.corrupted && mark('twice', 'Twice Corrupted', T(". An Architect's Orb does that.", ". Bunu Architect's Orb yapar."))}
     {local.corrupted && unique && mark('cultivated', 'Cultivated', T('. The trade site calls them “Cultivated Vaal Unique”: Vaal Uniques with changed mods.', '. Ticaret sitesindeki adı “Cultivated Vaal Unique”: modları değiştirilmiş Vaal Unique\'ler.'))}
@@ -246,8 +250,9 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     <Pill on open={panel} title={PRESETS[preset][1](tolerance, unique)} press={() => setPanel(!panel)}>{preset === 'wide' ? T(`Up to ${tolerance}% lower`, `%${tolerance} düşük olabilir`) : PRESETS[preset][0]}</Pill>
   </div>
   const drawer = panel && <div class="drawer">
-    <Choice name={T('How', 'Arama şekli')} value={preset} list={ways.map((p) => [p, PRESETS[p][0], PRESETS[p][1](tolerance, unique)] as const)} on={choose} />
-    {preset === 'wide' && <label class="slider" title={PRESETS.wide[1](tolerance, unique)}><span>{T('How much lower', 'Ne kadar düşük olabilir')}</span><input type="range" min="0" max="50" step="5" value={tolerance} onInput={(e) => widen(Number(e.currentTarget.value))} /><b>{percent(tolerance)}</b></label>}
+    <Choice name={T('How', 'Arama şekli')} value={preset} list={ways.map((p) => [p, PRESETS[p][0], PRESETS[p][1](tolerance, unique)] as const)} on={(p) => apply(p)} />
+    {preset === 'wide' && <label class="slider" title={PRESETS.wide[1](tolerance, unique)}><span>{T('How much lower', 'Ne kadar düşük olabilir')}</span><input type="range" min="5" max="50" step="5" value={tolerance} onInput={(e) => widen(Number(e.currentTarget.value))} /><b>{percent(tolerance)}</b></label>}
+    <p class="hint">{T('For this item only. How every search starts is under Settings.', 'Yalnızca bu item için. Aramaların nasıl başlayacağı Ayarlar\'da.')}</p>
   </div>
 
   const note = refused ? <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{T('It didn\'t accept Fractured items with these mods in a search without a login. The Fractured button is off again. The app waits a moment now, then you can search again.', 'Bu modlarla Fractured item aramasını girişsiz kabul etmedi. Fractured düğmesi kapandı. Uygulama şimdi biraz bekler, sonra yeniden arayabilirsin.')}</p>

@@ -48,7 +48,7 @@ const NO_UPDATE = process.argv.includes('--no-update')
 const PRINT = process.argv.includes('--print') // says in the terminal what it does; the setup test listens to that
 const root = app.getAppPath(), ICON = path.join(root, 'dist', 'icon.ico')
 let win: BrowserWindow | null = null
-let side: ReturnType<typeof createSide> | null = null
+let side: ReturnType<typeof createSide> | null = null, drops: ReturnType<typeof createSide> | null = null
 const guide = createGuide({
   quiet, log,
   spot: () => config.guideAt, move: (at) => { config.guideAt = at; saveConfig() }, release: () => { if (selfFront()) giveBack() },
@@ -71,7 +71,7 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The same for the box with the plan for the army, on each screen of the game. */ panelAt?: Places; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** When the game copies nothing, the price key looks for the name of a support gem on the screen. Off until the player turns it on: without that no price key takes a picture. */ gemLook: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The same for the box with the plan for the army, on each screen of the game. */ panelAt?: Places; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; /** The same for the one with what a boss drops. */ dropsAt?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** When the game copies nothing, the price key looks for the name of a support gem on the screen. Off until the player turns it on: without that no price key takes a picture. */ gemLook: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
 let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keySearch: true, gemLook: false, altCopy: false, moved: [], copyThen: 'stay', clickAway: 'auto', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
@@ -136,9 +136,11 @@ function createWindow(): void {
     webPreferences: { preload: path.join(root, 'dist', 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, v8CacheOptions: 'none' },
   })
   quiet(win)
-  side = createSide(win, { quiet, saved: () => config.own, save: (o) => { config.own = o; saveConfig() }, release: () => { if (selfFront()) giveBack() } })
-  // The page may open four kinds of windows of its own, all empty and filled by the page itself; nothing else
-  const kinds: Record<string, { options: () => Electron.BrowserWindowConstructorOptions; adopt: (w: BrowserWindow) => void } | undefined> = { side, labels, guide, panel }
+  const release = () => { if (selfFront()) giveBack() }
+  side = createSide(win, { where: 'right', title: () => T('Comparison', 'Karşılaştırma'), quiet, saved: () => config.own, save: (o) => { config.own = o; saveConfig() }, release })
+  drops = createSide(win, { where: 'left', title: () => T('Boss drops', "Boss'tan düşenler"), quiet, saved: () => config.dropsAt, save: (o) => { config.dropsAt = o; saveConfig() }, release })
+  // The page may open five kinds of windows of its own, all empty and filled by the page itself; nothing else
+  const kinds: Record<string, { options: () => Electron.BrowserWindowConstructorOptions; adopt: (w: BrowserWindow) => void } | undefined> = { side, drops, labels, guide, panel }
   win.webContents.setWindowOpenHandler(({ url, frameName }) => {
     const kind = Object.hasOwn(kinds, frameName) ? kinds[frameName] : undefined
     return url === 'about:blank' && kind ? { action: 'allow', overrideBrowserWindowOptions: kind.options() } : { action: 'deny' }
@@ -176,8 +178,8 @@ let usingKeyboard = false
 /** The app's windows that are on the screen, without the labels on top of the game. */
 const ownWindows = () => BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible() && !labels.owns(w))
 const mouseOnOwn = (): boolean => { const p = screen.getCursorScreenPoint(); return ownWindows().some((w) => { const b = w.getBounds(); return p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height }) }
-const selfFront = (): boolean => !!win && (inFront(win.getNativeWindowHandle()) || !!side?.front() || guide.front() || panel.front())
-const seeFront = () => noteFront([win?.getNativeWindowHandle(), side?.handle(), guide.handle(), panel.handle()])
+const selfFront = (): boolean => !!win && (inFront(win.getNativeWindowHandle()) || !!side?.front() || !!drops?.front() || guide.front() || panel.front())
+const seeFront = () => noteFront([win?.getNativeWindowHandle(), side?.handle(), drops?.handle(), guide.handle(), panel.handle()])
 /** If we have the keyboard when hiding, it goes back to the game first. */
 function conceal(): void { opening.drop(); if (usingKeyboard || selfFront()) typing(false); win?.hide() }
 function typing(on: boolean): void {
@@ -393,7 +395,7 @@ else {
       config.guideLog = file; saveConfig()
       return null
     })
-    ipcMain.on('side-size', (_e, height: unknown) => side?.fit(height))
+    ipcMain.on('side-size', (_e, name: unknown, height: unknown) => (name === 'drops' ? drops : side)?.fit(height))
     ipcMain.on('item-shown', (_e, now: unknown) => { if (now === true || config.openOnCopy || drawing) reveal(); drawing = false })
     createWindow()
     win!.webContents.on('input-event', (_e, i) => { if (pressed(i)) { ticket.give(); click.give() } })

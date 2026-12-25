@@ -20,6 +20,10 @@
 
 İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
 
+Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir, bütün aramaların başlangıcını **Ayarlar > Genel**'den değiştirebilirsin.
+
+**Boss anahtarları.** Birinin fiyatına bakınca soldaki ikinci pencere o boss'tan neler düşebileceğini fiyatlarıyla gösterir, en değerlisi üstte. Birine tıklayınca kendi fiyat sayfası açılır; pencere arama hakkı harcamaz. Listeler PoE2DB ve Maxroll'a bakılarak elle yazıldı, eksiği olabilir. Reliquary Key'lerin listesi yok.
+
 **Itemin verdiği skill.** Oyun, o skillin kaç support gem aldığını kopyalamaz. Oyunda skillin adının üstünde Alt'ı basılı tutup sayıyı gör, uygulamada o kadar yuvarlağa tıkla: yalnızca aynı sayıda olan ilanlar kalır, arama hakkın gitmez.
 
 **Skills penceresindeki support gem'ler.** Oyun bunları da kopyalamaz. **Ayarlar > Tuşlar**'dan *Fiyat tuşu support gem'leri ekrandan okusun* seçeneğini aç, fiyat tuşun onlarda da çalışsın. Basışta hiçbir şey kopyalanmazsa uygulama oyun penceresinin tek bir resmini alır, gem'in adını bilgisayarında okur ve resmi atar.
@@ -53,7 +57,7 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 
 - **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
 - **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin ya da Ritual'daki Favours açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Loreweave ve Caged Mammoth sıradan bir tabanla tıpatıp aynı göründüğü için bu yolla fiyat almaz. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
-- **Ritual'daki Favours** fiyatların yanında bir liste de alır: liste fiyatı olan her şey, en değerlisinden başlayarak, ve toplamı. Henüz paran yetmediği için gri duranlar da içindedir. Bir item alınca listeden çıkar; pencereyi kapatınca ya da yürüyünce fiyatlar gider.
+- **Ritual'daki Favours** fiyatların yanında bir liste de alır: liste fiyatı olan her şey, en değerlisinden başlayarak, ve toplamı. Henüz paran yetmediği için gri duranlar da içindedir. Bir item alınca listeden çıkar; pencereyi kapatınca ya da yürüyünce fiyatlar gider. Fareyi itemlerin üstünden çek: altındaki item örtülür, küçükler o zaman okunmaz.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
 ![Her unique'in ve her currency yığınının üstünde fiyatı yazan bir envanter, üstünde yığınların toplamı ve unique'lerin toplamı](uniques.tr.jpg)
@@ -119,6 +123,6 @@ Tuşları **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş do
 Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda takip ettiklerin açık kalır: craft planı, ordun, Runeshape ödülleri ve stash araması. Bunu **Ayarlar > Genel**'den değiştirirsin: her zaman gizlensin ya da hiç gizlenmesin.
 
 > [!IMPORTANT]
-> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz.
+> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz. Tuşlarına aynı anda bas: Alt önceden basılıysa oyun çoğu zaman kopyalamaz.
 
 Uygulamanın oyunda neye bastığı ve bunun kurallara nasıl uyduğu ana sayfada: [İzin var mı?](../README.tr.md#i̇zin-var-mı)
