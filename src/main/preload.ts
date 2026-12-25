@@ -85,7 +85,7 @@ contextBridge.exposeInMainWorld('helper', {
   keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
   options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; keySearch: boolean; gemLook: boolean; moved: Moved[]; copyThen: CopyThen; clickAway: ClickAway; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
   setOption: (name: string, on: boolean | CopyThen | ClickAway | Lang) => ipcRenderer.send('set-option', name, on),
-  setKey: (action: KeyAction, keys: string | null) => ipcRenderer.invoke('set-key', action, keys) as Promise<Picked>,
+  setKey: (action: KeyAction, keys: string | null, anyway = false) => ipcRenderer.invoke('set-key', action, keys, anyway) as Promise<Picked>,
   resetKeys: () => ipcRenderer.send('reset-keys'),
   pauseKeys: (on: boolean) => ipcRenderer.send('pause-keys', on),
   onKeys: (f: () => void) => { ipcRenderer.on('keys-changed', () => f()) },

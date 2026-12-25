@@ -114,7 +114,7 @@ Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı
 | Hideout'una gitmek | *Seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 
-Tuşları **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
+Tuşları **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Ctrl+D gibi bir skill tuşunda **Yine de Ctrl+D kullan** diyebilirsin; uygulama çalışırken oyun o tuşu görmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
 
 Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda takip ettiklerin açık kalır: craft planı, ordun, Runeshape ödülleri ve stash araması. Bunu **Ayarlar > Genel**'den değiştirirsin: her zaman gizlensin ya da hiç gizlenmesin.
 

@@ -114,7 +114,7 @@ The app and the game's terms each have a language of their own, under **Settings
 | go to your hideout | press *a key you pick* |
 | change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
 
-You pick and change the keys in **Settings > Shortcuts**. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the price key it never picks Alt by itself. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
+You pick and change the keys in **Settings > Shortcuts**. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the price key it never picks Alt by itself. On a skill key like Ctrl+D you can choose **Use Ctrl+D anyway**; the game won't see that key while the app is running. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
 
 A click back into the game hides the window, and your key brings it back as it was. What you follow in the game stays open: a crafting plan, your army, Runeshape rewards and the stash search. **Settings > General** changes that: always hide it, or never.
 

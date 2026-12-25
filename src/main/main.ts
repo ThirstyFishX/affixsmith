@@ -534,11 +534,11 @@ else {
     ipcMain.on('panel-close', () => { if (labels.plan()) labels.hide() })
     ipcMain.on('typing', (_e, on: unknown) => typing(on === true))
     ipcMain.handle('keys', shortcuts.state)
-    ipcMain.handle('set-key', (_e, action: unknown, keys: unknown): Picked => {
+    ipcMain.handle('set-key', (_e, action: unknown, keys: unknown, anyway: unknown): Picked => {
       if (!isAction(action) || (keys !== null && typeof keys !== 'string')) return { keys: null, note: T("Couldn't save the key.", 'Tuş kaydedilemedi.') }
-      const { [action]: _old, ...rest } = config.keys, told = () => { config.moved = config.moved.filter(([a]) => a !== action) }
+      const { [action]: had, ...rest } = config.keys, told = () => { config.moved = config.moved.filter(([a]) => a !== action) }
       if (keys === null) { told(); useKeys(rest); return { keys: null, note: null } }
-      const got = pickKey(keys, action, rest, shortcuts.free)
+      const got = pickKey(keys, action, rest, shortcuts.free, anyway === true || had === keys) // the key it has already stays
       if (got.keys) { told(); if (needsItem(action)) config.altCopy = holdsOf(got.keys) === 'alt'; useKeys({ ...rest, [action]: got.keys }) }
       return got
     })

@@ -3,6 +3,9 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.31.5', date: T('25 December 2026', '25 Aralık 2026'), items: [
+    T("Shortcuts: you can pick a skill key like Ctrl+D now. The app still warns you, and a button under the warning takes the key anyway. While the app is running, the game won't see that key, so a skill on it won't work.", 'Tuşlar: artık Ctrl+D gibi bir skill tuşunu da seçebilirsin. Uygulama yine uyarır, uyarının altındaki düğmeyle tuşu yine de alırsın. Uygulama çalışırken oyun o tuşu görmez, o tuştaki skill çalışmaz.'),
+  ] },
   { version: '0.31.4', date: T('25 December 2026', '25 Aralık 2026'), items: [
     T('Favours: sometimes the app took the window for a stash tab, for example when you could afford the Omens in it. Then gray Uniques could stay without a price, and the list was missing. Now it knows the window by its top, so you get both.', "Favours: uygulama pencereyi bazen stash sekmesi sanıyordu, örneğin içindeki Omen'lere paran yettiğinde. O zaman gri Unique'ler fiyatsız kalabiliyor, liste de çıkmıyordu. Artık pencereyi üst kısmından tanıyor, ikisi de geliyor."),
     T('Stash key: a few plain bases have the same picture as a Unique and got its price, an Ancient Mail that of Loreweave, for example. They get none now. Neither does the Unique itself: hover it and press your price key.', "Stash tuşu: birkaç sıradan taban bir Unique ile aynı resmi taşıyor ve onun fiyatını alıyordu, örneğin Ancient Mail Loreweave'inkini. Artık almıyorlar. Unique'in kendisi de almıyor: üstüne gel ve fiyat tuşuna bas."),

@@ -97,8 +97,11 @@ export function readKeys(raw: unknown): Keys {
   return out
 }
 const name = (keys: string): string => caps(keys).join('+')
-/** The skills on the game's second bar, unless the player changed them. A shortcut on one of these would take the key away from the game, in the middle of a fight too. */
+/** The skills on the game's second bar, unless the player changed them. A shortcut on one of these takes the key away from the game, in the middle of a fight too, so it is only saved if the player says so. */
 const SKILLS = /^Ctrl\+[QWERTDF]$/
+/** Next to the button that takes a skill key anyway, and once it is saved. */
+export const skillOffer = (): string => T("No skill on that key? You can use it anyway. The game won't see it while the app is running.", 'O tuşta skill yok mu? Yine de kullanabilirsin. Uygulama çalışırken oyun bu tuşu görmez.')
+export const skillNote = (keys: string): string => T(`Saved. While the app is running, the game won't see ${name(keys)}, so a skill on that key won't work.`, `Kaydedildi. Uygulama çalışırken oyun ${name(keys)} tuşunu görmez, o tuştaki skill çalışmaz.`)
 /** Said when the price key gets Alt: what the app does for it. */
 export const altNote = (): string => T('With Alt, the app presses Ctrl in the game for a moment, because the game only copies with Ctrl. It does that only while you hold Alt and no mouse button is down. Still, don\'t click in a shop at that very moment.', "Alt'lı tuşta uygulama oyuna bir anlığına Ctrl basar, çünkü oyun yalnızca Ctrl ile kopyalıyor. Bunu yalnızca sen Alt'ı tutarken ve fare tuşu basılı değilken yapar. Yine de dükkânda tam o anda tıklama.")
 /** The same key with Ctrl instead of Alt, or Alt instead of Ctrl. A single F key gets Ctrl, if it needs that. */
@@ -109,23 +112,25 @@ export function swapped(keys: string, action: KeyAction): string | null {
   if (ctrl === alt) return !ctrl && needsItem(action) && /^F\d+$/.test(s.key) ? ['Ctrl', ...rest, s.key].join('+') : null
   return [ctrl ? 'Alt' : 'Ctrl', ...rest, s.key].join('+')
 }
-export interface Picked { /** The key to save; null: none. */ keys: string | null; /** What the player has to know: another key was saved, or why none was. */ note: string | null }
+export interface Picked { /** The key to save; null: none. */ keys: string | null; /** What the player has to know: another key was saved, or why none was. */ note: string | null; /** The key that was pressed, if nothing speaks against it but the skill in the game: the player can take it anyway. */ skill?: string }
 /**
  * A key was pressed in the settings. One that is in use, belongs to a skill or can't copy isn't saved: the same key with Ctrl instead of Alt
  * (or the other way round) takes its place if that one works, and if it doesn't either, nothing changes and the reason is shown.
- * free: no other program has registered the key in Windows.
+ * free: no other program has registered the key in Windows; anyway: the player wants this one even though it is a skill key. Nothing else gives way to that.
  */
-export function pickKey(keys: string, action: KeyAction, all: Keys, free: (keys: string) => boolean): Picked {
+export function pickKey(keys: string, action: KeyAction, all: Keys, free: (keys: string) => boolean, anyway = false): Picked {
+  const forSkill = (k: string): boolean => SKILLS.test(k) && !(anyway && k === keys)
   const why = (k: string): string | null => keyProblem(k, action, all)
-    ?? (SKILLS.test(k) ? T(`${name(k)} is a skill key in the game.`, `${name(k)} oyunda skill tuşudur.`) : free(k) ? null : T(`Another program is using ${name(k)}.`, `${name(k)} tuşunu başka bir program kullanıyor.`))
+    ?? (forSkill(k) ? T(`${name(k)} is a skill key in the game.`, `${name(k)} oyunda skill tuşudur.`) : free(k) ? null : T(`Another program is using ${name(k)}.`, `${name(k)} tuşunu başka bir program kullanıyor.`))
   const bad = why(keys), about = (k: string): string => (needsItem(action) && holdsOf(k) === 'alt' ? altNote() : '')
-  if (!bad) return { keys, note: about(keys) || null }
+  if (!bad) return { keys, note: SKILLS.test(keys) ? skillNote(keys) : about(keys) || null }
+  const skill = forSkill(keys) && !keyProblem(keys, action, all) && free(keys) ? { skill: keys } : {}
   const other = swapped(keys, action), worse = other && why(other), alt = other && !worse && about(other)
   // Never Alt on its own for the price key: the app presses Ctrl for that, so the player has to pick it
-  if (other && !worse && !alt) return { keys: other, note: `${bad} ${T(`${name(other)} was saved instead of ${name(keys)}.`, `${name(keys)} yerine ${name(other)} kaydedildi.`)}` }
+  if (other && !worse && !alt) return { keys: other, note: `${bad} ${T(`${name(other)} was saved instead of ${name(keys)}.`, `${name(keys)} yerine ${name(other)} kaydedildi.`)}`, ...skill }
   const hint = ['Ctrl+G', 'Ctrl+H', 'Ctrl+B', 'Ctrl+N', 'Ctrl+J'].find((k) => !why(k)), also = worse && worse !== bad ? ` ${worse}` : ''
   const like = [hint, alt ? other : null].filter((k) => !!k).map((k) => name(k!)).join(T(' or ', ' ya da '))
-  return { keys: null, note: `${bad}${also} ${like ? T(`Nothing was saved. Pick another key, like ${like}.`, `Kaydedilmedi, ${like} gibi başka bir tuş seç.`) : T('Nothing was saved. Pick another key.', 'Kaydedilmedi, başka bir tuş seç.')}` }
+  return { keys: null, note: `${bad}${also} ${like ? T(`Nothing was saved. Pick another key, like ${like}.`, `Kaydedilmedi, ${like} gibi başka bir tuş seç.`) : T('Nothing was saved. Pick another key.', 'Kaydedilmedi, başka bir tuş seç.')}`, ...skill }
 }
 /** A shortcut that changed with an update: what it was and what it is now; null: it has no key anymore. */
 export type Moved = [action: KeyAction, from: string, to: string | null]
