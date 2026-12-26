@@ -1,7 +1,6 @@
 import type { Picture } from '../plates.ts'
 import { WINDOW } from './favours.ts'
 import { ITEM_BG } from './image.ts'
-import { CELLS as WHOLE } from './lattice.ts'
 import { GRID, TAB, middle, type Bag, type Seen, type StashReading } from './scan.ts'
 import type { Spot } from './taken.ts'
 
@@ -238,7 +237,7 @@ export function withUniques(read: StashReading, tab: Picture, bag: Bag, icons: r
   const known = side(read.items, false), unknown = side(read.other, false), T = tab.height, times = read.cell && read.cell < step * 0.7 ? 2 : 1
   // The Favours window has cells of the same size, but stands further right: where its top says, or, if that is covered, anywhere
   const { start } = read
-  if (start && read.window) { if (mid) { const M = mid.picture.height, here = (all: readonly Spot[]) => all.map((s) => ({ ...s, x: s.x - mid.x })); found.push(...inWindow(mid.picture, { x: (start.x - mid.x) * M, y: start.y * M, step: step * M, ...WHOLE }, here(known), here(unknown), icons, false, true).map((s) => ({ ...s, x: s.x + mid.x }))) } }
+  if (start && read.window) { if (mid) { const M = mid.picture.height, here = (all: readonly Spot[]) => all.map((s) => ({ ...s, x: s.x - mid.x })); found.push(...inWindow(mid.picture, { x: (start.x - mid.x) * M, y: start.y * M, step: step * M, ...read.window }, here(known), here(unknown), icons, false, true).map((s) => ({ ...s, x: s.x + mid.x }))) } }
   else if (start) found.push(...inWindow(tab, { x: start.x * T, y: start.y * T, step: step * T, ...WINDOW }, known, unknown, icons, true, true))
   else if (known.length || unknown.length) found.push(...inWindow(tab, { x: TAB.left * T, y: TAB.top * T, step: step * T / times, across: read.favours ? Math.floor((tab.width / T - TAB.left) / step - 0.5) : TAB.across * times, down: TAB.down * times }, known, unknown, icons, read.favours))
   const on = (o: Spot & { bag?: true }) => { const x = o.x + o.w / 2, y = o.y + o.h / 2; return found.some((f) => !!f.bag === !!o.bag && x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.h) }

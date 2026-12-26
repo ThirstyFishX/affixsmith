@@ -398,20 +398,29 @@ test('unique: resmi sıradan bir tabanınkiyle aynı olan Unique ad almaz, öbü
   assert.deepEqual([...byPicture([['A', 'x'], ['B', 'x'], ['A', 'x'], ['C', 'y']], { T: { a: 'y' } })], [['x', ['A', 'B']], ['y', []]])
 })
 
-/** War Spoils gibi bir pencere: karanlık zemin, hücrelerin arasında ince açık çizgiler, çevresinde çerçeve. rows: envanterde beş satır vardır. */
-function grid(p: Picture, X: number, Y: number, step: number, rows = 12, light = 1): void {
-  const s = Math.round(step), W = Math.round(12 * step), H = Math.round(rows * step), on = (v: number) => v * light
+/** War Spoils gibi bir pencere: karanlık zemin, hücrelerin arasında ince açık çizgiler, çevresinde çerçeve. rows: envanterde ve küçük pencerede beş satır vardır. */
+function grid(p: Picture, X: number, Y: number, step: number, rows = 12, light = 1, cols = 12): void {
+  const s = Math.round(step), W = Math.round(cols * step), H = Math.round(rows * step), on = (v: number) => v * light
   for (let y = -s; y < H + s; y++) for (let x = -s; x < W + s; x++) dot(p, Math.round(X) + x, Math.round(Y) + y, x < -8 || y < -8 || x > W + 8 || y > H + 8 ? [on(34), on(30), on(26)] : [on(4), on(4), on(5)])
   const line = (i: number, d: number) => Math.round(i * step) + d
-  for (const [d, c] of [[1, [22, 16, 9]], [0, [54, 53, 46]]] as const) { for (let i = 0; i <= 12; i++) for (let y = 0; y < H; y++) dot(p, Math.round(X) + line(i, d), Math.round(Y) + y, c.map(on)); for (let i = 0; i <= rows; i++) for (let x = 0; x < W; x++) dot(p, Math.round(X) + x, Math.round(Y) + line(i, d), c.map(on)) }
+  for (const [d, c] of [[1, [22, 16, 9]], [0, [54, 53, 46]]] as const) { for (let i = 0; i <= cols; i++) for (let y = 0; y < H; y++) dot(p, Math.round(X) + line(i, d), Math.round(Y) + y, c.map(on)); for (let i = 0; i <= rows; i++) for (let x = 0; x < W; x++) dot(p, Math.round(X) + x, Math.round(Y) + line(i, d), c.map(on)) }
+}
+/** Oyun çizgileri itemlerin üstüne de soluk çizer: kullanıcının resminde item olan yerde parçalarının yarısı kadarı görünür. */
+function shine(p: Picture, X: number, Y: number, step: number, cols: number, rows: number, light: number): void {
+  const r = random(9), more = (x: number, y: number) => { const o = ((Math.round(Y) + y) * p.width + Math.round(X) + x) * 4; if (r() < 0.55) for (let k = 0; k < 3; k++) p.data[o + k]! += 16 * light }
+  for (let i = 0; i < cols; i++) for (let y = 0; y < rows * step; y++) more(Math.round(i * step), y)
+  for (let j = 0; j < rows; j++) for (let x = 0; x < cols * step; x++) more(x, Math.round(j * step))
 }
 const world = (W: number, H: number, seed = 5): Picture => { const p = blank(W, H, [40, 36, 30]), r = random(seed); for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 6) { const v = r() * 70, c = [v + 12, v + 8, v]; for (let j = 0; j < 6 && y + j < H; j++) for (let i = 0; i < 6 && x + i < W; i++) dot(p, x + i, y + j, c) } return p }
 test('War Spoils: hücreleri olan pencere nerede durursa dursun çizgilerinden bulunur; envanter, sekme ve oyunun kendisi o pencere sanılmaz', () => {
   for (const H of [900, 1080, 1440]) for (const [x, y] of [[0.05, 0.2], [0.37, 0.31]] as const) for (const light of [0.6, 1, 2]) {
-    const step = 0.0487 * H, p = world(Math.round(1.43 * H), H), X = Math.round(x * H), Y = Math.round(y * H); grid(p, X, Y, step, 12, light); for (const [a, b, w, h] of [[0, 0, 2, 3], [2, 0, 2, 3], [0, 3, 2, 4], [2, 3, 2, 4], [0, 7, 2, 3], [0, 10, 2, 2]] as const) wear(p, gearDrawing(a + b + 1, w, h), X + a * step, Y + b * step, w, h, step, RED)
-    const at = latticeAt(p, step); assert.ok(at && Math.abs(at.x - X) <= 2 && Math.abs(at.y - Y) <= 2, `${H} ${x} ${light}: ${at?.x} ${at?.y}, ${X} ${Y} olmalı`)
+    const step = 0.0487 * H, p = world(Math.round(1.43 * H), H), X = Math.round(x * H), Y = Math.round(y * H); grid(p, X, Y, step, 12, light); for (const [a, b, w, h] of [[0, 0, 2, 3], [2, 0, 2, 3], [0, 3, 2, 4], [2, 3, 2, 4], [0, 7, 2, 3], [0, 10, 2, 2]] as const) wear(p, gearDrawing(a + b + 1, w, h), X + a * step, Y + b * step, w, h, step, RED); shine(p, X, Y, step, 4, 12, light)
+    const at = latticeAt(p, step); assert.ok(at && Math.abs(at.x - X) <= 2 && Math.abs(at.y - Y) <= 2, `${H} ${x} ${light}: ${at?.x} ${at?.y}, ${X} ${Y} olmalı`); assert.deepEqual([at.across, at.down], [12, 12], `${H} ${x} ${light}`)
+    // Küçük olanı: 8'e 5 hücre, ilk sütunda üç Tablet. Envanter de açıksa yine o bulunur
+    const small = world(Math.round(2.4 * H), H), open = { x: Math.round(1.7 * H), y: Math.round(0.55 * H) }; grid(small, X, Y, step, 5, light, 8); for (const b of [0, 1, 2]) wear(small, gearDrawing(b + 4, 1, 1), X, Y + b * step, 1, 1, step, RED); shine(small, X, Y, step, 1, 3, light)
+    for (const bag of [false, true]) { if (bag) grid(small, open.x, open.y, step, 5, light); const s = latticeAt(small, step, open); assert.ok(s && Math.abs(s.x - X) <= 2 && Math.abs(s.y - Y) <= 2, `8x5 ${H} ${x} ${light} ${bag}: ${s?.x} ${s?.y}, ${X} ${Y} olmalı`); assert.deepEqual([s.across, s.down], [8, 5], `${H} ${x} ${light} ${bag}`) }
   }
-  const H = 1080, step = 0.0487 * H, bag = world(Math.round(1.43 * H), H); assert.equal(latticeAt(bag, step), null, 'oyun'); grid(bag, 700, 500, step, 5); assert.equal(latticeAt(bag, step), null, 'envanter')
+  const H = 1080, step = 0.0487 * H, bag = world(Math.round(1.43 * H), H); assert.equal(latticeAt(bag, step), null, 'oyun'); grid(bag, 700, 500, step, 5); assert.equal(latticeAt(bag, step, { x: 701, y: 499 }), null, 'envanter')
   const tab = world(Math.round(1.43 * H), H); grid(tab, (0.0153 - 0.2) * H, 0.1174 * H, step); assert.equal(latticeAt(tab, step), null, 'solda açık sekmenin ortaya taşan parçası'); assert.equal(latticeAt(blank(300, 300, [0, 0, 0]), step), null)
 })
 test('War Spoils: penceredeki Uniqueler ve yığınlar okunur, yeri doğrudur; içi boşken ve kapalıyken fiyat çıkmaz', () => {
@@ -422,7 +431,7 @@ test('War Spoils: penceredeki Uniqueler ve yığınlar okunur, yeri doğrudur; i
     const Y = 350, s = world(W, H); grid(s, X, Y, step)
     if (uniques) at.forEach(([x, y], i) => wear(s, art[i]!, X + x * step, Y + y * step, size[i]![0], size[i]![1], step, RED))
     const where = [[5, 2], [9, 7]] as const; if (stacks) where.forEach(([x, y], i) => { const a = Math.round(X + x * step) + 1, b = Math.round(Y + y * step) + 1; put(s, pics[i]!, a, b); write(s, i + 3, a, b) })
-    const r = read(s), why = `${X} ${stacks} ${uniques}`; assert.equal(r.window, true, why); assert.deepEqual(r.items.filter((i) => !i.unique).map((i) => [i.names[0], i.count, Math.round((i.x * H - X) / step), Math.round((i.y * H - Y) / step)]).sort(), stacks ? [['I0', 3, 5, 2], ['I1', 4, 9, 7]] : [], why)
+    const r = read(s), why = `${X} ${stacks} ${uniques}`; assert.deepEqual(r.window, { across: 12, down: 12 }, why); assert.deepEqual(r.items.filter((i) => !i.unique).map((i) => [i.names[0], i.count, Math.round((i.x * H - X) / step), Math.round((i.y * H - Y) / step)]).sort(), stacks ? [['I0', 3, 5, 2], ['I1', 4, 9, 7]] : [], why)
     assert.deepEqual(seenAt(r.items, H, X, Y), uniques ? at.map(([x, y], i) => [`U${i}`, x, y]) : [], why)
   }
   const none = read(world(W, H)); assert.deepEqual([none.window, none.items], [undefined, []])

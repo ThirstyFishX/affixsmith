@@ -7,7 +7,7 @@ import { favoursAt, WINDOW } from './favours.ts'
 import { createGreyed } from './grey.ts'
 import { CLOSE, FAR, HDR, identify, type IconGroup } from './icons.ts'
 import { coarse, distance, FINE, signature } from './image.ts'
-import { CELLS, latticeAt } from './lattice.ts'
+import { latticeAt, type Lattice } from './lattice.ts'
 import { readAmount, shapesFor } from './number.ts'
 import { createProof, createShapes } from './shape.ts'
 import { TemplateReader } from './shapes.ts'
@@ -20,7 +20,7 @@ import { BAG, type Spot } from './taken.ts'
 export interface Seen { x: number; y: number; w: number; h: number; names: string[]; count: number; /** Both readers saw the same amount, or it is something that never stacks. */ sure: boolean; /** It is in the inventory. */ bag?: true; /** A unique, recognised by its picture (gear.ts). */ unique?: true }
 /** Another part of the same picture, and where it starts, in picture heights: the right side with the inventory, or the middle. */
 export interface Bag { picture: Picture; x: number }
-export interface StashReading { items: Seen[]; /** Cells with an item that isn't one of the known icons (gear, uniques), in picture heights. */ other: (Spot & { bag?: true })[]; /** Side of a cell, in picture heights. */ cell: number; /** It is the Favours window of a Ritual, not a stash tab. */ favours?: true; /** It is another window with cells, like War Spoils (lattice.ts). */ window?: true; /** Where the cells of that window start, in picture heights; for the Favours only if its top can be seen. */ start?: { x: number; y: number }; /** How the colors of the picture were handled, for the log. */ note: string }
+export interface StashReading { items: Seen[]; /** Cells with an item that isn't one of the known icons (gear, uniques), in picture heights. */ other: (Spot & { bag?: true })[]; /** Side of a cell, in picture heights. */ cell: number; /** It is the Favours window of a Ritual, not a stash tab. */ favours?: true; /** It is another window with cells, like War Spoils (lattice.ts), and this is how many it has. */ window?: Pick<Lattice, 'across' | 'down'>; /** Where the cells of that window start, in picture heights; for the Favours only if its top can be seen. */ start?: { x: number; y: number }; /** How the colors of the picture were handled, for the log. */ note: string }
 
 /** Pixels per cell in the item pictures, and the empty margin around some of them. */
 const CELL_PX = 104, MARGIN_PX = 4
@@ -71,7 +71,7 @@ export function readStash(img: Picture, icons: IconGroup[], bag?: Bag, early?: (
   const wrong = Math.abs(cal.cells.cell - side) > 1, sized = wrong ? { ...cal, cells: { ...cal.cells, cell: side } } : cal, seen = readCells(start ? sized : cal, icons, whole, start)
   const tab = wrong && !start && seen.favours ? readCells(sized, icons, whole) : seen
   // A window in the middle reaches into the left side as well, so its stacks can look like a tab. Its lines tell. Without any window, what was found are dark blue spots of the game's world
-  const open = tab.items.length > 0 || cal === left, other = start || tab.favours || !mid ? null : readWindow(mid, icons), first: StashReading = other ? { ...other, note: cal.note } : start ? { ...tab, favours: true, start: { x: start.x / img.height, y: start.y / img.height }, note: cal.note } : open ? { ...tab, note: cal.note } : { items: [], other: [], cell: 0, note: cal.note }
+  const open = tab.items.length > 0 || cal === left, other = start || tab.favours || !mid ? null : readWindow(mid, icons, bag), first: StashReading = other ? { ...other, note: cal.note } : start ? { ...tab, favours: true, start: { x: start.x / img.height, y: start.y / img.height }, note: cal.note } : open ? { ...tab, note: cal.note } : { items: [], other: [], cell: 0, note: cal.note }
   if (!bag) return first
   if (first.items.length) early?.(first)
   const { picture, x } = bag, H = picture.height, y = Math.round(BAG.top * H), grid = { x: 0, y, w: picture.width, h: Math.round(BAG.bottom * H) - y }
@@ -268,25 +268,25 @@ function readAlone(img: Picture, icons: IconGroup[], area: Box, at = bagAt(img),
   return best.items.length ? best : readGrid(calibrate(img, icons, area, false), icons, at, only)
 }
 /** Which of its cells have a blue background, as every stack has, however bright the screen is. The others hold gear or nothing, and looking for a stack in each of them takes seconds. */
-function blueCells(img: Picture, at: { x: number; y: number }, step: number): Set<number> {
+function blueCells(img: Picture, at: Lattice, step: number): Set<number> {
   const { data, width: W } = img, from = Math.round(step * 0.09), to = Math.round(step * 0.91)
   const out = new Set<number>()
-  for (let j = 0; j < CELLS.down; j++) for (let i = 0; i < CELLS.across; i++) {
+  for (let j = 0; j < at.down; j++) for (let i = 0; i < at.across; i++) {
     const x = Math.round(at.x + i * step), y = Math.round(at.y + j * step)
     let blue = 0, all = 0
     for (let k = from; k < to; k++) for (const [a, b] of [[k, from], [k, to], [from, k], [to, k]] as const) { const o = ((y + b) * W + x + a) * 4, most = Math.max(data[o]!, data[o + 1]!); all++; if (data[o + 2]! >= 14 && data[o + 2]! > most * 1.4) blue++ }
-    if (blue > all * 0.1) out.add(j * CELLS.across + i)
+    if (blue > all * 0.1) out.add(j * at.across + i)
   }
   return out
 }
 /** A window with cells that is neither a stash tab nor the Favours: its stacks. The uniques in it follow with those of the inventory (gear.ts). */
-function readWindow({ picture, x }: Bag, icons: IconGroup[]): Read & Pick<StashReading, 'window' | 'start'> | null {
-  const H = picture.height, step = GRID.step * H, at = latticeAt(picture, step)
+function readWindow({ picture, x }: Bag, icons: IconGroup[], /** The right side of the picture, where the inventory can be open. */ bag?: Bag): Read & Pick<StashReading, 'window' | 'start'> | null {
+  const H = picture.height, step = GRID.step * H, own = bag && bagAt(bag.picture), at = latticeAt(picture, step, own && { x: own.x + (bag.x - x) * H, y: own.y })
   if (!at) return null
-  const blue = blueCells(picture, at, step), area = { ...at, w: Math.round(CELLS.across * step), h: Math.round(CELLS.down * step) }, cells = { ...at, ...CELLS }
+  const blue = blueCells(picture, at, step), area = { x: at.x, y: at.y, w: Math.round(at.across * step), h: Math.round(at.down * step) }
   // Most screens show the colors as they are, and a handful of stacks is too few to measure that. So that is tried first
-  let r = blue.size ? readGrid(asDrawn(picture, icons, findItems(picture, area)), icons, cells, blue) : NOTHING
-  if (r.items.length * 2 < blue.size) { const again = readAlone(picture, icons, area, cells, blue); if (again.items.length > r.items.length) r = again }
+  let r = blue.size ? readGrid(asDrawn(picture, icons, findItems(picture, area)), icons, at, blue) : NOTHING
+  if (r.items.length * 2 < blue.size) { const again = readAlone(picture, icons, area, at, blue); if (again.items.length > r.items.length) r = again }
   const there = <A extends Spot>(s: A): A => ({ ...s, x: s.x + x })
-  return { items: r.items.map(there), other: r.other.map(there), cell: CELL, window: true, start: { x: at.x / H + x, y: at.y / H } }
+  return { items: r.items.map(there), other: r.other.map(there), cell: CELL, window: { across: at.across, down: at.down }, start: { x: at.x / H + x, y: at.y / H } }
 }
