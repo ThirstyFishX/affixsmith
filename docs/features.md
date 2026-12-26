@@ -152,6 +152,6 @@ A click back into the game hides the window, and your key brings it back as it w
 Is the text too small? **Settings > General** has a text size. The window grows with the text. The labels on top of the game and the campaign guide keep their size.
 
 > [!IMPORTANT]
-> In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Let go of Ctrl before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy. Press its keys all at once: if Alt is already down, the game often doesn't copy.
+> In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Let go of Ctrl before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy.
 
 What the app presses in the game, and how that fits the rules, is on the main page: [Is it allowed?](../README.md#is-it-allowed)

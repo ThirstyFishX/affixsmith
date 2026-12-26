@@ -24,10 +24,12 @@ export interface Deps {
   onAction: (a: Go) => void
   /** The key copies the item under the mouse itself: the setting is on. Says what the player holds for it, Ctrl or Alt; null: it doesn't copy. */
   copies: (a: KeyAction) => Holds | null
-  /** The first half of the game's copy key: makes the keyboard ready, and adds Alt if the player holds Ctrl. */
-  startCopy: (a: KeyAction) => Sent
-  /** The second half: taps C once, for the item under the mouse, and adds Ctrl if the player holds Alt. */
+  /** The first half of the game's copy key: makes the keyboard ready. altFirst: Alt is down from here on, or it is let go until C comes. */
+  startCopy: (a: KeyAction, altFirst: boolean) => Sent
+  /** The second half: taps C once, for the item under the mouse, and adds what is missing of Ctrl and Alt. */
   tapCopy: (a: KeyAction) => Sent
+  /** The app has let go of the player's Alt, and its own listener hasn't noticed yet. */
+  unheard: () => boolean
   /** The player still holds their Ctrl or Alt. */
   holding: (a: KeyAction) => boolean
   /** Lets go of the Alt or Ctrl that was added. again: only to be sure that the game has seen it. */
@@ -61,21 +63,26 @@ export interface Deps {
   log: (what: string) => void
 }
 
-/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; alt, click: no C was sent, because Alt was let go or a mouse button was down; none: the app pressed the copy key, but there was no item under the mouse; unread: the same, and no support gem was found on the screen either; ctrl: Ctrl was let go before the app could copy. */
-export type Missed = 'self' | 'away' | 'empty' | 'same' | 'none' | 'unread' | 'ctrl' | 'alt' | 'click'
+/** self: our window had the keyboard when the key was pressed; away: another program had it; empty: the game copied nothing; same: the window opened but there is no new copy; alt, click: no C was sent, because Alt was let go or a mouse button was down; none: the app pressed the copy key, but there was no item under the mouse; unread: the same, and no support gem was found on the screen either; ctrl: Ctrl was let go before the app could copy; late: the app's own listener didn't notice in time that Alt was let go. */
+export type Missed = 'late' | 'self' | 'away' | 'empty' | 'same' | 'none' | 'unread' | 'ctrl' | 'alt' | 'click'
 
 const STEP_MS = 15
 const MAX_WAIT_MS = 600
 /**
- * How long Alt is down before C, also when the player holds it: they may have pressed it just now. An item linked in chat only becomes the one that gets copied once the game has drawn a frame or two with Alt
- * down: with both keys at the same instant it copied nothing or the item before it, and only the second press worked (19 December 2026).
+ * How long Alt is up before C: the game has to draw a frame or two without it, so that the description of the item is gone from under the mouse.
+ * The other way round it is down for as long, also when the player holds it: they may have pressed it just now. An item linked in chat only becomes the one that gets copied once
+ * the game has drawn a frame or two with Alt down: with both keys at the same instant it copied nothing or the item before it (19 December 2026).
  */
 const ALT_MS = 40
+/** Which of the two a press uses: with a price key with Alt the player's own Alt has long pinned the description, so it is let go first. With Ctrl the first press brings Alt first. After a press that copied nothing, the next one within this time goes the other way. */
+const OTHER_MS = 10_000
+/** The longest the app waits for its own listener if the computer is stuck for a moment. */
+const HEAR_MS = 90
 /**
- * With a price key with Alt the app's Ctrl stays down until the game has copied: then it has seen the key, and won't miss that it is let go. This is
- * the longest it waits for that. If the player lets go of Alt before, Ctrl goes at once.
+ * The Ctrl or Alt of the app stays down until the game has copied: then it has seen the key, and won't miss that it is let go. This is
+ * the longest it waits for that. If the player lets go of their key before, it goes at once.
  */
-const CTRL_MS = 60
+const HELD_MS = 60
 /** While a key is held down, the Windows shortcut repeats; the first time after one second at the latest. Until the key was let go, that isn't a new press. */
 const HOLD_MS = 1100
 /** After the key was let go, the next press counts almost at once: the player goes from item to item. */
@@ -138,25 +145,33 @@ export function createCopyListener(d: Deps) {
   }
   /** The price key opens the item on the price screen and searches. With the setting off it only opens it: what to search for, and when, is up to the player. */
   const goal = (a: KeyAction): Go => (a === 'search' && !d.keySearch() ? 'market' : a)
+  /** When a press copied nothing the usual way. */
+  let nothingAt = -Infinity
+  /** The listener has missed once that Alt went up. Then the app leaves the player's Alt alone, or it could stay up. */
+  let deaf = false
   /** Copies the item under the mouse and shows it. If nothing was copied it says so; the old item is never shown as if it were the new one. false: nothing was sent. */
   async function fromGame(a: KeyAction): Promise<boolean> {
     const holds = d.copies(a)
     if (!holds || d.mouseOnSelf()) return false
     if (!(await gameInFront())) return false
-    let sent = d.startCopy(a), before = d.counter()
+    const other = d.now() - nothingAt < OTHER_MS, altFirst = deaf || (holds === 'ctrl') !== other
+    let sent = d.startCopy(a, altFirst), before = d.counter()
+    nothingAt = -Infinity
     if (!sent) return false
     if (Array.isArray(sent)) {
       own = [...sent]; ownAt = d.now()
       try {
         await d.wait(ALT_MS)
+        for (let t = 0; t < HEAR_MS && d.unheard(); t += STEP_MS) await d.wait(STEP_MS)
+        if (d.unheard()) { deaf = true; d.onAction('market'); d.onMissed('late'); d.log(`key ${a}: no C sent, the listener didn't notice that Alt was let go`); return true }
         before = d.counter(); sent = d.tapCopy(a)
         if (Array.isArray(sent)) {
           own.push(...sent); ownAt = d.now()
           await d.wait(STEP_MS)
-          if (holds === 'alt') while (d.counter() === before && d.holding(a) && d.now() - ownAt < CTRL_MS) await d.wait(STEP_MS)
+          while (d.counter() === before && d.holding(a) && d.now() - ownAt < HELD_MS) await d.wait(STEP_MS)
         }
       } finally { d.letGo() }
-      if (holds === 'alt') { await d.wait(STEP_MS); d.letGo(true) }
+      await d.wait(STEP_MS); d.letGo(true)
     }
     if (!Array.isArray(sent)) {
       d.onAction('market')
@@ -166,16 +181,17 @@ export function createCopyListener(d: Deps) {
     }
     const keys = holds === 'ctrl' ? 'Alt+C' : 'Ctrl+C'
     const copied = await written(before)
-    // If the game was stuck for a moment, it got all of it at once and may have missed that Ctrl was let go
-    if (holds === 'alt') d.letGo(true)
+    // If the game was stuck for a moment, it got all of it at once and may have missed that the key was let go
+    d.letGo(true)
     if (copied) {
       const ms = Math.round(d.now() - ownAt), again = await take(true, goal(a))
-      d.log(`key ${a}: ${keys} sent once, clipboard read once, ${ms} ms${again ? ', the same item as before' : ''}`)
+      d.log(`key ${a}: ${keys} sent once, clipboard read once, ${ms} ms, Alt ${altFirst ? 'was down first' : 'came with C'}${again ? ', the same item as before' : ''}`)
     } else {
+      if (!other) nothingAt = d.now()
       // The picture comes first: once the window is open the game may take the description away
       const looks = d.looks(), read = looks && (await d.onLook(goal(a)))
       if (!read) { d.onAction('market'); d.onMissed(looks ? 'unread' : 'none') }
-      d.log(`key ${a}: ${keys} sent once, the game copied nothing${looks ? `; one picture of the game window, ${read ? 'a support gem was read' : 'no support gem on it'}` : ''}`)
+      d.log(`key ${a}: ${keys} sent once, the game copied nothing, Alt ${altFirst ? 'was down first' : 'came with C'}${looks ? `; one picture of the game window, ${read ? 'a support gem was read' : 'no support gem on it'}` : ''}`)
     }
     return true
   }

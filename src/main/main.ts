@@ -17,7 +17,7 @@ import type { Offset } from '../core/place.ts'
 import type { Places } from '../core/army/panel.ts'
 import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive, titleAt } from './foreground.ts'
 import { createGuide, type Spot } from './guide.ts'
-import { goHome, holding, letGo, letGoOf, startCopy, tapCopy } from './game-keys.ts'
+import { altWentUp, goHome, holding, letGo, letGoOf, startCopy, tapCopy, unheard } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels, pressOf } from './labels.ts'
 import { createLootFile } from './loot-file.ts'
@@ -454,6 +454,8 @@ else {
     let looked: ((read: boolean) => void) | null = null
     ipcMain.on('looked', (_e, read: unknown) => looked?.(read === true))
     ipcMain.handle('read-lines', (_e, lines: unknown, again: unknown) => (looked ? readLines(path.join(root, 'dist', 'ocr-worker.cjs'), path.join(root, 'dist', 'ocr'), lines, (config.game === 'tr') === (again === true) ? 'en' : 'tr') : { error: T('nothing was asked for', 'istenmedi') }))
+    /** The keyboard listener runs. Without it nobody could tell whether the player still holds an Alt key that the app has let go. */
+    let hearing = false
     const listener = createCopyListener({
       keyC: UiohookKey.C,
       isGameFront: () => foregroundTitle() === GAME_TITLE,
@@ -484,8 +486,9 @@ else {
       onGuide: () => { if (config.guide) win?.webContents.send('guide-key'); else { win?.webContents.send('action', 'guide'); reveal() } },
       onMissed: (why) => win?.webContents.send('missed', why),
       copies: (a) => { const holds = config.pressCopy && canCopy(a, config.keys) ? holdsOf(config.keys[a]!) : null; return holds === 'alt' && !config.altCopy ? null : holds },
-      startCopy: (a) => startCopy(holdsOf(config.keys[a] ?? ''), split(config.keys[a] ?? '')?.key === 'C'),
+      startCopy: (a, altFirst) => startCopy(holdsOf(config.keys[a] ?? ''), split(config.keys[a] ?? '')?.key === 'C', altFirst || !hearing),
       tapCopy: (a) => tapCopy(holdsOf(config.keys[a] ?? '')),
+      unheard,
       holding: (a) => holding(holdsOf(config.keys[a] ?? '')),
       letGo,
       letGoOf: (a) => letGoOf(config.keys[a] ?? ''),
@@ -583,9 +586,10 @@ else {
     })
     uIOhook.on('mousedown', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.click(e.x, e.y, e.ctrlKey); clickedAway(e.x, e.y) })
     uIOhook.on('wheel', (e) => { if (labels.shown() && !(labels.stays() && mouseOnOwn())) labels.wheel(e.x, e.ctrlKey) })
-    uIOhook.on('keyup', (e) => { if (held === e.keycode) held = 0; listener.keyup(e) })
+    uIOhook.on('keyup', (e) => { if (held === e.keycode) held = 0; if (e.keycode === UiohookKey.Alt) altWentUp(); listener.keyup(e) })
     try {
       uIOhook.start()
+      hearing = true
       log('key listener running')
     } catch (e) {
       log(`key listener didn't start: ${String(e)}`)

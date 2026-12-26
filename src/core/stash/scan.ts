@@ -281,7 +281,7 @@ function blueCells(img: Picture, at: Lattice, step: number): Set<number> {
 }
 /** A window with cells that is neither a stash tab nor the Favours: its stacks. The uniques in it follow with those of the inventory (gear.ts). */
 function readWindow({ picture, x }: Bag, icons: IconGroup[], /** The right side of the picture, where the inventory can be open. */ bag?: Bag): Read & Pick<StashReading, 'window' | 'start'> | null {
-  const H = picture.height, step = GRID.step * H, own = bag && bagAt(bag.picture), at = latticeAt(picture, step, own && { x: own.x + (bag.x - x) * H, y: own.y })
+  const H = picture.height, step = GRID.step * H, own = bag && bagAt(bag.picture), at = latticeAt(picture, step, own && { ...own, x: own.x + (bag.x - x) * H })
   if (!at) return null
   const blue = blueCells(picture, at, step), area = { x: at.x, y: at.y, w: Math.round(at.across * step), h: Math.round(at.down * step) }
   // Most screens show the colors as they are, and a handful of stacks is too few to measure that. So that is tried first

@@ -126,7 +126,7 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, oyunun kendi dosyalar
 <details>
 <summary><b>Bu ikisi nasıl çalışır, nasıl kapatılır</b></summary>
 
-1. **Kopyayı tamamlar.** Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Fiyat tuşun Alt'lıysa bunun yerine Ctrl+C eklemek zorunda, çünkü oyunun Ctrl'siz bir kopyalama tuşu yok. Bunu yalnızca sen Alt'ı tutarken ve hiçbir fare tuşu basılı değilken yapar, saniyenin onda birinden kısa sürede Ctrl'yi bırakır. Hiçbirini istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat, itemi Ctrl+Alt+C ile sen kopyala.
+1. **Kopyayı tamamlar.** Fiyat tuşu için Ctrl'yi sen tutarsın, uygulama Alt+C ekler, oyun da farenin altındaki itemi kopyalar. Fiyat tuşun Alt'lıysa bunun yerine Ctrl+C eklemek zorunda, çünkü oyunun Ctrl'siz bir kopyalama tuşu yok. Bunu yalnızca sen Alt'ı tutarken ve hiçbir fare tuşu basılı değilken yapar, saniyenin onda birinden kısa sürede Ctrl'yi bırakır. Hemen öncesinde Alt'ını da saniyenin onda birinden kısa bir süre bırakır: Alt basılıyken oyun itemin açıklamasını ekranda tutar ve onun altında kalan itemi kopyalayamaz. Hiçbirini istemezsen Ayarlar > Tuşlar bölümünden **Fiyat tuşu itemi kendisi kopyalasın** seçeneğini kapat, itemi Ctrl+Alt+C ile sen kopyala.
 2. **Sohbete `/hideout` yazar**, bunun için bir tuş seçtiysen. Başka hiçbir şey yazamaz. GGG tuş başına bir sohbet komutuna izin veriyor, ama böyle araçları teşvik etmediğini de yazıyor. Tuş Enter'a basar; Enter sohbette yarım kalmış yazını da gönderir ve ekrandaki bir soruyu onaylayabilir, önce onları bitir.
 </details>
 

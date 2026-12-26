@@ -152,6 +152,6 @@ Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda ta
 Yazılar küçük mü geliyor? Yazı boyutu **Ayarlar > Genel**'de. Pencere yazıyla birlikte büyür. Oyunun üstündeki etiketler ve campaign rehberi aynı kalır.
 
 > [!IMPORTANT]
-> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz. Tuşlarına aynı anda bas: Alt önceden basılıysa oyun çoğu zaman kopyalamaz.
+> Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz.
 
 Uygulamanın oyunda neye bastığı ve bunun kurallara nasıl uyduğu ana sayfada: [İzin var mı?](../README.tr.md#i̇zin-var-mı)

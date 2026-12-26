@@ -417,10 +417,10 @@ test('War Spoils: hücreleri olan pencere nerede durursa dursun çizgilerinden b
     const step = 0.0487 * H, p = world(Math.round(1.43 * H), H), X = Math.round(x * H), Y = Math.round(y * H); grid(p, X, Y, step, 12, light); for (const [a, b, w, h] of [[0, 0, 2, 3], [2, 0, 2, 3], [0, 3, 2, 4], [2, 3, 2, 4], [0, 7, 2, 3], [0, 10, 2, 2]] as const) wear(p, gearDrawing(a + b + 1, w, h), X + a * step, Y + b * step, w, h, step, RED); shine(p, X, Y, step, 4, 12, light)
     const at = latticeAt(p, step); assert.ok(at && Math.abs(at.x - X) <= 2 && Math.abs(at.y - Y) <= 2, `${H} ${x} ${light}: ${at?.x} ${at?.y}, ${X} ${Y} olmalı`); assert.deepEqual([at.across, at.down], [12, 12], `${H} ${x} ${light}`)
     // Küçük olanı: 8'e 5 hücre, ilk sütunda üç Tablet. Envanter de açıksa yine o bulunur
-    const small = world(Math.round(2.4 * H), H), open = { x: Math.round(1.7 * H), y: Math.round(0.55 * H) }; grid(small, X, Y, step, 5, light, 8); for (const b of [0, 1, 2]) wear(small, gearDrawing(b + 4, 1, 1), X, Y + b * step, 1, 1, step, RED); shine(small, X, Y, step, 1, 3, light)
+    const small = world(Math.round(2.4 * H), H), open = { x: Math.round(1.7 * H), y: Math.round(0.55 * H), across: 12, down: 5 }; grid(small, X, Y, step, 5, light, 8); for (const b of [0, 1, 2]) wear(small, gearDrawing(b + 4, 1, 1), X, Y + b * step, 1, 1, step, RED); shine(small, X, Y, step, 1, 3, light)
     for (const bag of [false, true]) { if (bag) grid(small, open.x, open.y, step, 5, light); const s = latticeAt(small, step, open); assert.ok(s && Math.abs(s.x - X) <= 2 && Math.abs(s.y - Y) <= 2, `8x5 ${H} ${x} ${light} ${bag}: ${s?.x} ${s?.y}, ${X} ${Y} olmalı`); assert.deepEqual([s.across, s.down], [8, 5], `${H} ${x} ${light} ${bag}`) }
   }
-  const H = 1080, step = 0.0487 * H, bag = world(Math.round(1.43 * H), H); assert.equal(latticeAt(bag, step), null, 'oyun'); grid(bag, 700, 500, step, 5); assert.equal(latticeAt(bag, step, { x: 701, y: 499 }), null, 'envanter')
+  const H = 1080, step = 0.0487 * H, bag = world(Math.round(1.43 * H), H); assert.equal(latticeAt(bag, step), null, 'oyun'); grid(bag, 700, 500, step, 5); assert.equal(latticeAt(bag, step, { x: 701, y: 499, across: 12, down: 5 }), null, 'envanter')
   const tab = world(Math.round(1.43 * H), H); grid(tab, (0.0153 - 0.2) * H, 0.1174 * H, step); assert.equal(latticeAt(tab, step), null, 'solda açık sekmenin ortaya taşan parçası'); assert.equal(latticeAt(blank(300, 300, [0, 0, 0]), step), null)
 })
 test('War Spoils: penceredeki Uniqueler ve yığınlar okunur, yeri doğrudur; içi boşken ve kapalıyken fiyat çıkmaz', () => {
@@ -435,4 +435,12 @@ test('War Spoils: penceredeki Uniqueler ve yığınlar okunur, yeri doğrudur; i
     assert.deepEqual(seenAt(r.items, H, X, Y), uniques ? at.map(([x, y], i) => [`U${i}`, x, y]) : [], why)
   }
   const none = read(world(W, H)); assert.deepEqual([none.window, none.items], [undefined, []])
+  // Küçük pencere ve ilk sütunları ekipmanla dolu, açık bir envanter: envanterin çizgileri daha çok olsa da pencere bulunur, içindeki yığın ve Unique yerinde okunur
+  for (const full of [0, 2, 6]) {
+    const X = 860, Y = 350, s = world(W, H), bx = W - 0.6 * H, by = 0.5475 * H, why = `${full} dolu sütun`; grid(s, X, Y, step, 5, 1, 8); grid(s, bx, by, step, 5)
+    for (let a = 0; a < full; a += 2) { wear(s, gearDrawing(a + 60, 2, 3), bx + a * step, by, 2, 3, step); wear(s, gearDrawing(a + 61, 2, 2), bx + a * step, by + 3 * step, 2, 2, step) }
+    for (const b of [0, 1, 2]) wear(s, gearDrawing(b + 80, 1, 1), X, Y + b * step, 1, 1, step, RED); wear(s, art[3]!, X + 4 * step, Y + 2 * step, 2, 2, step, RED)
+    const a = Math.round(X + 6 * step) + 1, b = Math.round(Y + step) + 1; put(s, pics[1]!, a, b); write(s, 7, a, b)
+    const r = read(s); assert.deepEqual(r.window, { across: 8, down: 5 }, why); assert.deepEqual(r.items.filter((i) => !i.unique).map((i) => [i.names[0], i.count]), [['I1', 7]], why); assert.deepEqual(seenAt(r.items, H, X, Y), [['U3', 4, 2]], why)
+  }
 })

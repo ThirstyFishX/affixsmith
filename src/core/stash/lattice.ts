@@ -17,10 +17,10 @@ const ENOUGH = 0.5
 const LEAST = { across: 4, down: 3 }
 
 /**
- * null: there is no such window. step: from one cell to the next. not: where the cells of the inventory start; it has the same lines and is no such window.
+ * null: there is no such window. step: from one cell to the next. not: the cells of the inventory; it has the same lines and is no such window.
  * A grid that reaches the edge of the picture isn't one either: that is the part of a stash tab that stands in it.
  */
-export function latticeAt(img: Picture, step: number, not?: { x: number; y: number }): Lattice | null {
+export function latticeAt(img: Picture, step: number, not?: Lattice): Lattice | null {
   const { data, width: W, height: H } = img, s = Math.round(step), d = Math.max(2, Math.round(step * SIDE)), nx = Math.floor(W / step), ny = Math.floor(H / step)
   if (nx < LEAST.across || ny < LEAST.down) return null
   const light = new Uint8Array(W * H), up = new Uint8Array(W * H), flat = new Uint8Array(W * H)
@@ -77,13 +77,18 @@ export function latticeAt(img: Picture, step: number, not?: { x: number; y: numb
     }
     return share >= ENOUGH ? at : null
   }
-  const near = (at: Lattice) => !!not && Math.abs(at.x - not.x) < step / 2 && Math.abs(at.y - not.y) < step / 2
+  // What was found can be only a part of the inventory: gear can hide the lines of its first columns. So its middle is asked, and whether its cells lie on those of the inventory
+  const beside = (a: number, b: number) => { const n = (a - b) / step; return Math.abs(n - Math.round(n)) * step }, inBag = (at: Lattice) => {
+    if (!not || beside(at.x, not.x) > d + 1 || beside(at.y, not.y) > d + 1) return false
+    const i = (at.x - not.x) / step + at.across / 2, j = (at.y - not.y) / step + at.down / 2
+    return i > 0 && i < not.across && j > 0 && j < not.down
+  }
   let at = look()
-  if (at && near(at)) { // the inventory is open: the same without it
-    const from = Math.max(0, at.x - s), to = Math.min(W, at.x + Math.round(at.across * step) + s), top = Math.max(0, at.y - s), end = Math.min(H, at.y + Math.round(at.down * step) + s)
+  if (at && not && inBag(at)) { // the inventory is open: the same without it
+    const from = Math.max(0, Math.round(not.x) - s), to = Math.min(W, Math.round(not.x + not.across * step) + s), top = Math.max(0, Math.round(not.y) - s), end = Math.min(H, Math.round(not.y + not.down * step) + s)
     for (let y = top; y < end; y++) for (let x = from; x < to; x++) up[y * W + x] = flat[y * W + x] = 0
     count(); at = look()
-    if (at && near(at)) at = null
+    if (at && inBag(at)) at = null
   }
   return at && at.x >= step && at.x + (at.across + 1) * step <= W ? at : null
 }

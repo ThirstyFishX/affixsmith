@@ -128,7 +128,7 @@ Affixsmith never plays for you. It doesn't read the game's memory, doesn't chang
 <details>
 <summary><b>How these two work, and how to switch them off</b></summary>
 
-1. **It finishes the copy.** You hold Ctrl for the price check, the app adds Alt+C, and the game copies the item under the mouse. With a price key that has Alt in it, the app has to add Ctrl+C instead, because the game has no copy key without Ctrl. It does that only while you hold Alt and no mouse button is down, and lets go of Ctrl after less than a tenth of a second. If you don't want any of this, switch off **The price key copies the item itself** in Settings > Shortcuts and copy with Ctrl+Alt+C yourself.
+1. **It finishes the copy.** You hold Ctrl for the price check, the app adds Alt+C, and the game copies the item under the mouse. With a price key that has Alt in it, the app has to add Ctrl+C instead, because the game has no copy key without Ctrl. It does that only while you hold Alt and no mouse button is down, and lets go of Ctrl after less than a tenth of a second. Just before that it lets go of your Alt, for less than a tenth of a second as well: while Alt is down, the game keeps the item's description on the screen, and it can't copy an item that lies under it. If you don't want any of this, switch off **The price key copies the item itself** in Settings > Shortcuts and copy with Ctrl+Alt+C yourself.
 2. **It writes `/hideout` in the chat**, if you picked a key for that. It can't write anything else. GGG allows one chat command per key press, but says it doesn't encourage tools like that. The key presses Enter, which also sends what you have half typed and can say yes to a question on the screen, so finish those first.
 </details>
 
