@@ -44,7 +44,7 @@
 <td width="50%" valign="top">
 <a href="docs/features.md#in-your-stash"><img src="docs/cards/stash.jpg" alt="An inventory with a price on each item and the totals above it" width="420"></a>
 <p><img src="docs/icons/stash.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#in-your-stash">Prices on your items</a></b><br><sub>a key you pick</sub></p>
-<p>Your stash tab, inventory, Favours or Runeshape rewards, with the price on everything that has a list price.</p>
+<p>Your stash tab, inventory, Favours, War Spoils or Runeshape rewards, with the price on everything that has a list price.</p>
 </td>
 </tr>
 <tr>
@@ -69,6 +69,18 @@
 <a href="docs/features.md#your-army-in-conquerors-prototype"><img src="docs/cards/army.jpg" alt="A battlefield with numbered places for the troops and the plan in a box" width="420"></a>
 <p><img src="docs/icons/army.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#your-army-in-conquerors-prototype">Your army in Conquerors</a></b><br><sub>a key you pick · <b>prototype</b></sub></p>
 <p>Your chance to win, and where each troop goes. It's new and can be wrong, so check it before you fight.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.md#temple-boss-rush-prototype"><img src="docs/cards/temple.jpg" alt="A temple with a number on the best place for each card, and what one of them gains" width="420"></a>
+<p><img src="docs/icons/temple.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#temple-boss-rush-prototype">Temple boss rush</a></b><br><sub>a key you pick · <b>prototype</b></sub></p>
+<p>Reads your temple and your cards, and says where each one goes and what you gain or lose there. It hasn't been tried through a whole run yet.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.md#price-check"><img src="docs/cards/drops.jpg" alt="The drops of a boss with their prices, next to the key that opens the fight" width="420"></a>
+<p><img src="docs/icons/drops.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.md#price-check">What a boss drops</a></b><br><sub>price check a boss key</sub></p>
+<p>Next to the price of the key you see what that boss can drop, the most valuable first.</p>
 </td>
 </tr>
 </table>
@@ -97,7 +109,7 @@ Set the game to **Windowed Fullscreen** or **Windowed**, and its language to **E
 | see what an item is worth | hover it and press **Ctrl+G** |
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
 | hide the window or bring it back | press **Alt+H** |
-| price a stash tab or Runeshape rewards, see where to put your army (prototype), plan a Temple boss rush (prototype), or go to your hideout | press *a key you pick* (**Settings > Shortcuts**) |
+| price a stash tab or Runeshape rewards, see where to put your army (prototype), plan a Temple boss rush (prototype), or go to your hideout | press *a key you pick* on the start page or in **Settings > Shortcuts** |
 | change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
 
 [All keys, and how the window behaves while you play](docs/features.md#keys-and-the-window)
@@ -142,15 +154,16 @@ This is how it lines up with [GGG's rules for third-party tools](https://www.pat
 That's why the app asks you once before the first search. A request goes out only when **you** ask for it, one press is one search at most, and nothing searches, refreshes or retries on its own. No login, no cookies. The site sees your IP address, as it does with any visitor.
 
 <details>
-<summary><b>How many searches you have, and what happens if the site says no</b></summary>
+<summary><b>How often you can search, and what happens if the site says no</b></summary>
 
-- You have **12 searches**. One comes back every 15 seconds, up to 14 searches in five minutes. A little above that the trade site closes your connection for ten minutes, and it doesn't say so beforehand. After 150 searches in six hours they come back more slowly, so that you stay below the site's own limit of 600. There's no limit per hour or per day. Closing the app doesn't reset the counter. A search that finds nothing is free, but it still counts toward those limits, because the site counts it.
-- The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing. The button says when it would use a search.
+- **The app has no search limit of its own.** Only the one of the trade site counts, which the site sends with every answer: right now 30 searches in five minutes and 600 in six hours. The app stops just before it, at 27 in five minutes, because the site closes the search for up to half an hour if you go over it, in your browser too. Closing the app doesn't reset the count.
+- If you search very fast, the trade site sometimes closes your connection for about ten minutes, even below that limit. It doesn't say when that happens. The app tells you when you're getting that fast, but it doesn't stop you.
+- The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing.
 - In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too.
-- If the limit of the site is full, or it closes your connection for a while, the site says how long to wait. The app sends nothing for that long, plus five seconds.
-- If the site can't read a search or finds it too complex, the app waits about ten seconds, and ten minutes at most if that keeps happening.
-- If the site blocks a request, or its limit is full three times in an hour, the app sends nothing for at least 5 minutes, and longer if it happens again the same day: 10 minutes the second time, then up to 6 hours. If the site asks for a longer break, the app keeps to that.
-- It stops before the limits the site itself sends with every answer: at nine tenths, or at three quarters if somebody else is searching, too. The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, leaves room for it and tells you why you have to wait.
+- If the limit is full anyway, or the site closes your connection for a while, the site says how long to wait. The app sends nothing for that long, plus five seconds. It doesn't add to that, no matter how often it happens.
+- If the site says no without a time, the app leaves it alone for 5 minutes, and for 15 from the third time in a day on. If the site doesn't answer at all, it's a few seconds, a minute at most.
+- If the site can't read a search or finds it too complex, you can change it and search again right away. Only after more than four of those in ten minutes there's a break of 15 seconds, later a minute.
+- The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, stops at three quarters of the limit and tells you why.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.
 </details>
 

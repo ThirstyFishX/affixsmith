@@ -51,7 +51,7 @@ Press <kbd>Win</kbd>+<kbd>R</kbd> and open `%APPDATA%\affixsmith`. The files wit
 | File | What's in it |
 |---|---|
 | `config.json` | your settings, your shortcuts, where the windows stand, and if you picked them, where your own loot filter and its sounds are |
-| `trade-limit.json` | the times of your searches and which of them found nothing, so that the limit still counts after a restart. Not what you searched for |
+| `trade-limit.json` | the times of your searches and when the trade site turned one down, so that its limit still counts after a restart. Not what you searched for |
 | `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | game data, public prices and pictures of items |
 | `update` | a new version of the app, until it's installed |
 | `Local Storage` and the other folders | the app's window is a small browser, and this is where it keeps things: your search settings, which mods you always switch on or off for a kind of item, what you picked for the stash search, your limits, looks, sounds and changes for the loot filter, prices you typed in, and how far your characters are in the campaign guide, without their names |

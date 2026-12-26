@@ -37,7 +37,7 @@ const GameKey = ({ name, hint }: { name: string; hint: string }) => <div class="
 /** What the start page says under a shortcut: short, the settings have the rest. The ones that take a picture share a line of their own. */
 const SHORT = (copies: boolean): Record<KeyAction, string> => ({
   search: copies ? T('Hover it in the game and press.', 'Oyunda üstüne gel ve bas.') : T('Copy the item with Ctrl+Alt+C first.', 'Önce itemi Ctrl+Alt+C ile kopyala.'),
-  stash: T('Writes the price on each item. Works with the Favours of a Ritual too.', 'Fiyatı her itemin üstüne yazar. Ritual Favours penceresinde de çalışır.'),
+  stash: T('Writes the price on each item. Works with the Favours of a Ritual and War Spoils too.', 'Fiyatı her itemin üstüne yazar. Ritual Favours ve War Spoils pencerelerinde de çalışır.'),
   runes: T('With the list open in an Expedition.', "Expedition'da liste açıkken."),
   army: T('In the battles of Conquerors. A prototype, so it can be wrong.', 'Conquerors savaşlarında. Prototip, yanılabilir.'),
   toggle: T('Brings it back the way you left it.', 'Bıraktığın gibi geri getirir.'),

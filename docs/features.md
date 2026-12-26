@@ -19,15 +19,15 @@
 
 ![Three screens: the mods of an item with a box to tick for each, an opened listing next to your own values, and the price list](price.png)
 
-Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has without using a search. It remembers what you always switch on or off.
+Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has, without asking the site again. It remembers what you always switch on or off.
 
 A search starts with exactly the values your item has. You can loosen that for the item on the screen, or for every search in **Settings > Prices**.
 
-**Your last items.** A row on the price page keeps the last six things you looked up, with their prices. Hover one to see its mods and what you searched for. Click it to get it back with its listings and filters; that uses no search. The arrow on the right folds the row away. It is only in memory and gone when you close the app.
+**Your last items.** A row on the price page keeps the last six things you looked up, with their prices. Hover one to see its mods and what you searched for. Click it to get it back with its listings and filters, without a new search. The arrow on the right folds the row away. It is only in memory and gone when you close the app.
 
-**Boss keys.** Price one, and a second window on the left shows what that boss can drop, with prices, the best first. Click a drop to open its price page; the window itself uses no search. The lists are written by hand from PoE2DB and Maxroll, so something may be missing, and Reliquary Keys have none.
+**Boss keys.** Price one, and a second window on the left shows what that boss can drop, with prices, the best first. Click a drop to open its price page; the window itself doesn't search for anything. The lists are written by hand from PoE2DB and Maxroll, so something may be missing, and Reliquary Keys have none.
 
-**The skill an item grants.** The game doesn't copy how many support gems that skill can hold. Hold Alt over the skill's name in the game to see it, then click that many circles in the app: only listings with the same number stay, and no search is used.
+**The skill an item grants.** The game doesn't copy how many support gems that skill can hold. Hold Alt over the skill's name in the game to see it, then click that many circles in the app: only listings with the same number stay, and the site isn't asked again.
 
 **Support gems in the Skills window.** The game doesn't copy those either. Switch on *The price key reads support gems from the screen* in **Settings > Shortcuts**, and your price key works on them too. If a press copies nothing, the app takes one picture of the game window, reads the gem's name on your PC and throws the picture away.
 
@@ -59,7 +59,7 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 ![Four pictures: a text for the game's search box made from picked mods, the Uniques an unidentified item could be, a stash tab with the value of each stack, and Runeshape rewards with their prices](find.png)
 
 - **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
-- **Prices on the items:** press your key with a stash tab, your inventory or the Favours of a Ritual open. The Runeshape list has a key of its own. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. Loreweave and Caged Mammoth look exactly like a plain base, so they get no price this way. What has no list price gets a **?**, like tablets, waystones, rare and magic gear: hover it and press your price key.
+- **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or War Spoils open. The Runeshape list has a key of its own. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. Loreweave and Caged Mammoth look exactly like a plain base, so they get no price this way. What has no list price gets a **?**, like tablets, waystones, rare and magic gear: hover it and press your price key.
 - **The Favours of a Ritual** also get a list next to the prices: everything with a list price, the best first, and what it adds up to. The gray ones you can't afford yet are in it too. Take an item, and it leaves the list; close the window or walk away, and the prices go. Keep the mouse off the items: what's under it is covered, and small ones can't be read then.
 - **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
 
@@ -100,6 +100,8 @@ Pick a key for it, and press that key once in your army window, so that the app 
 
 A planner for Atziri's Temple, in the app's own window.
 
+![The page of the app: the four goals, the cards in the hand with their numbers, the temple with the best place for each card, and what the chosen card gains there](temple.jpg)
+
 > [!IMPORTANT]
 > This is a prototype and still being tested. It was checked against pictures of the game, but not through a whole run yet, so a card can be read wrong or a place can be bad advice. Check it against your screen, and press **Report a problem** if something doesn't fit.
 
@@ -136,7 +138,7 @@ The app and the game's terms each have a language of their own, under **Settings
 | see what an item is worth | hover it and press **Ctrl+G** |
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
 | hide the window or bring it back | press **Alt+H** |
-| price a stash tab, your inventory or Favours | open them and press *a key you pick* |
+| price a stash tab, your inventory, Favours or War Spoils | open them and press *a key you pick* |
 | price the Runeshape rewards | open the list and press *another key you pick* |
 | see where to put your army in a Conquerors battle (prototype) | open a mission, your army or the battlefield and press *a key you pick* |
 | plan your Temple boss rush (prototype) | open the Temple Console and press *a key you pick*, or click the pyramid at the top of the window |

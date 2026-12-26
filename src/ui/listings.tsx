@@ -3,7 +3,6 @@ import type { ComponentChildren } from 'preact'
 import type { Offer } from '../core/bulk.ts'
 import { SURE, estimate, type Asked, type Estimate as Guess } from '../core/estimate.ts'
 import { commonLines, gaps, recognize, type Gap, type Paper } from '../core/compare.ts'
-import { CHECKS, RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
 import { RAISED, headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
@@ -180,7 +179,7 @@ export function Searching({ once = false }: { /** A bulk listing comes in one an
   return <Notice busy title={total ? T(`${total.toLocaleString(locale())} listing${plural(total)} found`, `${total.toLocaleString(locale())} ilan bulundu`) : T('Searching the market…', 'Pazarda aranıyor…')}>
     <p>{total ? T('Getting the cheapest ones.', 'En ucuzları geliyor.') : T('The listings come from the official trade site.', 'İlanlar resmi pazardan geliyor.')}{slow && <> {secs ? T(`The site is slow right now, each of its two answers takes about ${secs} seconds.`, `Site şu an yavaş, iki yanıtının her biri yaklaşık ${secs} saniye sürüyor.`) : T('The site is slow to answer right now, the app is waiting for it.', 'Site şu an yavaş yanıt veriyor, program onu bekliyor.')}</>}</p></Notice>
 }
-/** At the top of every price page, and in sight while scrolling: where the listings come from, the refresh button and the searches left. */
+/** At the top of every price page, and in sight while scrolling: where the listings come from, the refresh button, and a word when many searches went out. */
 export function Strip({ state, onSite, again, off = false }: { state: TradeState | null; /** Opens the same search on the official site. */ onSite: () => void; /** Only there while a list is shown. */ again?: (() => void) | undefined; /** Can't refresh right now. */ off?: boolean }) {
   const at = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { // the header of the table stops right below the strip
@@ -191,7 +190,7 @@ export function Strip({ state, onSite, again, off = false }: { state: TradeState
   return <div class="strip" ref={at}>
     <div class="origin"><span>{T('Source', 'Kaynak')}</span><button title={T('Opens the same search on the official site, in your browser', 'Aynı aramayı resmi sitede, tarayıcında açar')} onClick={onSite}>pathofexile2.com/trade<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5H3V13h9.5V9.5M9.5 3H13v3.5M13 3 7.5 8.5" /></svg></button>
       {again && <button class="renew" title={T('The same search is sent at most once a minute. If you press sooner, the list you have stays.', 'Aynı arama en sık dakikada bir sorulur; daha erken basarsan eldeki liste kalır.')} disabled={off} onClick={again}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3" /></svg>{T('Refresh', 'Yenile')}</button>}</div>
-    {state && !isLocked(state) && <Rights r={state.rights} />}
+    {state && !isLocked(state) && <Hurry until={state.hurry} />}
   </div>
 }
 /** The line "245 listings, 14:05" above the table, with what belongs to the table on its right. */
@@ -225,7 +224,7 @@ export function useConsent(of: object) {
     card: asked && <section ref={intoView} class="consent" role="dialog" aria-label={T('Listings inside the app', 'Uygulamanın içinde ilanlar')}>
       <b>{T('Show the listings here?', 'İlanlar burada gösterilsin mi?')}</b>
       <p>{T("For that the app sends your search to the service behind GGG's trade site. GGG hasn't documented it for apps. Other price checkers use it too, but that doesn't make it official: the risk is low, not zero.", "Bunun için uygulama aramanı GGG'nin pazar sitesinin arkasındaki servise gönderir. GGG bu servisi uygulamalar için belgelemedi. Öbür fiyat araçları da kullanıyor, ama bu onu resmi yapmaz: riski düşüktür, sıfır değildir.")}</p>
-      <p>{T(`A search only starts when you press. There are ${RIGHTS.max}, and one comes back every 15 seconds, up to ${CHECKS} in five minutes. No login, so your account isn't part of it.`, `Arama yalnızca sen basınca başlar. ${RIGHTS.max} hakkın olur, 15 saniyede bir yenisi gelir, beş dakikada en çok ${CHECKS} arama yapılır. Giriş yoktur, yani hesabın işin içinde değildir.`)}</p>
+      <p>{T("A search only starts when you press, and the limit is the one of the trade site. No login, so your account isn't part of it.", 'Arama yalnızca sen basınca başlar, sınır da pazar sitesinin kendi sınırıdır. Giriş yoktur, yani hesabın işin içinde değildir.')}</p>
       <div class="chips"><button class="primary" onClick={() => { window.helper.setOption('listings', true); close(asked.run) }}>{T('Show them here', 'Burada göster')}</button>{asked.site && <button class="chip" onClick={() => close(asked.site)}>{T('Open on the site instead', 'Sitede aç')}</button>}<button class="chip" onClick={() => close(null)}>{T('Cancel', 'Vazgeç')}</button></div>
       <p class="hint">{T('You can change this later in Settings > Prices.', 'Bunu sonra Ayarlar > Fiyatlar bölümünden değiştirebilirsin.')}</p></section>,
   }
@@ -233,8 +232,9 @@ export function useConsent(of: object) {
 
 const LOCKED = {
   long: T('That was 540 searches in six hours, and the site allows 600.', 'Altı saatte 540 arama yaptın, sitenin sınırı 600.'),
-  others: T('Somebody else is searching on your internet connection: your browser, another program or another PC at home. The site counts you together, so the app waits before you both get blocked.', 'Aynı internetten başka aramalar da gidiyor: tarayıcın, başka bir program ya da evdeki başka bir bilgisayar. Site hepinizi birlikte sayar. İkiniz de engellenmeyin diye uygulama bekliyor.'),
-  site: T("The site didn't accept the last request. Nothing is sent to the site during this time, so the block doesn't get worse.", 'Site son isteği kabul etmedi. Engel büyümesin diye bu sürede siteye hiç istek gitmez.'),
+  others: T('Somebody else is searching on your internet connection: your browser, another program or another PC at home. The site counts you together, and its limit is nearly full. Going over it would close the search for both of you, for up to 30 minutes.', 'Aynı internetten başka aramalar da gidiyor: tarayıcın, başka bir program ya da evdeki başka bir bilgisayar. Site hepinizi birlikte sayar ve sınırı dolmak üzere. Aşılırsa aramayı ikinize de 30 dakikaya kadar kapatır.'),
+  site: T("The trade site paused searches from your connection. It chose how long, and the app sends nothing until then.", 'Bağlantından gelen aramalara bu arayı pazar sitesi verdi. Süreyi o belirledi, uygulama o zamana kadar istek göndermez.'),
+  no: T("The trade site didn't accept the last request and gave no time. The app leaves it alone for a few minutes, so that it doesn't get worse.", 'Pazar sitesi son isteği kabul etmedi, süre de yazmadı. İş büyümesin diye uygulama birkaç dakika istek göndermiyor.'),
 }
 /** The countdown in front of the price check while searching is off; goes away on its own when the time is up. */
 export function LockCard({ state, onSite }: { state: TradeState | null; onSite: (() => void) | null }) {
@@ -242,26 +242,29 @@ export function LockCard({ state, onSite }: { state: TradeState | null; onSite: 
   if (!l || left <= 0) { from.current = 0; return null }
   from.current = Math.max(from.current, left)
   return <div class="lock" role="status"><b class="clock">{clockLeft(left)}</b><div class="bar"><i style={{ width: `${100 - (left / from.current) * 100}%` }} /></div>
-    <p>{l.text ?? LOCKED[l.why]}</p><p class="hint">{T('The price check opens again on its own when the time is up. Everything else keeps working.', 'Süre dolunca fiyat ekranı kendiliğinden açılır. Programın geri kalanı çalışmaya devam eder.')}</p>
+    <p>{l.text ?? LOCKED[state.resting === 'no' ? 'no' : l.why]}</p><p class="hint">{T('The price check opens again on its own when the time is up. Everything else keeps working.', 'Süre dolunca fiyat ekranı kendiliğinden açılır. Programın geri kalanı çalışmaya devam eder.')}</p>
     {onSite && (l.why !== 'site' || l.text) && <button class="chip" onClick={onSite}>{T('Search on the official site', 'Resmi sitede ara')}</button>}</div>
 }
 export const isLocked = (s: TradeState | null): boolean => !!s?.lock && s.lock.until > Date.now()
-/** Searches left. Used ones come back one by one: the next square fills up while you wait, and a "+1" shows when it's back. The time to the next one only shows when few are left: with ten left, "in 4 minutes" looks as if the app were closed. */
-export function Rights({ r }: { r: TradeState['rights'] }) {
-  const [, tick] = useState(0), now = Date.now(), n = r.left + r.back.filter((t) => t <= now).length, ms = Math.max(0, (r.back.find((t) => t > now) ?? now) - now)
-  useEffect(() => { if (!ms) return; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t) }, [r, ms > 0])
-  const was = useRef(n), [gained, setGained] = useState(0)
-  useEffect(() => { if (n > was.current) setGained((g) => g + 1); was.current = n }, [n])
-  return <div class={`rights ${n <= 3 ? 'few' : ''}`} title={T(`Each search that finds something uses one. One comes back every 15 seconds, up to ${CHECKS} searches in five minutes: a little above that the trade site closes your connection for ten minutes. After 150 searches in six hours they come back more slowly, so that you stay below the limit of the site. There is no limit per hour or per day. A search that finds nothing is free, but these limits count it too, because the site does. No login, your account isn't used. The site counts searches by IP address, so searches from other price programs and your browser count toward the same limit there. The same search isn't sent again within a minute and doesn't use one up.`, `İlan bulan her arama bir hak harcar. 15 saniyede bir hak geri gelir, beş dakikada en çok ${CHECKS} arama yapılır: bunun biraz üstünde pazar sitesi bağlantını on dakika kapatıyor. Altı saatte 150 aramadan sonra haklar daha yavaş gelir, böylece sitenin sınırına takılmazsın. Saatlik ve günlük sınır yok. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar. Giriş yok, hesabın kullanılmaz. Site aramaları IP adresine göre sayar; başka fiyat programlarının ve tarayıcının aramaları da aynı yere yazılır. Aynı arama bir dakika içinde yeniden sorulmaz ve hak harcamaz.`)}>
-    <p><span>{T('Searches left', 'Arama hakkı')} <b>{n}/{r.max}</b>{gained > 0 && <em key={gained}>+1</em>}</span><span>{ms <= 0 ? T('All ready', 'Hepsi hazır') : n <= 3 && <>{T('Next one in', 'Sıradaki hak')} <b>{clockLeft(Math.ceil(ms / 1000))}</b></>}</span></p>
-    <div class="pegs" aria-hidden="true">{Array.from({ length: r.max }, (_, i) => <i class={i < n ? 'full' : ''}>{i === n && ms > 0 && <u style={{ width: `${Math.max(0, Math.min(100, 100 - (ms / r.every) * 100))}%` }} />}</i>)}</div></div>
+/** So many searches in a few minutes that the site has closed connections there before. It only says so, the player decides. */
+function Hurry({ until }: { until: number }) {
+  return useLeft(until) > 0 ? <p class="hurry" role="status">{T('Many searches in a few minutes. If you keep this up, the trade site may close your connection for about ten minutes.', 'Birkaç dakikada çok arama yaptın. Bu hızla sürerse pazar sitesi bağlantını yaklaşık on dakika kapatabilir.')}</p> : null
+}
+/** Why the player has to wait a moment. The limits and the breaks are those of the site. */
+const why = (state: TradeState | null, t: string): string => {
+  switch (state?.resting) {
+    case 'limit': return T(`The trade site asked for a break. You can search again in ${t}.`, `Pazar sitesi ara istedi. ${t} sonra yeniden arayabilirsin.`)
+    case 'down': return T(`The trade site isn't answering. You can try again in ${t}.`, `Pazar sitesi yanıt vermiyor. ${t} sonra yeniden deneyebilirsin.`)
+    case 'odd': return T(`The trade site didn't accept the last few searches. You can try again in ${t}.`, `Pazar sitesi son birkaç aramayı kabul etmedi. ${t} sonra yeniden deneyebilirsin.`)
+    case null: return T(`That's as fast as the trade site allows. You can search again in ${t}.`, `Pazar sitesi daha hızlısına izin vermiyor. ${t} sonra yeniden arayabilirsin.`)
+    default: return T(`You can search again in ${t}.`, `${t} sonra yeniden arayabilirsin.`)
+  }
 }
 
 export function TradeNote({ state, problem, left }: { state: TradeState | null; problem: Problem | null; left: number }) {
   if (isLocked(state)) return null
   return <>
     {problem && problem.why !== 'wait' && <p class="warn">{problem.text}</p>}
-    {left > 0 && <p class="warn mid">{state?.resting ? T(`Taking a short break. You can try again in ${clockLeft(left)}.`, `Kısa bir ara veriliyor, ${clockLeft(left)} sonra yeniden deneyebilirsin.`) : T(`You can search again in ${clockLeft(left)}.`, `${clockLeft(left)} sonra yeniden arayabilirsin.`)}</p>}
-    {left > RIGHTS.every / 1000 && !state?.resting && <p class="hint mid">{T(`After ${CHECKS} searches in five minutes the app waits a little, because the trade site closes your connection for ten minutes soon after.`, `Beş dakikada ${CHECKS} aramadan sonra uygulama biraz bekler, çünkü pazar sitesi hemen ardından bağlantını on dakika kapatıyor.`)}</p>}
+    {left > 0 && <p class="warn mid">{why(state, clockLeft(left))}</p>}
   </>
 }

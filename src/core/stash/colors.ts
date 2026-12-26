@@ -340,10 +340,12 @@ function hdrOf(img: Picture, icons: IconGroup[], area: Box, gain: number): Calib
 export function* hdrColors(img: Picture, icons: IconGroup[], area: Box): Generator<Calibration> {
   for (const gain of gainCandidates(img, area, { x: 0, y: 0, w: img.width, h: img.height })) yield hdrOf(img, icons, area, gain)
 }
+/** The frame taken as the game draws it. */
+export const asDrawn = (img: Picture, icons: IconGroup[], cells: Cells): Calibration => ({ img, picture: img, cells, curve: null, icons, note: '', white: 255 })
 /** The frame shows its colors as the game draws them; null if it doesn't. */
 export function trueColors(img: Picture, icons: IconGroup[], plain: Cells): Calibration | null {
   const centre = navyCentre(img, plain.items)
-  return centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY ? { img, picture: img, cells: plain, curve: null, icons, note: '', white: 255 } : null
+  return centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY ? asDrawn(img, icons, plain) : null
 }
 
 /** `img` read as an HDR frame (see hdr.ts), by the gain that recognises most

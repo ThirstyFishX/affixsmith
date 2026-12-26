@@ -3,9 +3,9 @@
  *   X-Rate-Limit-Rules: Ip            X-Rate-Limit-Ip: 5:10:60,30:300:1800       (max : seconds : penalty when exceeded)
  *                                     X-Rate-Limit-Ip-State: 1:10:0,4:300:0      (used : seconds : penalty still running)
  * The counter belongs to the IP address, so other programs in the same home use it up too. That's why the site's numbers count
- * and not our own. We stop at nine tenths of each limit, and at three quarters as soon as the browser or another program searches, too.
- * What the site counts beyond our own requests was sent by somebody else. They don't know about us and won't stop, and the penalty
- * would hit both, so the next requests at their pace are left room for as well.
+ * and not our own. Going over a limit closes the search for as long as its third number says, up to 30 minutes for the one of five minutes. So we stop
+ * at nine tenths of each limit, and at three quarters as soon as the browser or another program searches, too: what the site counts beyond our own
+ * requests was sent by somebody else, who doesn't know about us, and the penalty would hit both.
  */
 export interface Tier {
   rule: string; max: number; /** ms */ window: number; /** Times of our own requests, oldest first. */ hits: number[]
@@ -29,33 +29,12 @@ const company = (l: Limits, t: Tier, now: number): boolean => l.tiers.some((x) =
 
 /** The site's clock and ours don't agree to the second: so long (ms) after its window one of our own requests is still recognised. */
 const SLACK = 10_000
-/** Windows (ms) in which others and we can break the limit together before either notices. Shorter ones are over before it matters. */
-const shared = (t: Tier): boolean => t.window >= 120_000
-const MINUTES = 900_000
-/** How much of such a limit others and we may fill together: in minutes, and in hours, where it is known better. Of the one for hours this part is always ours, however much the others search. */
-const SHARE = 0.8, SHARE_LONG = 0.9, OURS = 0.4
-/** How many requests of others the window will hold if they go on as they do now. */
-function coming(l: Limits, t: Tier, now: number): number {
-  const theirs = live(t.theirs, t.window, now)
-  if (!theirs.length) return 0
-  if (t.window > MINUTES) return Math.max(theirs.length, Math.ceil((theirs.length * t.window) / Math.max(t.window / 6, now - Math.min(theirs[0]!, ...t.hits.slice(0, 1)))))
-  return Math.max(theirs.length, ...l.tiers.filter((x) => x.rule === t.rule && x.window >= 30_000 && x.window < t.window).map((x) => { const n = live(x.theirs, x.window, now).length; return n > 1 ? Math.ceil((n * t.window) / x.window) : 0 })) // one on its own is no pace
-}
-/** Until when others leave no room for one more of ours in this window; 0 if there is room. */
-function crowdedUntil(l: Limits, t: Tier, now: number): number {
-  const mine = live(t.hits, t.window, now), n = coming(l, t, now), long = t.window > MINUTES, room = Math.max(long ? Math.floor(t.max * OURS) : 1, Math.floor(t.max * (long ? SHARE_LONG : SHARE)) - n)
-  if (!n || mine.length < room) return 0
-  // In minutes their pace changes quickly, so it is looked at again when the last minute is over
-  return Math.min(mine[mine.length - room]! + t.window, long ? Infinity : now + 60_000)
-}
-
 /** 0 if a request can be sent now, otherwise the moment it can (ms). */
 export function readyAt(l: Limits, now: number): number {
   let at = l.until > now ? l.until : 0
   for (const t of l.tiers) {
     const all = [...live(t.hits, t.window, now), ...live(t.theirs, t.window, now)].sort((a, b) => a - b), cap = usable(t.max, company(l, t, now) ? TOGETHER : ALONE)
     if (all.length >= cap) at = Math.max(at, all[all.length - cap]! + t.window)
-    if (shared(t)) at = Math.max(at, crowdedUntil(l, t, now))
   }
   return at
 }

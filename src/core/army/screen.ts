@@ -54,6 +54,10 @@ const CARD_POWER = { x: 356, y: -53, w: 124, h: 34, tall: 20.5 }
 const GROUND = { front: { x: -602, y: 457 }, back: { x: -749, y: 565.5 }, column: { x: 320.3, y: 240 }, along: { x: 251, y: 194 }, across: { x: -93, y: 70 } }
 /** Where the round marks of the enemy are, seen from the place across from them. Tall troops carry theirs a little higher. */
 const MARKS = { front: { x: 245.5, y: -276.5 }, back: { x: 391, y: -382 } }
+/** How far from there a mark is looked for, in game heights. On uneven ground it can be 25 pixels off at a game height of 1440. */
+const AROUND = [0.012, 0.02]
+/** Where the part of a mark starts that is still in sight below the title of the screen, from its top. */
+const COVERED = [0.52, 0.57, 0.61]
 /** The button that starts the battle: in the middle at the bottom. */
 const START = { w: 0.23, y: 0.928 }
 /** Share of the outline that has to be there. */
@@ -304,15 +308,16 @@ export function readScreen(img: Picture, looks: readonly Look[], tell?: (what: s
     const own = blockOf(img, c, tray, { x: TRAY.x * k, y: TRAY.y * k }, 2), h = img.height, marks = createFinder(img, looks, 'round')
     let enemy: (Seen | null)[] | null = null
     if (places) enemy = places.map((p, i) => {
-      const m = i < 4 ? MARKS.front : MARKS.back, own = i < 4 ? p : places[i - 4]!, x = own.x * h + (m.x - 29.5) * k, y = own.y * h + (m.y - 29.5) * k, f = marks.near(x, y, 0.012)
-      if (f && isFound(f)) return seen(img, f, UNDER)
-      // The title at the top of the screen can stand over a mark while its number is still there
+      const m = i < 4 ? MARKS.front : MARKS.back, own = i < 4 ? p : places[i - 4]!, x = own.x * h + (m.x - 29.5) * k, y = own.y * h + (m.y - 29.5) * k
+      for (const slack of AROUND) { const f = marks.near(x, y, slack); if (f && isFound(f)) return seen(img, f, UNDER) }
+      // The title at the top of the screen can stand over a mark while its number is still there. How much of the mark it hides isn't always the same
+      const half = COVERED.map((from) => marks.below(x, y, 0.012, from)).reduce((a, b) => ((b?.score ?? 0) > (a?.score ?? 0) ? b : a), null), who = half && half.score >= 0.7 && half.gap >= 0.12 ? half : null
+      if (who) { const n = num(img, who.x, who.y, UNDER); if (clear(n)) return { id: who.id, n: n!.n, sure: true, x: who.x / h, y: who.y / h, w: 59 / H, h: 59 / H } }
       let n: Num | null = null, at = y
       for (const d of [0, 3, -3, 6, -6, 9, -9, 12, -12]) { const m = num(img, x, y + d * k, UNDER, false, k, true); if (clear(m) && m!.low > (n?.low ?? 0)) { n = m; at = y + d * k } }
       if (!n) return null
       n = num(img, x, at, UNDER) ?? n
-      const half = marks.below(x, at, 0.006), who = half && half.score >= 0.7 && half.gap >= 0.12 ? half.id : null
-      return { id: who, n: n.n, sure: !!who && clear(n), x: x / h, y: y / h, w: 59 / H, h: 59 / H }
+      return { id: who?.id ?? null, n: n.n, sure: !!who && clear(n), x: x / h, y: y / h, w: 59 / H, h: 59 / H }
     })
     const power = (x: number, a: typeof TRAY_POWER) => powerIn(img, x, 0, a, img.height / H)
     const stands = (places ?? []).map((p) => [0, 3, -3, 6, -6, 9, -9].some((d) => clear(num(img, p.x * h, p.y * h + d * k, STANDS, false, k, true)))), siege = siegeOf(img, places, stands)

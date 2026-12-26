@@ -57,11 +57,11 @@ function card(p: Picture, id: string | null, n: number, x: number, y: number, fr
 type Who = [string, number] | null
 const line = (p: Picture, x: number, y: number, X: number, Y: number) => { const n = Math.ceil(Math.hypot(X - x, Y - y)); for (let i = 0; i <= n; i++) if (i % 12 < 9) dot(p, x + (X - x) * i / n, y + (Y - y) * i / n, [236, 226, 190]) }
 /** Savaş alanı: düşman işaretleri, sekiz yer, köşede kendi ordu, altta iki güç sayısı. */
-function field(H: number, own: Who[], enemy: Who[], more: { dx?: number; dy?: number; placed?: number; shown?: number; places?: boolean } = {}): Picture {
+function field(H: number, own: Who[], enemy: Who[], more: { dx?: number; dy?: number; placed?: number; shown?: number; places?: boolean; /** Engebeli zeminde kayan işaretler: hangisi, ne kadar. */ off?: Record<number, readonly [number, number]> } = {}): Picture {
   const W = Math.round(H * 16 / 9), k = H / 1440, p = ground(W, H, [74, 58, 42]), { dx = 0, dy = 0 } = more
   const own8 = Array.from({ length: 8 }, (_, i) => ({ x: W / 2 + ((i < 4 ? -602 : -749) + (i % 4) * 320.3 + dx) * k, y: ((i < 4 ? 457 : 565.5) + (i % 4) * 240 + dy) * k }))
   if (more.places !== false) for (const m of own8) { const at = (a: number, b: number) => [m.x + (251 * a - 93 * b) * k, m.y + (194 * a + 70 * b) * k] as const, c = [at(-.5, -.5), at(.5, -.5), at(.5, .5), at(-.5, .5)]; c.forEach(([x, y], i) => line(p, x, y, ...c[(i + 1) % 4]!)) }
-  enemy.forEach((e, i) => { if (!e) return; const m = own8[i % 4]!, x = Math.round(m.x + ((i < 4 ? 245.5 : 391) - 29.5) * k), y = Math.round(m.y + ((i < 4 ? -276.5 : -382) - 29.5) * k), w = Math.round(59 * k); blow(p, look(e[0]).round, 28, 28, x, y, w, w, true); box(p, x + 3 * k, y + 62 * k, 54 * k, 25 * k, [150, 146, 138]); box(p, x + 4 * k, y + 63 * k, 52 * k, 24 * k, [12, 12, 12]); digits(p, e[1], x + 29.5 * k, y + 67 * k, 17 * k) })
+  enemy.forEach((e, i) => { if (!e) return; const m = own8[i % 4]!, [ox, oy] = more.off?.[i] ?? [0, 0], x = Math.round(m.x + ((i < 4 ? 245.5 : 391) - 29.5 + ox) * k), y = Math.round(m.y + ((i < 4 ? -276.5 : -382) - 29.5 + oy) * k), w = Math.round(59 * k); blow(p, look(e[0]).round, 28, 28, x, y, w, w, true); box(p, x + 3 * k, y + 62 * k, 54 * k, 25 * k, [150, 146, 138]); box(p, x + 4 * k, y + 63 * k, 52 * k, 24 * k, [12, 12, 12]); digits(p, e[1], x + 29.5 * k, y + 67 * k, 17 * k) })
   box(p, 60 * k, 1160 * k, 600 * k, 280 * k, [22, 20, 18]); own.forEach((c, i) => card(p, c?.[0] ?? null, c?.[1] ?? 0, Math.round((85 + (i % 4) * 135) * k), Math.round((1210 + Math.floor(i / 4) * 117) * k)))
   const sum = (l: Who[]) => l.reduce((a, c) => a + (c ? by.get(c[0])!.p * c[1] : 0), 0)
   // The game fits a Power into its place: up to four digits are large, five are smaller
@@ -314,4 +314,12 @@ test('ordu: askerler belli, sayıların birkaçı belirsizse toplam güçle plan
 })
 test('savaş alanı: Güç, oyunun yazdığı boydan bağımsız okunur; dört haneli büyük, beş haneli küçük yazılır', () => {
   for (const H of [1080, 1440, 1600]) for (const [placed, shown] of [[0, 1644], [7208, 32867], [78021, 81222], [903, 10450]] as const) { const s = readScreen(field(H, OWN, FOES, { placed, shown }), looks)!; assert.deepEqual([s.power.placed, s.power.enemy], [placed, shown], `${H}: ${placed} ${shown}`) }
+})
+test('savaş alanı: ekranın başlığının yarı yarıya örttüğü birlik ve engebede biraz kaymış işaret de okunur; numarası da kapalıysa uydurulmaz', () => {
+  const foes: Who[] = [[id('Gemling Shieldbearer'), 585], [id('Gemling Sniper'), 757], [id('Lost Men Brute'), 802], [id('Gemling Shieldbearer'), 585], [id('Lost Men Zealot'), 820], [id('Gemling Sniper'), 802], [id('Lost Men Brute'), 452], [id('Lost Men Brute'), 636]]
+  for (const [H, part] of [[900, 0.6], [1080, 0.5], [1440, 0.6]] as const) {
+    const k = H / 1440, draw = (to: number) => { const p = field(H, OWN, foes, { off: { 4: [9, -10], 7: [23, 11] } }), x = p.width / 2 + (-602 + 391 - 29.5 + 9) * k, y = (457 - 382 - 29.5 - 10) * k; box(p, x - 60 * k, 0, 180 * k, y + to * k, [20, 17, 14]); return p }
+    assert.deepEqual(told(readScreen(draw(59 * part), looks)!.enemy), sure(foes), `${H} ${part}`)
+    if (H === 1080) { const e = readScreen(draw(90), looks)!.enemy![4]; assert.ok(!e || !e.sure, `${H}: ${e?.id} ${e?.n}`) }
+  }
 })

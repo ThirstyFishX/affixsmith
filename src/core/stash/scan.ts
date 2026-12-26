@@ -1,25 +1,26 @@
 import type { Picture } from '../plates.ts'
 import { CELL, findItems, NAVY, panelRect, type Box } from './cells.ts'
-import { calibrate, hdrColors, sameColors, trueColors, type Calibration } from './colors.ts'
+import { asDrawn, calibrate, hdrColors, sameColors, trueColors, type Calibration } from './colors.ts'
 import { readCountByTemplates } from './count.ts'
 import { DIGITS } from './digit-shapes.ts'
 import { favoursAt, WINDOW } from './favours.ts'
 import { createGreyed } from './grey.ts'
 import { CLOSE, FAR, HDR, identify, type IconGroup } from './icons.ts'
 import { coarse, distance, FINE, signature } from './image.ts'
+import { CELLS, latticeAt } from './lattice.ts'
 import { readAmount, shapesFor } from './number.ts'
 import { createProof, createShapes } from './shape.ts'
 import { TemplateReader } from './shapes.ts'
 import { byTier, byTierCovered, tierBars, tierMarks } from './tier.ts'
 import { BAG, type Spot } from './taken.ts'
 
-/** Reads an open stash tab, or the Favours window of a Ritual, and the open inventory from a single picture: which item is in which cell and how many there are. Works out everything from the picture, no item is hovered or copied. */
+/** Reads an open stash tab, the Favours window of a Ritual or another window with cells like War Spoils, and the open inventory from a single picture: which item is in which cell and how many there are. Works out everything from the picture, no item is hovered or copied. */
 
 /** An item in the tab or the inventory. The place is in picture heights; names: usually one, several if they share their icon. */
 export interface Seen { x: number; y: number; w: number; h: number; names: string[]; count: number; /** Both readers saw the same amount, or it is something that never stacks. */ sure: boolean; /** It is in the inventory. */ bag?: true; /** A unique, recognised by its picture (gear.ts). */ unique?: true }
-/** The right side of the same picture, and where it starts, in picture heights. */
+/** Another part of the same picture, and where it starts, in picture heights: the right side with the inventory, or the middle. */
 export interface Bag { picture: Picture; x: number }
-export interface StashReading { items: Seen[]; /** Cells with an item that isn't one of the known icons (gear, uniques), in picture heights. */ other: (Spot & { bag?: true })[]; /** Side of a cell, in picture heights. */ cell: number; /** It is the Favours window of a Ritual, not a stash tab. */ favours?: true; /** Where the cells of that window start, in picture heights, if its top can be seen. */ start?: { x: number; y: number }; /** How the colors of the picture were handled, for the log. */ note: string }
+export interface StashReading { items: Seen[]; /** Cells with an item that isn't one of the known icons (gear, uniques), in picture heights. */ other: (Spot & { bag?: true })[]; /** Side of a cell, in picture heights. */ cell: number; /** It is the Favours window of a Ritual, not a stash tab. */ favours?: true; /** It is another window with cells, like War Spoils (lattice.ts). */ window?: true; /** Where the cells of that window start, in picture heights; for the Favours only if its top can be seen. */ start?: { x: number; y: number }; /** How the colors of the picture were handled, for the log. */ note: string }
 
 /** Pixels per cell in the item pictures, and the empty margin around some of them. */
 const CELL_PX = 104, MARGIN_PX = 4
@@ -64,13 +65,13 @@ export function mergeSame(icons: IconGroup[]): IconGroup[] {
 }
 
 /** early: gets the tab as soon as it is read, so its prices don't wait for the inventory. */
-export function readStash(img: Picture, icons: IconGroup[], bag?: Bag, early?: (tab: StashReading) => void): StashReading {
+export function readStash(img: Picture, icons: IconGroup[], bag?: Bag, early?: (tab: StashReading) => void, mid?: Bag): StashReading {
   const area = panelRect(img.width, img.height), left = calibrate(img, icons), cal = left.cells.items.length ? left : calibrate(img, icons, { ...area, w: img.width }), whole = { ...area, w: img.width - area.x }, side = Math.round(CELL * img.height), start = favoursAt(img, GRID.step * img.height, cal.cells.items)
   // The frame around the gray items of the Favours window makes their cells look smaller. With more of them than others the size comes out wrong, and what the player can afford fits no icon
   const wrong = Math.abs(cal.cells.cell - side) > 1, sized = wrong ? { ...cal, cells: { ...cal.cells, cell: side } } : cal, seen = readCells(start ? sized : cal, icons, whole, start)
   const tab = wrong && !start && seen.favours ? readCells(sized, icons, whole) : seen
-  // Dark blue spots of the game's world, with no window in front of them
-  const open = tab.items.length > 0 || cal === left, first: StashReading = start ? { ...tab, favours: true, start: { x: start.x / img.height, y: start.y / img.height }, note: cal.note } : open ? { ...tab, note: cal.note } : { items: [], other: [], cell: 0, note: cal.note }
+  // A window in the middle reaches into the left side as well, so its stacks can look like a tab. Its lines tell. Without any window, what was found are dark blue spots of the game's world
+  const open = tab.items.length > 0 || cal === left, other = start || tab.favours || !mid ? null : readWindow(mid, icons), first: StashReading = other ? { ...other, note: cal.note } : start ? { ...tab, favours: true, start: { x: start.x / img.height, y: start.y / img.height }, note: cal.note } : open ? { ...tab, note: cal.note } : { items: [], other: [], cell: 0, note: cal.note }
   if (!bag) return first
   if (first.items.length) early?.(first)
   const { picture, x } = bag, H = picture.height, y = Math.round(BAG.top * H), grid = { x: 0, y, w: picture.width, h: Math.round(BAG.bottom * H) - y }
@@ -229,16 +230,18 @@ function readCells(cal: Calibration, icons: IconGroup[], whole: Box, start: { x:
 }
 
 export const middle = (v: number[]): number => v.sort((a, b) => a - b)[v.length >> 1] ?? 0
+/** The cells of the inventory in the right side of the picture. */
+const bagAt = (img: Picture) => ({ x: img.width - GRID.right * img.height, y: GRID.top * img.height, across: GRID.across, down: GRID.down })
 /**
- * The items in the open inventory. An icon can hide so much of the background that its box is off or missing, above all with only a few of them
+ * The items in the open inventory, or in a window whose cells are known. An icon can hide so much of the background that its box is off or missing, above all with only a few of them
  * between gear. The cells of the inventory never move, so each one is looked at where it has to be.
  */
-function readGrid(cal: Calibration, icons: IconGroup[]): Read {
-  const H = cal.img.height, W = cal.img.width, side = Math.round(CELL * H), step = GRID.step * H, x0 = W - GRID.right * H, y0 = GRID.top * H, boxes = cal.cells.items
+function readGrid(cal: Calibration, icons: IconGroup[], where = bagAt(cal.img), /** The cells worth a look; all of them without it. */ only?: ReadonlySet<number>): Read {
+  const H = cal.img.height, side = Math.round(CELL * H), step = GRID.step * H, { x: x0, y: y0, across, down } = where, boxes = cal.cells.items
   const single = boxes.filter((b) => Math.abs(b.w - side) <= 3 && Math.abs(b.h - side) <= 3), off = (v: number, from: number) => { const n = (v - from) / step; return (n - Math.round(n)) * step }
   let dx = middle(single.map((b) => off(b.x, x0))), dy = middle(single.map((b) => off(b.y, y0)))
-  const cells = Array.from({ length: GRID.across * GRID.down }, (_, k) => ({ x: x0 + (k % GRID.across) * step, y: y0 + Math.floor(k / GRID.across) * step })), at = (c: { x: number; y: number }): Box => ({ x: Math.round(c.x + dx), y: Math.round(c.y + dy), w: side, h: side })
-  const full = cells.filter((c) => { const b = at(c), s = signature(cal.picture, b.x, b.y, side, side); return Math.max(...s) - Math.min(...s) > FLAT })
+  const cells = Array.from({ length: across * down }, (_, k) => ({ x: x0 + (k % across) * step, y: y0 + Math.floor(k / across) * step })), at = (c: { x: number; y: number }): Box => ({ x: Math.round(c.x + dx), y: Math.round(c.y + dy), w: side, h: side })
+  const full = cells.filter((c, k) => { if (only && !only.has(k)) return false; const b = at(c), s = signature(cal.picture, b.x, b.y, side, side); return Math.max(...s) - Math.min(...s) > FLAT })
   if (!boxes.length && cells.length - full.length < FREE) return NOTHING
   const { out, look, put, others, doubtful } = createLooks(cal, icons, side, true)
   for (const b of boxes) if (b.w > side * 1.5 || b.h > side * 1.5) { const f = look(b, side, false); if (f.group && !f.loose) put({ ...f, group: f.group }) }
@@ -253,14 +256,37 @@ function readGrid(cal: Calibration, icons: IconGroup[]): Read {
   return { items: out, other: others(boxes), cell: side / H }
 }
 /** The inventory without a stash next to it that shows how this screen draws its colors. */
-function readAlone(img: Picture, icons: IconGroup[], area: Box): Read {
+function readAlone(img: Picture, icons: IconGroup[], area: Box, at = bagAt(img), only?: ReadonlySet<number>): Read {
   const plain = trueColors(img, icons, findItems(img, area))
-  if (plain) return readGrid(plain, icons)
+  if (plain) return readGrid(plain, icons, at, only)
   let best = NOTHING
   for (const cal of hdrColors(img, icons, area)) {
-    const r = readGrid(cal, icons)
+    const r = readGrid(cal, icons, at, only)
     if (r.items.length > best.items.length) best = r
     if (r.items.length > r.other.length * 4) break // nearly all of them, so this is how bright the screen is
   }
-  return best.items.length ? best : readGrid(calibrate(img, icons, area, false), icons)
+  return best.items.length ? best : readGrid(calibrate(img, icons, area, false), icons, at, only)
+}
+/** Which of its cells have a blue background, as every stack has, however bright the screen is. The others hold gear or nothing, and looking for a stack in each of them takes seconds. */
+function blueCells(img: Picture, at: { x: number; y: number }, step: number): Set<number> {
+  const { data, width: W } = img, from = Math.round(step * 0.09), to = Math.round(step * 0.91)
+  const out = new Set<number>()
+  for (let j = 0; j < CELLS.down; j++) for (let i = 0; i < CELLS.across; i++) {
+    const x = Math.round(at.x + i * step), y = Math.round(at.y + j * step)
+    let blue = 0, all = 0
+    for (let k = from; k < to; k++) for (const [a, b] of [[k, from], [k, to], [from, k], [to, k]] as const) { const o = ((y + b) * W + x + a) * 4, most = Math.max(data[o]!, data[o + 1]!); all++; if (data[o + 2]! >= 14 && data[o + 2]! > most * 1.4) blue++ }
+    if (blue > all * 0.1) out.add(j * CELLS.across + i)
+  }
+  return out
+}
+/** A window with cells that is neither a stash tab nor the Favours: its stacks. The uniques in it follow with those of the inventory (gear.ts). */
+function readWindow({ picture, x }: Bag, icons: IconGroup[]): Read & Pick<StashReading, 'window' | 'start'> | null {
+  const H = picture.height, step = GRID.step * H, at = latticeAt(picture, step)
+  if (!at) return null
+  const blue = blueCells(picture, at, step), area = { ...at, w: Math.round(CELLS.across * step), h: Math.round(CELLS.down * step) }, cells = { ...at, ...CELLS }
+  // Most screens show the colors as they are, and a handful of stacks is too few to measure that. So that is tried first
+  let r = blue.size ? readGrid(asDrawn(picture, icons, findItems(picture, area)), icons, cells, blue) : NOTHING
+  if (r.items.length * 2 < blue.size) { const again = readAlone(picture, icons, area, cells, blue); if (again.items.length > r.items.length) r = again }
+  const there = <A extends Spot>(s: A): A => ({ ...s, x: s.x + x })
+  return { items: r.items.map(there), other: r.other.map(there), cell: CELL, window: true, start: { x: at.x / H + x, y: at.y / H } }
 }

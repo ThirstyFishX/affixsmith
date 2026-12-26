@@ -90,7 +90,7 @@ export const FOUND = { score: 0.8, gap: 0.1 }
 const APART = { score: 0.72, gap: 0.24 }
 export const isFound = (f: { score: number; gap: number }): boolean => (f.score >= FOUND.score && f.gap >= FOUND.gap) || (f.score >= APART.score && f.gap >= APART.gap)
 
-export interface Finder { /** Everything in the picture that looks like a troop. At the smallest size a troop can fall between two pixels; right, down: 1 looks half a pixel further that way. */ all(right?: 0 | 1, down?: 0 | 1): Found[]; /** The most alike troop with its corner near this place, however little that is. slack: how far around it, in game heights. */ near(x: number, y: number, slack?: number): Found | null; /** The same if something stands over its upper part: only the lower half is compared. */ below(x: number, y: number, slack?: number): Found | null }
+export interface Finder { /** Everything in the picture that looks like a troop. At the smallest size a troop can fall between two pixels; right, down: 1 looks half a pixel further that way. */ all(right?: 0 | 1, down?: 0 | 1): Found[]; /** The most alike troop with its corner near this place, however little that is. slack: how far around it, in game heights. */ near(x: number, y: number, slack?: number): Found | null; /** The same if something stands over its upper part: only the lower half is compared, or what is below this part of its height. */ below(x: number, y: number, slack?: number, from?: number): Found | null }
 /** scale: how large the troops are drawn, next to the size they have in the army window. The map of the endgame draws them smaller. */
 export function createFinder(img: Picture, looks: readonly Look[], kind: 'card' | 'round', scale = 1): Finder {
   const size = kind === 'card' ? CARD : ROUND, real = kind === 'card' ? CARD_AT : ROUND_AT, k = size.w / (real.w * scale * img.height), of = levels(looks, kind), every = looks.map((_, i) => i), score = new Float32Array(looks.length)
@@ -140,7 +140,7 @@ export function createFinder(img: Picture, looks: readonly Look[], kind: 'card' 
   }
   return {
     near: (x, y, slack = 0.004) => x < 0 || y < 0 || x + size.w / k > img.width || y + size.h / k > img.height ? exact(Math.round(x), Math.round(y), Math.ceil(slack * img.height * 0.6), every, 0.45) : closer(Math.round(x * k / 2), Math.round(y * k / 2), Math.max(1, Math.ceil(slack * img.height * k / 2)), 0),
-    below: (x, y, slack = 0.004) => exact(Math.round(x), Math.round(y), Math.ceil(slack * img.height), every, 0.3, size.h * 0.52),
+    below: (x, y, slack = 0.004, from = 0.52) => exact(Math.round(x), Math.round(y), Math.ceil(slack * img.height), every, 0.25, size.h * from),
     all(right = 0, down = 0): Found[] {
       const low = shrink(img, k / 4, right * 2 / k, down * 2 / k), l0 = of[0]!, best = new Float32Array(low.w * low.h), at: { x: number; y: number; s: number }[] = [], out: Found[] = []
       for (let y = 0; y + l0.m.h <= low.h; y++) for (let x = 0; x + l0.m.w <= low.w; x++) if (alike(low, x, y, l0, every, score)) { let b = 0; for (const s of score) if (s > b) b = s; best[y * low.w + x] = b }

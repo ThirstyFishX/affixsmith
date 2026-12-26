@@ -39,7 +39,7 @@ export function Which({ ds, scout, of, base, auto, league }: { /** The copied it
     {isLocked(state) && <LockCard state={state} onSite={null} />}
     {!list.length ? <p class="hint mid">{T("No Unique is known for this base, so there's no price to show.", 'Bu taban için bilinen bir unique yok, o yüzden fiyat gösterilemiyor.')}</p> : <>
       <p class="lead">{T(<>It's one of these <b>{list.length}</b>. Compare the picture with the one in the game.</>, <>Şu <b>{list.length}</b> uniqueden biri. Resmini oyundakiyle karşılaştır.</>)}</p>
-      {list.map(({ n, row, a }) => <button class="kin" key={n} title={T('Shows its listings. Uses one search.', 'İlanlarını gösterir, bir arama hakkı harcar.')} onClick={() => { pick(n, --picks); redraw((x) => x + 1) }}>
+      {list.map(({ n, row, a }) => <button class="kin" key={n} title={T('Shows its listings.', 'İlanlarını gösterir.')} onClick={() => { pick(n, --picks); redraw((x) => x + 1) }}>
         <Art class="kin-art" a={a} /><span class="text"><b lang="en">{n}</b><small>{row ? <>{row.q ? T(`${row.q.toLocaleString(locale())} listing${s(row.q)}`, `${row.q.toLocaleString(locale())} ilan`) : ''}{row.q && row.t ? ', ' : ''}{row.t ? T(`checked ${since(row.t)} ago`, `${since(row.t)} önce ölçüldü`) : ''}</> : T('not for sale lately', 'son zamanlarda satılmamış')}</small></span>
         {row ? <Money ex={row.p} /> : <small class="cost">{T('price unknown', 'fiyatı bilinmiyor')}</small>}</button>)}
       {priced > 0 && <p class="hint">{T('Cheapest listing of each one, from poe2scout. Those are identified; a good roll is worth more.', "Her birinin en ucuz ilanı, poe2scout'tan. Onlar açılmış itemler; iyi zar daha pahalıya gider.")}</p>}</>}

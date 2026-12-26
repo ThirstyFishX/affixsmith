@@ -5,6 +5,7 @@ import { DIGITS } from '../src/core/stash/digit-shapes.ts'
 import { favoursAt, STRIP, WINDOW } from '../src/core/stash/favours.ts'
 import { byPicture, CELLS, cellsBy, gearOf, LOOKALIKES, withUniques } from '../src/core/stash/gear.ts'
 import { ITEM_BG } from '../src/core/stash/image.ts'
+import { latticeAt } from '../src/core/stash/lattice.ts'
 import { readAmount, shapesFor } from '../src/core/stash/number.ts'
 import { iconOf, mergeSame, readStash, SINGLE, TAB, GRID } from '../src/core/stash/scan.ts'
 import { LINES, offersOf } from '../src/core/stash/offers.ts'
@@ -395,4 +396,34 @@ test('unique: resmi sıradan bir tabanınkiyle aynı olan Unique ad almaz, öbü
   assert.deepEqual([of('Loreweave'), of('Caged Mammoth'), all.get(axe)], [[], [], []]); assert.deepEqual([of("Kalandra's Touch"), of('Foxshade')], [["Kalandra's Touch"], ['Foxshade']])
   assert.equal(all.get(ds.bases['Ancient Mail']!.a!)?.length, 0); assert.ok([...all.values()].filter((n) => !n.length).length < 6, 'veri tabanlara Unique resmi vermeye başlarsa fark edilsin')
   assert.deepEqual([...byPicture([['A', 'x'], ['B', 'x'], ['A', 'x'], ['C', 'y']], { T: { a: 'y' } })], [['x', ['A', 'B']], ['y', []]])
+})
+
+/** War Spoils gibi bir pencere: karanlık zemin, hücrelerin arasında ince açık çizgiler, çevresinde çerçeve. rows: envanterde beş satır vardır. */
+function grid(p: Picture, X: number, Y: number, step: number, rows = 12, light = 1): void {
+  const s = Math.round(step), W = Math.round(12 * step), H = Math.round(rows * step), on = (v: number) => v * light
+  for (let y = -s; y < H + s; y++) for (let x = -s; x < W + s; x++) dot(p, Math.round(X) + x, Math.round(Y) + y, x < -8 || y < -8 || x > W + 8 || y > H + 8 ? [on(34), on(30), on(26)] : [on(4), on(4), on(5)])
+  const line = (i: number, d: number) => Math.round(i * step) + d
+  for (const [d, c] of [[1, [22, 16, 9]], [0, [54, 53, 46]]] as const) { for (let i = 0; i <= 12; i++) for (let y = 0; y < H; y++) dot(p, Math.round(X) + line(i, d), Math.round(Y) + y, c.map(on)); for (let i = 0; i <= rows; i++) for (let x = 0; x < W; x++) dot(p, Math.round(X) + x, Math.round(Y) + line(i, d), c.map(on)) }
+}
+const world = (W: number, H: number, seed = 5): Picture => { const p = blank(W, H, [40, 36, 30]), r = random(seed); for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 6) { const v = r() * 70, c = [v + 12, v + 8, v]; for (let j = 0; j < 6 && y + j < H; j++) for (let i = 0; i < 6 && x + i < W; i++) dot(p, x + i, y + j, c) } return p }
+test('War Spoils: hücreleri olan pencere nerede durursa dursun çizgilerinden bulunur; envanter, sekme ve oyunun kendisi o pencere sanılmaz', () => {
+  for (const H of [900, 1080, 1440]) for (const [x, y] of [[0.05, 0.2], [0.37, 0.31]] as const) for (const light of [0.6, 1, 2]) {
+    const step = 0.0487 * H, p = world(Math.round(1.43 * H), H), X = Math.round(x * H), Y = Math.round(y * H); grid(p, X, Y, step, 12, light); for (const [a, b, w, h] of [[0, 0, 2, 3], [2, 0, 2, 3], [0, 3, 2, 4], [2, 3, 2, 4], [0, 7, 2, 3], [0, 10, 2, 2]] as const) wear(p, gearDrawing(a + b + 1, w, h), X + a * step, Y + b * step, w, h, step, RED)
+    const at = latticeAt(p, step); assert.ok(at && Math.abs(at.x - X) <= 2 && Math.abs(at.y - Y) <= 2, `${H} ${x} ${light}: ${at?.x} ${at?.y}, ${X} ${Y} olmalı`)
+  }
+  const H = 1080, step = 0.0487 * H, bag = world(Math.round(1.43 * H), H); assert.equal(latticeAt(bag, step), null, 'oyun'); grid(bag, 700, 500, step, 5); assert.equal(latticeAt(bag, step), null, 'envanter')
+  const tab = world(Math.round(1.43 * H), H); grid(tab, (0.0153 - 0.2) * H, 0.1174 * H, step); assert.equal(latticeAt(tab, step), null, 'solda açık sekmenin ortaya taşan parçası'); assert.equal(latticeAt(blank(300, 300, [0, 0, 0]), step), null)
+})
+test('War Spoils: penceredeki Uniqueler ve yığınlar okunur, yeri doğrudur; içi boşken ve kapalıyken fiyat çıkmaz', () => {
+  const H = 1440, W = 2560, step = 0.0487 * H, size = [[2, 3], [2, 3], [2, 4], [2, 2]] as const, art = size.map(([w, h], i) => thin(gearDrawing(i + 1, w, h))), gear = art.map((a, i) => gearOf(a, [`U${i}`])), at = [[0, 0], [2, 0], [0, 3], [0, 10]] as const, pics = [0, 1].map((i) => drawing(i + 31)), icons = mergeSame(pics.map((p, i) => iconOf(p, [`I${i}`])))
+  const part = (p: Picture, x: number, w: number): Picture => { x = Math.round(x) & ~1; w = Math.round(w) & ~1; const q = { width: w, height: H, data: new Uint8ClampedArray(w * H * 4) }; for (let y = 0; y < H; y++) q.data.set(p.data.subarray((y * W + x) * 4, (y * W + x + w) * 4), y * w * 4); return q }
+  const read = (s: Picture) => { const rx = W - 0.62 * H, bag = { picture: part(s, rx, 0.62 * H), x: rx / H }, mid = { picture: part(s, 0.2 * H, W - 0.35 * H), x: 0.2 }, left = part(s, 0, H); return withUniques(readStash(left, icons, bag, undefined, mid), left, bag, gear, mid) }
+  for (const X of [410, 860]) for (const [stacks, uniques] of [[true, true], [false, true], [false, false]]) {
+    const Y = 350, s = world(W, H); grid(s, X, Y, step)
+    if (uniques) at.forEach(([x, y], i) => wear(s, art[i]!, X + x * step, Y + y * step, size[i]![0], size[i]![1], step, RED))
+    const where = [[5, 2], [9, 7]] as const; if (stacks) where.forEach(([x, y], i) => { const a = Math.round(X + x * step) + 1, b = Math.round(Y + y * step) + 1; put(s, pics[i]!, a, b); write(s, i + 3, a, b) })
+    const r = read(s), why = `${X} ${stacks} ${uniques}`; assert.equal(r.window, true, why); assert.deepEqual(r.items.filter((i) => !i.unique).map((i) => [i.names[0], i.count, Math.round((i.x * H - X) / step), Math.round((i.y * H - Y) / step)]).sort(), stacks ? [['I0', 3, 5, 2], ['I1', 4, 9, 7]] : [], why)
+    assert.deepEqual(seenAt(r.items, H, X, Y), uniques ? at.map(([x, y], i) => [`U${i}`, x, y]) : [], why)
+  }
+  const none = read(world(W, H)); assert.deepEqual([none.window, none.items], [undefined, []])
 })

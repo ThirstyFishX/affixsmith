@@ -93,8 +93,8 @@ export function Results({ free = false, found: some, none, ds, s, text, count, w
   return <>
     {locked && (shown ? <p class="warn mid">{T(`Searching is off for another ${clockLeft(s.left)}. Your last results are below.`, `Arama kapalı, ${clockLeft(s.left)} sonra açılır. Son sonuçların aşağıda.`)}</p> : !gated && <LockCard state={s.state} onSite={() => s.onSite(text)} />)}
     {s.consent}
-    {bar && <div class="go"><button class="primary" disabled={off} onClick={onSearch}>{s.busy ? T('Searching…', 'Aranıyor…') : s.left > 0 ? T(`Wait ${clockLeft(s.left)}`, `${clockLeft(s.left)} bekle`) : <>{shown ? T('Search again', 'Yeniden ara') : T('Check price', 'Fiyatına bak')} <small>{[count, T('uses 1 search', '1 hak')].filter(Boolean).join(' · ')}</small></>}</button></div>}
-    {s.busy ? <Searching /> : shown && fresh && !bare && !found!.total && <Notice title={T('No listings found', 'İlan bulunamadı')}><p>{none ?? T(`The search is done: nothing for sale in ${shown.league} matches these filters.`, `Arama bitti: ${shown.league} liginde bu filtrelere uyan satılık item yok.`)} {T("It didn't use up one of your searches.", 'Bu arama hakkından düşmedi.')}</p>
+    {bar && <div class="go"><button class="primary" disabled={off} onClick={onSearch}>{s.busy ? T('Searching…', 'Aranıyor…') : s.left > 0 ? T(`Wait ${clockLeft(s.left)}`, `${clockLeft(s.left)} bekle`) : <>{shown ? T('Search again', 'Yeniden ara') : T('Check price', 'Fiyatına bak')} {count && <small>{count}</small>}</>}</button></div>}
+    {s.busy ? <Searching /> : shown && fresh && !bare && !found!.total && <Notice title={T('No listings found', 'İlan bulunamadı')}><p>{none ?? T(`The search is done: nothing for sale in ${shown.league} matches these filters.`, `Arama bitti: ${shown.league} liginde bu filtrelere uyan satılık item yok.`)}</p>
       {ease && <><button class="chip" onClick={ease}>{T('Loosen the filters', 'Filtreleri gevşet')}</button><p class="hint">{T('Or turn off a few mods on the card and lower the “min” values.', 'Ya da kartta birkaç modu kapat, “en az” değerlerini düşür.')}</p></>}</Notice>}
     <div ref={anchor} class="anchor" />
     {note}
@@ -274,11 +274,11 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
 
   const note = refused ? <Notice title={T('The site wants a login for that search', 'Site bu arama için giriş istiyor')}><p>{T('It didn\'t accept Fractured items with these mods in a search without a login. The Fractured button is off again. The app waits a moment now, then you can search again.', 'Bu modlarla Fractured item aramasını girişsiz kabul etmedi. Fractured düğmesi kapandı. Uygulama şimdi biraz bekler, sonra yeniden arayabilirsin.')}</p>
     <button class="chip" onClick={() => s.onSite(refused)}>{T('Open the wide search on the site', 'Geniş aramayı sitede aç')}</button></Notice>
-    : sifted && fit.length > 0 && !s.busy && <p class="sifted"><span>{T(`${fit.length} of the ${had!.list.length} listings you have fit. No search used.`, `Eldeki ${had!.list.length} ilandan ${fit.length} tanesi uyuyor. Hak harcanmadı.`)}</span>
-      {!everything && <button class="chip" disabled={s.left > 0} onClick={() => search()}>{T('Search again', 'Yeniden ara')} <small>{T('1 search', '1 hak')}</small></button>}</p>
+    : sifted && fit.length > 0 && !s.busy && <p class="sifted"><span>{T(`${fit.length} of the ${had!.list.length} listings you have fit. The site wasn't asked again.`, `Eldeki ${had!.list.length} ilandan ${fit.length} tanesi uyuyor. Siteye yeniden sorulmadı.`)}</span>
+      {!everything && <button class="chip" disabled={s.left > 0} onClick={() => search()}>{T('Search again', 'Yeniden ara')}</button>}</p>
   /** What the sockets left over. More listings are only looked for when the player asks. */
   const many = Object.values(told).join(' / '), socketed = holed && !s.busy && <p class="sifted"><span>{none ? T(`None of the ${found!.list.length} listings here has a skill with ${many} sockets.`, `Buradaki ${found!.list.length} ilanın hiçbirinde skill ${many} socket'li değil.`)
-    : T(`${like.length} of the ${found!.list.length} listings here have a skill with ${many} sockets. No search used.`, `Buradaki ${found!.list.length} ilandan ${like.length} tanesinde skill ${many} socket'li. Hak harcanmadı.`)}</span>
+    : T(`${like.length} of the ${found!.list.length} listings here have a skill with ${many} sockets. The site wasn't asked again.`, `Buradaki ${found!.list.length} ilandan ${like.length} tanesinde skill ${many} socket'li. Siteye yeniden sorulmadı.`)}</span>
     {none && found!.left > 0 && <button class="chip" disabled={s.busy || s.left > 0} onClick={s.more}>{T(`Show ${Math.min(10, found!.left)} more`, `${Math.min(10, found!.left)} ilan daha göster`)}</button>}</p>
 
   const just = (ids: string[]) => sums.every((r) => ids.includes(r.id)), skills = item.extras.filter(isSkill)

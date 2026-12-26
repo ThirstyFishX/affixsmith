@@ -19,15 +19,15 @@
 
 ![Üç ekran: itemin modları ve yanlarında işaret kutuları, senin değerlerinle karşılaştırılan açık bir ilan, fiyat listesi](price.tr.png)
 
-İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
+İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, siteye yeniden sorulmaz. Hep açıp kapattığın modları da hatırlar.
 
 Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir, bütün aramaların başlangıcını **Ayarlar > Fiyatlar**'dan değiştirebilirsin.
 
-**Son baktıkların.** Fiyat sayfasındaki bir satır son baktığın altı şeyi fiyatlarıyla tutar. Üstüne gelince modlarını ve neyi aradığını görürsün. Tıklayınca ilanları ve filtreleriyle geri gelir, arama hakkı harcamaz. Sağındaki ok satırı kapatır. Yalnızca bellekte durur, uygulamayı kapatınca silinir.
+**Son baktıkların.** Fiyat sayfasındaki bir satır son baktığın altı şeyi fiyatlarıyla tutar. Üstüne gelince modlarını ve neyi aradığını görürsün. Tıklayınca ilanları ve filtreleriyle geri gelir, yeniden aranmaz. Sağındaki ok satırı kapatır. Yalnızca bellekte durur, uygulamayı kapatınca silinir.
 
-**Boss anahtarları.** Birinin fiyatına bakınca soldaki ikinci pencere o boss'tan neler düşebileceğini fiyatlarıyla gösterir, en değerlisi üstte. Birine tıklayınca kendi fiyat sayfası açılır; pencere arama hakkı harcamaz. Listeler PoE2DB ve Maxroll'a bakılarak elle yazıldı, eksiği olabilir. Reliquary Key'lerin listesi yok.
+**Boss anahtarları.** Birinin fiyatına bakınca soldaki ikinci pencere o boss'tan neler düşebileceğini fiyatlarıyla gösterir, en değerlisi üstte. Birine tıklayınca kendi fiyat sayfası açılır; pencerenin kendisi arama yapmaz. Listeler PoE2DB ve Maxroll'a bakılarak elle yazıldı, eksiği olabilir. Reliquary Key'lerin listesi yok.
 
-**Itemin verdiği skill.** Oyun, o skillin kaç support gem aldığını kopyalamaz. Oyunda skillin adının üstünde Alt'ı basılı tutup sayıyı gör, uygulamada o kadar yuvarlağa tıkla: yalnızca aynı sayıda olan ilanlar kalır, arama hakkın gitmez.
+**Itemin verdiği skill.** Oyun, o skillin kaç support gem aldığını kopyalamaz. Oyunda skillin adının üstünde Alt'ı basılı tutup sayıyı gör, uygulamada o kadar yuvarlağa tıkla: yalnızca aynı sayıda olan ilanlar kalır, siteye yeniden sorulmaz.
 
 **Skills penceresindeki support gem'ler.** Oyun bunları da kopyalamaz. **Ayarlar > Tuşlar**'dan *Fiyat tuşu support gem'leri ekrandan okusun* seçeneğini aç, fiyat tuşun onlarda da çalışsın. Basışta hiçbir şey kopyalanmazsa uygulama oyun penceresinin tek bir resmini alır, gem'in adını bilgisayarında okur ve resmi atar.
 
@@ -59,7 +59,7 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 ![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](find.tr.png)
 
 - **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
-- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin ya da Ritual'daki Favours açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Loreweave ve Caged Mammoth sıradan bir tabanla tıpatıp aynı göründüğü için bu yolla fiyat almaz. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
+- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da War Spoils açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Loreweave ve Caged Mammoth sıradan bir tabanla tıpatıp aynı göründüğü için bu yolla fiyat almaz. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
 - **Ritual'daki Favours** fiyatların yanında bir liste de alır: liste fiyatı olan her şey, en değerlisinden başlayarak, ve toplamı. Henüz paran yetmediği için gri duranlar da içindedir. Bir item alınca listeden çıkar; pencereyi kapatınca ya da yürüyünce fiyatlar gider. Fareyi itemlerin üstünden çek: altındaki item örtülür, küçükler o zaman okunmaz.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
@@ -100,6 +100,8 @@ Bunun için bir tuş seç ve bir kez ordu pencerende bas ki uygulama askerlerini
 
 Atziri's Temple için bir planlayıcı, uygulamanın kendi penceresinde.
 
+![Uygulamadaki sayfa: dört hedef, eldeki kartlar numaralarıyla, her kartın en iyi yeri işaretli tapınak ve seçilen kartın orada ne kazandırdığı](temple.tr.jpg)
+
 > [!IMPORTANT]
 > Bu bir prototip ve hâlâ deneme aşamasında. Oyunun resimleriyle denendi, ama oyunda henüz baştan sona bir turda denenmedi. Bir kart yanlış okunabilir ya da önerilen yer iyi olmayabilir. Ekranındakiyle karşılaştır, uymayan bir şey görürsen **Sorun bildir**'e bas.
 
@@ -136,7 +138,7 @@ Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı
 | Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
-| Stash sekmesini, envanterini ya da Favours'u fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
+| Stash sekmesini, envanterini, Favours'u ya da War Spoils'u fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
 | Runeshape ödüllerini fiyatlamak | Listeyi aç, *seçtiğin başka bir tuşa* bas |
 | Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Bir görevi, ordunu ya da savaş alanını aç, *seçtiğin tuşa* bas |
 | Temple boss rush planı yapmak (prototip) | Temple Console'u açıp *seçtiğin tuşa* bas ya da pencerenin üstündeki piramide tıkla |

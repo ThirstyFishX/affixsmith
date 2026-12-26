@@ -48,6 +48,8 @@ export const BONUSES: Record<string, { page: string; /** What the page said. */ 
   blight: { page: 'Blighted_Crypt', was: ['+40 to Spirit'], x: ['+40 to Spirit'] },
 }
 
+/** Where the reward for this area is handed out, if it is another one: PoE2DB marks the place of the quest, the guide the step that brings the points. */
+export const LATER: Record<string, string> = { G6_6_2: 'G_Endgame_Town' }
 /** Other copies of an area that the game uses during a quest. */
 export const SAME: Record<string, string> = { G2_3a: 'G2_3', G2_3s: 'G2_3', G2_8a: 'G2_8', G3_10: 'G3_10_Airlock' }
 

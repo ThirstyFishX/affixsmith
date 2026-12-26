@@ -42,7 +42,7 @@
 <td width="50%" valign="top">
 <a href="docs/features.tr.md#stashinde"><img src="docs/cards/stash.tr.jpg" alt="Her itemin üstünde fiyatı, yukarıda toplamları yazan bir envanter" width="420"></a>
 <p><img src="docs/icons/stash.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#stashinde">Fiyatlar itemlerin üstünde</a></b><br><sub>seçtiğin tuş</sub></p>
-<p>Stash sekmen, envanterin, Favours ya da Runeshape ödülleri. Liste fiyatı olan her şeyin fiyatı üstünde yazar.</p>
+<p>Stash sekmen, envanterin, Favours, War Spoils ya da Runeshape ödülleri. Liste fiyatı olan her şeyin fiyatı üstünde yazar.</p>
 </td>
 </tr>
 <tr>
@@ -67,6 +67,18 @@
 <a href="docs/features.tr.md#conquerorsta-ordun-prototip"><img src="docs/cards/army.tr.jpg" alt="Askerlerin yerleri numaralı bir savaş alanı ve plan kutusu" width="420"></a>
 <p><img src="docs/icons/army.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#conquerorsta-ordun-prototip">Conquerors'ta ordun</a></b><br><sub>seçtiğin tuş · <b>prototip</b></sub></p>
 <p>Kazanma oranın ve hangi askerin nereye gideceği. Yeni bir bölüm, yanılabilir; savaştan önce kendin de kontrol et.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#temple-boss-rush-prototip"><img src="docs/cards/temple.tr.jpg" alt="Her kartın en iyi yerinde numarası yazan bir tapınak ve birinin ne kazandırdığı" width="420"></a>
+<p><img src="docs/icons/temple.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#temple-boss-rush-prototip">Temple boss rush</a></b><br><sub>seçtiğin tuş · <b>prototip</b></sub></p>
+<p>Tapınağını ve kartlarını okur, her birinin nereye konacağını, orada ne kazanıp ne kaybedeceğini yazar. Oyunda baştan sona bir turda henüz denenmedi.</p>
+</td>
+<td width="50%" valign="top">
+<a href="docs/features.tr.md#fiyat-kontrolü"><img src="docs/cards/drops.tr.jpg" alt="Bir boss'tan düşenler fiyatlarıyla, yanında o savaşı açan anahtar" width="420"></a>
+<p><img src="docs/icons/drops.svg" width="20" height="20" align="absmiddle" alt=""> <b><a href="docs/features.tr.md#fiyat-kontrolü">Boss'tan ne düşer</a></b><br><sub>boss anahtarının fiyatına bakınca</sub></p>
+<p>Anahtarın fiyatının yanında o boss'tan neler düşebileceğini görürsün, en değerlisi üstte.</p>
 </td>
 </tr>
 </table>
@@ -95,7 +107,7 @@ Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** 
 | Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
-| Stash sekmesini ya da Runeshape ödüllerini fiyatlamak, ordunu nereye koyacağını görmek (prototip), Temple boss rush planı yapmak (prototip), hideout'una gitmek | *Seçtiğin tuşa* bas (**Ayarlar > Tuşlar**) |
+| Stash sekmesini ya da Runeshape ödüllerini fiyatlamak, ordunu nereye koyacağını görmek (prototip), Temple boss rush planı yapmak (prototip), hideout'una gitmek | Giriş ekranında ya da **Ayarlar > Tuşlar**'da *seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 
 [Bütün tuşlar ve oynarken pencerenin nasıl davrandığı](docs/features.tr.md#tuşlar-ve-pencere)
@@ -140,15 +152,16 @@ Affixsmith senin yerine oynamaz. Oyunun belleğini okumaz, oyunun kendi dosyalar
 Bu yüzden uygulama ilk aramadan önce bir kez sorar. İstek yalnızca **sen** isteyince gider, bir basış en çok bir aramadır; kendiliğinden arayan, yenileyen, yeniden deneyen bir şey yoktur. Giriş yok, çerez yok. Site, her ziyaretçide olduğu gibi IP adresini görür.
 
 <details>
-<summary><b>Kaç arama hakkın var, site geri çevirirse ne olur</b></summary>
+<summary><b>Ne sıklıkta arayabilirsin, site geri çevirirse ne olur</b></summary>
 
-- **12 arama hakkın** vardır. 15 saniyede biri geri gelir; beş dakikada en çok 14 arama yapılır. Bunun biraz üstünde pazar sitesi bağlantını on dakika kapatıyor ve bunu önceden yazmıyor. Altı saatte 150 aramadan sonra haklar daha yavaş gelir, böylece sitenin 600'lük sınırına takılmazsın. Saatlik ve günlük sınır yoktur. Uygulamayı kapatmak sayacı sıfırlamaz. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar.
-- Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez. Hak harcanacaksa düğmede yazar.
+- **Uygulamanın kendi arama sınırı yoktur.** Yalnızca pazar sitesinin her yanıtta yazdığı sınır geçerlidir: şu an beş dakikada 30, altı saatte 600 arama. Uygulama buna varmadan, beş dakikada 27 aramada durur. Çünkü aşılırsa site aramayı yarım saate kadar kapatır, tarayıcında da. Uygulamayı kapatmak sayacı sıfırlamaz.
+- Çok hızlı ararsan pazar sitesi bu sınırın altında bile bağlantını bazen on dakika kadar kapatır, bunu önceden yazmaz. O kadar hızlandığında uygulama bunu söyler, ama seni durdurmaz.
+- Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez.
 - Ayarlardan fiyat tuşunun aramasını kapatabilir, Ctrl+Alt+C'nin de aramasını açabilirsin.
-- Sitenin sınırı dolduysa ya da site bağlantını bir süreliğine kapattıysa ne kadar bekleneceğini yazar. Uygulama o süre boyunca, bir de beş saniye fazladan, hiç istek göndermez.
-- Site bir aramayı okuyamazsa ya da fazla karmaşık bulursa uygulama yaklaşık on saniye bekler, bu üst üste olursa en çok on dakika.
-- Site bir isteği engellerse ya da sınırı bir saatte üç kez dolarsa uygulama en az 5 dakika hiç istek göndermez. Aynı gün yeniden olursa daha uzun bekler: ikincide 10 dakika, sonra 6 saate kadar. Site daha uzun bir ara isterse ona uyar.
-- Sitenin her yanıtta yazdığı sınırlara varmadan durur: onda dokuzunda, başkası da arıyorsa dörtte üçünde. Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, ona yer bırakır ve neden beklediğini yazar.
+- Sınır yine de dolduysa ya da site bağlantını bir süreliğine kapattıysa ne kadar bekleneceğini site yazar. Uygulama o süre boyunca, bir de beş saniye fazladan, hiç istek göndermez. Kaçıncı kez olursa olsun üstüne süre eklemez.
+- Site süre yazmadan hayır derse uygulama 5 dakika istek göndermez, aynı gün üçüncüsünden sonra 15 dakika. Site hiç yanıt vermiyorsa birkaç saniye, en çok bir dakika beklenir.
+- Site bir aramayı okuyamazsa ya da fazla karmaşık bulursa değiştirip hemen yeniden arayabilirsin. Ancak on dakikada dörtten fazlası olursa 15 saniye, daha da sürerse bir dakika ara verilir.
+- Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, sınırın dörtte üçünde durur ve nedenini yazar.
 - Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.
 </details>
 

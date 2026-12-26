@@ -89,16 +89,19 @@ const read = (ask: StashAsk, uniques: (tell: (text: string) => void) => Promise<
     if (data.has === 'all') end(); else void follow(data.read)
   }
   w.onerror = () => end(T('it stopped halfway', 'okuma yarıda kaldı'))
-  wait(); w.postMessage(ask, [ask.picture.data.buffer as ArrayBuffer, ask.bag.picture.data.buffer as ArrayBuffer])
+  wait(); w.postMessage(ask, [ask.picture, ask.bag.picture, ...(ask.mid ? [ask.mid.picture] : [])].map((p) => p.data.buffer as ArrayBuffer))
 })
 
-/** The stash on the left, without reaching into the inventory, and the inventory at the right edge. */
-const halves = (width: number, height: number) => { const x = Math.max(0, 2 * Math.ceil((width - BAG.wide * height) / 2)); return [{ x: 0, w: Math.min(height, x || width) }, { x, w: width - x }] }
+/** What the middle leaves out on both sides, in game heights. */
+const MID = { left: 0.2, right: 0.15 }
+/** The stash on the left, without reaching into the inventory, the inventory at the right edge, and the middle, where War Spoils stands. */
+const halves = (width: number, height: number) => { const x = Math.max(0, 2 * Math.ceil((width - BAG.wide * height) / 2)); return [{ x: 0, w: Math.min(height, x || width) }, { x, w: width - x }, { x: MID.left * height, w: width - (MID.left + MID.right) * height }] }
+
 /** The key was pressed: one picture of the game is taken and read on this computer, then it is dropped. */
 export async function scanStash(ds: Dataset, scout: ScoutBook | null, book: PriceBook | null, source: string, show: (s: StashScan) => void): Promise<StashScan> {
   const at = performance.now()
   let wide = 0
-  const pictures = await shoot(source, 1600, (w, h) => { wide = w / h; return halves(w, h) }).catch(() => []), [picture, right] = pictures
+  const pictures = await shoot(source, 1600, (w, h) => { wide = w / h; return halves(w, h) }).catch(() => []), [picture, right, mid] = pictures
   if (!picture || !right) return { error: noPicture() }
   if (!scout && !book) return { error: T('the prices have not arrived yet', 'fiyatlar henüz gelmedi') }
   const icons = await readyIcons(ds, scout, book, (n, of) => {
@@ -107,10 +110,10 @@ export async function scanStash(ds: Dataset, scout: ScoutBook | null, book: Pric
   })
   if (!icons) return { error: T("the item pictures couldn't be downloaded", 'item resimleri indirilemedi') }
   if (performance.now() - at > STALE_MS) return { busy: T('Ready. Press the key again.', 'Hazır. Tuşa yeniden bas.') } // the stash may show something else by now
-  return read({ picture, bag: { picture: right, x: wide - right.width / right.height }, icons }, (tell) => readyGear(ds, scout, book, (n, of) => { if (of > 50 && n % 10 === 0) tell(T(`Getting the pictures of the uniques, only needed the first time: ${n} of ${of}`, `Unique resimleri alınıyor, yalnızca ilk seferde gerekir: ${n} / ${of}`)) }), show).catch((e: Error) => ({ error: e.message }))
+  return read({ picture, bag: { picture: right, x: wide - right.width / right.height }, ...(mid ? { mid: { picture: mid, x: MID.left } } : {}), icons }, (tell) => readyGear(ds, scout, book, (n, of) => { if (of > 50 && n % 10 === 0) tell(T(`Getting the pictures of the uniques, only needed the first time: ${n} of ${of}`, `Unique resimleri alınıyor, yalnızca ilk seferde gerekir: ${n} / ${of}`)) }), show).catch((e: Error) => ({ error: e.message }))
 }
 
-/** The Favours window closes when the character walks away; a click next to it takes the prices of any tab. */
+/** The Favours window and War Spoils close when the character walks away; a click next to it takes the prices of any tab. */
 const FAVOURS = { at: [], within: null, walks: true }
 /** Where the note at the top left starts, and how wide it is with the list of the Favours, so that it ends before their window. All in game heights. */
 const NOTE = 0.03, GAP = 0.015, LIST = { least: 0.2, most: 0.34 }
@@ -131,10 +134,10 @@ export function StashLabels({ ds, scout, scan, taken, priceKey, h }: { ds: Datas
     /** What lies in the inventory but has no list price: a tablet, a waystone, a rare ring. A mark says that it was seen, and what to do for its price. A sliver of a box isn't an item. */
     const cell = 0.8 * GRID.step, marks = scan.other.flatMap((o, k): Tag[] => (o.bag && o.w > cell && o.h > cell ? [{ x: o.x + o.w / 2, y: o.y + o.h, under: true, cls: 'ask', taken: taken.has(all.length + k), body: '?' }] : [])), asked = marks.some((m) => !m.taken)
     if (more && !priced.length) return notice(more, 'busy')
-    if (!all.length && !scan.other.length && !scan.favours) return notice(T("There's no open stash tab on the screen, and nothing with a list price in an open inventory. Open one, then press the key again.", 'Ekranda açık bir stash sekmesi ya da envanterde liste fiyatı olan bir şey görünmüyor. Birini aç, sonra tuşa yeniden bas.'), 'bad')
+    if (!all.length && !scan.other.length && !scan.favours && !scan.window) return notice(T("There's no open stash tab on the screen, and nothing with a list price in an open inventory. Open one, then press the key again.", 'Ekranda açık bir stash sekmesi ya da envanterde liste fiyatı olan bir şey görünmüyor. Birini aç, sonra tuşa yeniden bas.'), 'bad')
     if (!priced.length) return notice(priceKey ? T(`Nothing here has a list price. For rare and magic gear, hover one and press ${priceKey}.`, `Burada liste fiyatı olan bir şey yok. Rare ve Magic ekipman için birinin üstüne gelip ${priceKey} tuşuna bas.`) : T('Nothing here has a list price. Rare and magic gear is priced one by one, with the price check key.', 'Burada liste fiyatı olan bir şey yok. Rare ve Magic ekipmanın fiyatına tek tek, fiyat tuşuyla bakılır.'), 'bad')
     if (!left.length) return [] // all of them were taken
-    const unsure = left.some((i) => !i.sure), names = [scan.favours ? 'Favours' : T('This tab', 'Bu sekme'), T('Inventory', 'Envanter')]
+    const unsure = left.some((i) => !i.sure), names = [scan.favours ? 'Favours' : scan.window ? T('This window', 'Bu pencere') : T('This tab', 'Bu sekme'), T('Inventory', 'Envanter')]
     // In the Favours window the player compares what to spend the Tribute on, so what has a price is also listed, the best first
     const { list, rest: others } = offersOf(scan.favours ? left.filter((i) => !i.bag).map((i) => ({ ...i, total: i.total! })) : []), from = scan.start?.x ?? Math.min(...[...scan.items, ...scan.other.filter((o) => o.w > cell && o.h > cell)].filter((i) => !i.bag).map((i) => i.x))
     return [
@@ -143,7 +146,7 @@ export function StashLabels({ ds, scout, scan, taken, priceKey, h }: { ds: Datas
       ...(more ? [] : marks),
     ]
   }, [scan, rows, taken, priceKey])
-  return <Labels h={h} tags={tags} spots={spots} ends={'items' in scan && scan.favours ? FAVOURS : undefined} />
+  return <Labels h={h} tags={tags} spots={spots} ends={'items' in scan && (scan.favours || scan.window) ? FAVOURS : undefined} />
 }
 /** A line for the log: what was read, without saying what the player owns. */
 export const stashLog = (s: StashScan): string => ('error' in s ? s.error : 'busy' in s ? 'item pictures downloaded, not read' : `${s.items.length} items read (${s.items.filter((i) => i.bag).length} in the inventory, ${s.items.filter((i) => i.unique).length} uniques), ${s.items.filter((i) => !i.sure).length} amounts not certain, ${s.other.length} unknown${s.note ? ` (${s.note})` : ''}`)

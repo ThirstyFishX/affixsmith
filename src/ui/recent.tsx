@@ -36,7 +36,7 @@ export function Recent({ ds, now, league }: { ds: Dataset; /** What is on the pa
   const cost = (x: { s: Shown; l: Look }): ComponentChildren => { const ex = price(x); return ex === null ? <span class="cost">–</span> : <Money ex={ex} title="" /> }
   const at = over && list.find(({ s }) => s.of === over.s.of && s.of !== now)
   return <section class="recent" aria-label={T('Last items', 'Son baktıkların')}>
-    <button class="fold" aria-expanded={!folded} title={folded ? T('Show the last items', 'Son baktıklarını göster') : T('Hide the last items', 'Son baktıklarını gizle')} onClick={fold}><span>{T('Last items', 'Son baktıkların')}</span><small>{folded ? list.length : T('uses no search', 'arama hakkı harcamaz')}</small><i class="chev" /></button>
+    <button class="fold" aria-expanded={!folded} title={folded ? T('Show the last items', 'Son baktıklarını göster') : T('Hide the last items', 'Son baktıklarını gizle')} onClick={fold}><span>{T('Last items', 'Son baktıkların')}</span>{folded && <small>{list.length}</small>}<i class="chev" /></button>
     {!folded && <div class="lately" ref={row} onMouseLeave={() => setOver(null)}>{list.map((x) => <button key={x.s.found.no} class={x.s.of === now ? 'on' : ''} {...(x.s.of === now ? { 'aria-current': 'true' } : {})} aria-label={T(`Back to ${x.l.name}`, `${x.l.name}: geri dön`)}
       onMouseEnter={() => setOver({ s: x.s, top: row.current!.getBoundingClientRect().bottom + 5 })} onClick={() => { if (x.s.of !== now) open(x.s) }}><Art class="art" or={x.l.or} a={x.l.a} />{cost(x)}</button>)}</div>}
     {at && <Pop ds={ds} top={over.top} l={at.l} price={cost(at)} at={at.s.found.at} total={at.s.found.total} />}

@@ -67,14 +67,14 @@ test('arama sürerken başka iteme basınca yenisi hemen başlar; bırakılanın
 test('pazar: geri sayım bilgisayarın saatine göredir, saat uygulama açıkken düzeltilse de', async () => {
   const { trade, clock } = site(); for (let i = 0; i < 4; i++) assert.ok((await trade.search('Standard', other())).ok)
   const s = trade.state(), H = 3_600_000, seen = onClock({ ...s, bulk: 0, lock: { until: clock.now + 600_000, why: 'site' } }, -3 * H)
-  assert.deepEqual([seen.until, seen.lock!.until, seen.rights.back[0], seen.rights.left], [s.until - 3 * H, clock.now + 600_000 - 3 * H, s.rights.back[0]! - 3 * H, s.rights.left]); assert.equal(seen.bulk, 0, 'beklenmiyorsa beklenmez'); assert.equal(onClock(s, 5).lock, null)
+  assert.deepEqual([seen.until, seen.lock!.until, seen.hurry], [s.until - 3 * H, clock.now + 600_000 - 3 * H, 0]); assert.equal(onClock({ ...s, hurry: 5000 }, 5).hurry, 5005); assert.equal(seen.bulk, 0, 'beklenmiyorsa beklenmez'); assert.equal(onClock(s, 5).lock, null)
   const main = fs.readFileSync(new URL('../src/main/main.ts', import.meta.url), 'utf8'); assert.equal(main.match(/'trade-state'/g)!.length, 3); assert.equal(main.match(/'trade-state', (tradeNow|onClock\()/g)!.length, 3, 'ekrana giden her durum çevrilir')
 })
 test('pazar: on saniyede en çok dört arama; süre dolunca yeniden açılır', async () => {
   const { trade, calls, clock } = site()
   for (let i = 0; i < 4; i++) assert.ok((await trade.search('Standard', other())).ok)
   const no = await trade.search('Standard', other())
-  assert.ok(!no.ok && no.why === 'wait' && no.until === clock.now + 10_000); assert.equal(calls.length, 8); assert.deepEqual([trade.state().until, trade.state().resting], [clock.now + 10_000, false])
+  assert.ok(!no.ok && no.why === 'wait' && no.until === clock.now + 10_000); assert.equal(calls.length, 8); assert.deepEqual([trade.state().until, trade.state().resting], [clock.now + 10_000, null])
   clock.now += 10_001
   assert.ok((await trade.search('Standard', other())).ok)
 })
@@ -90,17 +90,17 @@ test('pazar: aynı arama bir dakika içinde siteye yeniden sorulmaz, eldeki büt
   clock.now += 59_000; const b = await trade.search('Standard', Q); assert.ok(b.ok); assert.deepEqual([b.no, b.list.length, b.left, b.at, calls.length], [a.no, 20, 3, a.at, 5])
   clock.now += 2000; const c = await trade.search('Standard', Q); assert.ok(c.ok); assert.deepEqual([c.no === a.no, calls.length, c.at], [false, 7, clock.now])
 })
-test('pazar: filtre reddi kısa bir ara verdirir, üst üste gelirse uzar ama kilitlemez; reddedilen arama bir daha gönderilmez', async () => {
+test('pazar: filtre reddi bekletmez, ancak üst üste çok gelirse kısa bir ara olur, kilitlemez; reddedilen arama bir daha gönderilmez', async () => {
   const { trade, calls, clock } = site(() => ({ status: 400, body: { error: { code: 2, message: 'Query is too complex' } } })), gaps: number[] = []
   const first = await trade.search('Standard', Q); assert.deepEqual([first.ok, !first.ok && first.complex], [false, true])
-  for (let i = 0; i < 6; i++) { const s = trade.state(); assert.ok(s.resting); assert.equal(s.lock, null); gaps.push((s.until - clock.now) / 1000); assert.equal((await trade.search('Standard', other())).ok, false); clock.now = s.until + 1; const same = await trade.search('Standard', Q); assert.ok(!same.ok && /çok filtreyi/.test(same.text)); assert.equal(calls.length, i + 1); await trade.search('Standard', other()) }
-  assert.deepEqual(gaps, [10, 10, 30, 30, 30, 120]); assert.equal(calls.length, 7)
+  for (let i = 0; i < 12; i++) { const s = trade.state(), wait = s.resting ? (s.until - clock.now) / 1000 : 0; assert.equal(s.resting, wait ? 'odd' : null); assert.equal(s.lock, null); gaps.push(wait); clock.now = Math.max(clock.now + 3000, s.until + 1); const same = await trade.search('Standard', Q); assert.ok(!same.ok && /çok filtreyi/.test(same.text)); assert.equal(calls.length, i + 1); await trade.search('Standard', other()) }
+  assert.deepEqual(gaps, [0, 0, 0, 0, 15, 15, 15, 15, 15, 15, 60, 60]); assert.equal(calls.length, 13)
 })
 test('pazar: internet yokken üst üste basmak istek yağdırmaz, dönünce hemen düzelir', async () => {
   let down = true; const { trade, calls, clock } = site(() => { if (down) throw new TypeError('ağ yok'); return undefined })
   for (let i = 0; i < 600; i++) { await trade.search('Standard', other()); clock.now += 1000 }
-  assert.ok(calls.length <= 5, String(calls.length)); down = false; clock.now += 600_000
-  assert.ok((await trade.search('Standard', other())).ok); assert.equal(trade.state().resting, false)
+  assert.ok(calls.length <= 13, String(calls.length)); assert.equal(trade.state().resting, 'down'); down = false; clock.now += 60_000
+  assert.ok((await trade.search('Standard', other())).ok); assert.equal(trade.state().resting, null)
 })
 test('pazar: sayaç dosyası bozuksa önce beklenir; saat geri alınınca ne açılır ne sonsuza dek kilitlenir', async () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trade-')), 'limit.json'); fs.writeFileSync(file, '{"search":')
@@ -136,10 +136,10 @@ test('pazar: aynı internetten başkası da ararken yer bırakılır; kendi iste
   const every = (gap: number, from: number, to: number) => Array.from({ length: Math.floor((to - from) / gap) + 1 }, (_, i) => from + i * gap)
   // Yalnızız: sitenin saati birkaç saniye şaşsa da kimse var sanılmaz ve beş dakikada 22'ye kadar aranır
   const alone = run(every(15, 0, 600), [], 5); assert.equal(othersToo(alone, t0 + 600_000), false); assert.equal(readyAt(alone, t0 + 600_000), 0)
-  // Öbürü bir dakikadır 12 saniyede bir arıyor: bu hızla beş dakikada sınırın hepsini kendi doldurur
-  const both = run([10, 30, 50, 61, 62], every(12, 2, 62)), now = t0 + 62_000; assert.ok(othersToo(both, now)); assert.ok(readyAt(both, now) > now && readyAt(both, now) <= now + 60_000)
+  // Öbürü bir dakikadır 12 saniyede bir arıyor: sitede yer varken beklenmez, birlikte sınırın dörtte üçü dolunca beklenir
+  const some = run([10, 30, 50, 61, 62], every(12, 2, 62)), both = run([10, 30, 50, 58, 60, 62], every(12, 2, 62)), now = t0 + 62_000; assert.ok(othersToo(both, now)); assert.equal(readyAt(some, now), 0); assert.ok(readyAt(both, now) > now && readyAt(both, now) <= now + 60_000)
   assert.equal(readyAt(both, now + 400_000), 0, 'o susunca yer açılır')
-  // Saatlerdir birlikte aranıyor: altı saatlik sınırda bize düşenin hepsi alınmaz, ama 240 arama hep bizimdir
+  // Saatlerdir birlikte aranıyor: altı saatlik sınırda da dörtte üçte durulur
   const long = run(every(60, 0, 13_000), every(60, 30, 13_000)), end = t0 + 13_030_000; assert.ok(readyAt(long, end) === 0); const more = run(every(50, 0, 15_000), every(50, 25, 15_000)); assert.ok(readyAt(more, t0 + 15_000_000) > t0 + 15_000_000)
 })
 test('pazar: 429 gelince yeniden denemez, yazılan süreyi bekler; yeniden açmak sayacı sıfırlamaz', async () => {
@@ -184,7 +184,7 @@ test('pazar: diske yalnızca sayaç yazılır; günlükte arama, satıcı ve ila
   const { trade, lines, file } = site(); await trade.search('Standard', Q)
   const saved = fs.readFileSync(file, 'utf8'); assert.deepEqual(Object.keys(JSON.parse(saved)), ['search', 'fetch', 'exchange', 'guard'])
   for (const t of [saved, ...lines]) assert.doesNotMatch(t, /Deneme|Standard|Vile|Abc_123|cookie|POESESSID/i)
-  assert.deepEqual(Object.keys(trade.state()), ['until', 'bulk', 'resting', 'allowed', 'lock', 'rights'])
+  assert.deepEqual(Object.keys(trade.state()), ['until', 'bulk', 'resting', 'allowed', 'lock', 'hurry'])
 })
 test('ilan: köşeli parantezler temizlenir, mod türü ve kademesi okunur, eksik alan çökertmez', () => {
   assert.equal(unmark('+39% to [Resistances|Lightning Resistance] [Efficiency]'), '+39% to Lightning Resistance Efficiency')
@@ -206,7 +206,7 @@ test('toplu ilan: bir basış bir istek; gövdeyi uygulama kurar, bir dakika iç
   for (const [l, c] of [['Standard', '../x'], ['Standard', 'A b'], ['Standard', 5], ['../x', 'divine'], ['Standard', { want: 'x' }]]) assert.equal((await trade.bulk(l, c)).ok, false)
   clock.idle = true; assert.equal((await trade.bulk('Standard', 'chaos')).ok, false); assert.equal(calls.length, 2, 'basılmadan istek gitmez')
 })
-test('toplu ilan: site vermiyorsa bu oturumda bir daha sorulmaz; reddettiği eşya yinelenmez; arama hakkından yer', async () => {
+test('toplu ilan: site vermiyorsa bu oturumda bir daha sorulmaz; reddettiği eşya yinelenmez; arama sayılır', async () => {
   const no = site((u) => (u.includes('exchange') ? { status: 403, body: { error: { message: 'Forbidden' } } } : undefined))
   assert.equal((await no.trade.bulk('Standard', 'chaos')).ok, false); no.clock.now = no.trade.state().bulk + 1
   const again = await no.trade.bulk('Standard', 'exalted'); assert.ok(!again.ok && /Sitede aç/.test(again.text)); assert.equal(no.calls.length, 1)

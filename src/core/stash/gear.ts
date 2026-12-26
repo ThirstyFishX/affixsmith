@@ -1,6 +1,7 @@
 import type { Picture } from '../plates.ts'
 import { WINDOW } from './favours.ts'
 import { ITEM_BG } from './image.ts'
+import { CELLS as WHOLE } from './lattice.ts'
 import { GRID, TAB, middle, type Bag, type Seen, type StashReading } from './scan.ts'
 import type { Spot } from './taken.ts'
 
@@ -231,13 +232,14 @@ function inWindow(pic: Picture, grid: Grid, known: readonly Spot[], unknown: rea
   return best.found.map((m) => ({ x: (best.x + m.x * step) / H, y: (best.y + m.y * step) / H, w: m.w * step / H, h: m.h * step / H, names: m.names, count: 1, sure: true, ...(m.thing ? {} : { unique: true }) }))
 }
 /** Adds the uniques in the tab and in the inventory to what was read. */
-export function withUniques(read: StashReading, tab: Picture, bag: Bag, icons: readonly GearIcon[]): StashReading {
+export function withUniques(read: StashReading, tab: Picture, bag: Bag, icons: readonly GearIcon[], /** The middle of the picture, for a window like War Spoils. */ mid?: Bag): StashReading {
   const side = <A extends Spot & { bag?: true }>(all: readonly A[], right: boolean): Spot[] => all.filter((s) => !!s.bag === right).map(({ x, y, w, h }) => ({ x: right ? x - bag.x : x, y, w, h })), H = bag.picture.height, step = GRID.step
   const found = inWindow(bag.picture, { x: bag.picture.width - GRID.right * H, y: GRID.top * H, step: step * H, across: GRID.across, down: GRID.down }, side(read.items, true), side(read.other, true), icons).map((s) => ({ ...s, x: s.x + bag.x, bag: true as const })) as Seen[]
   const known = side(read.items, false), unknown = side(read.other, false), T = tab.height, times = read.cell && read.cell < step * 0.7 ? 2 : 1
   // The Favours window has cells of the same size, but stands further right: where its top says, or, if that is covered, anywhere
   const { start } = read
-  if (start) found.push(...inWindow(tab, { x: start.x * T, y: start.y * T, step: step * T, ...WINDOW }, known, unknown, icons, true, true))
+  if (start && read.window) { if (mid) { const M = mid.picture.height, here = (all: readonly Spot[]) => all.map((s) => ({ ...s, x: s.x - mid.x })); found.push(...inWindow(mid.picture, { x: (start.x - mid.x) * M, y: start.y * M, step: step * M, ...WHOLE }, here(known), here(unknown), icons, false, true).map((s) => ({ ...s, x: s.x + mid.x }))) } }
+  else if (start) found.push(...inWindow(tab, { x: start.x * T, y: start.y * T, step: step * T, ...WINDOW }, known, unknown, icons, true, true))
   else if (known.length || unknown.length) found.push(...inWindow(tab, { x: TAB.left * T, y: TAB.top * T, step: step * T / times, across: read.favours ? Math.floor((tab.width / T - TAB.left) / step - 0.5) : TAB.across * times, down: TAB.down * times }, known, unknown, icons, read.favours))
   const on = (o: Spot & { bag?: true }) => { const x = o.x + o.w / 2, y = o.y + o.h / 2; return found.some((f) => !!f.bag === !!o.bag && x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.h) }
   return { ...read, items: [...read.items, ...found], other: read.other.filter((o) => !on(o)) }

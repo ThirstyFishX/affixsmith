@@ -51,7 +51,7 @@ Yalnızca sen fiyata bakınca gider. İçinde hesabın ya da karakterin yok, ç�
 | Dosya | İçinde ne var |
 |---|---|
 | `config.json` | ayarların, kısayolların, pencerelerin yeri ve seçtiysen kendi loot filterının ve seslerinin nerede durduğu |
-| `trade-limit.json` | aramalarının saatleri; sınır, uygulama yeniden açılınca da saymaya devam etsin diye. Ne aradığın yazmaz |
+| `trade-limit.json` | aramalarının saatleri ve pazar sitesinin birini ne zaman geri çevirdiği; sitenin sınırı, uygulama yeniden açılınca da sayılmaya devam etsin diye. Ne aradığın yazmaz |
 | `craft-data.json`, `data-check.json`, `market-prices.json`, `prices`, `art` | oyun verisi, herkese açık fiyatlar ve item resimleri |
 | `update` | uygulamanın yeni sürümü, kurulana kadar |
 | `Local Storage` ve öbür klasörler | uygulamanın penceresi küçük bir tarayıcıdır, bunları burada tutar: arama ayarların, bir item türünde hep açıp kapattığın modlar, stash araması için seçtiklerin, loot filter için sınırların, görünüm ve ses ayarların, filtrende yaptığın değişiklikler, kendi yazdığın fiyatlar ve karakterlerinin campaign rehberinde nerede kaldığı, adları olmadan |

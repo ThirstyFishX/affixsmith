@@ -1,7 +1,7 @@
 import type { Guide, GuideArea } from '../core/types.ts'
 import { P2DB, html, type Get } from './build.ts'
 import { SIGHTS } from './guide-sights.ts'
-import { ASIDE, BONUSES, ORDER, POINTS, ROUTE, SAME } from './guide-text.ts'
+import { ASIDE, BONUSES, LATER, ORDER, POINTS, ROUTE, SAME } from './guide-text.ts'
 
 /** What is used of an area in RePoE's world_areas. */
 interface WorldArea { name: string; act: number; area_level: number; is_town: boolean }
@@ -25,11 +25,11 @@ export function readMarks(page: string): string[] {
   })
 }
 
-/** Bosses and places that PoE2DB's page of an act lists for each area. guide-sights.ts holds what it was when the guide was written. */
+/** Bosses and places that PoE2DB's page of an act lists for each area. guide-sights.ts holds what it was when the guide was written. What a boss gives stands behind its name, "Beira (+10% to Cold Resistance", and is left out: how it is written there changes without a patch, and buildGuide compares the bonuses themselves. */
 export function readSights(page: string): Record<string, string[]> {
   const out: Record<string, string[]> = {}
   for (const row of page.match(/<tr>[\s\S]*?<\/tr>/g) ?? []) {
-    const area = /class="WorldAreas"[^>]*>([\s\S]*?)<\/a>/.exec(row)?.[1], sights = [...row.matchAll(/WorldMap\/[\w/]+\.webp"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => html(m[1]))
+    const area = /class="WorldAreas"[^>]*>([\s\S]*?)<\/a>/.exec(row)?.[1], sights = [...row.matchAll(/WorldMap\/[\w/]+\.webp"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => html(m[1]!).replace(/ \([\s\S]*$/, ''))
     if (area && sights.length) out[html(area)] = [...new Set(sights)].sort()
   }
   return out
@@ -79,7 +79,7 @@ export async function buildGuide(world: Record<string, WorldArea>, get: Get, log
     const more = now.filter((x) => !was.includes(x)), less = was.filter((x) => !now.includes(x))
     if (more.length || less.length) gaps.push(`${id}: ${area} has changed (${[...more.map((x) => `+ ${x}`), ...less.map((x) => `- ${x}`)].join(', ')})`)
   }
-  const paid = new Set(areas.filter((a) => a.s.some((s) => s.p || s.b)).map((a) => a.n))
+  const pays = (a: GuideArea) => a.s.some((s) => s.p || s.b), paid = new Set(areas.filter((a) => pays(a) || areas.some((b) => b.id === LATER[a.id] && pays(b))).map((a) => a.n))
   for (let n = 1; n <= acts; n++) for (const name of readMarks((await page(`Act_${n}`)) ?? '')) if (!paid.has(name)) gaps.push(`${areas.find((a) => a.n === name)?.id ?? `act ${n}`}: ${name} has a lasting reward the guide doesn't know`)
   log(`guide: ${areas.length} areas, ${areas.reduce((k, a) => k + a.s.length, 0)} steps, ${gaps.length} gaps`)
   for (const g of gaps) log(`  ! guide: ${g}`)

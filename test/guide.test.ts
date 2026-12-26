@@ -171,6 +171,10 @@ test('yama: yeni bölge kartıyla eklenir; kalkan bölge, yeni boss ve yeni kal�
   const { G1_3: _gone, ...less } = world; assert.match((await build({ Act_1: acts() }, less)).gaps[0]!, /^G1_3: /)
   const boss = await build({ Act_1: acts((a, l) => (a === 'Mud Burrow' ? [...l, 'The Newcomer'] : l)) }); assert.deepEqual(boss.gaps, ['G1_3: Mud Burrow has changed (+ The Newcomer)']); assert.ok(cardOf(boss, follow(boss, events('G1_1', 'G1_3')), none, none)!.old)
   assert.deepEqual(readMarks(row('Mud Burrow', '*The Devourer')), ['Mud Burrow']); assert.deepEqual(readSights(row('Mud Burrow', 'The Devourer')), { 'Mud Burrow': ['The Devourer'] }); assert.match((await build({ Act_1: acts((a, l) => (a === 'Mud Burrow' ? l.map((x) => `*${x}`) : l)) })).gaps[0]!, /lasting reward/)
+  // Kaynak ödülü adın arkasına yazar; yazılışı değişince ("(1 Broken Boss Faces" → "(+10% to Cold Resistance", 26 Aralık 2026) bölge değişmiş sayılmaz
+  const paid = await build({ Act_1: acts((a, l) => (a === 'Clearfell' ? l.map((x) => `${x} (<b class="explicitMod">+10% to Cold Resistance`) : l)) }); assert.deepEqual(paid.gaps, []); assert.deepEqual(readSights(row('Clearfell', 'Beira of the Rotten Pack (1 Broken Boss Faces')), { Clearfell: ['Beira of the Rotten Pack'] }); assert.ok(!Object.values(SIGHTS).flat().some((x) => x.includes('(')))
+  // The Beast'in puanını rehber bir sonraki bölgede, Doryani'de sayar
+  assert.deepEqual((await build({ Act_6: row('Nexus of Nightmare', '*The Beast') })).gaps.filter((x) => /lasting reward/.test(x)), [])
   assert.deepEqual((await build({})).gaps, []) // sayfalar açılmazsa yanlış haber verilmez
 })
 test('yeni veri notu: rehberde neyin yenilendiği ve hangi bölgenin yazılmayı beklediği söylenir', () => {

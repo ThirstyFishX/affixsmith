@@ -1,6 +1,6 @@
 import { withChoice } from '../data/trade-choices.ts'
 import type { Offer } from './bulk.ts'
-import type { Lock, Rights } from './guard.ts'
+import type { Lock, Pause } from './guard.ts'
 import { RAISED, dpsLines, raised } from './market.ts'
 import { place, span } from './origin.ts'
 import { template } from './parse.ts'
@@ -44,10 +44,10 @@ export type Answer = Found | ({ ok: false } & Problem)
 /** Answer with the bulk listings; they all come in one request. */
 export interface Bulk { ok: true; at: number; no: number; total: number; list: Offer[] }
 export type BulkAnswer = Bulk | ({ ok: false } & Problem)
-export interface TradeState { /** When the next search is possible; 0 if it is now. */ until: number; /** The same for bulk listings. */ bulk: number; /** The limit isn't full; it is pausing because the site refused or didn't answer. */ resting: boolean; /** The user agreed to listings inside the app. */ allowed: boolean; /** The price screen is locked: no searches left, or the site refused; then text says what is known about it. */ lock: (Lock & { text?: string }) | null; rights: Rights }
+export interface TradeState { /** When the next search is possible; 0 if it is now. */ until: number; /** The same for bulk listings. */ bulk: number; /** The limit isn't full; it is pausing because the site refused or didn't answer. */ resting: Pause | 'other' | null; /** The user agreed to listings inside the app. */ allowed: boolean; /** The price screen is locked: the site refused, or its limit for hours is full; text says what is known about it. */ lock: (Lock & { text?: string }) | null; /** So many searches went out that the site may close the connection: until when that is said; 0 if not. Nothing waits for it. */ hurry: number }
 
 /** The same moments on another clock. The app counts its waits on one that nobody can set back; the window shows them with the clock of the computer, and that one may be put right while the app runs. */
-export const onClock = (s: TradeState, ahead: number): TradeState => { const at = (t: number): number => (t ? t + ahead : 0); return { ...s, until: at(s.until), bulk: at(s.bulk), lock: s.lock && { ...s.lock, until: at(s.lock.until) }, rights: { ...s.rights, back: s.rights.back.map(at) } } }
+export const onClock = (s: TradeState, ahead: number): TradeState => { const at = (t: number): number => (t ? t + ahead : 0); return { ...s, until: at(s.until), bulk: at(s.bulk), lock: s.lock && { ...s.lock, until: at(s.lock.until) }, hurry: at(s.hurry) } }
 
 type Any = Record<string, any>
 export const str = (x: unknown): string => (typeof x === 'string' ? x.slice(0, 400) : '')

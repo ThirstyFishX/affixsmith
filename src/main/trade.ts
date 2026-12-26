@@ -17,10 +17,9 @@ import { T } from '../core/lang.ts'
  *    request counts as a search too: it uses up the same ceiling and doesn't get its own allowance.
  *  - No timer, no refreshing on its own, no retries, no live watching.
  *  - A press on another item doesn't wait for the search before it: that one's listings aren't asked for anymore. No more than two are on their way.
- *  - Searches and listings together stay below 30 in five minutes, because the site closes the connection for ten minutes there without saying so (BOTH in core/guard.ts).
- *  - It stops at nine tenths of the limit the site reports, at three quarters or earlier if others on the same connection are searching (core/limits.ts); it also has a ceiling of its own that
- *    doesn't depend on that limit (core/guard.ts).
- *  - Each time the site says no, the silence gets longer; a search that was refused, for whatever reason, is not sent again.
+ *  - The limits are the site's own: it stops at nine tenths of what the site reports, at three quarters if others on the same connection are searching (core/limits.ts). A second lid with the
+ *    same numbers doesn't depend on that report (core/guard.ts). The app has no tighter limit of its own.
+ *  - When the site says no or names a time, nothing is sent until then; a search that was refused, for whatever reason, is not sent again.
  *  - The same search isn't asked again within a minute, the listings at hand are shown.
  *  - Requests carry the app's own name. If the site wants a browser check, the app doesn't try to get past it, it stops.
  *  - It never sends requests that message a seller or travel to a hideout.
@@ -77,10 +76,10 @@ export function createTrade(d: TradeDeps) {
   let last = ''
   /** A longer wait that isn't of the player's own making, so the screen can say why. */
   const crowd = (now: number): Lock | null => { const until = readyAt(book.search, now); return until - now > 60_000 && othersToo(book.search, now) ? { until, why: 'others' } : null }
-  const state = (): TradeState => { const now = d.now(), lock = guard.lock(now) ?? crowd(now); return { until: Math.max(ready('search', now), ready('fetch', now)), bulk: ready('exchange', now), resting: guard.resting(now), allowed: d.allowed(), lock: lock && { ...lock, ...(lock.why === 'site' && last ? { text: last } : {}) }, rights: guard.rights(now) } }
+  const state = (): TradeState => { const now = d.now(), lock = guard.lock(now) ?? crowd(now); return { until: Math.max(ready('search', now), ready('fetch', now)), bulk: ready('exchange', now), resting: guard.resting(now), allowed: d.allowed(), lock: lock && { ...lock, ...(lock.why === 'site' && last ? { text: last } : {}) }, hurry: guard.hurry(now) } }
   const keep = () => { try { saveFile(d.file, JSON.stringify({ ...book, guard: guard.state(d.now()) })) } catch { /* still counted in memory */ } d.onState(state()) }
   /** The screen may have counted down to an earlier time, so it is told again. */
-  const wait = (until: number): Problem => { d.onState(state()); return { why: 'wait', until, text: T('Search limit reached.', 'Arama sınırı doldu.') } }
+  const wait = (until: number): Problem => { d.onState(state()); return { why: 'wait', until, text: T("The trade site's search limit is reached.", 'Pazar sitesinin arama sınırı doldu.') } }
 
   async function ask(kind: Place, url: string, body?: string): Promise<{ data: any; /** When it was sent. */ at: number } | (Problem & { status?: number })> {
     const at = ready(kind, d.now())
@@ -102,10 +101,10 @@ export function createTrade(d: TradeDeps) {
     /** The address itself is gone or closed. Seen on 18 December 2026, a week after PoE2 got its own trade site: 405 and no limit headers. */
     const closed = !json && !ours && !get('cf-mitigated') && [404, 405, 410].includes(r.status)
     const check = !closed && (!!get('cf-mitigated') || (r.status === 429 ? !ours && !after : !json && r.status < 500))
-    /** Refused in front of GGG's own limits, for a time it names itself: too many requests from this connection in a short time, see BOTH in guard.ts. */
+    /** Refused in front of GGG's own limits, for a time it names itself: too many requests from this connection in a short time, see HURRY in guard.ts. */
     const front = r.status === 429 && !ours && !!after && !check
-    const silent = guard.resting(now)
-    if (r.status === 429 && (ours || front) && !check) guard.limited(now, Math.max(askedWait(after, now), book[kind].until - now), front) // the header with the state of the limits may name a longer wait
+    const silent = !!guard.resting(now)
+    if (r.status === 429 && (ours || front) && !check) guard.limited(now, Math.max(askedWait(after, now), book[kind].until - now)) // the header with the state of the limits may name a longer wait
     else if (check || (r.status >= 300 && r.status < 500)) guard.fault(now, check || closed || [401, 403, 429].includes(r.status), r.status === 429 ? askedWait(after, now) : 0)
     else if (r.status !== 200) guard.noAnswer(now)
     else guard.fine(now)
@@ -137,9 +136,6 @@ export function createTrade(d: TradeDeps) {
     return { list }
   }
   const found = (s: Run, p: { list: Listing[]; problem?: Problem }): Found => ({ ok: true, at: s.at, no: s.no, total: s.total, left: s.ids.length, ...p })
-
-  /** Nothing found: the player doesn't lose a search over it. */
-  const free = (at: number): void => { guard.free(at, d.now()); keep() }
 
   type No = { ok: false } & Problem
   const running = (): No => ({ ok: false, why: 'error', text: T('The last search is still running.', 'Önceki arama sürüyor.') })
@@ -181,7 +177,6 @@ export function createTrade(d: TradeDeps) {
         if (typeof id !== 'string' || !/^[\w=-]{1,2000}$/.test(id)) return { ok: false, why: 'error', text: T("Couldn't read the site's answer.", 'Sitenin yanıtı okunamadı.') }
         const run: Run = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Number(a.data?.total) || ids.length, ids, list: [] }
         runs = [run, ...runs.filter((r) => r.key !== key)].slice(0, RUNS)
-        if (!run.total) free(a.at)
         if (latest !== key) return { ok: false, why: 'error', text: T('You went on to another item.', 'Başka bir iteme geçtin.') } // coming back to it within a minute only asks for its listings
         if (ids.length) d.onTotal?.(run.total)
         return found(run, await page(run))
@@ -214,7 +209,6 @@ export function createTrade(d: TradeDeps) {
         const list = Object.values(rows).slice(0, 200).map(readOffer).filter((x): x is Offer => !!x)
         const run: Offers = { no: ++no, key, at: d.now(), id, league: league.trim(), total: Math.max(Number(a.data?.total) || 0, list.length), list }
         offers = [run, ...offers.filter((r) => r.key !== key)].slice(0, RUNS)
-        if (!run.total) free(a.at)
         return { ok: true, at: run.at, no: run.no, total: run.total, list }
       })
     },
