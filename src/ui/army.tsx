@@ -16,7 +16,7 @@ import type { ArmyAsk, ArmySaid } from './army-worker.ts'
 import { Labels, PlanBox, notice, type Tag } from './labels.tsx'
 import { NumberField } from './number-field.tsx'
 import { Back } from './parts.tsx'
-import { shoot } from './shoot.ts'
+import { noPicture, shoot } from './shoot.ts'
 
 /** What was planned: the army as it should stand, and what it was planned from. */
 export interface Planned { task: Task; plan: Plan }
@@ -89,7 +89,7 @@ export async function scanArmy(ds: Dataset, source: string, show: (s: ArmyScan) 
   const by = troopsOf(ds)
   if (!by.size) return { error: T('the troops are not in the data yet', 'asker bilgileri henüz gelmedi') }
   const [picture] = await shoot(source, 1600, (w) => [{ x: 0, w }]).catch(() => [])
-  if (!picture) return { error: T('no picture of the game window', 'resim alınamadı') }
+  if (!picture) return { error: noPicture() }
   const w = new Worker('army-worker.js'), wide = picture.width / picture.height
   try {
     const said = await ask(w, { picture }, [picture.data.buffer as ArrayBuffer]), s = 'screen' in said ? said.screen : null

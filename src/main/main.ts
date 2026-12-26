@@ -37,6 +37,7 @@ import { createWire, type Send } from './wire.ts'
 import { createTicket } from '../core/guard.ts'
 import { createOpening } from '../core/opening.ts'
 import { createStepAside } from '../core/step-aside.ts'
+import { LEAST, boxFor, isTextSize, nearestSize, scaleOf, stepSize, type TextSize } from '../core/text-size.ts'
 import { APP_ID, ID, NAME, REPO_URL, userAgent } from '../core/brand.ts'
 import { T, isLang, language, locale, setLanguage, termsFrom, type Lang } from '../core/lang.ts'
 
@@ -71,7 +72,7 @@ let movedIn = false
 if (!fs.existsSync(home) && fs.existsSync(before)) try { fs.renameSync(before, home); movedIn = true } catch { /* still in use: starts with fresh settings */ }
 app.setPath('userData', home)
 
-interface Config { bounds?: Electron.Rectangle; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The same for the box with the plan for the army, on each screen of the game. */ panelAt?: Places; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; /** The same for the one with what a boss drops. */ dropsAt?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** When the game copies nothing, the price key looks for the name of a support gem on the screen. Off until the player turns it on: without that no price key takes a picture. */ gemLook: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
+interface Config { bounds?: Electron.Rectangle; /** Not there yet in the settings of an older version. */ textSize?: TextSize | undefined; /** Where the player's own loot filter is. */ lootFilter?: string; /** Sounds for it that aren't in the game's folder. */ lootSounds?: string[]; /** The campaign guide, which reads the game's log. Off until the player turns it on. */ guide: boolean; /** Where the guide was dragged to. */ guideAt?: Spot; /** The same for the box with the plan for the army, on each screen of the game. */ panelAt?: Places; /** The game's log, if the player picked it by hand. */ guideLog?: string; /** Where the window with your own item was dragged to. */ own?: Offset; /** The same for the one with what a boss drops. */ dropsAt?: Offset; openOnCopy: boolean; /** The price key copies the item under the mouse itself (game-keys.ts). */ pressCopy: boolean; /** The price key also starts the search. On until the player turns it off. */ keySearch: boolean; /** When the game copies nothing, the price key looks for the name of a support gem on the screen. Off until the player turns it on: without that no price key takes a picture. */ gemLook: boolean; /** The player has picked a price key with Alt in the settings, where it says that the app presses Ctrl for it. Without this it never does. */ altCopy: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** Download prices or not. */ prices: boolean; /** Listings inside the app: the user is asked before the first search. */ listings: boolean; /** New versions install themselves. */ selfUpdate: boolean; keys: Keys; lang: Lang; /** Language of the names, lines and terms of the game; null: the same as the app's. */ terms: Lang | null; /** The language the game itself runs in, as seen on the last item that was copied. */ game: GameLang }
 const configFile = () => path.join(app.getPath('userData'), 'config.json')
 let config: Config = { guide: false, openOnCopy: false, pressCopy: true, keySearch: true, gemLook: false, altCopy: false, moved: [], copyThen: 'stay', clickAway: 'auto', prices: true, listings: false, selfUpdate: true, keys: { ...DEFAULT_KEYS }, lang: 'en', terms: null, game: 'en' }
 /** Did this copy come from the setup, and can it replace its own files? An unpacked zip can't update itself. */
@@ -82,7 +83,7 @@ function canWrite(dir: string): boolean {
 }
 function loadConfig(): void {
   let upgraded = false
-  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); const up = upgradeKeys(c.keys, c.altCopy === true); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', clickAway: isClickAway(c.clickAway) ? c.clickAway : 'auto', keys: up.keys, moved: [...readMoved(c.moved).filter(([a]) => !up.moved.some(([x]) => x === a)), ...up.moved], pressCopy: c.pressCopy !== false, keySearch: c.keySearch !== false, gemLook: c.gemLook === true, altCopy: c.altCopy === true, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish; delete (config as { keyset?: unknown }).keyset; upgraded = up.moved.length > 0 } catch { /* first run */ }
+  try { const c = JSON.parse(fs.readFileSync(configFile(), 'utf8')); const up = upgradeKeys(c.keys, c.altCopy === true); config = { ...config, ...c, copyThen: isCopyThen(c.copyThen) ? c.copyThen : 'stay', clickAway: isClickAway(c.clickAway) ? c.clickAway : 'auto', textSize: isTextSize(c.textSize) ? c.textSize : undefined, keys: up.keys, moved: [...readMoved(c.moved).filter(([a]) => !up.moved.some(([x]) => x === a)), ...up.moved], pressCopy: c.pressCopy !== false, keySearch: c.keySearch !== false, gemLook: c.gemLook === true, altCopy: c.altCopy === true, guide: c.guide === true, terms: termsFrom(c), game: c.game === 'tr' ? 'tr' : 'en', listings: typeof c.listings === 'boolean' ? c.listings : movedIn, lang: isLang(c.lang) ? c.lang : movedIn ? 'tr' : 'en' }; delete (config as { turkish?: unknown }).turkish; delete (config as { keyset?: unknown }).keyset; upgraded = up.moved.length > 0 } catch { /* first run */ }
   // In the older builds the open key also hid the window; now that takes a key of its own
   if (movedIn && !config.keys.toggle && !Object.values(config.keys).includes(DEFAULT_TOGGLE)) config.keys.toggle = DEFAULT_TOGGLE
   setLanguage(config.lang)
@@ -130,9 +131,22 @@ const opening = createOpening({
   },
   later: (f, ms) => void setTimeout(f, ms),
 })
+const scale = () => scaleOf(config.textSize ?? 'normal')
+/** Draws the main window at the chosen size. Every other window is about:blank to the browser and has no size of its own, so nothing is zoomed there. */
+const zoom = () => { const s = scale(); win?.setMinimumSize(Math.ceil(LEAST.width * s), Math.ceil(LEAST.height * s)); win?.webContents.setZoomFactor(s) }
+function setTextSize(size: TextSize): void {
+  const from = scale()
+  config.textSize = size
+  if (win && from !== scale()) {
+    const b = win.getBounds(), to = boxFor(b, screen.getDisplayMatching(b).workArea, from, scale())
+    zoom(); win.setBounds(to); config.bounds = to
+    side?.scale(scale() / from); drops?.scale(scale() / from)
+  }
+  saveConfig(); win?.webContents.send('keys-changed')
+}
 function createWindow(): void {
   win = new BrowserWindow({
-    ...startBounds(), minWidth: 400, minHeight: 420, frame: false, show: false, skipTaskbar: true, backgroundColor: '#100d0a', title: NAME, icon: ICON,
+    ...startBounds(), minWidth: Math.ceil(LEAST.width * scale()), minHeight: Math.ceil(LEAST.height * scale()), frame: false, show: false, skipTaskbar: true, backgroundColor: '#100d0a', title: NAME, icon: ICON,
     webPreferences: { preload: path.join(root, 'dist', 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, v8CacheOptions: 'none' },
   })
   quiet(win)
@@ -148,10 +162,12 @@ function createWindow(): void {
   win.webContents.on('did-create-window', (w, { frameName }) => {
     w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     w.webContents.on('will-navigate', (e) => e.preventDefault())
+    w.webContents.setZoomFactor(1) // what is drawn over the game has to sit exactly on it
     kinds[frameName]?.adopt(w)
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
   win.on('ready-to-show', opening.drawn)
+  win.webContents.on('did-finish-load', () => { config.textSize ??= nearestSize(win!.webContents.getZoomFactor()); zoom() })
   win.webContents.on('did-finish-load', () => { drawnSoon = setTimeout(opening.drawn, 300) }) // after a breakdown the other one may not come again
   // If the page itself breaks down, for example because the memory is full, it starts over instead of staying empty: at once, and after that only every 30 seconds
   win.webContents.on('render-process-gone', (_e, { reason }) => {
@@ -238,7 +254,7 @@ async function openTrade(league: unknown, query: unknown): Promise<string | null
 }
 
 /** Options shared by the settings page and the tray menu. */
-const options = () => ({ guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, keySearch: config.keySearch, gemLook: config.gemLook, moved: config.moved, copyThen: config.copyThen, clickAway: config.clickAway, lang: language(), terms: config.terms ?? language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
+const options = () => ({ textSize: config.textSize ?? 'normal', guide: config.guide, guideState: guide.state(), prices: config.prices, listings: config.listings, openOnCopy: config.openOnCopy, pressCopy: config.pressCopy, keySearch: config.keySearch, gemLook: config.gemLook, moved: config.moved, copyThen: config.copyThen, clickAway: config.clickAway, lang: language(), terms: config.terms ?? language(), selfUpdate: installed ? config.selfUpdate !== false : null, autoStart: app.isPackaged ? app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin : null })
 let setOption: (name: unknown, on: unknown) => void = () => {}
 
 function createTray(checkData: () => void): () => void {
@@ -285,8 +301,9 @@ else {
 
   void app.whenReady().then(async () => {
     loadConfig()
-    // Electron's own menu can't be seen, but its keys work: Ctrl+R would start the page over. Only those for the size of the text stay
-    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] }]))
+    // Electron's own menu can't be seen, but its keys work: Ctrl+R would start the page over. Only those for the size of the text stay, and they change the setting
+    const size = (by: -1 | 0 | 1) => (accelerator: string) => ({ label: accelerator, accelerator, click: () => setTextSize(stepSize(config.textSize ?? 'normal', by)) })
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'View', submenu: [...['Ctrl+Plus', 'Ctrl+=', 'Ctrl+numadd'].map(size(1)), ...['Ctrl+-', 'Ctrl+numsub'].map(size(-1)), ...['Ctrl+0', 'Ctrl+num0'].map(size(0))] }]))
     log(`version ${app.getVersion()} started`, true)
     // A clock that keeps going even if the computer's clock changes: turning the clock doesn't open the limits
     const t0 = Date.now() - performance.now(), steady = () => t0 + performance.now()
@@ -403,6 +420,7 @@ else {
     setOption = (name, on) => {
       if (name === 'lang' && isLang(on)) { config.lang = on; setLanguage(on); saveConfig(); redrawTray(); win?.webContents.reload(); return } // the window starts over in the new language
       if (name === 'terms' && isLang(on)) { config.terms = on; saveConfig(); win?.webContents.reload(); return }
+      if (name === 'textSize' && isTextSize(on)) { setTextSize(on); return }
       if (name === 'copyThen' && isCopyThen(on)) config.copyThen = on
       else if (name === 'clickAway' && isClickAway(on)) config.clickAway = on
       else if (typeof on !== 'boolean') return
@@ -449,6 +467,7 @@ else {
       onShoot: (what) => {
         const p = picture(), again = what === 'army' && labels.plan()
         if (p) win!.webContents.send('shoot', p.source, labels.begin(p.at, what), what, again)
+        else if (what === 'temple') { win?.webContents.send('action', 'temple'); reveal() } // its page is of use without a picture too
       },
       looks: () => config.gemLook,
       onLook: (then) => new Promise((done) => {

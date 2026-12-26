@@ -11,6 +11,7 @@ import { template } from '../core/parse.ts'
 import type { Augment, Dataset, ModDef } from '../core/types.ts'
 import type { Runeshape } from '../core/rewards.ts'
 import { buildGuide } from './guide.ts'
+import { readTemple } from './temple.ts'
 import { readTroops } from './troops.ts'
 import { kindsOnSite } from './trade-kinds.ts'
 import { lineStats } from './trade-lines.ts'
@@ -483,9 +484,10 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const notables = readNotables(await recipePage('Liquid_Emotions'))
   const runeshapes = readRuneshapes(await recipePage('Runeshape_Combinations'))
   const listed = readUniques(await recipePage('Unique_item'))
-  const troops = readTroops(await recipePage('Conquerors_of_Wraeclast_league'))
+  const troops = readTroops(await recipePage('Conquerors_of_Wraeclast_league')), temple = readTemple(await recipePage('Atziris_Temple'))
   if (!listed.uniques) log('  ! Unique_item: no list')
-  log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Forgemaster's Bench ${bench.length}, anoint ${notables.length}, troops ${troops.length}`)
+  if (temple.length < 15) log(`  ! Atziris_Temple: only ${temple.length} rooms, left out`)
+  log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Forgemaster's Bench ${bench.length}, anoint ${notables.length}, troops ${troops.length}, temple rooms ${temple.length}`)
 
   const guide = await buildGuide(await load('world_areas'), get, log)
 
@@ -517,7 +519,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const kindsIn = new Map<number, Set<string>>()
   for (const b of Object.values(bases)) kindsIn.set(b.p, (kindsIn.get(b.p) ?? new Set()).add(b.k))
   for (const [i, p] of pools.entries()) p.guaranteed = p.guaranteed.filter(([n]) => { const ok = [...kindsIn.get(i) ?? []].some((k) => fitsWeapon(currencies[n]?.d ?? '', k)); if (!ok) log(`  ! ${n}: not for ${[...kindsIn.get(i) ?? []].join(', ')}, left out`); return ok })
-  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), made: MADE, mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, guide, ...(troops.length ? { troops } : {}), others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
+  const out: Dataset = { schema: SCHEMA, gameVersion: version, builtAt: new Date().toISOString(), made: MADE, mods: outMods, pools, bases, currencies, augments: augs, priceIds, uniqueArt, ...listed, guide, ...(troops.length ? { troops } : {}), ...(temple.length > 14 ? { temple } : {} /* half a page: the app uses its own table */), others, skillArt, uniqueLines, forge, bench, notables, runeshapes }
   log(`mods ${outMods.length}, pools ${pools.length}, bases ${Object.keys(bases).length}, currencies ${Object.keys(currencies).length}, runes ${augs.length}`)
   log(`cross-check: ${JSON.stringify(stats)}`)
   for (const m of mismatch) log(`  differs: ${m}`)

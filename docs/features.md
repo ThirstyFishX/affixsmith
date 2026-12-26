@@ -10,6 +10,7 @@
 - [Loot filter](#loot-filter)
 - [In your stash](#in-your-stash): search, prices on the items, unidentified Uniques
 - [Your army in Conquerors (prototype)](#your-army-in-conquerors-prototype)
+- [Temple boss rush (prototype)](#temple-boss-rush-prototype)
 - [Campaign guide](#campaign-guide)
 - [English or Turkish, or both](#english-or-turkish-or-both)
 - [Keys and the window](#keys-and-the-window)
@@ -20,7 +21,9 @@
 
 Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has without using a search. It remembers what you always switch on or off.
 
-A search starts with exactly the values your item has. You can loosen that for the item on the screen, or for every search in **Settings > General**.
+A search starts with exactly the values your item has. You can loosen that for the item on the screen, or for every search in **Settings > Prices**.
+
+**Your last items.** A row on the price page keeps the last six things you looked up, with their prices. Hover one to see its mods and what you searched for. Click it to get it back with its listings and filters; that uses no search. The arrow on the right folds the row away. It is only in memory and gone when you close the app.
 
 **Boss keys.** Price one, and a second window on the left shows what that boss can drop, with prices, the best first. Click a drop to open its price page; the window itself uses no search. The lists are written by hand from PoE2DB and Maxroll, so something may be missing, and Reliquary Keys have none.
 
@@ -93,6 +96,27 @@ Pick a key for it, and press that key once in your army window, so that the app 
 > [!NOTE]
 > The chance is an estimate and never says 100%. The game doesn't tell how fast troops strike or whom they go for, so the app plays the battle 160 times with different guesses for that and counts how often your troops win on their own. What you do in the battle comes on top.
 
+## Temple boss rush (prototype)
+
+A planner for Atziri's Temple, in the app's own window.
+
+> [!IMPORTANT]
+> This is a prototype and still being tested. It was checked against pictures of the game, but not through a whole run yet, so a card can be read wrong or a place can be bad advice. Check it against your screen, and press **Report a problem** if something doesn't fit.
+
+1. **Press the key.** Pick a key for it first, then open the Temple Console and press it. The app reads your temple, the tiers of the rooms and the cards in your hand. If something is wrong or missing, click it right. You can also open the page with the pyramid at the top and build your temple by hand.
+2. **Look at the numbers.** Every card gets a number for the order and a best place on the board. Point at any place to see what you gain and what you lose there: the way to the boss, rooms that go up a tier, rooms you would have to clear, and the bonuses of the temple before and after.
+3. **Lay them.** Left click lays a card on the page, right click takes it back. Do the same in the game.
+
+There are four goals. **Boss rush** builds a way to the Architect, says where the Royal Access Chamber from his console goes, and tells you when it's her turn. **Money rooms** and **Smithy** go for rooms of tier III and higher. **Vaults** is for the rooms from the Architect's console: it keeps them away from your road until a few are waiting, then leads the road to them.
+
+For the rooms from the Architect's console the game lights up only a few places, usually three. Pick such a card in the game, keep the mouse off the board and press the key: the app tries to read which places those are. If it can't, it numbers all of them, and you take the lit one with the lowest number.
+
+- The window stays open while you click in the game.
+- One picture of the game window per press, read on your PC and thrown away. The app sends the game nothing: you lay the cards yourself. The board is only in memory and gone when you close the app.
+
+> [!NOTE]
+> The names and numbers of the rooms come from the game's data and are updated with it. Where a room may stand and which rooms are worth it come from guides and from looking at the game, so some of it can be wrong. It's a planner, not a promise of profit.
+
 ## Campaign guide
 
 ![The campaign guide in three areas: one with a permanent bonus, one to skip and a town in act 4, each with the next stops on the way](guide.png)
@@ -115,12 +139,15 @@ The app and the game's terms each have a language of their own, under **Settings
 | price a stash tab, your inventory or Favours | open them and press *a key you pick* |
 | price the Runeshape rewards | open the list and press *another key you pick* |
 | see where to put your army in a Conquerors battle (prototype) | open a mission, your army or the battlefield and press *a key you pick* |
+| plan your Temple boss rush (prototype) | open the Temple Console and press *a key you pick*, or click the pyramid at the top of the window |
 | go to your hideout | press *a key you pick* |
 | change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
 
-You pick and change the keys in **Settings > Shortcuts**. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the price key it never picks Alt by itself. On a skill key like Ctrl+D you can choose **Use Ctrl+D anyway**; the game won't see that key while the app is running. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
+You pick and change the keys on the start page, or in **Settings > Shortcuts**. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the price key it never picks Alt by itself. On a skill key like Ctrl+D you can choose **Use Ctrl+D anyway**; the game won't see that key while the app is running. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
 
-A click back into the game hides the window, and your key brings it back as it was. What you follow in the game stays open: a crafting plan, your army, Runeshape rewards and the stash search. **Settings > General** changes that: always hide it, or never.
+A click back into the game hides the window, and your key brings it back as it was. What you follow in the game stays open: a crafting plan, your army, your temple, Runeshape rewards and the stash search. **Settings > General** changes that: always hide it, or never.
+
+Is the text too small? **Settings > General** has a text size. The window grows with the text. The labels on top of the game and the campaign guide keep their size.
 
 > [!IMPORTANT]
 > In a shop or a reward window, the game takes **Ctrl+click** as buying, and in the stash it moves the item. Let go of Ctrl before you click. If that worries you, pick a price key with Alt instead, like Alt+E: Alt+click doesn't buy. Press its keys all at once: if Alt is already down, the game often doesn't copy.

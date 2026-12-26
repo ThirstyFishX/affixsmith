@@ -105,6 +105,8 @@ export interface Dataset {
   guide?: Guide
   /** The troops of Conquerors of Wraeclast. Missing in data made before 0.29, and once the league is gone. */
   troops?: Troop[]
+  /** The rooms of Atziri's Temple. Missing in data made before 0.33. */
+  temple?: TempleKind[]
   /** Pictures of things that have a price but no part in crafting: keys, fragments, splinters, support gems. Missing in data made before 0.14. */
   others?: Record<string, string>
   /** Skill name -> icon ("SkillIcons/..."). */
@@ -170,6 +172,9 @@ export interface Item {
   detailed: boolean
   mods: ItemMod[]
 }
+
+/** A kind of room in Atziri's Temple. */
+export interface TempleKind { n: string; /** Its name at tier I to IV; null: it doesn't have that tier. */ names: (string | null)[]; /** The number of its main effect at each tier. */ fx: (number | null)[]; /** So many Generators power it. */ gen?: number; /** Neighbours that raise it, and up to how many. */ by?: [kind: string, most: number][]; /** Next to this kind it becomes that one. */ turns?: [kind: string, into: string][] }
 
 /** The troops of Conquerors of Wraeclast. */
 export type Element = 'fire' | 'cold' | 'lightning'

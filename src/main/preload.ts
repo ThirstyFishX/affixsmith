@@ -7,6 +7,7 @@ import type { Line } from '../core/gem-line.ts'
 import type { Event } from '../core/guide.ts'
 import type { Order } from '../core/loot-filter.ts'
 import type { Lang } from '../core/lang.ts'
+import type { TextSize } from '../core/text-size.ts'
 import type { Answer, BulkAnswer, TradeState } from '../core/listings.ts'
 import type { Picture } from '../core/plates.ts'
 import type { Missed } from './copy-listener.ts'
@@ -83,8 +84,8 @@ contextBridge.exposeInMainWorld('helper', {
   onItemText: (f: (text: string, asked: boolean, then: Go | null) => void) => { ipcRenderer.on('item-text', (_e, t: string, asked: boolean, then?: Go | null) => f(t, asked, then ?? null)) },
   onAction: (f: (a: Go | 'settings') => void) => { ipcRenderer.on('action', (_e, a: Go | 'settings') => f(a)) },
   keys: () => ipcRenderer.invoke('keys') as Promise<{ keys: Keys; taken: KeyAction[] }>,
-  options: () => ipcRenderer.invoke('options') as Promise<{ guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; keySearch: boolean; gemLook: boolean; moved: Moved[]; copyThen: CopyThen; clickAway: ClickAway; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
-  setOption: (name: string, on: boolean | CopyThen | ClickAway | Lang) => ipcRenderer.send('set-option', name, on),
+  options: () => ipcRenderer.invoke('options') as Promise<{ textSize: TextSize; guide: boolean; guideState: GuideState; prices: boolean; listings: boolean; openOnCopy: boolean; pressCopy: boolean; keySearch: boolean; gemLook: boolean; moved: Moved[]; copyThen: CopyThen; clickAway: ClickAway; lang: Lang; terms: Lang; /** null: this copy can't update itself. */ selfUpdate: boolean | null; autoStart: boolean | null }>,
+  setOption: (name: string, on: boolean | CopyThen | ClickAway | Lang | TextSize) => ipcRenderer.send('set-option', name, on),
   setKey: (action: KeyAction, keys: string | null, anyway = false) => ipcRenderer.invoke('set-key', action, keys, anyway) as Promise<Picked>,
   resetKeys: () => ipcRenderer.send('reset-keys'),
   pauseKeys: (on: boolean) => ipcRenderer.send('pause-keys', on),

@@ -10,6 +10,7 @@
 - [Loot filter](#loot-filter)
 - [Stash'inde](#stashinde): arama, itemlerin üstünde fiyat, açılmamış uniqueler
 - [Conquerors'ta ordun (prototip)](#conquerorsta-ordun-prototip)
+- [Temple boss rush (prototip)](#temple-boss-rush-prototip)
 - [Campaign rehberi](#campaign-rehberi)
 - [Türkçe, İngilizce ya da ikisi birden](#türkçe-i̇ngilizce-ya-da-ikisi-birden)
 - [Tuşlar ve pencere](#tuşlar-ve-pencere)
@@ -20,7 +21,9 @@
 
 İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, arama hakkın gitmez. Hep açıp kapattığın modları da hatırlar.
 
-Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir, bütün aramaların başlangıcını **Ayarlar > Genel**'den değiştirebilirsin.
+Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir, bütün aramaların başlangıcını **Ayarlar > Fiyatlar**'dan değiştirebilirsin.
+
+**Son baktıkların.** Fiyat sayfasındaki bir satır son baktığın altı şeyi fiyatlarıyla tutar. Üstüne gelince modlarını ve neyi aradığını görürsün. Tıklayınca ilanları ve filtreleriyle geri gelir, arama hakkı harcamaz. Sağındaki ok satırı kapatır. Yalnızca bellekte durur, uygulamayı kapatınca silinir.
 
 **Boss anahtarları.** Birinin fiyatına bakınca soldaki ikinci pencere o boss'tan neler düşebileceğini fiyatlarıyla gösterir, en değerlisi üstte. Birine tıklayınca kendi fiyat sayfası açılır; pencere arama hakkı harcamaz. Listeler PoE2DB ve Maxroll'a bakılarak elle yazıldı, eksiği olabilir. Reliquary Key'lerin listesi yok.
 
@@ -93,6 +96,27 @@ Bunun için bir tuş seç ve bir kez ordu pencerende bas ki uygulama askerlerini
 > [!NOTE]
 > Oran bir tahmindir, hiçbir zaman %100 yazmaz. Oyun askerlerin ne hızda vurduğunu ve kime saldırdığını söylemiyor. Uygulama bu yüzden savaşı farklı tahminlerle 160 kez oynatır ve askerlerinin kaçında tek başına kazandığını sayar. Savaşta senin yaptıkların bunun üstüne eklenir.
 
+## Temple boss rush (prototip)
+
+Atziri's Temple için bir planlayıcı, uygulamanın kendi penceresinde.
+
+> [!IMPORTANT]
+> Bu bir prototip ve hâlâ deneme aşamasında. Oyunun resimleriyle denendi, ama oyunda henüz baştan sona bir turda denenmedi. Bir kart yanlış okunabilir ya da önerilen yer iyi olmayabilir. Ekranındakiyle karşılaştır, uymayan bir şey görürsen **Sorun bildir**'e bas.
+
+1. **Tuşa bas.** Önce ona bir tuş seç, sonra Temple Console'u açıp o tuşa bas. Uygulama tapınağını, odaların kademelerini ve elindeki kartları okur. Yanlış ya da eksik bir şey varsa tıklayarak düzeltirsin. Sayfayı üstteki piramitten açıp tapınağını elle de kurabilirsin.
+2. **Numaralara bak.** Her kart bir sıra numarası ve tahtada en iyi yerini alır. Bir yerin üstüne gelince orada ne kazanıp ne kaybedeceğin yazar: boss'a giden yol, kademesi yükselen odalar, temizlemen gereken odalar ve tapınağın bonuslarının öncesi ile sonrası.
+3. **Koy.** Sol tık kartı sayfada koyar, sağ tık geri alır. Aynısını oyunda sen yaparsın.
+
+Dört hedef var. **Boss rush** Architect'e yol yapar, onun konsolundan çıkan Royal Access Chamber'ın nereye konacağını ve sıra Atziri'ye gelince onu söyler. **Para odaları** ile **Smithy**, III ve üstü kademedeki odalar içindir. **Kasalar**, Architect'in konsolundan çıkan odalar içindir: birkaçı birikene kadar onları yolundan uzak tutar, sonra yolu onlara uzatır.
+
+Oyun, Architect'in konsolundan çıkan odalar için yalnız birkaç yeri yeşil yakar, çoğu zaman üç. Oyunda böyle bir kartı seç, fareyi tahtanın üstünden çek ve tuşa bas: uygulama o yerleri okumayı dener. Okuyamazsa bütün yerlere numara yazar, sen yeşil olanlardan numarası en küçüğünü seçersin.
+
+- Oyuna tıklarken pencere açık kalır.
+- Her basışta oyun penceresinin tek resmi alınır, bilgisayarında okunur ve atılır. Uygulama oyuna bir şey göndermez, kartları sen koyarsın. Tahta yalnızca bellekte durur, uygulama kapanınca gider.
+
+> [!NOTE]
+> Odaların adları ve sayıları oyunun verisinden gelir ve onunla birlikte yenilenir. Hangi odanın nereye konabildiği ve neyin değdiği ise rehberlerden ve oyuna bakılarak yazıldı, yani yanlışı olabilir. Bu bir planlayıcıdır, kâr sözü değildir.
+
 ## Campaign rehberi
 
 ![Üç bölgede campaign rehberi: kalıcı bonusu olan, atlanabilen ve act 4'te bir town; her birinde yoldaki sıradaki duraklar](guide.tr.png)
@@ -115,12 +139,15 @@ Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı
 | Stash sekmesini, envanterini ya da Favours'u fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
 | Runeshape ödüllerini fiyatlamak | Listeyi aç, *seçtiğin başka bir tuşa* bas |
 | Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Bir görevi, ordunu ya da savaş alanını aç, *seçtiğin tuşa* bas |
+| Temple boss rush planı yapmak (prototip) | Temple Console'u açıp *seçtiğin tuşa* bas ya da pencerenin üstündeki piramide tıkla |
 | Hideout'una gitmek | *Seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 
-Tuşları **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Ctrl+D gibi bir skill tuşunda **Yine de Ctrl+D kullan** diyebilirsin; uygulama çalışırken oyun o tuşu görmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
+Tuşları giriş ekranından ya da **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Ctrl+D gibi bir skill tuşunda **Yine de Ctrl+D kullan** diyebilirsin; uygulama çalışırken oyun o tuşu görmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
 
-Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda takip ettiklerin açık kalır: craft planı, ordun, Runeshape ödülleri ve stash araması. Bunu **Ayarlar > Genel**'den değiştirirsin: her zaman gizlensin ya da hiç gizlenmesin.
+Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda takip ettiklerin açık kalır: craft planı, ordun, tapınağın, Runeshape ödülleri ve stash araması. Bunu **Ayarlar > Genel**'den değiştirirsin: her zaman gizlensin ya da hiç gizlenmesin.
+
+Yazılar küçük mü geliyor? Yazı boyutu **Ayarlar > Genel**'de. Pencere yazıyla birlikte büyür. Oyunun üstündeki etiketler ve campaign rehberi aynı kalır.
 
 > [!IMPORTANT]
 > Dükkânda ve ödül pencerelerinde oyun **Ctrl+tık**ı satın alma sayar, stashta da itemi taşır. Tıklamadan önce Ctrl'yi bırak. Bu seni rahatsız ediyorsa fiyat tuşunu Alt'lı seç, Alt+E gibi: Alt+tık satın almaz. Tuşlarına aynı anda bas: Alt önceden basılıysa oyun çoğu zaman kopyalamaz.

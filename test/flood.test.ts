@@ -119,6 +119,18 @@ test('kapıdaki sınır başka türlü sayıyorsa bir kapanmadan öğrenilir, yi
   // Okunamayan kayıt sınırı bozmaz
   for (const front of [5, {}, { five: 1, ten: 1, at: T0 }, { five: 20, ten: 'x', at: T0 }, { five: 20, ten: 20, at: NaN }]) assert.equal(createGuard({ sent: { search: [], fetch: [] }, faults: [], silent: 0, until: 0, front }, T0).state(T0).front, undefined, JSON.stringify(front))
 })
+test('kapıdaki sınır: tek ret arama hakkını bir gün değil bir saat azaltır, aynı gün ikincisi bir gün', () => {
+  const HOUR = 3_600_000, T0 = 1e12
+  /** Beş dakikada art arda n fiyat kontrolü, sonra kapı reddeder. */
+  const refuse = (g: ReturnType<typeof createGuard>, t: number, n = 9) => { for (let i = 0; i < n; i++) { g.spend('search', t - 200_000 + i * 20_000); g.spend('fetch', t - 199_500 + i * 20_000) } g.limited(t, 600_000, true) }
+  /** O anda art arda kaç arama yapılabilir: beş dakikadaki sınır. */
+  const room = (g: ReturnType<typeof createGuard>, t: number) => { const c = createGuard(JSON.parse(JSON.stringify(g.state(t))), t); let n = 0; for (let at = t; at < t + 280_000; at += 1000) if (c.readyAt('search', at) <= at) { c.spend('search', at); c.spend('fetch', at); n++ } return n }
+  const fresh = room(createGuard(undefined, T0), T0); assert.equal(fresh, 14)
+  const g = createGuard(undefined, T0 - HOUR); refuse(g, T0); g.limited(T0 + 200, 600_000, true); assert.equal(g.state(T0 + 300).front!.again, undefined, 'yoldaki ikinci istek ikinci ret sayılmaz')
+  assert.equal(g.rights(T0 + 700_000).left, 7, 'ilk bir saatte on dakikaya bakılır'); assert.equal(room(g, T0 + HOUR + 1000), fresh, 'bir saat sonra eskisi gibi')
+  refuse(g, T0 + 3 * HOUR); assert.equal(g.state(T0 + 3 * HOUR).front!.again, true); const day = room(g, T0 + 20 * HOUR); assert.ok(day >= 6 && day < 9, `ikinci retten sonra ${day}`); assert.equal(room(g, T0 + 28 * HOUR), fresh)
+  assert.equal(createGuard(JSON.parse(JSON.stringify(g.state(T0 + 4 * HOUR))), T0 + 4 * HOUR).state(T0 + 4 * HOUR).front!.again, true, 'kapatıp açmak unutturmaz')
+})
 test('sel: site sınırı yanlış veya çok büyük yazsa bile kendi tavanımız geçerli', async () => {
   const clock = { now: 1e12 }, sent: { t: number; kind: Kind; status: number; cookie: boolean }[] = []
   const t = createTrade({ file: dir(), now: () => clock.now, gesture: () => true, log: () => {}, onState: () => {}, allowed: () => true, fetch: async (u) => { const kind = u.includes('/search/') ? 'search' as const : 'fetch' as const; sent.push({ t: clock.now, kind, status: 200, cookie: false }); const h: Record<string, string> = { 'content-type': 'application/json', 'x-rate-limit-rules': 'Ip', 'x-rate-limit-ip': '999999:1:1', 'x-rate-limit-ip-state': '0:1:0' }; return { status: 200, headers: { get: (k) => h[k.toLowerCase()] ?? null }, text: async () => JSON.stringify(kind === 'search' ? { id: 'Abc_123', total: 1, result: ['a'.repeat(64)] } : { result: [] }) } } })

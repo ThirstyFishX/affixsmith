@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { T } from '../core/lang.ts'
 import { Back } from './parts.tsx'
-import { Toggle } from './settings.tsx'
+import { Toggle } from './setting.tsx'
 
 /** "Report a problem": shows what the form on GitHub gets before it opens. item: the text of the item read last. */
 export function ReportPanel({ item, data, back }: { item: string | null; data: string; back: () => void }) {

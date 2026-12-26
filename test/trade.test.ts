@@ -229,7 +229,7 @@ test('pazar: adres kapanmışsa (405) bu doğrulama sanılmaz, nedeni söylenir 
   const { trade, calls, clock, lines } = site(() => ({ status: 405, headers: { 'content-type': 'text/html', server: 'cloudflare' }, text: '<html><title>405 Not Allowed</title>' }))
   const a = await trade.search('Standard', other()); assert.ok(!a.ok); assert.match(a.text, /Seninle ilgili değil/); assert.doesNotMatch(a.text, /insan/)
   const { lock } = trade.state(); assert.equal(lock?.why, 'site'); assert.equal(lock?.text, a.text); assert.equal(lock!.until - clock.now, 300_000)
-  assert.ok(lines.some((l) => /405.*text\/html, cloudflare, “405 Not Allowed”/.test(l)), 'günlükte ne dediği yazar')
+  assert.ok(lines.some((l) => /405.*text\/html, cloudflare, wait not given, “405 Not Allowed”/.test(l)), 'günlükte ne dediği yazar')
   clock.now += 299_000; await trade.search('Standard', other()); assert.equal(calls.length, 1)
 })
 test('pazar: kullanıcı onaylamadıysa hiçbir istek çıkmaz', async () => {

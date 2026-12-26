@@ -193,7 +193,7 @@ export function createCopyListener(d: Deps) {
     return `clipboard read once${(await take(asked, then)) ? ', the same item as before' : ''}`
   }
 
-  /** Runeshape and stash keys: the clipboard isn't read; with the game in front, one press is one picture. While the prices are shown they take them away. */
+  /** The picture keys: the clipboard isn't read; with the game in front, one press is one picture. While the prices are shown they take them away. */
   function shoot(a: PictureKey): void {
     const inGame = d.isGameFront()
     if (d.closes(a, inGame)) { d.unlabel(); d.log(`key ${a}: taken away`); return }
@@ -223,9 +223,9 @@ export function createCopyListener(d: Deps) {
     busy = true
     try {
       if (a === 'toggle' && d.isVisible()) { d.hide(); d.log(`key ${a}: hidden`); return }
-      if (a === 'toggle' || a === 'prices') d.log(`key ${a}: clipboard not read`)
+      if (a === 'toggle' || a === 'prices' || a === 'temple') d.log(`key ${a}: clipboard not read`)
       else if (!(await fromGame(a))) d.log(`key ${a}: ${await readOnce(true, goal(a))}`)
-      if (a === 'prices') d.onAction(a)
+      if (a === 'prices' || a === 'temple') d.onAction(a)
       d.open()
     } finally { busy = false }
   }
@@ -261,7 +261,7 @@ export function createCopyListener(d: Deps) {
     /** The shortcut registered in Windows reported it. Repeats from holding a key down don't count. */
     async press(a: KeyAction): Promise<void> {
       if (repeated(a)) return
-      if (takesPicture(a)) { shoot(a); return }
+      if (takesPicture(a) && (a !== 'temple' || d.isGameFront())) { shoot(a); return } // pressed in this window, the Temple key only opens its page
       if (a === 'home') { await home(a); return }
       if (a === 'guide') { d.log(`key ${a}: clipboard not read`); d.onGuide(); return } // only its own little window
       await act(a)

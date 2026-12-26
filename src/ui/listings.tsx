@@ -7,6 +7,7 @@ import { CHECKS, RIGHTS } from '../core/guard.ts'
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
 import { RAISED, headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
+import { createRecent } from '../core/recent.ts'
 import type { Ask } from '../core/sift.ts'
 import type { Dataset } from '../core/types.ts'
 import { gemOn, skillOf } from '../core/skill.ts'
@@ -14,11 +15,10 @@ import { Figure, named, tagOf, tierTip } from './card.tsx'
 import { Art, Came, GemHoles, Links, Money, PriceContext, pictureOf, since } from './parts.tsx'
 import { Side } from './side.tsx'
 
-/** Result of the last search. Kept here, in memory only, so it survives a change of tab. */
+/** What a search found. */
 export interface Shown { /** What the listings are for: the item or the thing asked about. */ of: object; league: string; query: string; /** The filters it was sent with, to tell which new ones it answers too. */ ask?: Ask | undefined; found: Found | Bulk }
-let kept: Shown | null = null
-export const keptFor = (of: object): Shown | null => (kept?.of === of ? kept : null)
-export const keep = (s: Shown | null) => { kept = s }
+const recent = createRecent<Shown>()
+export const { keep, tell, textOf, forget, of: keptFor, list: recentFor } = recent
 /** Searches asked for so far. An answer that comes after the player went on to another item doesn't belong on the screen. */
 let asks = 0
 export const nextAsk = (): (() => boolean) => { const n = ++asks; return () => n === asks }
@@ -105,13 +105,14 @@ const LOW = ['implicit', 'skill', 'enchant', 'rune']
 /** Lines put away under one that says how many there are. */
 interface Fold { lines: Set<string>; open: boolean; toggle: () => void }
 /** An item the way the trade site lists it: its name, its base, then one line per mod. With `diff` each line also says how far it is from the other item. */
-function Peek({ ds, p, pic, inRow, fold, wanted, head, foot, diff }: { ds: Dataset; p: Paper; /** With its picture. A listing has it in its row already. */ pic?: boolean; /** The row above shows its sockets. */ inRow?: boolean; fold?: Fold; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; /** Below the mods. */ foot?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
+export function Peek({ ds, p, pic, inRow, fold, wanted, asked, head, foot, diff }: { /** What a line was searched for with, said next to it. */ asked?: ((m: ListingMod) => string | null) | undefined; ds: Dataset; p: Paper; /** With its picture. A listing has it in its row already. */ pic?: boolean; /** The row above shows its sockets. */ inRow?: boolean; fold?: Fold; wanted: Set<string>; /** Above the name. */ head?: ComponentChildren; /** Below the mods. */ foot?: ComponentChildren; diff?: ReturnType<typeof gaps> | undefined }) {
   const corrupted = p.flags.includes('Corrupted'), def = ds.bases[p.base], low = LOW.flatMap((k) => p.mods.filter((m) => m.kind === k)), high = [...p.mods.filter((m) => !LOW.includes(m.kind))].sort((a, b) => group(a) - group(b)), unique = p.rarity === 'Unique', on = { base: p.base, corrupted, runes: p.runes }
   const shared = high.filter((m) => m.kind === 'explicit' && fold?.lines.has(m.text) && !wants(wanted, m)), /** A single line isn't worth a line of its own. */ dull = shared.length > 1 ? shared : []
   const row = (m: ListingMod) => {
     const plain = unique && m.kind === 'explicit', [tag, tip] = tagOf(plain ? 'unique' : m.kind, corrupted), affix = m.tier?.[0] === 'P' ? 'p' : m.tier ? 's' : null, many = m.from && m.from.length > 1 ? m.from : null
     const side = m.kind === 'skill' ? '' : affix ? (many ? many.map((f) => star(f.tier)).join('+') : star(m.tier!)) : tag || (m.range?.length ? m.range.slice(0, 2).join('\n') : '')
-    return <p class={`peek-row k-${ground(m)} ${wants(wanted, m) ? 'hit' : ''}`}><small class={affix ?? ''}>{side && <span title={(affix ? tierTip(affix, m.def, m.def && p.tiers?.get(m.def), ground(m) === 'cow') : tip) || undefined}>{side}</span>}{m.kind === 'skill' ? <Art class="from" a={ds.skillArt[skillOf(m.text)?.[1] ?? '']} /> : <Came ds={ds} on={on} line={{ kind: m.kind, text: m.text, league: ground(m) === 'cow', def: m.def ?? null }} />}</small><span>{m.kind === 'skill' ? <>{m.text}<Links s={m.sockets} /></> : m.text}</span>{diff ? <Diff g={diff.mods.get(m)} /> : <i />}</p>
+    const ask = asked?.(m)
+    return <p class={`peek-row k-${ground(m)} ${ask || wants(wanted, m) ? 'hit' : ''}`}><small class={affix ?? ''}>{side && <span title={(affix ? tierTip(affix, m.def, m.def && p.tiers?.get(m.def), ground(m) === 'cow') : tip) || undefined}>{side}</span>}{m.kind === 'skill' ? <Art class="from" a={ds.skillArt[skillOf(m.text)?.[1] ?? '']} /> : <Came ds={ds} on={on} line={{ kind: m.kind, text: m.text, league: ground(m) === 'cow', def: m.def ?? null }} />}</small><span>{m.kind === 'skill' ? <>{m.text}<Links s={m.sockets} /></> : m.text}</span>{diff ? <Diff g={diff.mods.get(m)} /> : ask ? <em class="ask">{ask}</em> : <i />}</p>
   }
   return <section class={`peek k-${p.rarity}`} lang="en">
     {head && <header lang={T('en', 'tr')}>{head}</header>}
@@ -226,7 +227,7 @@ export function useConsent(of: object) {
       <p>{T("For that the app sends your search to the service behind GGG's trade site. GGG hasn't documented it for apps. Other price checkers use it too, but that doesn't make it official: the risk is low, not zero.", "Bunun için uygulama aramanı GGG'nin pazar sitesinin arkasındaki servise gönderir. GGG bu servisi uygulamalar için belgelemedi. Öbür fiyat araçları da kullanıyor, ama bu onu resmi yapmaz: riski düşüktür, sıfır değildir.")}</p>
       <p>{T(`A search only starts when you press. There are ${RIGHTS.max}, and one comes back every 15 seconds, up to ${CHECKS} in five minutes. No login, so your account isn't part of it.`, `Arama yalnızca sen basınca başlar. ${RIGHTS.max} hakkın olur, 15 saniyede bir yenisi gelir, beş dakikada en çok ${CHECKS} arama yapılır. Giriş yoktur, yani hesabın işin içinde değildir.`)}</p>
       <div class="chips"><button class="primary" onClick={() => { window.helper.setOption('listings', true); close(asked.run) }}>{T('Show them here', 'Burada göster')}</button>{asked.site && <button class="chip" onClick={() => close(asked.site)}>{T('Open on the site instead', 'Sitede aç')}</button>}<button class="chip" onClick={() => close(null)}>{T('Cancel', 'Vazgeç')}</button></div>
-      <p class="hint">{T('You can change this later in Settings > General.', 'Bunu sonra Ayarlar > Genel bölümünden değiştirebilirsin.')}</p></section>,
+      <p class="hint">{T('You can change this later in Settings > Prices.', 'Bunu sonra Ayarlar > Fiyatlar bölümünden değiştirebilirsin.')}</p></section>,
   }
 }
 
@@ -245,14 +246,14 @@ export function LockCard({ state, onSite }: { state: TradeState | null; onSite: 
     {onSite && (l.why !== 'site' || l.text) && <button class="chip" onClick={onSite}>{T('Search on the official site', 'Resmi sitede ara')}</button>}</div>
 }
 export const isLocked = (s: TradeState | null): boolean => !!s?.lock && s.lock.until > Date.now()
-/** Searches left. Used ones come back one by one: the next square fills up while you wait, and a "+1" shows when it's back. */
+/** Searches left. Used ones come back one by one: the next square fills up while you wait, and a "+1" shows when it's back. The time to the next one only shows when few are left: with ten left, "in 4 minutes" looks as if the app were closed. */
 export function Rights({ r }: { r: TradeState['rights'] }) {
   const [, tick] = useState(0), now = Date.now(), n = r.left + r.back.filter((t) => t <= now).length, ms = Math.max(0, (r.back.find((t) => t > now) ?? now) - now)
   useEffect(() => { if (!ms) return; const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t) }, [r, ms > 0])
   const was = useRef(n), [gained, setGained] = useState(0)
   useEffect(() => { if (n > was.current) setGained((g) => g + 1); was.current = n }, [n])
   return <div class={`rights ${n <= 3 ? 'few' : ''}`} title={T(`Each search that finds something uses one. One comes back every 15 seconds, up to ${CHECKS} searches in five minutes: a little above that the trade site closes your connection for ten minutes. After 150 searches in six hours they come back more slowly, so that you stay below the limit of the site. There is no limit per hour or per day. A search that finds nothing is free, but these limits count it too, because the site does. No login, your account isn't used. The site counts searches by IP address, so searches from other price programs and your browser count toward the same limit there. The same search isn't sent again within a minute and doesn't use one up.`, `İlan bulan her arama bir hak harcar. 15 saniyede bir hak geri gelir, beş dakikada en çok ${CHECKS} arama yapılır: bunun biraz üstünde pazar sitesi bağlantını on dakika kapatıyor. Altı saatte 150 aramadan sonra haklar daha yavaş gelir, böylece sitenin sınırına takılmazsın. Saatlik ve günlük sınır yok. Boş dönen arama haktan düşmez, ama bu sınırlara sayılır, çünkü site de sayar. Giriş yok, hesabın kullanılmaz. Site aramaları IP adresine göre sayar; başka fiyat programlarının ve tarayıcının aramaları da aynı yere yazılır. Aynı arama bir dakika içinde yeniden sorulmaz ve hak harcamaz.`)}>
-    <p><span>{T('Searches left', 'Arama hakkı')} <b>{n}/{r.max}</b>{gained > 0 && <em key={gained}>+1</em>}</span><span>{ms > 0 ? <>{T('Next one in', 'Sıradaki hak')} <b>{clockLeft(Math.ceil(ms / 1000))}</b></> : T('All ready', 'Hepsi hazır')}</span></p>
+    <p><span>{T('Searches left', 'Arama hakkı')} <b>{n}/{r.max}</b>{gained > 0 && <em key={gained}>+1</em>}</span><span>{ms <= 0 ? T('All ready', 'Hepsi hazır') : n <= 3 && <>{T('Next one in', 'Sıradaki hak')} <b>{clockLeft(Math.ceil(ms / 1000))}</b></>}</span></p>
     <div class="pegs" aria-hidden="true">{Array.from({ length: r.max }, (_, i) => <i class={i < n ? 'full' : ''}>{i === n && ms > 0 && <u style={{ width: `${Math.max(0, Math.min(100, 100 - (ms / r.every) * 100))}%` }} />}</i>)}</div></div>
 }
 

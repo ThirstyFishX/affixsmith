@@ -9,6 +9,7 @@ import { LeagueGone } from './league.tsx'
 import { LockCard, Strip, isLocked, useTrade } from './listings.tsx'
 import { Art, Back, Money, since } from './parts.tsx'
 import { artOf, uniqueOf, usePriceList } from './prices.tsx'
+import { Recent } from './recent.tsx'
 import { ThingView, type Thing } from './thing.tsx'
 
 /** Every pick is a press with a number of its own. App counts up from zero, so these count down. */
@@ -32,6 +33,7 @@ export function Which({ ds, scout, of, base, auto, league }: { /** The copied it
   const priced = list.filter((x) => x.row).length
   return <div class="pricing which k-Unique">
     <Strip state={state} onSite={() => void window.helper.openTrade(league.name, JSON.stringify(familyQuery(base)))} />
+    <Recent ds={ds} now={of} league={league} />
     <h1 class="thing"><span lang="en">{base}<small>Unidentified</small></span></h1>
     <LeagueGone league={league} />
     {isLocked(state) && <LockCard state={state} onSite={null} />}

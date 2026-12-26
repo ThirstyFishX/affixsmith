@@ -13,7 +13,7 @@ import type { Picture } from '../core/plates.ts'
 import { Labels, notice, type Tag } from './labels.tsx'
 import { Art, Money, artUrl, iconByName, shown } from './parts.tsx'
 import { artOf, usePriceList } from './prices.tsx'
-import { shoot } from './shoot.ts'
+import { noPicture, shoot } from './shoot.ts'
 import type { GearAsk, StashAsk, StashSaid } from './stash-worker.ts'
 
 /** The stash tab and the inventory that were read, or what to tell the player instead. */
@@ -99,7 +99,7 @@ export async function scanStash(ds: Dataset, scout: ScoutBook | null, book: Pric
   const at = performance.now()
   let wide = 0
   const pictures = await shoot(source, 1600, (w, h) => { wide = w / h; return halves(w, h) }).catch(() => []), [picture, right] = pictures
-  if (!picture || !right) return { error: T('no picture of the game window', 'resim alınamadı') }
+  if (!picture || !right) return { error: noPicture() }
   if (!scout && !book) return { error: T('the prices have not arrived yet', 'fiyatlar henüz gelmedi') }
   const icons = await readyIcons(ds, scout, book, (n, of) => {
     if (performance.now() - at < 1500 || n % 10) return

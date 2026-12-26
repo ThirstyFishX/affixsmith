@@ -5,6 +5,7 @@ import { T, locale } from '../core/lang.ts'
 import type { Bulk, Problem } from '../core/listings.ts'
 import { stuffOf, type Gem } from '../core/gems.ts'
 import { gemForm, plainQuery, type Edit, type GemForm } from '../core/market.ts'
+import { span } from '../core/recent.ts'
 import type { ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
 import { Trend, Week, useDays } from './chart.tsx'
@@ -14,6 +15,7 @@ import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.
 import { StuffCrafts } from './methods.tsx'
 import { Pages, Pill, YesNo } from './mine.tsx'
 import { NumberField } from './number-field.tsx'
+import { Recent, look, type Look } from './recent.tsx'
 import { Art, GemHoles, Menu, Money, pictureOf, shown, since } from './parts.tsx'
 import { artOf, baseArt, uniqueOf, usePriceList } from './prices.tsx'
 
@@ -33,20 +35,22 @@ export function ThingView({ ds, scout, thing, league, note }: { /** Said under t
     <p class="hint">{row.own ? row.old ? T(`Real trades in the Currency Exchange (Ange). Nobody traded it in the last full hour, so this is from ${since(row.t)} ago`, `Oyundaki takas penceresinin (Ange) gerçek takasları. Son kapanan saatte takas olmadı, bu fiyat ${since(row.t)} öncesinin`) : T(`Real trades in the Currency Exchange (Ange), last full hour, ${new Date(row.t!).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}`, `Oyundaki takas penceresinde (Ange) son kapanan saatin gerçek takasları, ${new Date(row.t!).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}`) : T(`Cheapest ${row.q ? `of ${row.q.toLocaleString(locale())} listings` : 'listing'}${row.t ? `, checked ${since(row.t)} ago` : ''} (poe2scout)`, `En ucuz ilan${row.q ? `, ${row.q.toLocaleString(locale())} ilan arasından` : ''}${row.t ? `, ${since(row.t)} önce ölçüldü` : ''} (poe2scout)`)}</p></>
     : <p class="hint">{T(`No known price in ${league.name}.`, `${league.name} liginde bilinen bir fiyatı yok.`)}</p>
   const chart = days && <Week days={days} what={row?.own ? T('traded', 'takas') : T('listed', 'ilan')} />
-  const kind = stuffOf(ds, thing.names, thing.gem ?? null)
+  const kind = stuffOf(ds, thing.names, thing.gem ?? null), title = shown(thing.gem ? thing.names.at(-1)! : name)
+  /** Its place in the row of the last items. */
+  const drawn: Look = { name: title, sub: thing.gem && thing.level ? `Level ${thing.level}` : n > 1 ? `Stack Size: ${many}` : undefined, rarity: unique ? 'Unique' : 'None', or: baseArt(ds, row?.b), a: (row ? artOf(ds, row) : thing.base ? ds.uniqueArt[name] : null) ?? thing.names.map((x) => pictureOf(ds, x, !!thing.gem?.sockets)).find(Boolean), also: [] }
   return <div class="pricing">
-    <h1 class="thing"><Art class="ico" or={baseArt(ds, row?.b)} a={(row ? artOf(ds, row) : thing.base ? ds.uniqueArt[name] : null) ?? thing.names.map((x) => pictureOf(ds, x, !!thing.gem?.sockets)).find(Boolean)} /><span lang="en">{shown(thing.gem ? thing.names.at(-1)! : name)}{(thing.gem && thing.level) || n > 1 ? <small>{thing.gem && thing.level ? `Level ${thing.level}` : `Stack Size: ${many}`}</small> : null}{!!thing.gem?.sockets && <GemHoles n={thing.gem.sockets} />}</span></h1>
+    <h1 class="thing"><Art class="ico" or={drawn.or} a={drawn.a} /><span lang="en">{title}{(thing.gem && thing.level) || n > 1 ? <small>{thing.gem && thing.level ? `Level ${thing.level}` : `Stack Size: ${many}`}</small> : null}{!!thing.gem?.sockets && <GemHoles n={thing.gem.sockets} />}</span></h1>
     <Pages of={(thing.gem ? thing.names.at(-1)! : name).replace(/ \(Level \d+\)$/, '')} />
     {note && <p class="hint mid">{note}</p>}
     <LeagueGone league={league} />
-    {ref?.[1] && (!thing.area || row?.own) ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} />
-      : <Single ds={ds} thing={thing} type={thing.base ?? (unique ? null : name.replace(/ \(Level \d+\)$/, ''))} name={unique ? name : null} league={league} price={price} chart={chart} trend={<Trend days={days} />} own={!!row?.own} />}
+    {ref?.[1] && (!thing.area || row?.own) ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} drawn={{ ...drawn, ex: row ? row.p * n : null }} />
+      : <Single ds={ds} thing={thing} type={thing.base ?? (unique ? null : name.replace(/ \(Level \d+\)$/, ''))} name={unique ? name : null} league={league} price={price} chart={chart} trend={<Trend days={days} />} own={!!row?.own} drawn={row?.own ? { ...drawn, ex: row.p * n } : drawn} />}
     {kind && <><h2 class="next">{T('What you can craft with it', 'Bununla yapılabilecek craft\'lar')}</h2><StuffCrafts ds={ds} kind={kind} gem={thing.gem ?? null} /></>}
   </div>
 }
 
 /** Sellers of a stackable item: a single request. */
-function Sellers({ ds, thing, code, league, fair, price, chart }: { ds: Dataset; thing: Thing; code: string; league: League; fair: number | null; price: ComponentChildren; chart: ComponentChildren }) {
+function Sellers({ ds, thing, code, league, fair, price, chart, drawn }: { drawn: Look; ds: Dataset; thing: Thing; code: string; league: League; fair: number | null; price: ComponentChildren; chart: ComponentChildren }) {
   const [last, setLast] = useState<Shown | null>(() => keptFor(thing)), [busy, setBusy] = useState(false), [problem, setProblem] = useState<Problem | null>(null), [pay, setPay] = useState('')
   const state = useTrade(), left = useLeft(state?.bulk ?? 0), off = busy || left > 0, consent = useConsent(thing), got = last?.of === thing && last.league === league.name && !('left' in last.found) ? (last.found as Bulk) : null
   const ask = () => {
@@ -57,8 +61,10 @@ function Sellers({ ds, thing, code, league, fair, price, chart }: { ds: Dataset;
   const search = () => { if (!off) consent.first(ask, null) }
   useEffect(() => { if (fresh(thing)) search() }, [thing])
   const list = got?.list.filter((o) => !pay || o.currency === pay) ?? []
+  useEffect(() => { if (got) look(thing, drawn) })
   return <>
     <Strip state={state} off={off} again={got ? search : undefined} onSite={() => { if (got) window.helper.tradeOpen(got.no); else void window.helper.openTrade(league.name, null) }} />
+    <Recent ds={ds} now={thing} league={league} />
     <section class="value">{price}{chart}</section>
     {isLocked(state) && <LockCard state={state} onSite={null} />}
     {consent.card}
@@ -87,14 +93,22 @@ function AreaFilter({ level, edit, on, search }: { level: number; edit: Edit; on
   return <div class="pills"><Pill on={edit.on} title={T('Click if the level of its areas matters or not', 'Bölge seviyesi fark edecek mi, tıkla')} press={() => on({ ...edit, on: !edit.on })} field={<span class="two">{field('min')}{field('max')}</span>}>Area Level</Pill></div>
 }
 
+/** The values its listings were searched with, for coming back to it. */
+const forms = new WeakMap<Thing, { form: GemForm | null; area: Edit | null }>()
 /** An item that isn't sold in bulk (skill gem, lineage gem, unique): uses the normal market search. */
-function Single({ ds, thing, type, name, league, price, chart, trend, own }: { /** The price comes from real trades in the Currency Exchange: it stays on screen, whatever the search finds. */ own: boolean; ds: Dataset; thing: Thing; type: string | null; name: string | null; league: League; price: ComponentChildren; chart: ComponentChildren; /** The same days, small, once the listings are in. */ trend: ComponentChildren }) {
-  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(ds, thing, league), [form, setForm] = useState<GemForm | null>(() => (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), [area, setArea] = useState<Edit | null>(() => (thing.area ? { on: true, min: String(thing.area), max: '' } : null)), query = JSON.stringify(plainQuery({ type, name, gem: form, area }))
+function Single({ ds, thing, type, name, league, price, chart, trend, own, drawn }: { drawn: Look; /** The price comes from real trades in the Currency Exchange: it stays on screen, whatever the search finds. */ own: boolean; ds: Dataset; thing: Thing; type: string | null; name: string | null; league: League; price: ComponentChildren; chart: ComponentChildren; /** The same days, small, once the listings are in. */ trend: ComponentChildren }) {
+  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(ds, thing, league), [form, setForm] = useState<GemForm | null>(() => forms.get(thing)?.form ?? (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), [area, setArea] = useState<Edit | null>(() => forms.get(thing)?.area ?? (thing.area ? { on: true, min: String(thing.area), max: '' } : null)), query = JSON.stringify(plainQuery({ type, name, gem: form, area }))
   const search = () => s.search(query, league.name, () => {})
   useEffect(() => { if (fresh(thing) && !s.left) search() }, [thing])
   const save = (x: Partial<Saved>) => setSaved(writeSaved(x))
+  useEffect(() => {
+    if (s.shown?.query !== query) return
+    const part = (name: string, e: Edit | null | undefined) => (e?.on ? [`${name} ${span(e)}`] : [])
+    forms.set(thing, { form, area }); look(thing, { ...drawn, also: [...part('Level', form?.level), ...part('Quality', form?.quality), ...part(T('Sockets', 'Socket'), form?.sockets), ...(form?.corrupted ? ['Corrupted'] : []), ...part('Area Level', area)] })
+  })
   const known = <section class="value">{price}{chart}</section>
   return <><Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(query)} again={s.shown?.query === query ? search : undefined} />
+    <Recent ds={ds} now={thing} league={league} />
     {own && known}
     {form && <GemFilters form={form} on={setForm} search={() => { if (!s.busy && !s.left && s.shown?.query !== query) search() }} />}
     {area && <AreaFilter level={thing.area!} edit={area} on={setArea} search={() => { if (!s.busy && !s.left && s.shown?.query !== query) search() }} />}

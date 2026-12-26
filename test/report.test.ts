@@ -26,7 +26,11 @@ test('sorun bildir: altı modlu, runelu bir Rare sığar; sığmayan item yarım
 test('sorun bildir: item olmayan bir metin ne kutuya ne adrese girer', () => {
   for (const x of ['my password', 'user: a\npass: b\n--------\nx', 'x Item Class: Rings', 42, null, undefined, { toString: () => 'Item Class: Rings' }]) { const r = reportOf(about, x); assert.equal(r.text, OWN); assert.equal(asked(r.url).item, undefined) }
   assert.match(reportOf({ ...about, data: 'x&item=evil' }, null).text, /game data unknown/)
-  const app = fs.readFileSync('src/ui/app.tsx', 'utf8'); assert.deepEqual(app.match(/^.*seen\.current = .*$/gm)?.map((l) => l.trim()), ["if (r.ok || r.why === 'unsupported') seen.current = text"])
+  const app = fs.readFileSync('src/ui/app.tsx', 'utf8'); assert.deepEqual(app.match(/^.*seen\.current = .*$/gm)?.map((l) => l.trim()), ["if (r.ok || r.why === 'unsupported') seen.current = text", 'if (text) seen.current = text // read as an item or a thing before'])
+  // The second one is an item called back from the row of the last ones: its text comes from tell(), and only what was read gets there
+  assert.match(app, /const recall = [^\n]+\n +const text = textOf\(of\)\n/)
+  assert.deepEqual(app.match(/\btell\([^;]+;?/g), ['tell(i, text)\n    if (same) setTrials([]);', 'tell(t, text)\n        setPanel(null);', 'tell(again.item, last.current!);'])
+  const show = app.slice(app.indexOf('const show = (text: string'), app.indexOf('showText = show')), gone = show.slice(0, show.indexOf('tell(t, text)')); assert.match(gone, /r\.why === 'not-item'\) \{[^\n]+return \}/); assert.match(gone, /else if \(r\.why === 'language'\) setMessage/)
 })
 test('sorun bildir: yayındaki sürümler formun bu adlarını ister, form onları taşır', () => {
   const form = fs.readFileSync('.github/ISSUE_TEMPLATE/bug.yml', 'utf8'), ids = [...form.matchAll(/^ {4}id: (\w+)$/gm)].map((m) => m[1])

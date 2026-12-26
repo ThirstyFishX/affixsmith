@@ -101,6 +101,8 @@ test('seçilen tuş: bir basış en çok bir okuma; yeni kopya yoksa eldeki item
   const { l, s } = rig(), tap = async (a: KeyAction) => { s.time += 1200; await l.press(a) }
   await tap('search'); assert.deepEqual([s.reads, s.then, s.acts, s.visible], [1, ['market'], [], true], 'itemi açar, aramaz')
   await tap('prices'); assert.deepEqual([s.reads, s.acts, s.visible], [1, ['prices'], true], 'başka tuş gizlemez')
+  const t = rig(); t.s.time = 5000; await t.l.press('temple'); assert.deepEqual([t.s.reads, t.s.shots, t.s.acts], [0, 1, []], 'temple tuşu panoyu okumaz, oyun öndeyken tek resim ister')
+  const own = rig({ isGameFront: () => false, isSelfFront: () => true }); own.s.time = 5000; await own.l.press('temple'); assert.deepEqual([own.s.reads, own.s.shots, own.s.acts, own.s.visible], [0, 0, ['temple'], true], 'uygulamanın kendi penceresinde yalnızca sayfayı açar')
   s.counter++; await tap('search'); assert.deepEqual([s.reads, s.then.length, s.visible], [2, 2, true])
   for (let i = 0; i < 20; i++) { s.time += 33; await l.press('search') } // basılı tutma
   assert.deepEqual([s.reads, s.acts, s.visible], [2, ['prices'], true], 'basılı tutmak yeni basış sayılmaz')

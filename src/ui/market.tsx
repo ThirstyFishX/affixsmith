@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren, RefObject } from 'preact'
 import type { Rating } from '../core/advice.ts'
 import { paperOf, type Paper } from '../core/compare.ts'
 import { slots, tiersOf } from '../core/engine.ts'
 import { T, locale, percent, s as plural } from '../core/lang.ts'
-import type { Answer, Found, Listing, Problem } from '../core/listings.ts'
-import { DEEPER, anyFractured, asIs, buildQuery, chosenRows, fieldsOf, firstWay, formOf, hasCategory, hasHidden, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, runeLines, targetRows, totalsOf, twinsOf, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
+import type { Answer, Found, Listing, ListingMod, Problem } from '../core/listings.ts'
+import { DEEPER, anyFractured, asIs, buildQuery, chosenRows, fieldsOf, firstWay, formOf, hasCategory, hasHidden, headOf, listingQuery, marketRows, marks, marksOf, presetEdits, runeLines, targetRows, totalsOf, twinsOf, wants, type Edit, type Form, type Mark, type Preset, type Row } from '../core/market.ts'
 import { habitKey, habitOf, learn, readHabits, type Habits, type Switched } from '../core/habits.ts'
 import type { On } from '../core/origin.ts'
+import { span } from '../core/recent.ts'
 import { atLeast, isSkill, skillOf, type Told } from '../core/skill.ts'
 import { askOf, covers, findable, off as without, passes, ranking, sameSockets, weakest, type Ask } from '../core/sift.ts'
 import { resolveSockets } from '../core/sockets.ts'
@@ -18,10 +19,10 @@ import { Figure, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, spanTip, tagOf
 import { AddMod } from './add-mod.tsx'
 import { Group, Head, MineRow, Pill, YesNo } from './mine.tsx'
 import { NumberField } from './number-field.tsx'
+import { Recent, look } from './recent.tsx'
 import { Art, Came, TellSockets, runeNote, auraOf, isLeague, clean } from './parts.tsx'
 
 export type Saved = Pick<Form, 'league'> & { /** How much lower than on the item the values may be when a search starts, in percent; 0: an exact search. */ margin: number; /** Your own item stands in a small window next to an open listing. */ compare: boolean; /** The item card on the crafting pages is closed. */ itemFolded: boolean; /** In an open listing: also the lines that all listings share. */ same: boolean }
-interface Recent { at: number; label: string; league: string; query: string; of: object; ask?: Ask | undefined }
 const DEFAULTS: Saved = { league: 'Conquerors of Wraeclast', margin: 0, compare: false, itemFolded: false, same: false }
 export const readSaved = (): Saved => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('market') ?? '{}') } } catch { return DEFAULTS } }
 /** How much lower the values may be once the player wants similar items and hasn't said how much. */
@@ -41,9 +42,12 @@ const counted = new Set<string>(), sameItem = (i: Item): string => JSON.stringif
 let counts: { of: string; told: Told } = { of: '', told: {} }
 const toldOf = (i: Item): Told => (counts.of === sameItem(i) ? counts.told : {})
 const kindOf = (r: Row): string | undefined => (r.mod && isLeague(r.mod) ? 'cow' : r.mark ?? (r.mod && auraOf(r.mod)))
-/** Recent searches stay in memory only and are gone when the app closes. */
-let recentSearches: Recent[] = []
-localStorage.removeItem('recent') // 0.8.0 and older wrote them to disk
+localStorage.removeItem('recent') // 0.8.0 and older wrote the searches to disk
+/** The page of an item as it was when its listings answered it, for coming back from the row of the last items. */
+interface View { preset: Preset; local: Omit<Form, 'league'>; edits: Record<string, Edit>; added: Row[]; looser: number | null; hand: Record<string, boolean>; plainly: Record<string, Edit>; at: { preset?: Preset; mod?: ItemMod; sockets?: number; mods: ModDef[] } }
+const views = new WeakMap<object, View>()
+/** How the page of this item was opened, to open it the same way. */
+export const wayBack = (of: object): Partial<View['at']> => views.get(of)?.at ?? {}
 let lastAuto = 0
 const isGoal = (r: Row) => r.id.startsWith('t'), OFF: Edit = { on: false, min: '', max: '' }
 /** What the small buttons over the mods stand for. Everything else about the whole item is a line above them. */
@@ -102,11 +106,11 @@ export function Results({ free = false, found: some, none, ds, s, text, count, w
 }
 
 /** Price check: the item's card is also the filter; you click mods to choose what to search for. */
-export function MarketTab({ ds, item, rating, targets, start, only, sockets, auto, league, before, trend }: { /** Search asked for by shortcut: if not 0 and not done before, it runs once, with the filters on screen. */ auto: number; ds: Dataset; item: Item; rating: Rating | null; targets: ModDef[]; start: Preset | null; /** The mod picked on the card: only that one starts switched on. */ only: ItemMod | null; /** Fewest sockets wanted on the crafting base; 0 means as many as the item has. */ sockets: number; league: League; /** What is known about the price before a search. */ before?: ComponentChildren; trend?: ComponentChildren }) {
+export function MarketTab({ ds, item, rating, targets, start, only, sockets, auto, back = false, league, before, trend }: { /** Brought back from the last items: with the filters it had. */ back?: boolean; /** Search asked for by shortcut: if not 0 and not done before, it runs once, with the filters on screen. */ auto: number; ds: Dataset; item: Item; rating: Rating | null; targets: ModDef[]; start: Preset | null; /** The mod picked on the card: only that one starts switched on. */ only: ItemMod | null; /** Fewest sockets wanted on the crafting base; 0 means as many as the item has. */ sockets: number; league: League; /** What is known about the price before a search. */ before?: ComponentChildren; trend?: ComponentChildren }) {
   const [saved, setSaved] = useState<Saved>(readSaved), save = (x: Partial<Saved>) => setSaved(writeSaved(x))
   const [preset, setPreset] = useState<Preset>(start ?? firstWay(item, saved.margin))
   const [local, setLocal] = useState<Omit<Form, 'league'>>(() => formOf(item, preset, !!only))
-  const [panel, setPanel] = useState(false), [recent, setRecent] = useState<Recent[]>(recentSearches), s = useSearch(ds, item, league)
+  const [panel, setPanel] = useState(false), s = useSearch(ds, item, league)
   const [edits, setEdits] = useState<Record<string, Edit>>({})
   const given = useMemo(() => [...targetRows(targets), ...marketRows(ds, item)], [ds, item, targets]), /** Lines the player added on this screen. */ [added, setAdded] = useState<Row[]>([]), fresh = useRef<string | null>(null)
   const rows = useMemo(() => [...added, ...given], [added, given])
@@ -154,7 +158,11 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     setLooser(more); lower(more)
   }
   const [ready, setReady] = useState(false)
-  useEffect(() => { hand.current = {}; setAdded([]); setLooser(null); const { margin } = readSaved(), way = firstWay(item, margin); apply(start === 'goal' && !targets.length ? way : start ?? way, [], margin || LOWER); setReady(true) }, [given])
+  useLayoutEffect(() => { // before it is drawn: the page never shows other filters than its own first
+    const was = back ? views.get(item) : undefined
+    if (was) { hand.current = was.hand; plainly.current = was.plainly; setAdded(was.added); setLooser(was.looser); setPreset(was.preset); setLocal(was.local); setEdits(was.edits); setReady(true); return }
+    hand.current = {}; setAdded([]); setLooser(null); const { margin } = readSaved(), way = firstWay(item, margin); apply(start === 'goal' && !targets.length ? way : start ?? way, [], margin || LOWER); setReady(true)
+  }, [given])
   useEffect(() => { if (auto && ready && auto !== lastAuto) { lastAuto = auto; if (!s.left) search() } }, [ready, auto])
   /** A mod the item already has is only switched on; any other one becomes a line of its own, without a number until one is typed. */
   const add = (r: Row) => {
@@ -182,20 +190,29 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const [refused, setRefused] = useState<string | null>(null)
   useEffect(() => { if (s.problem?.complex && anyFractured(rows, form)) { setRefused(text); setLocal({ ...local, fractured: null }); s.setProblem(null) } }, [s.problem])
   useEffect(() => setRefused(null), [item])
-  const label = `${unique ? item.name : local.scope === 'type' ? item.base : item.cls} · ${T(`${count} filter${plural(count)}`, `${count} filtre`)}`, box = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   /** One press, one search. */
-  const search = (q = text, name = label, on = league.name, ask: Ask | undefined = now) => s.search(q, on, () => {
-    recentSearches = [{ at: Date.now(), label: name, league: on, query: q, of: item, ask }, ...recent.filter((r) => r.query !== q || r.league !== on)].slice(0, 8)
-    setRecent(recentSearches)
+  const search = () => s.search(text, league.name, () => {
     setRefused(null)
-    // Your item stays in sight as long as a few listings fit below it
-    requestAnimationFrame(() => { const e = box.current; if (e && e.closest('.scroll')!.getBoundingClientRect().bottom - e.getBoundingClientRect().top < 230) e.scrollIntoView({ block: 'start' }) })
-  }, ask)
+    // Your item stays in sight as long as a few listings fit below it; the row of the last items goes first
+    requestAnimationFrame(() => {
+      const e = box.current, all = e?.closest('.scroll'), more = e && all ? 230 - (all.getBoundingClientRect().bottom - e.getBoundingClientRect().top) : 0, row = all?.querySelector<HTMLElement>('.recent')?.offsetHeight ?? 0
+      if (more > row - all!.scrollTop) e!.scrollIntoView({ block: 'start' }); else if (more > 0) all!.scrollTop = row
+    })
+  }, now)
   const locked = isLocked(s.state), wanted = new Set(chosen.filter((r) => r.kind === 'mod').flatMap((r) => r.any))
 
   /** The mods of a Waystone go with its own tier, which has a line of its own: a number next to them would say nothing. */
   const tierOf = (m: ItemMod): string => (m.affix && m.def?.id.startsWith('Map') ? m.affix.toUpperCase() : levelOf(m, m.def && tiers.get(m.def)?.tier)), sk = useMemo(() => resolveSockets(ds, item), [ds, item]), worn = (sk.options[0] ?? []).map((a) => a.n), holes = sk.total
   const mine = useMemo(() => { const p = paperOf(item, rows, tierOf, worn); return { ...p, tiers, mods: p.mods.map((m) => { const n = m.kind === 'skill' && told[skillOf(m.text)?.[1] ?? '']; return n ? { ...m, sockets: { n, sure: true } } : m }) } }, [ds, item, rows, tiers, told])
+  /** For the row of the last items, as long as the listings at hand answer the filters: how it looks there, what it was searched for, and the way back to it. */
+  useEffect(() => {
+    if (!ready || !free || !s.shown) return
+    views.set(item, { preset, local, edits, added, looser, hand: hand.current, plainly: plainly.current, at: { ...(start ? { preset: start } : {}), ...(only ? { mod: only } : {}), ...(sockets ? { sockets } : {}), mods: targets } })
+    const by = chosen.filter((r) => r.kind === 'mod').map((r) => ({ r, any: new Set(r.any) })), hit = (m: ListingMod) => by.find(({ any }) => wants(any, m))?.r, onPaper = new Set(mine.mods.map(hit)), say = (r: Row) => span(edits[r.id]!)
+    look(item, { name: item.name || item.base, rarity: item.rarity, a: (unique ? ds.uniqueArt[item.name] : null) ?? item.baseDef?.a, or: item.baseDef?.a, list: seen?.list ?? [], paper: mine, asked: (m) => { const r = hit(m); return r ? say(r) : null },
+      also: [...(unique ? [] : [local.scope === 'type' ? item.base : item.cls]), ...(local.rarity === 'any' ? [] : [local.rarity[0]!.toUpperCase() + local.rarity.slice(1)]), ...(local.corrupted ? ['Corrupted'] : []), ...marks.filter((m) => local[m]).map((m) => (m === 'twice' ? 'Twice Corrupted' : m[0]!.toUpperCase() + m.slice(1))), ...chosen.filter((r) => !onPaper.has(r)).map((r) => `${WHOLE[r.id] ?? headOf(r)} ${say(r)}`)] })
+  }, [ready, free, s.shown, edits, local, preset, added, looser, seen, mine])
   const tip = (m: ItemMod): string => tipOf(m, m.def ? tiers.get(m.def) : null)
   const on: On = useMemo(() => ({ base: item.base, corrupted: item.corrupted, runes: worn }), [item, worn])
   const field = (r: Row, end: 'min' | 'max') => { const e = edits[r.id] ?? OFF, own = r.reach?.[end === 'min' ? 0 : 1] ?? Math.abs(r.value ?? 0); return <NumberField label={end === 'min' ? T(`Min: ${r.label}`, `En az: ${r.label}`) : T(`Max: ${r.label}`, `En çok: ${r.label}`)} empty={end} value={e[end]} own={own} size={Math.max(own, r.reach?.[1] ?? 0)} {...(end === 'min' ? { max: e.max } : { min: e.min })}
@@ -275,9 +292,9 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     [T('Mods you picked', 'Seçtiğin modlar'), goals.length > 0 && goals.map(line)],
   ] as [string, ComponentChildren][]).filter(([, list]) => list)
 
-  const again = recent.filter((r) => r.league === league.name)
   return <div class="pricing">
     <Strip state={s.state} off={s.busy || s.left > 0} onSite={() => s.onSite(text)} again={s.shown?.query === text ? () => search() : undefined} />
+    <Recent ds={ds} now={item} league={league} />
     <LeagueGone league={league} />
     <div class={`gate ${locked ? 'locked' : ''}`}><LockCard state={s.state} onSite={() => s.onSite(text)} /><div inert={locked}>
       <Head a={about} flags={flagsOf(item)} page={unique && item.name ? item.name : item.base} figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={holes} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} />}>
@@ -291,7 +308,5 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
       </div></div></div>
     {unknown > 0 && <p class="hint">{T(`${unknown} mod${plural(unknown)} couldn't be matched to the market, so ${unknown === 1 ? 'it' : 'they'} can't be added to the search.`, `${unknown} modun pazar karşılığı bulunamadı; aramaya eklenemiyor.`)}</p>}
     <Results anchor={box} gated ease={ease} ds={ds} s={s} text={text} count={count ? T(`${count} filter${plural(count)}`, `${count} filtre`) : T('no filters', 'filtresiz')} wanted={wanted} free={free} found={seen} bare={none} rows={[...chosen].sort((a, b) => COLUMN[a.kind] - COLUMN[b.kind])} mine={mine} onSearch={() => search()} note={<>{note}{socketed}</>} saved={saved} save={save} before={null} />
-
-    {again.length > 0 && <details class="more"><summary>{T('Recent searches', 'Son aramalar')} ({again.length})</summary>{again.map((r) => <button class="line again" title={T(`Run the same search again (${r.league})`, `Aynı aramayı yeniden aç (${r.league})`)} disabled={s.busy || s.left > 0} onClick={() => search(r.query, r.label, r.league, r.of === item ? r.ask : undefined)}><span class="text" lang="en">{r.label}</span><span class="why">{new Date(r.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}</span></button>)}</details>}
   </div>
 }

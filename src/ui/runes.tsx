@@ -10,7 +10,7 @@ import { Labels, notice, type Tag } from './labels.tsx'
 import { LeagueGone, type League } from './league.tsx'
 import { Art, Back, Money, iconByName, shown } from './parts.tsx'
 import { artOf, usePriceList, type Row } from './prices.tsx'
-import { shoot } from './shoot.ts'
+import { noPicture, shoot } from './shoot.ts'
 
 /** The list that was read. A row without a reward: the strip was seen but its text was not recognized. x, y: the middle of its right edge, in game heights. */
 export type Scan = { busy: true } | { error: string } | { at: number; rows: { is: Reward | null; x: number; y: number }[] }
@@ -18,7 +18,7 @@ export type Scan = { busy: true } | { error: string } | { at: number; rows: { is
 let called: ReturnType<typeof namesInGame> | undefined
 /** The key was pressed: one frame is taken and read, then the picture is dropped. */
 export async function scanRunes(ds: Dataset, scout: ScoutBook | null, source: string): Promise<Scan> {
-  const [picture = null] = await shoot(source).catch(() => []), r = await window.helper.readPicture(picture), known = ds.runeshapes
+  const [picture = null] = await shoot(source).catch(() => []), said = await window.helper.readPicture(picture), r = picture ? said : { error: noPicture() }, known = ds.runeshapes
   const names = [...known.map((k) => k.n), ...known.flatMap((k) => k.r), ...Object.keys(ds.currencies), ...Object.keys(scout?.refs ?? {})]
   const rowsOf = async (read: typeof r) => {
     if ('error' in read) return []

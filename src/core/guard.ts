@@ -31,10 +31,12 @@ export const BOTH: Readonly<Record<Kind, number>> = { search: 26, fetch: 28 }
 export const CHECKS = (BOTH.search + 2) / 2
 const FIVE = 300, TEN = 600
 /**
- * If it refuses all the same, it counts in another way than we know. For a day the app then stays `less` requests below what was refused, over five
- * minutes and over ten. With fewer than `from` requests of our own it was somebody else on the same connection, and there is nothing to learn.
+ * If it refuses all the same, it counts in another way than we know. The app then stays `less` requests below what was refused: after the first time
+ * only over ten minutes and for the time `once`, since a single refusal can have had another reason (on 26 December 2026 it came after 18 requests in five
+ * minutes, and 30 had been fine before). Refused again within a day, it stays below both, over five minutes and over ten, for a day.
+ * With fewer than `from` requests of our own it was somebody else on the same connection, and there is nothing to learn.
  */
-const LEARN = { less: 3, from: 16 } as const
+const LEARN = { less: 3, from: 16, once: 3_600_000 } as const
 /** Seconds of silence after the 1st, 2nd, 3rd... time in a day that the site said no; the last value repeats. */
 export const LADDER = [30, 120, 900, 3600, 21_600] as const
 /** Pauses (ms) after a search the site didn't understand or found too complex: with more than `over` of them in the time `within`. The first that fits counts. */
@@ -72,7 +74,7 @@ export interface Lock { until: number; why: 'long' | 'others' | 'site' }
 const SILENT = [5, 30, 120, 600] as const
 const step = (l: readonly number[], n: number) => l[Math.min(n, l.length) - 1]! * 1000
 
-export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; mark?: Mark; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; /** When the limit of the site was full, in the last hour. */ full?: number[]; /** What was learned from a refusal in front of the limits, see LEARN: requests of both kinds in five and in ten minutes. */ front?: { five: number; ten: number; at: number } | undefined; silent: number; until: number }
+export interface GuardState { sent: Record<Kind, number[]>; /** Those of the searches that found nothing. */ empty?: number[]; mark?: Mark; faults: number[]; /** Those of them where the site said no or wanted a break. */ firm?: number[]; /** When the limit of the site was full, in the last hour. */ full?: number[]; /** What was learned from a refusal in front of the limits, see LEARN: requests of both kinds in five and in ten minutes. */ front?: { five: number; ten: number; at: number; /** It was the second time within a day. */ again?: boolean } | undefined; silent: number; until: number }
 const times = (x: unknown, now: number, back = LONGEST): number[] => (Array.isArray(x) ? x : []).filter((t): t is number => Number.isFinite(t) && t > now - back).map((t) => Math.min(t, now)).sort((a, b) => a - b)
 
 /** saved: what is on disk. undefined means the first run; a record that can't be read counts as "just refused". */
@@ -88,12 +90,12 @@ export function createGuard(saved: unknown, start: number) {
   const last = state.faults.at(-1), real = Math.max(-Infinity, ...state.firm!, ...state.full!)
   if (last && state.until > start && Array.isArray(s.firm) && !state.silent && real < last - 60_000) state.until = Math.min(state.until, start + UNLOCK)
   const f = s.front, sane = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= LEARN.from - LEARN.less && (n as number) <= 1000
-  if (f && sane(f.five) && sane(f.ten) && Number.isFinite(f.at)) state.front = { five: f.five, ten: f.ten, at: Math.min(f.at, start) }
+  if (f && sane(f.five) && sane(f.ten) && Number.isFinite(f.at)) state.front = { five: f.five, ten: f.ten, at: Math.min(f.at, start), ...(f.again === true ? { again: true } : {}) }
   const pause = (now: number, ms: number) => { state.until = Math.max(state.until, now + ms) }
   /** Requests of both kinds in the last ten minutes, oldest first. */
   const both = (now: number): number[] => Object.values(state.sent).flatMap((l) => l.slice(l.length - after(l, now - TEN * 1000))).map((t) => Math.min(t, now)).sort((a, b) => a - b)
   /** How many of them may already have gone out, in how many seconds, when a search follows; listings may go two further. */
-  const shared = (now: number): (readonly [most: number, seconds: number])[] => { const l = state.front; return l && l.at > now - DAY ? [[Math.min(BOTH.search, l.five - 2), FIVE], [l.ten - 2, TEN]] : [[BOTH.search, FIVE]] }
+  const shared = (now: number): (readonly [most: number, seconds: number])[] => { const l = state.front; return l && l.at > now - (l.again ? DAY : LEARN.once) ? [[l.again ? Math.min(BOTH.search, l.five - 2) : BOTH.search, FIVE], [l.ten - 2, TEN]] : [[BOTH.search, FIVE]] }
   /** When the last refusal came, a full limit too. An answer that comes during the silence after it belongs to it. */
   const refused = (now: number): number => Math.max(state.faults.at(-1) ?? 0, state.full?.at(-1) ?? 0) || now
   const since = (now: number): number => (state.until > now && !state.silent ? refused(now) : now)
@@ -122,8 +124,9 @@ export function createGuard(saved: unknown, start: number) {
     },
     /** The search limit of the site is full, and it said how long to wait (asked). Two searches on their way at the same time are one. front: not GGG's own limit, but what stands in front of it, see BOTH. */
     limited(now: number, asked: number, front = false): void {
-      if (front) { const all = both(now), five = after(all, now - FIVE * 1000); if (five >= LEARN.from && five <= BOTH.fetch + 1) state.front = { five: five - LEARN.less, ten: after(all, now - TEN * 1000) - LEARN.less, at: now } }
-      const at = since(now), before = times(state.full, now, FULL.within).filter((t) => t !== at)
+      const at = since(now), was = state.front
+      if (front && at === now) { const all = both(now), five = after(all, now - FIVE * 1000); if (five >= LEARN.from && five <= BOTH.fetch + 1) state.front = { five: five - LEARN.less, ten: after(all, now - TEN * 1000) - LEARN.less, at: now, ...(was && was.at > now - DAY ? { again: true } : {}) } }
+      const before = times(state.full, now, FULL.within).filter((t) => t !== at)
       state.full = [...before, at]
       if (before.length + 1 >= FULL.most) { this.fault(now, true, asked + FULL.more); return }
       state.silent = 0; pause(now, asked + FULL.more)

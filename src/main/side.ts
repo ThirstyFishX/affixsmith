@@ -31,6 +31,8 @@ export function createSide(win: BrowserWindow, d: { where: 'left' | 'right'; tit
       put(side.getBounds().width, height)
       if (win.isVisible() && !side.isVisible()) side.showInactive()
     },
+    /** The text of the app got larger or smaller: so does the window. The page says the new height once it is drawn. */
+    scale(by: number): void { if (side) { const b = side.getBounds(); put(Math.round(b.width * by), Math.round(b.height * by)) } },
     handle: (): Buffer | undefined => side?.getNativeWindowHandle(),
     front: (): boolean => !!side && inFront(side.getNativeWindowHandle()),
   }
