@@ -16,7 +16,8 @@ interface Memo { version: string; sha256: string; size: number; /** Downloaded a
 
 /** What came isn't what was announced. Twice is enough for a version. */
 class WrongFile extends Error {}
-const EVERY = 3_600_000, AGAIN = 30_000, STALL = 30_000
+/** ASK: how often the number of the newest version is looked up, a file of a few hundred bytes. EVERY: how often a download that failed is tried again by itself; that one is over 100 MB. */
+const ASK = 15 * 60_000, EVERY = 3_600_000, AGAIN = 30_000, STALL = 30_000
 /** The window has to be hidden and the game closed for this long before a version installs itself. */
 export const QUIET = 5 * 60_000
 
@@ -48,7 +49,7 @@ export function createUpgrade(d: {
   const save = () => { fs.mkdirSync(d.dir, { recursive: true }); fs.writeFileSync(memoFile, JSON.stringify(memo)) }
   /** Not the announced file, or gone: a virus scanner takes it away, for example. Twice is enough for a version. */
   const spoiled = () => { if (!memo) return; drop(part, exe); memo.ready = false; memo.wrong++; memo.tried = memo.wrong > 1; keep() }
-  const keep = () => { try { save() } catch { /* asked again in an hour */ } }
+  const keep = () => { try { save() } catch { /* asked again later */ } }
   const sizeOf = (f: string) => { try { return fs.statSync(f).size } catch { return 0 } }
   const set = (p: Partial<UpgradeState>) => { const next = { ...state, ...p }; if (JSON.stringify(next) !== JSON.stringify(state)) d.onState(state = next) }
   const can = () => !!release?.setup && !memo?.tried && d.installed()
@@ -189,7 +190,7 @@ export function createUpgrade(d: {
       const game = d.gameOpen()
       tidy()
       if (getting && !getting.byHand && (game || !d.on())) { lastTry = -Infinity; getting.stop.abort(new Error(game ? 'the game is open' : 'switched off')) }
-      if (d.now() - lastCheck >= askAgain(fails, EVERY)) void check()
+      if (d.now() - lastCheck >= askAgain(fails, ASK)) void check()
       if (game || !d.away()) quietSince = null
       else quietSince ??= d.now()
       if (game || !d.on() || !can()) return

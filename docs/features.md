@@ -19,7 +19,9 @@
 
 ![Three screens: the mods of an item with a box to tick for each, an opened listing next to your own values, and the price list](price.png)
 
-Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has, without asking the site again. It remembers what you always switch on or off.
+Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has, without asking the site again. A mod marked "good too" was left out because everything at once would hardly find a listing. It remembers what you always switch on or off.
+
+The price list has a key of its own (Settings > Shortcuts). On top it shows what Divine, Chaos and Exalted are traded for against each other, and how that changed in a day.
 
 A search starts with exactly the values your item has. You can loosen that for the item on the screen, or for every search in **Settings > Prices**.
 

@@ -41,7 +41,7 @@ const SHORT = (copies: boolean): Record<KeyAction, string> => ({
   runes: T('With the list open in an Expedition.', "Expedition'da liste açıkken."),
   army: T('In the battles of Conquerors. A prototype, so it can be wrong.', 'Conquerors savaşlarında. Prototip, yanılabilir.'),
   toggle: T('Brings it back the way you left it.', 'Bıraktığın gibi geri getirir.'),
-  prices: T('Orbs, omens, runes and uniques.', "Orb, omen, rune ve unique'ler."),
+  prices: T('Divine, Chaos and Exalted against each other, then everything else.', "Divine, Chaos ve Exalted'ın birbirine oranı, altında öbür fiyatlar."),
   temple: T('With the Temple Console open. A prototype, still being tested.', 'Temple Console açıkken. Prototip, deneme aşamasında.'),
   guide: T('Turn the guide on in Settings > General first.', "Önce Ayarlar > Genel'den rehberi aç."),
   home: T("Presses Enter and sends /hideout in the game's chat, so send what you are typing first.", "Enter'a basar, sohbete /hideout yazıp gönderir; önce yarım kalan yazını gönder."),

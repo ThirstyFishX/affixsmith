@@ -61,8 +61,12 @@ export function ranking(ds: Dataset, item: Item, rating: Rating | null): (r: Row
   }
 }
 
-/** About how many listings a common item class has, and how many should be left over for a search that wants everything. Both are rough. */
-const MARKET = 20_000, ENOUGH = 10
+/**
+ * About how many listings a common item class has, and how many should be left over for a search that wants everything. Both are rough. The first
+ * one is on the high side: the chances below are those of any rolled item, but people list the ones with several good mods, so on the site these are
+ * together far more often than by chance. With 20,000 an everyday ring with four good mods was searched with two of them.
+ */
+const MARKET = 200_000, ENOUGH = 10
 /** The chance that a rolled Rare has this, at this tier or better. */
 function chance(ds: Dataset, item: Item, r: Row, rows: Row[]): number {
   if (r.id === 'res') return r.value! <= 30 ? 0.5 : r.value! <= 60 ? 0.25 : r.value! <= 90 ? 0.08 : 0.02

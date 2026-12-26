@@ -34,6 +34,22 @@ export function usePriceList(ds: Dataset | null, scout: ScoutBook | null): Row[]
 export const uniqueOf = (rows: readonly Row[], name: string, base?: string): Row | undefined => { const all = rows.filter((r) => r.k === 'Unique' && r.n === name); return all.length > 1 && base ? all.find((r) => r.b === base) : all[0] }
 const detail = (r: Row) => (r.own ? r.old ? T(`Real trades (GGG). Nobody traded it in the last full hour, this is from ${ago(r.t!)}`, `Gerçek takaslar (GGG). Son kapanan saatte takas olmadı, bu fiyat ${ago(r.t!)}`) : T(`Real trades from the last full hour (GGG), ${ago(r.t!)}`, `Son kapanan saatin gerçek takasları (GGG), ${ago(r.t!)}`) : T(`Cheapest ${r.q ? `of ${r.q.toLocaleString(locale())} listings` : 'listing'}${r.t ? `, checked ${ago(r.t)}` : ''} (poe2scout)`, `En ucuz ilan${r.q ? `, ${r.q.toLocaleString(locale())} ilan arasından` : ''}${r.t ? `, ${ago(r.t)} ölçüldü` : ''} (poe2scout)`))
 
+/** Divine, Chaos and Exalted against each other. The same three stand on top of the price list and on the page of each of these orbs. */
+export const isRated = (n: string): boolean => /^(?:Divine|Chaos|Exalted) Orb$/.test(n)
+const rateText = (v: number): string => v.toLocaleString(locale(), { maximumFractionDigits: v < 1 ? 3 : v < 10 ? 2 : v < 100 ? 1 : 0 })
+export function Rates() {
+  const { ds, book } = useContext(PriceContext)
+  if (!ds || !book?.rates.length) return null
+  const say = rateText, orb = (n: string) => <Art class="coin" a={ds.currencies[n]?.a} />
+  return <div class="rates">{book.rates.map((r) => <div key={r.of + r.for} aria-label={`1 ${r.of} = ${say(r.p)} ${r.for}`} title={`1 ${r.of} = ${say(r.p)} ${r.for}\n1 ${r.for} = ${say(1 / r.p)} ${r.of}\n${T(`Real trades of these two in the Currency Exchange (GGG), last full hour with trades: ${ago(r.t * 1000)}`, `Bu ikisinin Currency Exchange'teki gerçek takasları (GGG), takas olan son kapanan saat: ${ago(r.t * 1000)}`)}`}>
+    <p><span>1{orb(r.of)}</span><i>=</i><b>{r.n < 10 && '~'}{say(r.p)}{orb(r.for)}</b></p>{r.d !== null && <small>{Math.abs(r.d) < 0.01 ? T('same as a day ago', 'bir gündür aynı') : <><Trend d={r.d} /> {T('in a day', 'bir günde')}</>}</small>}</div>)}</div>
+}
+/** A stack of one of these orbs in the other two. */
+export function Exchanged({ n, of }: { n: number; of: string }) {
+  const { ds, book } = useContext(PriceContext), into = (book?.rates ?? []).flatMap((r) => (r.of === of ? [{ name: r.for, v: n * r.p }] : r.for === of ? [{ name: r.of, v: n / r.p }] : []))
+  return <p class="big"><Art class="ico" a={ds?.currencies[of]?.a} /><b>{n.toLocaleString(locale())}</b>{into.map((x) => <><i>=</i><span class="cost">{rateText(x.v)}<Art class="coin" a={ds?.currencies[x.name]?.a} /></span></>)}</p>
+}
+
 /** The one line on the card of a unique. */
 export const UniquePrice = ({ row, live }: { row: Row; live: () => void }) => <div class="worth" title={T('The same unique sells for a different price if it has good rolls, sockets or is corrupted', "Aynı unique'in iyi zar atmış, corrupted veya socket'li olanı farklı fiyata satılır")}>
   <span class="sum"><b>{T('Cheapest listing', 'En ucuz ilan')}</b><Money ex={row.p} /><Trend d={row.d} /></span><button class="chip" onClick={live}>{T('Current listings', 'Şu anki ilanlar')}</button><small>{row.t ? T(`checked ${ago(row.t)}`, `${ago(row.t)} ölçüldü`) : ''}{row.q ? T(` · ${row.q.toLocaleString(locale())} listing${s(row.q)}`, ` · ${row.q.toLocaleString(locale())} ilan`) : ''}</small></div>
@@ -46,6 +62,7 @@ export function PricesPanel({ ds, rows, scout, league, back, toRunes, open }: { 
     <Back on={back} />
     <h2>{T('Prices', 'Fiyatlar')}</h2>
     <LeagueGone league={league} />
+    <Rates />
     <input class="find" type="search" placeholder={T('Search items', 'Eşya ara')} aria-label={T('Search items', 'Eşya ara')} value={q} onInput={(e) => { setQ(e.currentTarget.value); setMany(60) }} />
     <button class="pricerow link" onClick={toRunes}><span class="text"><span>{T('Runeshape rewards', 'Runeshape ödülleri')}</span><small>{T('What every combination is worth', 'Hangi kombinasyon ne kadar ediyor')}</small></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg></button>
     <div class="chips facets">{KINDS.filter((k) => rows.some((r) => r.k === k)).map((k) => <button class={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => { setKind(kind === k ? null : k); setMany(60) }}>{kindName(k)}</button>)}</div>

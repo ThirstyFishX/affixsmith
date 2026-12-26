@@ -19,7 +19,9 @@
 
 ![Üç ekran: itemin modları ve yanlarında işaret kutuları, senin değerlerinle karşılaştırılan açık bir ilan, fiyat listesi](price.tr.png)
 
-İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, siteye yeniden sorulmaz. Hep açıp kapattığın modları da hatırlar.
+İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, siteye yeniden sorulmaz. Yanında "bu da iyi" yazan mod, hepsi birden aranınca neredeyse hiç ilan çıkmayacağı için dışarıda kalmıştır. Hep açıp kapattığın modları da hatırlar.
+
+Fiyat listesinin kendi tuşu var (Ayarlar > Tuşlar). En üstünde Divine, Chaos ve Exalted'ın birbirine kaçtan takas edildiği ve bunun bir günde nasıl değiştiği yazar.
 
 Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir, bütün aramaların başlangıcını **Ayarlar > Fiyatlar**'dan değiştirebilirsin.
 

@@ -115,13 +115,13 @@ test('inmiş dosya kaybolursa (virüs programı silerse) yeniden iner; ikinci ke
 test('dosya sitesi soruyu alıp hiç yanıt vermezse iniş bırakılır, düğme bunu söyler', async (t) => {
   const x = setup(t, { silent: true }), u = x.start(); u.check(); await x.until(() => u.state().step === 'out'); assert.equal(await u.press(), 'failed'); assert.match(x.log.join(), /the download stopped/); assert.equal(u.state().step, 'out')
 })
-test('yeni sürüm sorusuna yanıt gelmezse bir saat beklenmez: 2 dakika, sonra her seferinde iki katı', async (t) => {
+test('yeni sürüm 15 dakikada bir sorulur; yanıt gelmezse daha erken: 2 dakika, sonra her seferinde iki katı', async (t) => {
   const x = setup(t), u = x.start(), said = () => x.log.filter((l) => l.includes("couldn't ask")).length; x.s.online = false; x.s.game = true
   const run = async (min: number) => { for (let i = 0; i < min * 2; i++) { x.s.now += 30_000; u.tick(); await new Promise((r) => setImmediate(r)) } }
   u.check(); await x.until(() => said() === 1)
   await run(1.5); assert.equal(said(), 1); await run(0.5); await x.until(() => said() === 2); await run(3.5); assert.equal(said(), 2); await run(0.5); await x.until(() => said() === 3)
   x.s.online = true; await run(8); await x.until(() => u.state().version === '0.19.0')
-  x.s.online = false; await run(59); assert.equal(said(), 3, 'yanıt geldikten sonra yine saatte bir'); await run(1); await x.until(() => said() === 4)
+  x.s.online = false; await run(14.5); assert.equal(said(), 3, 'yanıt geldikten sonra yine 15 dakikada bir'); await run(0.5); await x.until(() => said() === 4)
   assert.deepEqual([0, 1, 2, 3, 5, 6, 40].map((n) => askAgain(n, HOUR) / 60_000), [60, 2, 4, 8, 32, 60, 60])
 })
 test('indirme takılırsa ya da yarıda kesilirse bırakılır, saatte birden sık denenmez', async (t) => {

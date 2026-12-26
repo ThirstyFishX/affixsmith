@@ -38,6 +38,14 @@ test('fiyat: Divine\'ın tek kuru var; son saatte takas olmadıysa fiyat kendi s
   assert.equal(b.divine, 150); assert.equal(b.items[DIV]!.p, b.divine, 'listede ve hesapta aynı'); assert.equal(b.items[CHAOS]!.p, 10)
   assert.equal(b.at, 4 * HOUR); assert.equal(b.items[DIV]!.t, b.at); assert.equal(b.items.Az!.t, 2 * HOUR, 'iki saat önceki takas son saatin sayılmaz')
 })
+test('oranlar: Divine, Chaos ve Exalted kendi takaslarından gelir, Exalted üzerinden hesaplanmaz; bir gün öncesi biliniyorsa değişimi de', () => {
+  const CHAOS = 'CurrencyRerollRare', at = (h: number, div: number, chaos: number, both: number) => day(h * HOUR, [L, DIV, EX, 100, 100 * div], [L, CHAOS, EX, 1000, 1000 * chaos], [L, DIV, CHAOS, 400, 400 * both]), say = (d: Digest[]) => priceBook(d, L)!.rates.map((r) => [r.of, r.for, r.p, r.d === null ? null : Math.round(r.d * 100)])
+  assert.deepEqual(say([at(30, 360, 15, 25), at(29, 300, 15, 25), at(6, 300, 12, 20)]), [['Divine Orb', 'Chaos Orb', 25, 25], ['Divine Orb', 'Exalted Orb', 360, 20], ['Chaos Orb', 'Exalted Orb', 15, 25]], '360 / 15 = 24, takaslar 25 diyor')
+  assert.deepEqual(say([at(30, 360, 15, 25), at(20, 300, 12, 20)]).map((r) => r[3]), [null, null, null], 'on saat bir gün değildir')
+  assert.deepEqual(priceBook([day(HOUR, [L, DIV, EX, 100, 15000])], L)!.rates.map((r) => r.of + r.for), ['Divine OrbExalted Orb'], 'takası olmayan çift yazılmaz')
+  assert.deepEqual(priceBook([at(30, 360, 15, 25), day(6 * HOUR, [L, DIV, CHAOS, 2, 200])], L)!.rates[0]!.d, null, 'iki takaslık bir saatle karşılaştırılmaz')
+  const old = priceBook([day(30 * HOUR, [L, 'Az', EX, 5, 50]), at(28, 360, 15, 25)], L)!; assert.equal(old.rates[0]!.t, 29 * HOUR, 'kendi saatini söyler')
+})
 test('sayı alanı: virgül ve nokta ondalıktır, binlik ayırınca bin sayılır', () => {
   assert.deepEqual(['1,5', '1.5', ' 12 ', '0,125', '-3,5', '1.25'].map(typed), [1.5, 1.5, 12, 0.125, -3.5, 1.25]); assert.deepEqual(['1,500', '1.500', '12,000', '1.250.000', '-1,500'].map(typed), [1500, 1500, 12000, 1250000, -1500])
   assert.deepEqual(['', ' ', 'x', '1,5,2', '-'].map(typed), [undefined, undefined, undefined, undefined, undefined])
@@ -73,6 +81,12 @@ test('indirici: yalnızca resmi adresi, kapanmış saatleri ve her saati bir kez
   assert.equal(r.asked.length, 12, 'saklanan saat yeniden istenmez')
   r.go(HOUR * 1000); await p.refresh()
   assert.equal(r.asked.length, 13); assert.equal(p.book(L)!.divine, 150)
+})
+test('indirici: oranlar indirilen saatlerden gelir; "bir günde" en çok bir gün öncesiyle karşılaştırır', async () => {
+  const r = rig((id) => ({ status: 200, body: { next_change_id: id + HOUR, markets: [market(DIV, EX, 100, id < 90 * HOUR ? 10000 : 15000)] } })), p = r.make(), rate = () => p.book(L)!.rates.map((x) => [x.of, x.for, x.p, x.d])
+  await p.refresh(); assert.deepEqual(rate(), [['Divine Orb', 'Exalted Orb', 150, null]], 'ilk açılışta yalnız on iki saat var')
+  r.go(12 * HOUR * 1000); await p.refresh(); assert.deepEqual(rate(), [['Divine Orb', 'Exalted Orb', 150, 0.5]])
+  r.go(4 * HOUR * 1000); await p.refresh(); assert.deepEqual(rate(), [['Divine Orb', 'Exalted Orb', 150, 0]], 'bir günden eski saat atıldı, onunla karşılaştırılmaz')
 })
 test('indirici: site reddederse durur ve bekler, kapalıyken hiç istek atmaz', async () => {
   const r = rig(() => ({ status: 429, after: '7200' })), p = r.make()

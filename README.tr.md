@@ -188,7 +188,7 @@ Ne yaptığının günlüğü tutulmaz. Uygulama kısayollarını fark etmek iç
 
 | Adres | Neden | Ne zaman |
 |---|---|---|
-| `raw.githubusercontent.com` | bu depodaki yeni craft verisi ve yeni sürüm var mı bilgisi | saatte bir iki küçük dosya, yanıt gelmediyse daha erken; verinin kendisi yalnızca değiştiyse |
+| `raw.githubusercontent.com` | bu depodaki yeni craft verisi ve yeni sürüm var mı bilgisi | iki küçük dosya: ilki saatte bir, ikincisi 15 dakikada bir, yanıt gelmediyse daha erken; verinin kendisi yalnızca değiştiyse |
 | `github.com`, `release-assets.githubusercontent.com` | uygulamanın yeni sürümü, yalnızca bu projenin sürümlerinden | her sürüm için bir kez, oyun kapalıyken. Yalnızca kurulum dosyasını kullandıysan |
 | `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde. Stash fiyatları için tuş seçersen, unique'ler dahil, liste fiyatı olan her şeyin resmi bir kez (yaklaşık 12 MB) |
 | `web.poecdn.com` | GGG'nin herkese açık saatlik Currency Exchange özeti | saatte bir |

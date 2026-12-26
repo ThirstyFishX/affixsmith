@@ -3,6 +3,12 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.35.0', date: T('27 December 2026', '27 Aralık 2026'), items: [
+    T('Divine, Chaos and Exalted against each other: the three rates stand on top of the price list, with the change in a day. The key for the price list opens them at once (Settings > Shortcuts). They also show when you price check one of these orbs.', "Divine, Chaos ve Exalted'ın birbirine oranı: üçü de fiyat listesinin en üstünde, bir günlük değişimiyle. Fiyat listesinin tuşu onları tek basışta açar (Ayarlar > Tuşlar). Bu orblardan birinin fiyatına bakınca da çıkar."),
+    T('Price page: the app ticks more of the good mods by itself. One that still had to stay out says "good too", so you can tick it.', 'Fiyat sayfası: uygulama iyi modların daha çoğunu kendisi işaretliyor. Yine de dışarıda kalanın yanında "bu da iyi" yazar, istersen işaretlersin.'),
+    T('Price page: a mod that already counts in the DPS, the defenses or the resistances says "in the total". It looked as if the app had left it out.', "Fiyat sayfası: DPS'in, savunmanın ya da resistance'ın içinde zaten sayılan modun yanında \"toplamda\" yazıyor. Önceden seçilmemiş gibi duruyordu."),
+    T('New versions show up sooner: the app looks for one every 15 minutes instead of every hour.', 'Yeni sürümler daha erken görünür: uygulama saatte bir yerine 15 dakikada bir bakıyor.'),
+  ] },
   { version: '0.34.0', date: T('26 December 2026', '26 Aralık 2026'), items: [
     T("Searches: the app's own limit is gone, and so is the bar that counted them. Only the trade site's limit counts now, about 27 searches in five minutes. When the site asks for a break, the app waits that long and adds only five seconds.", 'Arama: uygulamanın kendi sınırı ve kalan hakkı sayan çubuk kalktı. Artık yalnızca pazar sitesinin sınırı var, beş dakikada yaklaşık 27 arama. Site ara isterse uygulama o kadar bekler, üstüne yalnızca beş saniye koyar.'),
     T('If you search very fast, the trade site can close your connection for about ten minutes. The app now warns you before that and leaves the choice to you.', 'Çok hızlı ararsan pazar sitesi bağlantını yaklaşık on dakika kapatabilir. Uygulama artık bunu önceden söyler, kararı sana bırakır.'),

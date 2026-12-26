@@ -116,6 +116,12 @@ test('birebir: item level, socket ve quality işaretli gelmez, hepsi birden boş
   assert.equal(passes(l, it, rows, exact, wider), true); for (const less of [{ ilvl: 70 }, { sockets: 1 }, { props: ['Energy Shield: 600'] }]) assert.equal(passes({ ...l, ...less }, it, rows, exact, wider), false, JSON.stringify(less))
 })
 
+test('sıradan iyi bir yüzüğün ve eldivenin dört iyi modu da aranır, ikisi değil', () => {
+  const picks = (it: ReturnType<typeof read>) => { const rows = marketRows(ds, it), rank = ranking(ds, it, rateItem(ds, it)); return chosenRows(rows, findable(ds, it, rows, presetEdits(rows, 'quick', 10, rank), rank)).map((x) => x.row.label).sort() }
+  assert.deepEqual(picks(item('Rings', 'Gold Ring', ['+85 to maximum Life', '+33% to Fire Resistance', '+30% to Cold Resistance', '+18% to Chaos Resistance'])), ['+18% to Chaos Resistance', '+85 to maximum Life', 'total Elemental Resistance'], 'iki resistance tek toplamda')
+  assert.deepEqual(picks(item('Gloves', 'Firm Bracers', ['+90 to maximum Life', 'Adds 13 to 22 Physical Damage to Attacks', '13% increased Attack Speed', '+33% to Fire Resistance'])), ['+90 to maximum Life', '13% increased Attack Speed', 'Adds 13 to 22 Physical Damage to Attacks', 'total Elemental Resistance'])
+})
+
 test('az bulunan bir araya gelişte en değersizi bırakılır, sıradan olanda hepsi aranır; en az ikisi ve DPS kalır', () => {
   const look = (it: ReturnType<typeof read>) => { const { rows, edits } = wide(it), rank = ranking(ds, it, rateItem(ds, it)), e = findable(ds, it, rows, edits, rank); return { before: chosenRows(rows, edits).map((x) => x.row), after: chosenRows(rows, e).map((x) => x.row), rare: rarely(ds, it, rows, e), rows, e, rank } }
   const ring = look(item('Rings', 'Gold Ring', ['+20 to maximum Life', '+20 to maximum Mana', '+10% to Fire Resistance'])); assert.deepEqual(ring.after, ring.before)

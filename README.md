@@ -190,7 +190,7 @@ The app keeps no log of what you do. It listens to the keyboard and the mouse to
 
 | Address | Why | When |
 |---|---|---|
-| `raw.githubusercontent.com` | new craft data from this repository, and whether there's a new version | every hour, two tiny files, and sooner if there was no answer. The data itself only if it changed |
+| `raw.githubusercontent.com` | new craft data from this repository, and whether there's a new version | two tiny files, the first every hour and the second every 15 minutes, and sooner if there was no answer. The data itself only if it changed |
 | `github.com`, `release-assets.githubusercontent.com` | a new version of the app, only from this project's releases | once per version, while the game is closed. Only if you used the setup |
 | `repoe-fork.github.io` | item pictures | the first time an item is shown. If you pick a key for stash prices, the pictures of everything with a list price, uniques included, once (about 12 MB) |
 | `web.poecdn.com` | GGG's public hourly summary of the Currency Exchange | every hour |

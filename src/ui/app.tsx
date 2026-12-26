@@ -406,7 +406,7 @@ function DataLine({ ds, state, upgrade, latest }: { ds: Dataset; state: DataStat
   return <span class="data" title={`${T('Game version', 'Oyun sürümü')} ${ds.gameVersion}${state?.news ? `. ${T('Last change', 'Son değişiklik')} ${clock(state.news.at)}: ${summaryOf(state.news)}` : ''}`}>
     <i class={`light ${busy ? 'busy' : failed ? 'bad' : ''}`} />
     {busy ? T('Checking game data…', 'Oyun verisi denetleniyor…') : failed ? T("Couldn't update, using saved data", 'Güncellenemedi, eldeki veri kullanılıyor') : state?.checkedAt ? <>{T('Game data checked', 'Oyun verisi denetlendi:')} <b>{clock(state.checkedAt)}</b></> : T('Game data ready', 'Oyun verisi hazır')}
-    <button class="link" disabled={busy} title={T('Checked every hour on its own', 'Her saat kendiliğinden denetlenir')} onClick={() => window.helper.checkData()}>{T('Check now', 'Denetle')}</button>
+    <button class="link" disabled={busy} title={T('On its own it looks for a new version every 15 minutes, and for new craft data every hour', 'Kendiliğinden 15 dakikada bir yeni sürüme, saatte bir yeni craft verisine bakar')} onClick={() => window.helper.checkData()}>{T('Check now', 'Denetle')}</button>
     <Upgrade state={upgrade} latest={latest} />
   </span>
 }

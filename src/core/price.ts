@@ -21,11 +21,22 @@ export interface PriceBook {
   at: number
   divine: number | null
   items: Record<string, Price>
+  /** Divine, Chaos and Exalted against each other; a pair nobody trades is left out. */
+  rates: Rate[]
   /** Public leagues in the data, most trades first. A new league shows up here on its own with its first trades. */
   leagues: string[]
   /** How many hourly summaries it is based on. */
   hours: number
 }
+/**
+ * What one orb is traded for in another, straight from the trades of these two. Working it out over Exalted would be off: the two ways differ
+ * by up to a tenth. d: change since about a day before, if that is known.
+ */
+export interface Rate { of: Orb; for: Orb; p: number; n: number; t: number; d: number | null }
+export type Orb = 'Divine Orb' | 'Chaos Orb' | 'Exalted Orb'
+const PAIRS: [id: string, of: Orb, quote: string, to: Orb][] = [[DIVINE, 'Divine Orb', CHAOS, 'Chaos Orb'], [DIVINE, 'Divine Orb', EX, 'Exalted Orb'], [CHAOS, 'Chaos Orb', EX, 'Exalted Orb']]
+/** A first start only has half a day; that isn't called a day. */
+const DAY = 20 * HOUR
 /** A league with few trades can be missing from a single hour; at least this many hours are needed before the choice is changed. */
 const SURE_HOURS = 6
 /** Has the league left the trade data (it ended, or the name was wrong)? */
@@ -80,7 +91,12 @@ export function priceBook(digests: Digest[], league: string): PriceBook | null {
   // One rate for Divine everywhere: the one the other prices were worked out with
   if (items[DIVINE] && quotes[DIVINE]) items[DIVINE].p = quotes[DIVINE]
   items[EX] = { p: 1, n: ENOUGH }
-  return { league, at: Math.max(...digests.map((d) => d.id)) + HOUR, divine: quotes[DIVINE] ?? null, items, leagues: [...count].sort((a, b) => b[1] - a[1]).map(([l]) => l).filter((l) => !l.includes('(PL')), hours: digests.length }
+  const at = Math.max(...digests.map((d) => d.id)) + HOUR
+  const rates = PAIRS.flatMap(([id, of, quote, to]): Rate[] => {
+    const list = (by.get(id) ?? []).filter((t) => t.q === quote).map((t) => ({ id: t.id, p: t.paid / t.n, n: t.n })), now = middle(list), first = Math.min(...list.map((t) => t.id)), then = now && now.t! - HOUR - first >= DAY ? middle(list.filter((t) => t.id === first)) : null
+    return now ? [{ of, for: to, p: now.p, n: now.n, t: now.t!, d: then && then.n >= ENOUGH ? now.p / then.p - 1 : null }] : []
+  })
+  return { league, at, divine: quotes[DIVINE] ?? null, items, rates, leagues: [...count].sort((a, b) => b[1] - a[1]).map(([l]) => l).filter((l) => !l.includes('(PL')), hours: digests.length }
 }
 
 /** Total of the items; the ones without a known price are counted separately. */
