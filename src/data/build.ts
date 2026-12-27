@@ -212,7 +212,7 @@ export function fitsWeapon(says: string, k: string): boolean {
   return !kind || (kind === 'Caster' ? caster : WEAPONS.has(k) && !caster && k !== 'Sceptre')
 }
 
-export async function buildDataset(get: Get, log: (line: string) => void): Promise<Dataset> {
+export async function buildDataset(get: Get, log: (line: string) => void, before?: Pick<Dataset, 'troops'> | null): Promise<Dataset> {
   const must = async (url: string, file: string) => { const t = await get(url, file); if (t === null) throw new Error(`missing at the source: ${url}`); return t }
   const version = (await must(`${REPOE}version.txt`, 'repoe/version.txt')).trim()
   const load = async (f: string): Promise<Any> => JSON.parse(await must(`${REPOE}${f}.min.json`, `repoe/${f}.json`))
@@ -484,7 +484,7 @@ export async function buildDataset(get: Get, log: (line: string) => void): Promi
   const notables = readNotables(await recipePage('Liquid_Emotions'))
   const runeshapes = readRuneshapes(await recipePage('Runeshape_Combinations'))
   const listed = readUniques(await recipePage('Unique_item'))
-  const troops = readTroops(await recipePage('Conquerors_of_Wraeclast_league')), temple = readTemple(await recipePage('Atziris_Temple'))
+  const troops = readTroops(await recipePage('Conquerors_of_Wraeclast_league'), before?.troops), temple = readTemple(await recipePage('Atziris_Temple'))
   if (!listed.uniques) log('  ! Unique_item: no list')
   if (temple.length < 15) log(`  ! Atziris_Temple: only ${temple.length} rooms, left out`)
   log(`Verisium Anvil ${forge.length}, Runeshape ${runeshapes.length}, Forgemaster's Bench ${bench.length}, anoint ${notables.length}, troops ${troops.length}, temple rooms ${temple.length}`)

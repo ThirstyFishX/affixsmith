@@ -26,7 +26,7 @@ const old = fs.existsSync(dataFile) ? { data: JSON.parse(gunzipSync(fs.readFileS
 const shipped = JSON.parse(fs.readFileSync(path.join(root, 'data', 'craft-data.json'), 'utf8')), prev = old?.data ?? shipped
 const version = (await createSource(cache, { repoe: 0, pages: Infinity, currencyPages: Infinity }).get(`${REPOE}version.txt`, 'repoe/version.txt'))?.trim()
 const source = createSource(cache, agesFor(cache, version ?? null))
-const next = await buildDataset(source.get, () => {})
+const next = await buildDataset(source.get, () => {}, prev)
 console.log(`game ${next.gameVersion}, ${source.stats.downloaded} files downloaded, ${source.stats.unchanged} unchanged, ${source.stats.stale} the site did not answer for`)
 
 const bad = rejectReason(prev, next) ?? (source.stats.stale ? rejectStale(prev, next) : null)

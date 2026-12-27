@@ -86,6 +86,9 @@ test('ordu: sayfadan asker okunur; aynı askerin rütbeleri bir kez sayılır, b
   const [a, b] = readTroops([troop('One', 'First Man', ['IconTagHuman', 'IconTagRanged', 'IconEnemyResistanceFireWeak', 'IconEnemyArmourStrong'], ['Deals Damage twice', 'Resistant to Cold', 'Sings <b>loudly</b>']), troop('One', 'First Man', [], [], '9,999'), troop('Two', 'Second &#39;Man', ['IconTagBeast'], [])].join(''))
   assert.deepEqual(a, { id: 'Test/One', n: 'First Man', f: 'Ezomytes', p: 1234, l: 50, d: 7, kinds: ['Human'], has: ['twice', 'sturdy'], ranged: 1, weak: ['fire'], odd: ['Sings loudly'] }); assert.deepEqual([b!.n, b!.p, b!.kinds, b!.odd], ["Second 'Man", 1234, ['Beast'], undefined])
   assert.deepEqual(readTroops('<html>'), [])
+  // 27 December 2026: every troop on the page had the picture of the first one
+  const same = [troop('One', 'First Man', [], []), troop('One', 'First Man', [], [], '9,999'), troop('One', 'Second &#39;Man', [], []), troop('One', 'New Man', [], [])].join(''), known = [{ id: 'Test/One', n: 'First Man' }, { id: 'Test/Two', n: "Second 'Man" }]
+  assert.deepEqual(readTroops(same, known).map((t) => [t.id, t.n, t.p]), [['Test/One', 'First Man', 1234], ['Test/Two', "Second 'Man", 1234]], 'ortak resim tanıtmaz, ad tanıtır; bilinmeyen ada başkasının resmi verilmez')
 })
 test('ordu: sayılar okunur, süs ve boşluk sayı sayılmaz', () => {
   for (const tall of [10, 13.5, 21]) for (const n of [1, 7, 23, 48, 90, 212, 569, 1644, 3807]) { const p = ground(120, 40, [10, 10, 10], n, 6); digits(p, n, 60, 9, tall); const r = readNumber(p, 10, 4, 100, 34, tall); assert.equal(r?.n, n, `${tall}: ${n}`); assert.ok(r!.low > 0.42) }

@@ -24,7 +24,7 @@ async function run(): Promise<void> {
   if (!patched && Date.now() - Date.parse(current.builtAt) < DAY) return send({ changes: null })
   const source = createSource(input.cacheDir, patched ? { repoe: 0, pages: HOUR, currencyPages: HOUR } : { repoe: 0, pages: DAY, currencyPages: 7 * DAY })
   // A short break after every page, so the CPU isn't busy in one go while the game runs.
-  const next = await buildDataset(async (url, file) => { const t = await source.get(url, file); await new Promise((r) => setTimeout(r, 60)); return t }, () => {})
+  const next = await buildDataset(async (url, file) => { const t = await source.get(url, file); await new Promise((r) => setTimeout(r, 60)); return t }, () => {}, current)
   const bad = rejectReason(current, next)
   if (bad) return send({ failed: `incomplete data (${bad})` })
   fs.writeFileSync(`${input.outFile}.tmp`, JSON.stringify(next))

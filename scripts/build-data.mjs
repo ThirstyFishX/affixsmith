@@ -21,6 +21,6 @@ if (process.argv.includes('--guide')) {
   console.log(`${Object.keys(sights).length} areas written to src/data/guide-sights.ts; run again without --guide`)
   process.exit(0)
 }
-const ds = await buildDataset(source.get, console.log)
+const ds = await buildDataset(source.get, console.log, fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null)
 fs.writeFileSync(out, JSON.stringify(ds))
 console.log(`${(fs.statSync(out).size / 1e6).toFixed(1)} MB, ${source.stats.downloaded} files downloaded`)
