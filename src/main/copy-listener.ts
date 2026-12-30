@@ -100,8 +100,8 @@ const OWN_MS = 500
  * Listens to the keys the player presses:
  *  - Ctrl+Alt+C: the game copies the item, the window opens with the same press,
  *  - Ctrl+C: updates the item if the window is already open (or the setting is on),
- *  - the keys the user picked (core/keys.ts): price check, price list, pictures, guide; only "toggle" hides the window.
- * With the setting on, the price key copies the item under the mouse first: the app adds what is missing of Ctrl+Alt+C, once (game-keys.ts).
+ *  - the keys the user picked (core/keys.ts): price check, what an item can roll, price list, pictures, guide; only "toggle" hides the window.
+ * With the setting on, the two keys for an item copy the one under the mouse first: the app adds what is missing of Ctrl+Alt+C, once (game-keys.ts).
  * Ctrl+click buys and moves items, so a Ctrl of the app is down as short as possible, and only together with the player's own Alt.
  * The hideout key sends the game's own chat command /hideout, once, after the player has let go of the shortcut.
  * GGG's rules: a key press sent to the game must come from a press made by hand and do one thing, and the clipboard may be read
@@ -145,6 +145,8 @@ export function createCopyListener(d: Deps) {
   }
   /** The price key opens the item on the price screen and searches. With the setting off it only opens it: what to search for, and when, is up to the player. */
   const goal = (a: KeyAction): Go => (a === 'search' && !d.keySearch() ? 'market' : a)
+  /** Where the key leads when nothing was copied: the item at hand, without a search. */
+  const page = (a: KeyAction): Go => (a === 'search' ? 'market' : a)
   /** When a press copied nothing the usual way. */
   let nothingAt = -Infinity
   /** The listener has missed once that Alt went up. Then the app leaves the player's Alt alone, or it could stay up. */
@@ -163,7 +165,7 @@ export function createCopyListener(d: Deps) {
       try {
         await d.wait(ALT_MS)
         for (let t = 0; t < HEAR_MS && d.unheard(); t += STEP_MS) await d.wait(STEP_MS)
-        if (d.unheard()) { deaf = true; d.onAction('market'); d.onMissed('late'); d.log(`key ${a}: no C sent, the listener didn't notice that Alt was let go`); return true }
+        if (d.unheard()) { deaf = true; d.onAction(page(a)); d.onMissed('late'); d.log(`key ${a}: no C sent, the listener didn't notice that Alt was let go`); return true }
         before = d.counter(); sent = d.tapCopy(a)
         if (Array.isArray(sent)) {
           own.push(...sent); ownAt = d.now()
@@ -174,7 +176,7 @@ export function createCopyListener(d: Deps) {
       await d.wait(STEP_MS); d.letGo(true)
     }
     if (!Array.isArray(sent)) {
-      d.onAction('market')
+      d.onAction(page(a))
       d.onMissed(sent ?? 'away')
       d.log(`key ${a}: no C sent, ${sent === 'click' ? 'a mouse button was down' : sent ? `${sent === 'ctrl' ? 'Ctrl' : 'Alt'} wasn't down anymore` : "the game wasn't in front anymore"}`)
       return true
@@ -189,8 +191,8 @@ export function createCopyListener(d: Deps) {
     } else {
       if (!other) nothingAt = d.now()
       // The picture comes first: once the window is open the game may take the description away
-      const looks = d.looks(), read = looks && (await d.onLook(goal(a)))
-      if (!read) { d.onAction('market'); d.onMissed(looks ? 'unread' : 'none') }
+      const looks = a === 'search' && d.looks(), read = looks && (await d.onLook(goal(a)))
+      if (!read) { d.onAction(page(a)); d.onMissed(looks ? 'unread' : 'none') }
       d.log(`key ${a}: ${keys} sent once, the game copied nothing, Alt ${altFirst ? 'was down first' : 'came with C'}${looks ? `; one picture of the game window, ${read ? 'a support gem was read' : 'no support gem on it'}` : ''}`)
     }
     return true

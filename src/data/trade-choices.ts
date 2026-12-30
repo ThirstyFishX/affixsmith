@@ -1526,6 +1526,8 @@ const has = (c: Choice, kind: string): boolean => { const i = KINDS.indexOf(kind
 
 /** The stats with a choice for this line. */
 export function choiceStats(pattern: string, kind: string): number[] { load(); return [...new Set((texts.get(pattern) ?? []).filter((c) => has(c, kind)).map((c) => c.stat))] }
+/** Every line with a choice that the site has in this kind. */
+export function everyChoice(kind: string): string[] { load(); return [...texts].filter(([, l]) => l.some((c) => has(c, kind))).map(([t]) => t) }
 /** What the site calls the filter of a line in one kind. Empty: it needs a choice, and the site has none for this line. */
 export function siteIds(kind: string, stat: number, pattern: string): string[] {
   const n = Math.abs(stat), id = `${kind}.stat_${n}`

@@ -112,8 +112,10 @@ export function sameUnit(ex: number, among: number[], divine: number | null): st
   const text = v > 0 && v < 0.01 ? T('<0.01', '<0,01') : v.toLocaleString(locale(), { maximumFractionDigits: v < 0.1 ? 2 : v < 10 ? 1 : 0 })
   return `${text} ${big ? 'Divine' : 'Exalted'}`
 }
-/** A price of one Divine or more is given in Divine. */
-export function money(ex: number, divine: number | null): { amount: string; unit: 'Divine Orb' | 'Exalted Orb' } {
-  const big = divine !== null && ex >= divine, v = big ? ex / divine : ex
-  return { amount: v > 0 && v < 0.1 ? T('<0.1', '<0,1') : v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 }), unit: big ? 'Divine Orb' : 'Exalted Orb' }
+/** A price is given in the most valuable of the three currencies it comes to at least one of, like the sellers do: Divine, Chaos, or else Exalted. */
+export function money(ex: number, divine: number | null, chaos: number | null = null): { amount: string; unit: 'Divine Orb' | 'Chaos Orb' | 'Exalted Orb' } {
+  let unit: 'Divine Orb' | 'Chaos Orb' | 'Exalted Orb' = 'Exalted Orb', one = 1
+  for (const [name, worth] of [['Chaos Orb', chaos], ['Divine Orb', divine]] as const) if (worth !== null && worth > one && ex >= worth) { unit = name; one = worth }
+  const v = ex / one
+  return { amount: v > 0 && v < 0.1 ? T('<0.1', '<0,1') : v.toLocaleString(locale(), { maximumFractionDigits: v < 10 ? 1 : 0 }), unit }
 }

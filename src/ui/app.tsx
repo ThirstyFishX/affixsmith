@@ -22,7 +22,7 @@ import type { GameLang, Reading } from '../main/reader.ts'
 import { parseItem } from '../core/parse.ts'
 import { resolveSockets } from '../core/sockets.ts'
 import { reveal, revealOptions, tryAction, tryVaal, type Trial, type VaalOutcome } from '../core/simulate.ts'
-import type { Affix, Dataset, Item, ItemMod, ModDef } from '../core/types.ts'
+import type { Affix, Dataset, Item, ItemMod, ModDef, Wanted } from '../core/types.ts'
 import type { Theme } from '../core/value.ts'
 import type { DataState } from '../main/data.ts'
 import type { UpgradeState } from '../main/upgrade.ts'
@@ -57,6 +57,9 @@ import type { Day, ScoutBook } from '../core/scout.ts'
 import { Caps, StartKeys, type KeyState } from './keys.tsx'
 import { RuneLabels, RunesPanel, scanRunes, type Scan } from './runes.tsx'
 import { StashLabels, readyGear, readyIcons, scanStash, stashLog, type StashScan } from './stash.tsx'
+import { ToolBar } from './bar.tsx'
+import { PickView } from './view.tsx'
+import type { Tool } from '../core/bar.ts'
 import { Badge } from './logo.tsx'
 import { LATEST, SettingsPanel, cameBack, hasNews, type Options, type Page } from './settings.tsx'
 import { Trend, useDays } from './chart.tsx'
@@ -64,6 +67,8 @@ import type { League } from './league.tsx'
 import { PricesPanel, UniquePrice, uniqueOf, usePriceList, type Row } from './prices.tsx'
 import { LootFilter } from './loot-filter.tsx'
 import { StashSearch } from './stash-search.tsx'
+import { FindPage } from './find.tsx'
+import { typedItem } from '../core/typed.ts'
 import { gemText, type Line as TextLine } from '../core/gem-line.ts'
 import { readGem } from './gem-name.ts'
 import { ThingView, type Thing } from './thing.tsx'
@@ -80,7 +85,7 @@ declare global {
 const clock = (iso: string) => new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 type Tab = 'advice' | 'how' | 'mods' | 'ways' | 'make' | 'market'
 /** The tab to open after a click and how it starts. A new n builds the tab from scratch. */
-interface Jump { tab: Tab; n: number; only?: Affix; q?: string; group?: Group; view?: View; preset?: Preset; mod?: ItemMod; sockets?: number; mods?: ModDef[]; /** Brought back from the row of the last items. */ back?: boolean; /** Search as soon as the market tab opens. */ search?: boolean; /** The key was pressed with the tab open already: the same, without building it again. */ press?: number }
+interface Jump { tab: Tab; n: number; only?: Affix; q?: string; group?: Group; view?: View; preset?: Preset; mod?: ItemMod; sockets?: number; mods?: ModDef[]; /** Prefixes and suffixes apart, instead of the most wanted first. */ split?: boolean; /** Brought back from the row of the last items. */ back?: boolean; /** Search as soon as the market tab opens. */ search?: boolean; /** The key was pressed with the tab open already: the same, without building it again. */ press?: number }
 const TABS = ([['advice', T('Advice', 'Öneri')], ['how', T('How to', 'Nasıl yapılır?')], ['mods', T('Possible mods', 'Ne gelebilir?')], ['ways', T('Methods', 'Craft yolları')], ['make', T('Craft it yourself', 'Kendin craft et')]] as [Tab, string][]).filter(([t]) => ADVICE || t !== 'advice')
 /** The tab a new kind of item opens on. */
 const HOME: Tab = ADVICE ? 'advice' : 'mods'
@@ -95,7 +100,7 @@ function App() {
   const current = useRef<Item | null>(null)
   const setItem = (i: Item) => { current.current = i; setTrials([]); setReal(i) }
   /** The screen shown instead of the item. */
-  const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | 'report' | 'stash' | 'loot' | 'army' | 'temple' | null>(() => (cameBack() ? 'settings' : null)), [scan, setScan] = useState<Scan | null>(null), [stash, setStash] = useState<StashScan | null>(null), [army, setArmy] = useState<ArmyScan | null>(null), [temple, setTemple] = useState<Told>({ n: 0 }), nthStash = useRef(0), /** The player moved an item while the inventory was still being read: what the picture shows of it is old. */ moved = useRef(false), [/** Items of it that were clicked since. */ taken, setTaken] = useState<ReadonlySet<number>>(new Set()), [/** Prices stand on top of the game, this high. */ above, setAbove] = useState<{ h: number; what: PictureKey } | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
+  const [panel, setPanel] = useState<'settings' | 'prices' | 'runes' | 'report' | 'stash' | 'loot' | 'army' | 'temple' | 'find' | null>(() => (cameBack() ? 'settings' : null)), [scan, setScan] = useState<Scan | null>(null), [stash, setStash] = useState<StashScan | null>(null), [army, setArmy] = useState<ArmyScan | null>(null), [temple, setTemple] = useState<Told>({ n: 0 }), nthStash = useRef(0), /** The player moved an item while the inventory was still being read: what the picture shows of it is old. */ moved = useRef(false), [/** Items of it that were clicked since. */ taken, setTaken] = useState<ReadonlySet<number>>(new Set()), [/** Prices stand on top of the game, this high. */ above, setAbove] = useState<{ h: number; what: PictureKey } | null>(null), [page, setPage] = useState<Page>('general'), [options, setOptions] = useState<Options | null>(null)
   /** Something you don't craft but want the price of. */
   const [asked, setThing] = useState<Thing | null>(null), /** The key on the page, or the one this page was opened from, and what it leads to. */ keyed = asked && (dropsOf(asked.names) ? asked : asked.from), boss = keyed ? dropsOf(keyed.names) : undefined, thing = useRef<Thing | null>(null), nth = useRef(0), /** The update screen is up. */ held = useRef(false)
   const setAsked = (t: Thing | null) => { thing.current = t; setThing(t) }
@@ -151,12 +156,14 @@ function App() {
       else {
         const t: Thing = { names: r.names ?? [], stack: r.stack ?? 1, level: r.level ?? null, ...(r.area ? { area: r.area } : {}), gem: r.gem, unknown: r.unknown, auto: then === 'search' ? ++nth.current : 0 }, old = thing.current
         tell(t, text)
-        setPanel(null); setAsked(old && JSON.stringify({ ...old, auto: 0 }) === JSON.stringify({ ...t, auto: 0 }) && (!t.auto || found(old)) ? old : t); setMessage(null); return
+        setPanel(null); setAsked(old && JSON.stringify({ ...old, auto: 0 }) === JSON.stringify({ ...t, auto: 0 }) && (!t.auto || found(old)) ? old : t); setMessage(then === 'affixes' ? NO_AFFIX : null); return
       } // gem, currency and so on: only the price is shown, the window doesn't open on its own
       window.helper.itemShown()
     }
     showText = show
     setEdit((e) => e && renew(e, ds))
+    const named = current.current?.typed, typed = named && typedItem(ds, named)
+    if (named) { if (typed) setItem(typed); else { current.current = null; setTrials([]); setReal(null) } return }
     const again = last.current && parseItem(ds, last.current)
     if (again && again.ok) { tell(again.item, last.current!); setItem(again.item) }
   }, [ds])
@@ -258,6 +265,8 @@ function App() {
     place(of as Item, text, of === current.current)
     go('market', { ...wayBack(of), back: true })
   }
+  /** Opens the price page for something the player named. Nothing is searched yet. */
+  const seek = (w: Wanted) => { const i = typedItem(ds!, w); if (!i) return; place(i, w.name, false); last.current = null; go('market') }
   /** The listings found for this item are still here: pressing the key on it again shows them and uses no search. */
   const found = (of: object): boolean => keptFor(of)?.league === readSaved().league
   /** A shortcut was pressed (if an item was read, it is on screen already). */
@@ -267,6 +276,7 @@ function App() {
     if (a === 'guide') { setPage('general'); setPanel('settings'); return } // the key of the guide while it is off: this is where it is turned on
     setPanel(null)
     if ((a === 'search' || a === 'market') && thing.current) { if (a === 'search' && !found(thing.current)) setAsked({ ...thing.current, auto: ++nth.current }); return } // the orb or other item on screen
+    if (a === 'affixes' && thing.current) { setMessage(NO_AFFIX); return }
     setAsked(null)
     if (!current.current) { setMessage(T('Hover an item in the game, then press the key again.', 'Oyunda fareyi bir itemin üstüne getir, sonra tuşa yeniden bas.')); return }
     if (a === 'search' && same && found(current.current)) a = 'market'
@@ -274,6 +284,7 @@ function App() {
       if (a === 'search' && !(unknown && jump.search)) setJump((j) => ({ ...j, search: true, press: -++nth.current - 0.5 /* never the number of a click on a candidate (which.tsx) */ }))
       return
     }
+    if (a === 'affixes') { if (!same || tab !== 'mods' || !jump.split || trials.length) { setTrials([]); go('mods', { split: true }) } return }
     if (a === 'search') go('market', { search: true }); else go(a)
   }
 
@@ -302,23 +313,25 @@ function App() {
     setUpdate({ version, waiting: true, bad: false })
     void window.helper.upgrade().then((r) => setUpdate({ version, waiting: false, bad: r !== 'ok' }), () => setUpdate({ version, waiting: false, bad: true }))
   }
+  /** Is the page of this tool open? */
+  const shows = (t: Tool): boolean => (t === 'craft' ? !!item && !panel && !asked && tab !== 'market' : t === 'market' ? !panel && !!(asked || (item && tab === 'market')) : panel === t)
+  /** The tools at the top. Pressing the one that is open closes its page. */
+  const openTool = (t: Tool) => {
+    if (t === 'read') manualRead()
+    else if (t === 'craft') { setPanel(null); setAsked(null); if (tab === 'market') go(craft.current) }
+    else if (t === 'market') { if (asked) setPanel(null); else doAction('market') }
+    else setPanel(panel === t ? null : t)
+  }
   /** An unidentified Unique: it could be any of its base. */
   const unknown = item?.rarity === 'Unique' && item.unidentified
   /** Nothing is ever crafted on it: there is only the item and the way to its price, no tabs. */
-  const closed = !!item && !canCraft(item), craftTab = closed && tab !== 'market' ? null : tab
+  const closed = !!item && (!canCraft(item) || item.typed?.what === 'class'), craftTab = closed && tab !== 'market' ? null : tab
   return (
     <ScaleContext.Provider value={scaleOf(options?.textSize ?? 'normal')}><RecentContext.Provider value={recall}><PriceContext.Provider value={prices}><div class={`shell k-${item?.rarity ?? 'None'} ${item?.corrupted ? 'g-corrupted' : item?.mods.some((m) => m.desecrated) ? 'g-desecrated' : item?.mods.some((m) => m.fractured) ? 'g-fractured' : ''}`}>
       <header class="plate">
         <div class="title" lang="en"><Badge /></div>
         {!gate && <>
-        <button class="icon" title={T('Read the copied item', 'Panodaki itemi oku')} aria-label={T('Read the copied item', 'Panodaki itemi oku')} onClick={() => manualRead()}><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3" /></svg></button>
-        <button class={`icon wide ${item && !panel && !asked && tab !== 'market' ? 'on' : ''}`} data-to="craft" title={T('Craft this item', 'Bu itemi craftla')} onClick={() => { setPanel(null); setAsked(null); if (tab === 'market') go(craft.current) }}><svg viewBox="0 0 16 16"><path d="M9.2 6.8 3.6 12.4a1.1 1.1 0 0 1-1.6-1.6l5.6-5.6M6.6 3.6 9 1.8l5.2 5.2-1.6 1.6z" /></svg><span>Craft</span></button>
-        <button class={`icon wide ${!panel && (asked || (item && tab === 'market')) ? 'on' : ''}`} data-to="market" title={T('Check its price on the market', 'Pazardaki fiyatına bak')} onClick={() => { if (asked) setPanel(null); else doAction('market') }}><svg viewBox="0 0 16 16"><path d="M2 2.5h5.6L14 8.9 8.9 14 2.5 7.6z" /><circle cx="5.3" cy="5.4" r=".9" /></svg><span>{T('Price', 'Fiyat')}</span></button>
-        <button class={`icon ${panel === 'prices' ? 'on' : ''}`} data-to="prices" title={T('All prices', 'Bütün fiyatlar')} aria-label={T('All prices', 'Bütün fiyatlar')} aria-pressed={panel === 'prices'} onClick={() => setPanel(panel === 'prices' ? null : 'prices')}><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4.5" rx="5" ry="2" /><path d="M3 4.5v7c0 1.1 2.2 2 5 2s5-.9 5-2v-7M3 8c0 1.1 2.2 2 5 2s5-.9 5-2" /></svg></button>
-        <button class={`icon ${panel === 'stash' ? 'on' : ''}`} data-to="stash" title={T('Stash search', 'Stash araması')} aria-label={T('Stash search', 'Stash araması')} aria-pressed={panel === 'stash'} onClick={() => setPanel(panel === 'stash' ? null : 'stash')}><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.2" /><path d="M10.2 10.2 14 14" /></svg></button>
-        <button class={`icon ${panel === 'army' ? 'on' : ''}`} data-to="army" title={T('Conquerors army', 'Conquerors ordusu')} aria-label={T('Conquerors army', 'Conquerors ordusu')} aria-pressed={panel === 'army'} onClick={() => setPanel(panel === 'army' ? null : 'army')}><svg viewBox="0 0 16 16"><path d="M4 14V2M4 2.8h8.5L10.3 5.6l2.2 2.8H4" /></svg></button>
-        <button class={`icon ${panel === 'temple' ? 'on' : ''}`} data-to="temple" title="Temple boss rush" aria-label="Temple boss rush" aria-pressed={panel === 'temple'} onClick={() => setPanel(panel === 'temple' ? null : 'temple')}><svg viewBox="0 0 16 16"><path d="M1.8 13.5h12.4M3.6 13.5v-3h8.8v3M5.4 10.5v-3h5.2v3M6.8 7.5V4.2h2.4v3.3" /></svg></button>
-        <button class={`icon ${panel === 'loot' ? 'on' : ''}`} data-to="loot" title="Loot filter" aria-label="Loot filter" aria-pressed={panel === 'loot'} onClick={() => setPanel(panel === 'loot' ? null : 'loot')}><svg viewBox="0 0 16 16"><path d="M2 3h12L9.6 8.4v4.8l-3.2-1.7V8.4z" /></svg></button>
+        <ToolBar on={shows} go={openTool} />
         <button class={`icon gear ${panel === 'settings' ? 'on' : ''}`} title={T('Settings', 'Ayarlar')} aria-label={T('Settings', 'Ayarlar')} aria-pressed={panel === 'settings'} onClick={() => setPanel(panel === 'settings' ? null : 'settings')}><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.1" /><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" /><circle cx="8" cy="8" r="4.6" /></svg>{hasNews() && <i class="dot" />}</button>
         </>}
         <button class="icon close" title={T('Hide', 'Gizle')} aria-label={T('Hide', 'Gizle')} onClick={() => window.helper.hide()}><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg></button>
@@ -330,15 +343,15 @@ function App() {
         <button class="chip" onClick={() => window.helper.setOption('moved', false)}>{T('Got it', 'Anladım')}</button></div>}
       {message && <div class="banner">{message}{message === MISSED.none && options && !options.gemLook && <p class="ask"><span>{T("Was it a support gem in the Skills window? The game doesn't copy those, but the app can read the name: if a press copies nothing, it takes one picture of the game and throws it away right after.", "Skills penceresindeki bir support gem miydi? Oyun onları kopyalamıyor ama uygulama adını okuyabilir: basışta bir şey kopyalanmazsa oyunun tek bir resmini alır, okuyunca atar.")}</span>
         <button class="chip" onClick={() => { const said = T('Support gems are read from the screen now. Hover the gem and press your price key again. You can switch it off in Settings > Shortcuts.', "Support gem'ler artık ekrandan okunuyor. Gem'in üstüne gel, fiyat tuşuna yeniden bas. Ayarlar > Tuşlar'dan kapatabilirsin."); window.helper.setOption('gemLook', true); setMessage(said); setTimeout(() => setMessage((m) => (m === said ? null : m)), 15_000) }}>{T('Read support gems', "Support gem'leri oku")}</button></p>}</div>}
-      {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel ds={ds} page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'loot' ? <LootFilter ds={ds} scout={scout} league={where} at={asked?.names[0] ?? null} back={() => setPanel(null)} /> : panel === 'stash' ? <StashSearch ds={ds} item={item} back={() => setPanel(null)} /> : panel === 'army' ? <ArmyPanel ds={ds} keys={keyState.keys} scan={army} set={setArmy} back={() => setPanel(null)} toKeys={() => { setPage('keys'); setPanel('settings') }} /> : panel === 'temple' ? <TemplePanel key={temple.n} told={temple} ds={ds} keys={keyState.keys} back={() => setPanel(null)} toKeys={() => { setPage('keys'); setPanel('settings') }} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel('prices')} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} toRunes={() => setPanel('runes')} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
+      {!ds ? <p class="empty">{T('Loading data…', 'Veri yükleniyor…')}</p> : panel ? <div class="scroll"><main>{panel === 'settings' ? <SettingsPanel ds={ds} page={page} setPage={setPage} keys={keyState} options={options} league={where} back={() => setPanel(null)} /> : panel === 'loot' ? <LootFilter ds={ds} scout={scout} league={where} at={asked?.names[0] ?? null} back={() => setPanel(null)} /> : panel === 'find' ? <FindPage ds={ds} pick={seek} back={() => setPanel(null)} toPrices={() => setPanel('prices')} /> : panel === 'stash' ? <StashSearch ds={ds} item={item} back={() => setPanel(null)} /> : panel === 'army' ? <ArmyPanel ds={ds} keys={keyState.keys} scan={army} set={setArmy} back={() => setPanel(null)} toKeys={() => { setPage('keys'); setPanel('settings') }} /> : panel === 'temple' ? <TemplePanel key={temple.n} told={temple} ds={ds} keys={keyState.keys} back={() => setPanel(null)} toKeys={() => { setPage('keys'); setPanel('settings') }} /> : panel === 'runes' ? <RunesPanel ds={ds} scout={scout} league={where} keys={keyState.keys} scan={scan} back={() => setPanel('prices')} toKeys={() => { setPage('keys'); setPanel('settings') }} open={(n, stack) => { setPanel(null); setAsked({ names: [n], stack, level: null, auto: 0 }) }} /> : <Listed ds={ds} scout={scout} league={where} back={() => setPanel(null)} toRunes={() => setPanel('runes')} open={(r) => { setPanel(null); setAsked({ names: [r.n], stack: 1, level: null, auto: 0 }) }} />}</main></div>
         : asked ? <div class="scroll"><main>{asked.from ? <Back to={shown(asked.from.names[0]!)} on={() => setAsked(asked.from!)} /> : item && <Back to={item.name} rarity={item.rarity} on={() => setAsked(null)} />}{boss && <Drops ds={ds} scout={scout} of={boss} at={keyed === asked ? undefined : asked.names[0]} open={(n) => { if (n !== asked.names[0]) setAsked({ names: [n], stack: 1, level: null, auto: 0, from: keyed! }) }} />}{asked.unknown ? <Which of={asked} ds={ds} scout={scout} base={asked.unknown} auto={asked.auto} league={where} /> : <ThingView key={JSON.stringify([asked.names, asked.level, asked.area, asked.gem])} ds={ds} scout={scout} thing={asked} league={where} />}</main></div>
         : !item ? <Empty keys={keyState} copies={options?.pressCopy !== false} more={() => { setPage('keys'); setPanel('settings') }} /> : <div class="scroll" ref={scroll}>
         {tab !== 'market' && !closed && <nav ref={tabs}>
           {TABS.map(([t, label]) => <button class={tab === t ? 'on' : ''} onClick={() => go(t)}>{label}</button>)}
         </nav>}
-        {tab !== 'market' && (closed || tab !== 'make') && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
+        {tab !== 'market' && item.typed?.what !== 'class' && (closed || tab !== 'make') && <ItemCard ds={ds} item={item} rating={rating} trial={trials.length > 0} targets={targets} toggle={pickTarget} go={go} scout={scout} onSite={() => go('market', { search: true })} />}
         <main class={tab === 'market' && !unknown ? 'flush' : ''}>
-          {!craftTab && <Notice locked title={T(`${item.base}: no crafting help`, `${item.base}: craft yardımı yok`)}><p>{T("These come Corrupted, so normal crafting doesn't work on them. You can still check the price.", 'Bunlar Corrupted gelir, normal craft işlemez. Fiyatına yine bakabilirsin.')}</p>
+          {!craftTab && <Notice locked title={T(`${item.name || item.base}: no crafting help`, `${item.name || item.base}: craft yardımı yok`)}><p>{item.typed ? T('That depends on the base. Name one in the market search, or copy an item in the game.', 'Bu, base\'e göre değişir. Pazarda ara sayfasında bir base adı yaz ya da oyunda bir item kopyala.') : T("These come Corrupted, so normal crafting doesn't work on them. You can still check the price.", 'Bunlar Corrupted gelir, normal craft işlemez. Fiyatına yine bakabilirsin.')}</p>
             <button class="chip" onClick={() => go('market')}>{T('Check its price', 'Fiyatına bak')}</button></Notice>}
           {craftTab === 'advice' && <AdviceTab ds={ds} item={item} actions={actions} rating={rating} theme={rating?.theme ?? null} setTheme={setTheme} choice={choice} setChoice={setChoice} targets={targets} toggle={toggleTarget} setTargets={setTargets} lab={lab} toMods={() => go('mods')} toHow={() => go('how')} toItems={() => go('ways', { view: 'items' })} toBuilds={() => window.helper.openBuilds(league)} toMarket={(mods) => go('market', mods ? { preset: 'goal', mods } : {})} />}
           {craftTab === 'how' && <HowTo ds={ds} item={item} rating={rating} lab={lab} aim={ADVICE ? (mods) => { setTargets(mods); setChoice('own'); go('advice') } : null} toMarket={(mods) => go('market', { preset: 'goal', mods })} />}
@@ -370,6 +383,7 @@ let lookNow: (source: string, then: Go) => void = () => {}
 let shootNow: (source: string, h: number, what: PictureKey, again: boolean) => void = () => {}
 /** An item linked in chat needs Alt down before the rest of the copy key, one that lies under its description needs it up. The second press goes the other way (copy-listener.ts). */
 const LINKED = T(' An item linked in chat can need a second press.', ' Sohbette gösterilen item ikinci basışta gelebilir.')
+const NO_AFFIX = T('This has no prefixes or suffixes, so here is its price.', 'Bunun prefix\'i ya da suffix\'i olmaz, fiyatı aşağıda.')
 const MISSED = {
   self: T("The keyboard was still in a text box of this window. It's free now, so hover the item and press again. If that doesn't work, click the game once.", 'Klavye bu pencerenin yazı kutusundaydı, bırakıldı. Itemin üstündeyken yeniden bas; olmazsa oyuna bir kez tıkla.'),
   away: T("No new item was read because the game wasn't in front. Click the game once, then press again.", 'Yeni item okunmadı, çünkü oyun önde değildi. Oyuna bir kez tıkla, sonra yeniden bas.'),
@@ -439,6 +453,7 @@ function News({ ds, news, actions }: { ds: Dataset; news: NonNullable<DataState[
 
 const Empty = ({ keys, copies, more }: { keys: KeyState; /** The price key copies the item itself. */ copies: boolean; more: () => void }) => (
   <div class="empty start">
+    <PickView />
     <p class="lead">{T('Your shortcuts', 'Tuşların')}<small>{T('Click a box to pick or change a key.', 'Seçmek ya da değiştirmek için kutuya tıkla.')}</small></p>
     <StartKeys state={keys} copies={copies} more={more} />
     <button class="primary" onClick={() => manualRead()}>{T('Read the copied item', 'Panodaki itemi oku')}</button>

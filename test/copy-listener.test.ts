@@ -176,14 +176,14 @@ function direct(o: { item?: string | null; /** Sohbetteki item: oyun ona ancak A
   const g = { item: 'item A' as string | null, clip: '', sent: [] as KeyAction[], ctrl: true, alt: false, texts: [] as string[], onSelf: false, front: true, writing: false, under: null as string | null }
   if (o.item !== undefined) g.item = o.item
   const r = rig({
-    copies: () => 'ctrl', mouseOnSelf: () => g.onSelf, isGameFront: () => g.front, isSelfFront: () => !g.front, codeOf: (a) => (a === 'search' ? key : null),
+    copies: () => 'ctrl', mouseOnSelf: () => g.onSelf, isGameFront: () => g.front, isSelfFront: () => !g.front, codeOf: (a) => (a === 'search' || a === 'affixes' ? key : null),
     letGo: () => { g.alt = false },
     startCopy: (_a, altFirst) => { if (!g.front) return null; if (!g.ctrl) return 'ctrl'; assert.ok(!g.alt, 'önceki Alt bırakılmadan yenisine basıldı'); g.alt = altFirst; if (o.chat) g.under = null; return back(key === 46 ? ['up'] : []) },
-    tapCopy: () => { if (!g.front) return null; if (!g.ctrl) return 'ctrl'; g.alt = true; g.sent.push('search'); if (!o.chat) g.under = g.item; g.writing = g.under !== null; return back(['down', 'up']) },
+    tapCopy: (a) => { if (!g.front) return null; if (!g.ctrl) return 'ctrl'; g.alt = true; g.sent.push(a); if (!o.chat) g.under = g.item; g.writing = g.under !== null; return back(['down', 'up']) },
     wait: async (ms) => { r.s.time += ms; if (g.writing) { g.writing = false; g.clip = g.under!; r.s.counter++ } else if (g.alt && ms >= 2 * 1000 / 60) g.under = g.item }, readText: async () => { r.s.reads++; g.texts.push(g.clip); return g.clip }, ...o.over,
   })
   const back = (c: ('down' | 'up')[]) => { for (const x of c) queueMicrotask(() => { const e = { keycode: 46, ctrlKey: true, shiftKey: false, altKey: true }; void (x === 'down' ? r.l.keydown(e) : r.l.keyup(e)) }); return c }
-  const tap = async (a: KeyAction, gap = 400) => { r.s.time += gap; await r.l.press(a); if (a === 'search') r.l.keyup({ keycode: key, ctrlKey: false, shiftKey: false, altKey: true }) }
+  const tap = async (a: KeyAction, gap = 400) => { r.s.time += gap; await r.l.press(a); if (a === 'search' || a === 'affixes') r.l.keyup({ keycode: key, ctrlKey: false, shiftKey: false, altKey: true }) }
   return { ...r, g, tap }
 }
 test('kısayol farenin altındaki itemde doğrudan çalışır: basış başına bir kopyalama tuşu, bir okuma', async () => {
@@ -222,6 +222,13 @@ test("support gem: oyun bir şey kopyalamadıysa ve ayar açıksa basış başı
   s.visible = false; g.item = 'A'; await tap('search'); assert.deepEqual([asked.length, s.reads, s.missed], [1, 2, []], "gem'den sonra aynı item yeniden açılır")
   g.item = null; s.visible = false; reads = false; await tap('search'); assert.deepEqual([asked.length, s.acts, s.missed], [2, ['market'], ['unread']])
   s.visible = false; on = false; await tap('search'); assert.deepEqual([asked.length, s.missed], [2, ['unread', 'none']], 'ayar kapalı: resim yok'); assert.equal(s.shots, 0)
+})
+test('"bu iteme ne gelebilir" tuşu: fiyat tuşu gibi tek kopya, tek okuma; aramaya da, gem resmine de, fiyat sayfasına da gitmez', async () => {
+  const { s, g, tap } = direct({ over: { keySearch: () => true, looks: () => true } }) // onLook çağrılsa rig hata verir
+  await tap('affixes'); assert.deepEqual([g.sent, g.texts, s.then, s.missed, s.visible], [['affixes'], ['item A'], ['affixes'], [], true])
+  g.item = 'item B'; await tap('affixes'); assert.deepEqual([g.texts, s.then], [['item A', 'item B'], ['affixes', 'affixes']])
+  g.item = null; await tap('affixes'); assert.deepEqual([g.sent.length, s.reads, s.acts, s.missed, s.shots], [3, 2, ['affixes'], ['none'], 0], 'altında item yok: eldeki itemin listesi, nedeni söylenir')
+  g.item = 'item B'; await tap('search'); assert.deepEqual([g.sent.at(-1), s.then.at(-1)], ['search', 'search'], 'iki tuş birbirini engellemez')
 })
 test('tuşu basılı tutmak yeni kopyalama tuşu göndermez; bırakıp yeniden basmak gönderir', async () => {
   for (const first of [250, 500, 1000]) {

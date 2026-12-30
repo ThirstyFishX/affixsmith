@@ -1,7 +1,8 @@
 import './tr.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CLICK_AWAY, DEFAULT_KEYS, KEY_ACTIONS, altNote, canCopy, goesWithClick, holdsOf, isClickAway, needsItem, pickKey, readMoved, skillNote, skillOffer, swapped, upgradeKeys, caps, fromPress, keyProblem, readKeys, split } from '../src/core/keys.ts'
+import { CLICK_AWAY, DEFAULT_KEYS, KEY_ACTIONS, altNote, canCopy, goesWithClick, holdsOf, isClickAway, needsItem, pickKey, readMoved, skillNote, skillOffer, swapped, upgradeKeys, caps, codeOfKey, fromPress, keyProblem, readKeys, setSigns, split, usesAlt } from '../src/core/keys.ts'
+import { hookCode } from '../src/main/hook-code.ts'
 
 const press = (keyCode: number, m = '') => fromPress({ keyCode, ctrlKey: m.includes('c'), altKey: m.includes('a'), shiftKey: m.includes('s'), metaKey: m.includes('w') })
 test('tuş adı: basılan tuştan okunur, yalnızca Ctrl/Alt beklenir, bilinmeyen tuş reddedilir', () => {
@@ -22,7 +23,9 @@ test('itemle çalışan kısayolda Ctrl ya da Alt şarttır, ötekilerde değil;
     for (const k of ['Alt+E', 'Alt+Shift+K', 'Ctrl+G', 'Ctrl+Shift+K', 'Ctrl+Alt+F9']) assert.equal(keyProblem(k, a, {}), null, `${a} ${k}`)
     assert.equal(canCopy(a, { [a]: 'Ctrl+K' }), needsItem(a), a); assert.equal(canCopy(a, {}), false)
   }
-  assert.deepEqual(KEY_ACTIONS().map(([a]) => a), ['toggle', 'search', 'prices', 'runes', 'stash', 'army', 'temple', 'guide', 'home']); assert.deepEqual(KEY_ACTIONS().map(([a]) => a).filter(needsItem), ['search'])
+  assert.deepEqual(KEY_ACTIONS().map(([a]) => a), ['toggle', 'search', 'affixes', 'prices', 'runes', 'stash', 'army', 'temple', 'guide', 'home']); assert.deepEqual(KEY_ACTIONS().map(([a]) => a).filter(needsItem), ['search', 'affixes'])
+  assert.equal(DEFAULT_KEYS.affixes, undefined, 'yeni tuş boş gelir')
+  assert.deepEqual([{}, DEFAULT_KEYS, { search: 'Ctrl+G', affixes: 'Alt+J' }, { search: 'Alt+E', affixes: 'Ctrl+J' }, { stash: 'Alt+S' }].map(usesAlt), [false, false, true, true, false], 'ikisinden biri Alt\'lıysa uygulama Ctrl\'ye basar, öbürünü değiştirmek bunu kapatmaz')
 })
 test('tuş değiştirme: Alt Ctrl olur, Ctrl Alt olur, Shift kalır; itemde yalnız F tuşuna Ctrl eklenir', () => {
   assert.deepEqual(['Alt+G', 'Ctrl+G', 'Alt+Shift+G', 'Ctrl+Shift+F2', 'Ctrl+Alt+F9', 'F5', 'Shift+F5', 'G', 'bozuk'].map((k) => swapped(k, 'search')), ['Ctrl+G', 'Alt+G', 'Ctrl+Shift+G', 'Alt+Shift+F2', null, 'Ctrl+F5', 'Ctrl+Shift+F5', null, null])
@@ -86,4 +89,15 @@ test('oyuna tıklayınca pencere gizlenir, takip edilen plan kalır; kendi pence
   assert.deepEqual((['auto', 'always', 'never'] as const).map((h) => [goesWithClick(h, at), goesWithClick(h, plan)]), [[true, false], [true, true], [false, false]])
   for (const [how] of CLICK_AWAY()) { assert.ok(!goesWithClick(how, { ...at, own: true })); assert.ok(!goesWithClick(how, { ...at, visible: false })); assert.ok(isClickAway(how)) }
   for (const x of ['', 'often', null, true, undefined]) assert.ok(!isClickAway(x))
+})
+test('işaret tuşları: 1\'in solundaki tuş gibi; koddan tanınır, adı oyuncunun klavyesinden gelir, tek başına alınmaz', () => {
+  const codes = [186, 187, 188, 189, 190, 191, 192, 219, 220, 221, 222]
+  for (const c of codes) {
+    const k = press(c, 'c')!; assert.match(k, /^Ctrl\+[^A-Z0-9\s]$/); assert.equal(codeOfKey(k), c); assert.equal(typeof hookCode(split(k)!.key), 'number', k)
+    for (const [a] of KEY_ACTIONS()) { assert.equal(keyProblem(k, a, {}), null, k); assert.equal(keyProblem(press(c, 'a')!, a, {}), null); assert.ok(keyProblem(press(c)!, a, {}), 'sohbette yazmayı bozar'); assert.ok(keyProblem(press(c, 'ca')!, a, {}), 'AltGr') }
+  }
+  assert.equal(new Set(codes.map((c) => hookCode(split(press(c, 'c')!)!.key))).size, codes.length)
+  assert.deepEqual(caps('Ctrl+`'), ['Ctrl', '`']); setSigns({ 192: '"', 222: 'İ', 186: 'Ş', 65: 'x', 188: '', 190: 'ab', 191: 5 })
+  assert.deepEqual(['Ctrl+`', "Alt+'", 'Ctrl+;', 'Ctrl+A', 'Ctrl+,', 'Ctrl+.', 'Ctrl+/'].map((k) => caps(k)[1]), ['"', 'İ', 'Ş', 'A', ',', '.', '/']); for (const x of [null, 5, 'x', []]) assert.doesNotThrow(() => setSigns(x))
+  assert.deepEqual(readKeys({ search: 'Ctrl+`' }), { search: 'Ctrl+`' }, 'kayıtlı tuş yeniden açılışta kalır')
 })

@@ -37,6 +37,7 @@ const GameKey = ({ name, hint }: { name: string; hint: string }) => <div class="
 /** What the start page says under a shortcut: short, the settings have the rest. The ones that take a picture share a line of their own. */
 const SHORT = (copies: boolean): Record<KeyAction, string> => ({
   search: copies ? T('Hover it in the game and press.', 'Oyunda üstüne gel ve bas.') : T('Copy the item with Ctrl+Alt+C first.', 'Önce itemi Ctrl+Alt+C ile kopyala.'),
+  affixes: copies ? T('Every prefix and suffix it can get. Hover it and press.', 'Gelebilecek bütün prefix ve suffix\'ler. Üstüne gel ve bas.') : T('Every prefix and suffix it can get. Copy the item with Ctrl+Alt+C first.', 'Gelebilecek bütün prefix ve suffix\'ler. Önce itemi Ctrl+Alt+C ile kopyala.'),
   stash: T('Writes the price on each item. Works with the Favours of a Ritual and War Spoils too.', 'Fiyatı her itemin üstüne yazar. Ritual Favours ve War Spoils pencerelerinde de çalışır.'),
   runes: T('With the list open in an Expedition.', "Expedition'da liste açıkken."),
   army: T('In the battles of Conquerors. A prototype, so it can be wrong.', 'Conquerors savaşlarında. Prototip, yanılabilir.'),
@@ -48,7 +49,7 @@ const SHORT = (copies: boolean): Record<KeyAction, string> => ({
 })
 /** The shortcuts by where they work, on both pages in the same order. */
 const PLACES = (): [name: string, ids: KeyAction[]][] => [
-  [T('On an item', 'Itemin üstünde'), ['search']],
+  [T('On an item', 'Itemin üstünde'), ['search', 'affixes']],
   [T('With that screen open in the game', 'Oyunda o ekran açıkken'), ['stash', 'runes', 'army', 'temple']],
   [T('Anywhere', 'Her yerde'), KEY_ACTIONS().map(([id]) => id).filter((id) => !needsItem(id) && !takesPicture(id))],
 ]
@@ -69,11 +70,11 @@ export function KeysPanel({ state, copies, children }: { state: KeyState; /** Th
 
 /** The start page: every shortcut at a glance, and a click on its box changes it. Most of them start without a key, and players who never open the settings didn't know they exist. */
 export function StartKeys({ state, copies, more }: { state: KeyState; copies: boolean; more: () => void }) {
-  const { row } = useKeyRows(state), short = SHORT(copies), k = state.keys.search
+  const { row } = useKeyRows(state), short = SHORT(copies), held = (['search', 'affixes'] as const).flatMap((a) => (state.keys[a] ? [holdsOf(state.keys[a]!)] : []))
   return <div class="startkeys">
     {PLACES().map(([name, ids], i) => <Section key={name} name={name}>{ids.map((id) => row(id, short[id]))}{i === 0 && <Craft />}
-      {i === 0 && copies && k && <p class="hint">{holdsOf(k) === 'alt' ? T("While you hold Alt for the price check, the app adds Ctrl+C once and lets go of it right away, so that the game copies the item. It never clicks and does nothing on its own.", "Fiyat tuşu için Alt'ı tutarken uygulama bir kez Ctrl+C ekler ve hemen bırakır, oyun da itemi kopyalar. Uygulama tıklamaz, kendiliğinden bir şey yapmaz.")
-        : T("While you hold Ctrl for the price check, the app adds Alt+C once, so that the game copies the item. It doesn't press Ctrl, never clicks and does nothing on its own.", "Fiyat tuşu için Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da itemi kopyalar. Ctrl'ye basmaz, tıklamaz, kendiliğinden bir şey yapmaz.")}</p>}
+      {i === 0 && copies && held.length > 0 && <p class="hint">{held.includes('alt') ? T("While you hold Alt for such a key, the app adds Ctrl+C once and lets go of it right away, so that the game copies the item. It never clicks and does nothing on its own.", "Bu tuşlar için Alt'ı tutarken uygulama bir kez Ctrl+C ekler ve hemen bırakır, oyun da itemi kopyalar. Uygulama tıklamaz, kendiliğinden bir şey yapmaz.")
+        : T("While you hold Ctrl for such a key, the app adds Alt+C once, so that the game copies the item. It doesn't press Ctrl, never clicks and does nothing on its own.", "Bu tuşlar için Ctrl'yi tutarken uygulama bir kez Alt+C ekler, oyun da itemi kopyalar. Ctrl'ye basmaz, tıklamaz, kendiliğinden bir şey yapmaz.")}</p>}
       {i === 1 && <p class="hint">{ONE_PICTURE}</p>}</Section>)}
     <p class="hint">{T("The game doesn't see a key you pick here, so pick one you don't use in the game.", 'Seçtiğin tuşu oyun görmez; oyunda kullanmadığın bir tuş seç.')} <button class="link" onClick={more}>{T('More about the shortcuts', 'Tuşlar hakkında daha fazlası')}</button></p>
   </div>

@@ -141,6 +141,15 @@ export interface ItemMod {
   bone?: { min: number; lord: string | null; altered: boolean }
 }
 
+/** Something to look for on the market that the player named instead of copying it. */
+export interface Wanted {
+  /** The Unique, the base, or the item class. */
+  name: string
+  /** class: any base of the class; base stands in for all of them. */
+  what: 'unique' | 'base' | 'class'
+  base: string
+}
+
 export interface Item {
   cls: string
   rarity: Rarity
@@ -171,6 +180,8 @@ export interface Item {
   /** Whether the text has { ... Modifier } headers (advanced copy). */
   detailed: boolean
   mods: ItemMod[]
+  /** Not copied from the game: the player named it, to search the market for it. */
+  typed?: Wanted
 }
 
 /** A kind of room in Atziri's Temple. */

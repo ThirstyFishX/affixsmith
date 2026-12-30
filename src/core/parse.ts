@@ -1,5 +1,5 @@
 import { kindsOnSite } from '../data/trade-kinds.ts'
-import { lineStats } from '../data/trade-lines.ts'
+import { everyLine, lineStats } from '../data/trade-lines.ts'
 import type { Gem } from './gems.ts'
 import { asRange, withoutNote } from './note.ts'
 import { bareSkill } from './skill.ts'
@@ -228,6 +228,8 @@ function modLines(ds: Dataset): Map<string, number[]> {
   known.set(ds, out)
   return out
 }
+/** Every line a Unique can have that the site can be asked for. */
+export const uniquePatterns = (ds: Dataset): string[] => [...new Set([...Object.keys(ds.uniqueLines), ...everyLine('explicit'), ...modLines(ds).keys()])]
 /** The site's filters for a line that isn't a known prefix or suffix: what the game data says about Uniques, what the site has itself, and the same line as a prefix or suffix. Several can share their words; what fits the item is up to market.ts. */
 export const ownStats = (ds: Dataset, pattern: string): number[] => [...new Set([...ds.uniqueLines[pattern] ?? [], ...lineStats(pattern, 'explicit'), ...modLines(ds).get(pattern) ?? []])]
 

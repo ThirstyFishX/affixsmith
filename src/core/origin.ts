@@ -54,4 +54,11 @@ export const span = (a: string, b: string): string[] => (a === b || !a || !b ? [
 export function rollOf(lines: string[]): number[] {
   return lines.flatMap((l) => [...l.matchAll(RANGED)].map((m) => place(Number(m[1]), Number(m[2]), Number(m[3])))).filter((x): x is number => x !== null)
 }
+/** The range of a line with a single number in it, like "37(33-38)%"; null if it has none, or more than one. */
+export function spanIn(line: string): [low: number, high: number] | null {
+  const all = [...line.matchAll(RANGED)]
+  if (all.length !== 1 || (line.replace(RANGED, '').match(/\d/) ?? null)) return null
+  const a = Number(all[0]![2]), b = Number(all[0]![3])
+  return Number.isFinite(a) && Number.isFinite(b) && a !== b ? [Math.min(a, b), Math.max(a, b)] : null
+}
 export const place = (v: number, a: number, b: number): number | null => (![v, a, b].every(Number.isFinite) || a === b ? null : Math.min(1, Math.max(0, (v - a) / (b - a))))

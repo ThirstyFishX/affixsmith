@@ -1,5 +1,5 @@
 import { ARMOURS, WEAPONS, affixes, poolOf, slots } from './engine.ts'
-import { candidatesOf, ownStats, template } from './parse.ts'
+import { candidatesOf, ownStats, uniquePatterns, template } from './parse.ts'
 import type { Gem } from './gems.ts'
 import { gemOn, isSkill, skillOf } from './skill.ts'
 import { LESS } from '../data/trade-hash.ts'
@@ -9,6 +9,7 @@ import { askedNumbers, lineStats, onlyWords, skillStats } from '../data/trade-li
 import type { Listing, ListingMod } from './listings.ts'
 import { usualOf } from './origin.ts'
 import { typed } from './scrub.ts'
+import { TOTALS, siteId, totalFor, type Total } from './totals.ts'
 import type { Affix, Dataset, Item, ItemMod, ModDef, Rarity } from './types.ts'
 
 /**
@@ -25,9 +26,11 @@ const CATEGORY: Record<string, string> = {
   Staff: 'weapon.staff', TrapTool: 'weapon.trap', 'Two Hand Axe': 'weapon.twoaxe', 'Two Hand Mace': 'weapon.twomace', 'Two Hand Sword': 'weapon.twosword', Wand: 'weapon.wand', Warstaff: 'weapon.warstaff',
   Crossbow: 'weapon.crossbow', Spear: 'weapon.spear', Flail: 'weapon.flail', Talisman: 'weapon.talisman', Jewel: 'jewel', Map: 'map.waystone', TowerAugmentation: 'map.tablet', Relic: 'sanctum.relic', UtilityFlask: 'flask.charm',
 }
+/** The classes with a category, worn things first. */
+export const CLASSES: readonly string[] = Object.keys(CATEGORY)
 /** A class without a category is searched by base name only. These are known to have none. */
 export const BY_NAME: ReadonlySet<string> = new Set(['LifeFlask', 'ManaFlask', 'Coin'])
-export const hasCategory = (item: Item) => !!CATEGORY[item.baseDef!.k]
+export const hasCategory = (item: Pick<Item, 'baseDef'>) => !!CATEGORY[item.baseDef!.k]
 
 export type RowKind = 'mod' | 'sum' | 'stat' | 'base'
 export interface Row {
@@ -163,9 +166,8 @@ function modRows(defText: ModDef, lines: string[], own: string, mod: ItemMod | u
 
 /** The number of a line to compare with the same line on another item. */
 export const numberIn = (line: string): number | null => { const n = valueOf(line, null) ?? numbersOf(line)[0]?.n; return n === undefined ? null : hasMinus(line) ? -n : n }
-const RESIST = /^([+-]?\d+)% to (all Elemental|Fire|Cold|Lightning|Fire and Cold|Fire and Lightning|Cold and Lightning|(?:Fire|Cold|Lightning) and Chaos) Resistances?$/
+const RESIST = /^[+-]?\d+% to (?:all Elemental|Fire|Cold|Lightning|Fire and Cold|Fire and Lightning|Cold and Lightning|(?:Fire|Cold|Lightning) and Chaos) Resistances?$/
 const num = (s: string | undefined) => (s === undefined ? 0 : Number(s))
-const resistIn = (line: string): number => { const m = RESIST.exec(shown(line)); return m ? Number(m[1]) * (m[2] === 'all Elemental' ? 3 : / and (?!Chaos)/.test(m[2]!) ? 2 : 1) : 0 }
 /**
  * The site compares DPS and defences as they would be with 20% quality, whatever the item has now. The game's words are "1% more per quality",
  * so nothing else on the item matters. closed: it can't get quality any more.
@@ -202,6 +204,14 @@ export const asIs = (r: Row): boolean => r.kind === 'base' && !(r.id in WAYSTONE
 export const WAYSTONE_FILTERS: readonly string[] = ['map_tier', 'map_revives', ...Object.keys(WAYSTONE)]
 
 /** All search rows an item gives. */
+/** A total of the item, and how many lines add to it. */
+function totalRow(item: Item, t: Total): { row: Row; own: string[] } {
+  const own = item.mods.filter((m) => m.kind !== 'other').flatMap((mod) => mod.lines.map((line) => ({ mod, line, n: t.of(line) }))).filter((x) => x.n), ids = [siteId(t)]
+  return { own: own.map((x) => shown(x.line)), row: { id: t.id, kind: 'sum', label: t.label, side: null, ids, any: ids, value: own.reduce((s, x) => s + x.n, 0), flip: false, parts: [...new Set(own.map((x) => x.mod))].filter((m) => t.id !== 'res' || !m.lines.some((l) => / and Chaos Res/.test(l))) } } // the elements say nothing about Chaos, so such a mod keeps its own row
+}
+/** On armour these are the item's own defences, and those have a row. */
+const apart = (item: Item, t: Total): boolean => !t.worn || !ARMOURS.has(item.baseDef!.k)
+
 export function marketRows(ds: Dataset, item: Item): Row[] {
   const rows: Row[] = []
   const single = (id: string, kind: string, h: number[], l: string, more: Partial<Row>) => { const ids = h.flatMap((x) => siteIds(kind, x, template(l))); if (ids.length || more.ids?.length) rows.push({ id, kind: 'mod', label: tidy(l), side: null, ids, any: ids, ...plainReading(l, null, h.every((x) => x < 0)), ...(onlyWords(template(l)) ? { value: null } : {}), ...more }) }
@@ -230,9 +240,11 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
     else { const h = lineStats(template(l), 'enchant'); if (h.length) single(`e${i}`, 'enchant', fitting(h, item, l), l, { mark: 'enchant' }) }
   })
 
-  const lines = item.mods.filter((m) => m.kind !== 'other').flatMap((mod) => mod.lines.map((l) => ({ mod, n: resistIn(l) }))).filter((x) => x.n)
-  const res = lines.reduce((s, x) => s + x.n, 0)
-  if (res) rows.push({ id: 'res', kind: 'sum', label: 'total Elemental Resistance', side: null, ids: ['pseudo.pseudo_total_elemental_resistance'], any: ['pseudo.pseudo_total_elemental_resistance'], value: res, flip: false, parts: [...new Set(lines.map((x) => x.mod))].filter((m) => !m.lines.some((l) => / and Chaos Res/.test(l))) }) // the sum says nothing about Chaos, so such a mod keeps its own row
+  for (const t of TOTALS) {
+    const { row, own } = totalRow(item, t)
+    // A single mod says the same as its total, and has a row already
+    if (row.value && (t.alone || own.length > 1) && (t.needs ?? []).every((re) => own.some((l) => re.test(l))) && apart(item, t)) rows.push(row)
+  }
 
   const up = raised(item.props, item.quality?.value ?? 0, item.corrupted || item.mirrored || item.sanctified)
   const stat = (id: string, label: string, value: number, group = 'equipment_filters') => { if (value) rows.push({ id, kind: group === 'equipment_filters' && id !== 'rune_sockets' ? 'stat' : 'base', label, side: null, ids: [], any: [], path: [group, id], value: round(value), flip: false, ...(up[id] && up[id] !== round(value) ? { value: up[id], now: round(value) } : {}) }) }
@@ -244,6 +256,14 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
   if (item.baseDef!.k === 'Map') { stat('map_tier', 'Waystone Tier', prop('Waystone Tier') || num(/\(Tier (\d+)\)/.exec(item.base)?.[1]), 'map_filters'); stat('map_revives', 'Revives Available', prop('Revives Available'), 'map_filters') }
   for (const [id, name] of Object.entries(WAYSTONE)) stat(id, `${name} (%)`, prop(name), 'map_filters')
   stat('unidentified_tier', 'Unidentified Tier', item.unidentified ? item.hiddenTier ?? 0 : 0, 'misc_filters')
+  if (item.typed) { // it has no values yet, but each of them can be asked for
+    const k = item.baseDef!.k, ask = (id: string, label: string, group = 'equipment_filters') => rows.push({ id, kind: group === 'equipment_filters' && id !== 'rune_sockets' ? 'stat' : 'base', label, side: null, ids: [], any: [], path: [group, id], value: 0, flip: false, absent: true })
+    if (WEAPONS.has(k)) { ask('dps', 'Total DPS'); ask('pdps', 'Physical DPS'); ask('edps', 'Elemental DPS'); ask('aps', 'Attacks per Second'); ask('crit', 'Critical Hit Chance (%)') }
+    if (ARMOURS.has(k)) { ask('ar', 'Armour'); ask('ev', 'Evasion Rating'); ask('es', 'Energy Shield') }
+    if (WEAPONS.has(k) || ARMOURS.has(k)) ask('rune_sockets', 'Sockets')
+    ask('ilvl', 'Item Level', 'type_filters'); if (!BY_NAME.has(k) && k !== 'Jewel') ask('quality', 'Quality (%)', 'type_filters')
+    return rows
+  }
   stat('ilvl', 'Item Level', item.ilvl, 'type_filters'); stat('quality', 'Quality (%)', item.quality?.value ?? 0, 'type_filters'); stat('rune_sockets', 'Sockets', WEAPONS.has(item.baseDef!.k) || ARMOURS.has(item.baseDef!.k) ? Math.max(1, item.sockets) : 0)
   if (!item.sockets) for (const r of rows) if (r.id === 'rune_sockets') r.absent = true
   if (item.rarity !== 'Unique' && !item.unidentified) {
@@ -260,7 +280,8 @@ export function valueIn(l: Pick<Listing, 'ilvl' | 'sockets' | 'props' | 'mods' |
   if (r.id === 'ilvl') return l.ilvl
   if (r.copies) return l.mods.filter((m) => wants(new Set(r.any), m)).length || null
   if (r.id === 'rune_sockets') return l.sockets
-  if (r.id === 'res') return l.mods.filter((m) => m.kind !== 'rune' && m.kind !== 'enchant').reduce((s, m) => s + resistIn(m.text), 0) || null
+  const total = totalFor(r)
+  if (total) return l.mods.filter((m) => m.kind !== 'rune' && m.kind !== 'enchant').reduce((s, m) => s + total.of(m.text), 0) || null
   if (r.path && RAISED.has(r.id) && l.raised?.[r.id]) return l.raised[r.id]!
   if (r.path) { const p = l.props.find((x) => PROPS[r.id]?.test(x)); return p ? num(/([\d.]+)(?!.*\d)/.exec(p.replace(/ \(.*\)/, ''))?.[1]) : null }
   const less = (t: string) => /\b(?:reduced|less)\b/.test(t), all = l.mods.filter((m) => wants(new Set(r.any), m)).flatMap((m) => { const n = numberIn(m.text); return n === null ? [] : [less(m.text) === less(r.label) ? n : -n] })
@@ -300,6 +321,41 @@ export function addable(ds: Dataset, item: Item, wholeClass: boolean): Row[] {
   return [...out.values()]
 }
 
+/** The words the game writes with a capital letter, from the lines of all mods and the names of skills. */
+const capitals = new WeakMap<Dataset, Map<string, string>>()
+function written(ds: Dataset, pattern: string): string {
+  let words = capitals.get(ds)
+  if (!words) {
+    const seen = new Map<string, number>(), all = new Map<string, string>()
+    for (const m of ds.mods) for (const [w] of m.x.matchAll(/(?<=[a-z,%)] )[A-Za-z]+/g)) seen.set(w.toLowerCase(), (seen.get(w.toLowerCase()) ?? 0) + (/^[A-Z]/.test(w) ? 1 : -1))
+    for (const [w, n] of seen) if (n > 0) all.set(w, w[0]!.toUpperCase() + w.slice(1))
+    capitals.set(ds, words = all)
+  }
+  const named = (n: string) => n.replace(/(^|[ (-])(?!of |the |and |to |in |on )([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase())
+  const line = pattern.replace(/^(¤ to level of all )(.+)( skills)$/, (_, a: string, n: string, b: string) => a + named(n) + b).replace(/^(allocates |legacy of )(.+)$/, (_, a: string, n: string) => a + named(n)).replace(/[a-z]+/g, (w) => words.get(w) ?? w)
+  return line.replace(/¤/g, '#').replace(/^# to (?!#)/, '+# to ').replace(/^[a-z]/, (c) => c.toUpperCase())
+}
+/** Every line a Unique can have, for one whose own lines aren't known because nobody copied it. The words of the site, once per filter. */
+export function addableUnique(ds: Dataset, item: Item): Row[] {
+  const out = new Map<string, Row & { good: number }>()
+  for (const p of uniquePatterns(ds)) {
+    const h = fitting(ownStats(ds, p), item, p), ids = [...new Set(h.flatMap((x) => siteIds('explicit', x, p)))]
+    if (!ids.length) continue
+    // One filter can have several ways to say it: "increased" before "reduced", and the one with a number before the one without
+    const key = ids.join(), good = (h.every((x) => x > 0) ? 2 : 0) + (p.includes('¤') ? 1 : 0), was = out.get(key)
+    if (was && was.good >= good) continue
+    const counted = ids.some(isCounted), r = plainReading(p.replace(/¤/g, '1'), null, h.every((x) => x < 0))
+    out.set(key, { id: `t+u${key}`, kind: 'mod', label: written(ds, p), side: null, ids, any: ids, flip: r.flip, value: counted || !p.includes('¤') || onlyWords(p) ? null : 0, absent: true, good })
+  }
+  return [...out.values()].map(({ good: _, ...r }) => r)
+}
+
+/** The other totals somebody may look for: the ones the item can roll lines for, and that have no row yet. rows: its own rows, lines: what `addable` found. */
+export function addableTotals(item: Item, rows: Row[], lines: Row[]): Row[] {
+  const texts = lines.map((r) => r.label.replace(/#/g, '1'))
+  return TOTALS.filter((t) => apart(item, t) && !rows.some((r) => r.id === t.id) && (t.needs ?? [/./]).every((re) => texts.some((l) => re.test(l) && t.of(l)))).map((t) => { const { parts: _, ...row } = totalRow(item, t).row; return { ...row, id: `t+${t.id}`, ...(row.value ? {} : { absent: true }) } })
+}
+
 /** Only listings you can buy at once: the others are often old, or the seller doesn't answer. */
 const SALE = 'securable'
 /** quick: with the values on the item, this is how a search starts; wide: with the tolerance taken off; base: without the mods on it; goal: the targeted mods. */
@@ -337,6 +393,7 @@ export const marksOf = (item: Item, same: boolean): Required<Marks> => ({
  * item is as well, and for a white or a Magic one, which is bought to craft on, the same base. only: the search is about a single mod of the item, so the base doesn't matter.
  */
 export function formOf(item: Item, preset: Preset, only = false): Omit<Form, 'league'> {
+  if (item.typed) return { scope: item.typed.what === 'class' ? 'class' : 'type', rarity: 'any', corrupted: false, ...marksOf(item, false) }
   const exact = preset === 'quick' && !only, own = preset === 'quick' || preset === 'wide', rarity = item.rarity.toLowerCase() as Lowercase<Rarity>
   return {
     scope: preset === 'base' || (exact && item.rarity !== 'Rare') || !hasCategory(item) || item.unidentified ? 'type' : 'class',
@@ -430,22 +487,23 @@ const range = (e: Edit, flip: boolean): { min?: number; max?: number } => {
   return { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }
 }
 
-/** Totals the site adds up from every kind of mod. Life and mana aren't here: their totals also count Strength and Intelligence. */
-const TOTALS: [id: string, stat: number, line: RegExp][] = [
+/** Totals that stand in for a single mod, so that it counts from every kind of line. Life and mana aren't here: their totals also count Strength and Intelligence. */
+const SINGLE: [id: string, stat: number, line: RegExp][] = [
   ['fire_resistance', 3372524247, /% to (?=.*\b(Fire|all Elemental)\b).*Resistance/], ['cold_resistance', 4220027924, /% to (?=.*\b(Cold|all Elemental)\b).*Resistance/],
   ['lightning_resistance', 1671376347, /% to (?=.*\b(Lightning|all Elemental)\b).*Resistance/], ['chaos_resistance', 2923486259, /% to (?=.*\bChaos\b).*Resistance/],
   ['strength', 4080418644, /^[+-]?\d.* to (?=.*\b(Strength|all Attributes)\b)/], ['dexterity', 3261801346, /^[+-]?\d.* to (?=.*\b(Dexterity|all Attributes)\b)/], ['intelligence', 328541901, /^[+-]?\d.* to (?=.*\b(Intelligence|all Attributes)\b)/],
 ]
 /** The total that says the same as this row; only if nothing else on the item adds to it, because then both have the same value. */
 function totalOf(item: Item, r: Row): string | null {
-  const t = r.kind === 'mod' && r.mod ? TOTALS.find(([, stat]) => r.ids[0]!.endsWith(`.stat_${stat}`)) : undefined
+  const t = r.kind === 'mod' && r.mod ? SINGLE.find(([, stat]) => r.ids[0]!.endsWith(`.stat_${stat}`)) : undefined
   return t && [...item.mods.flatMap((m) => m.lines), ...item.runes, ...item.extras].filter((l) => t[2].test(shown(l))).length === 1 ? `pseudo.pseudo_total_${t[0]}` : null
 }
 /** The same total on a listing, from every kind of line; null: this row isn't searched as a total. */
 export function anyTotalIn(item: Item, r: Row, mods: ListingMod[]): number | null {
   const add = (of: (t: string) => number) => mods.reduce((s, m) => s + of(shown(m.text)), 0) || null
-  if (r.id === 'res') return add((t) => resistIn(t) || num(/^([+-]?\d+)% to (?:Fire|Cold|Lightning) and Chaos Resistances$/.exec(t)?.[1]))
-  const t = totalOf(item, r) && TOTALS.find(([, stat]) => r.ids[0]!.endsWith(`.stat_${stat}`))
+  const sum = totalFor(r)
+  if (sum) return add(sum.of)
+  const t = totalOf(item, r) && SINGLE.find(([, stat]) => r.ids[0]!.endsWith(`.stat_${stat}`))
   return t ? add((x) => (t[2].test(x) ? numberIn(x) ?? 0 : 0)) : null
 }
 

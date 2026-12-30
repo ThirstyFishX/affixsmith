@@ -1,4 +1,4 @@
-import { choiceStats } from './trade-choices.ts'
+import { choiceStats, everyChoice } from './trade-choices.ts'
 
 /**
  * Filters of the trade site for lines that aren't a prefix or suffix: what a socketed rune adds, implicits and enchants, the skills an item
@@ -2365,6 +2365,9 @@ export function lineStats(pattern: string, kind: keyof typeof BITS): number[] {
   if (!table) { table = new Map(); for (const l of LINES.trim().split('\n')) { const m = /^(\w+)([+-])(\d+) (.+)$/.exec(l)!, e = { hash: parseInt(m[1]!, 36) * (m[2] === '-' ? -1 : 1), bits: Number(m[3]) }, have = table.get(m[4]!); if (have) have.push(e); else table.set(m[4]!, [e]) } }
   return [...(table.get(pattern) ?? []).filter((x) => x.bits & BITS[kind]).map((x) => x.hash), ...choiceStats(pattern, kind)]
 }
+
+/** Every line of one kind that the site has a filter for, by its pattern. */
+export const everyLine = (kind: keyof typeof BITS): string[] => { lineStats('', kind); return [...table!].filter(([, l]) => l.some((x) => x.bits & BITS[kind])).map(([p]) => p).concat(everyChoice(kind)) }
 
 /** Lines with a number that is part of the words on the site: "... for 60 seconds". They can only be there or not. */
 const WORDS = new Set(`

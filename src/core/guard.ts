@@ -5,7 +5,8 @@
  *  1. Ceiling: nine tenths of what the site allows, for every span it counts. Reaching the limit itself would close the search for 1 to 30 minutes, for
  *     the browser on the same connection, too. Restarting the app doesn't reset it. There is no limit per hour or per day, because the site has none.
  *  2. Silence: when the site says no, nothing is sent for as long as it asks, and a little more. GGG wrote that it looks for abuse in refused requests.
- *     If it says no without a time, it is five minutes, and a quarter of an hour from the third time in a day on.
+ *     If it says no without a time, it is 15 seconds, then half a minute, a minute at most: up to 0.35.0 the app closed itself for five minutes there, a
+ *     break the site had never asked for. Nothing is sent again by itself, so that is one request a minute at most, and only if somebody presses.
  *     A search it can't read or finds too complex is no block: only many of them one after the other make a short break (SOFT).
  *  3. Ticket (createTicket): no search starts without a real click or key press, and one press makes one search at most.
  * Close to where the site has closed a connection before, the app only says so and goes on searching (HURRY).
@@ -23,8 +24,8 @@ export const CEILING: Record<Kind, readonly (readonly [max: number, seconds: num
  * it. From this many requests of both kinds in five minutes on, it says that the site may close the connection.
  */
 export const HURRY = { requests: 24, seconds: 300 } as const
-/** The silence (ms) after the site said no without naming a time, by how many times in a day; the last value repeats. */
-export const REFUSED = [300_000, 300_000, 900_000] as const
+/** The silence (ms) after the site said no without naming a time, by how many times in the last REFUSED_IN ms; the last value repeats. */
+export const REFUSED = [15_000, 30_000, 60_000] as const, REFUSED_IN = 600_000
 /** Added (ms) to the time the site names, since its clock and ours don't agree to the second. */
 export const MORE = 5000
 /** Pauses (ms) after searches the site didn't understand or found too complex: with more than `over` of them in the time `within`. The first that fits counts. */
@@ -40,7 +41,7 @@ const UNLOCK = 600_000 + MORE
 function after(list: readonly number[], t: number): number { let a = 0, b = list.length; while (a < b) { const m = (a + b) >> 1; if (list[m]! > t) b = m; else a = m + 1 } return list.length - a }
 /** Why nothing is sent right now: the site named a time, it said no without one, it doesn't answer, or it didn't take several searches in a row. */
 export type Pause = 'limit' | 'no' | 'down' | 'odd'
-/** Why search is closed for longer: the ceiling for six hours is reached, others on the same connection need the room (main/trade.ts), or the site refused. */
+/** Why search is closed for longer: the limit for six hours is reached, others on the same connection need the room (main/trade.ts), or the site refused. */
 export interface Lock { until: number; why: 'long' | 'others' | 'site' }
 const step = (l: readonly number[], n: number) => l[Math.min(n, l.length) - 1]!
 
@@ -50,7 +51,7 @@ const times = (x: unknown, now: number, back = LONGEST): number[] => (Array.isAr
 /** saved: what is on disk. undefined means the first run; a record that can't be read counts as "just refused". */
 export function createGuard(saved: unknown, start: number) {
   const s = (saved ?? {}) as Partial<GuardState>, broken = saved !== undefined && (!saved || typeof saved !== 'object' || !s.sent || !Array.isArray(s.sent.search) || !Array.isArray(s.sent.fetch))
-  const why = (['limit', 'no', 'down', 'odd'] as const).find((w) => w === s.why), until = Math.min(Number(s.until) || 0, start + (why ? DAY : UNLOCK)) // so it doesn't stay closed forever if the clock was set back
+  const why = (['limit', 'no', 'down', 'odd'] as const).find((w) => w === s.why), until = Math.min(Number(s.until) || 0, start + (why === 'no' ? REFUSED.at(-1)! : why ? DAY : UNLOCK)) // so it doesn't stay closed forever if the clock was set back
   let state: GuardState = {
     sent: { search: times(s.sent?.search, start), fetch: times(s.sent?.fetch, start) }, faults: times(s.faults, start, DAY), firm: times(s.firm, start, DAY), silent: Number(s.silent) || 0,
     until: broken ? start + 60_000 : until, from: Number.isFinite(s.from) ? Math.min(s.from!, start) : start, ...(why ? { why } : {}),
@@ -72,7 +73,7 @@ export function createGuard(saved: unknown, start: number) {
     fault(now: number, firm = false, asked = 0): void {
       const at = since(now), before = times(state.firm, now, DAY).filter((t) => t !== at)
       state.faults = [...times(state.faults, now, DAY), at]; state.silent = 0
-      if (firm) { state.firm = [...before, at]; pause(now, Math.max(step(REFUSED, state.firm.length), asked), 'no'); return }
+      if (firm) { state.firm = [...before, at]; pause(now, Math.max(step(REFUSED, state.firm.filter((t) => t > now - REFUSED_IN).length), asked), 'no'); return }
       const hard = new Set(state.firm), soft = state.faults.filter((t) => !hard.has(t))
       pause(now, Math.max(SOFT.find((x) => soft.filter((t) => t > now - x.within).length > x.over)?.wait ?? 0, asked), 'odd')
     },
@@ -84,7 +85,7 @@ export function createGuard(saved: unknown, start: number) {
     fine(now: number): void { if (state.until <= now) state.silent = 0 },
     /** Lock of the search screen; short waits (like four searches in ten seconds) are not a lock. */
     lock(now: number): Lock | null {
-      if (state.until > now && (state.why === 'limit' || state.why === 'no') && state.until - state.from! >= LONG) return { until: state.until, why: 'site' }
+      if (state.until > now && state.why === 'limit' && state.until - state.from! >= LONG) return { until: state.until, why: 'site' }
       const [max, sec] = CEILING.search.at(-1)!, live = times(state.sent.search, now).filter((t) => t > now - sec * 1000)
       return live.length >= max ? { why: 'long', until: live[live.length - max]! + sec * 1000 } : null
     },

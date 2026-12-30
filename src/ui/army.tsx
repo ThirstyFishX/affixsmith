@@ -127,7 +127,7 @@ export const armyLog = (s: ArmyScan): string => ('error' in s ? `${s.error}${s.w
 
 const percent = (n: number) => T(`${n}%`, `%${n}`)
 /** Both armies' Power around the chance to win as a bar, and the three numbers everyone asks for. */
-const Rates = ({ p, own, enemy }: { p: Planned; own: number; enemy: number }) => { const win = steps(p.plan.chance.win); return <div class="rates">
+const Rates = ({ p, own, enemy }: { p: Planned; own: number; enemy: number }) => { const win = steps(p.plan.chance.win); return <div class="odds">
   <div class="powers"><span>{T('You', 'Sen')} <b>{number(own)}</b></span><small>{T('Power', 'Güç')}</small><span><b>{number(enemy)}</b> {T('Enemy', 'Rakip')}</span></div>
   <div class="bar"><i style={{ width: `${win}%` }} /></div>
   <div class="three"><span class="win"><b>~{percent(win)}</b>{T('win', 'kazanma')}</span><span><b>{p.plan.chance.win > 0.05 ? <>~{percent(steps(p.plan.chance.lost))}</> : '–'}</b>{T('troops lost', 'asker kaybı')}</span><span class="lose"><b>~{percent(100 - win)}</b>{T('lose', 'kaybetme')}</span></div></div> }

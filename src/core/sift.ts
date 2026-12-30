@@ -70,6 +70,7 @@ const MARKET = 200_000, ENOUGH = 10
 /** The chance that a rolled Rare has this, at this tier or better. */
 function chance(ds: Dataset, item: Item, r: Row, rows: Row[]): number {
   if (r.id === 'res') return r.value! <= 30 ? 0.5 : r.value! <= 60 ? 0.25 : r.value! <= 90 ? 0.08 : 0.02
+  if (r.parts?.length) return Math.min(...r.parts.map((m) => (m.def ? modChance(ds, item, m.def) : 0.1)))
   if (r.path) { const own = rows.filter((x) => x.mod?.def && (HITS.test(x.label) || DEFENCE.test(x.label))).map((x) => modChance(ds, item, x.mod!.def!)); return own.length ? Math.min(...own) : 0.3 }
   return r.mod?.def ? modChance(ds, item, r.mod.def) : 0.1
 }

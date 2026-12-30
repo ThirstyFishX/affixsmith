@@ -11,6 +11,7 @@ import { latticeAt, type Lattice } from './lattice.ts'
 import { readAmount, shapesFor } from './number.ts'
 import { createProof, createShapes } from './shape.ts'
 import { TemplateReader } from './shapes.ts'
+import { byLevel, levelIn } from './numeral.ts'
 import { byTier, byTierCovered, tierBars, tierMarks } from './tier.ts'
 import { BAG, type Spot } from './taken.ts'
 
@@ -128,7 +129,7 @@ function createLooks(cal: Calibration, icons: IconGroup[], cell: number, /** It 
     const grey = favours && box.w < cell * 1.5 && box.h < cell * 1.5 ? greyed(cal.img, at, byColor) : null
     return { box, at, loose: best > (cal.icons[0]?.gain ? HDR.near : CLOSE.distance) && apart < FAR.apart, group: byColor, ...grey, grey: !!grey?.group }
   }
-  const put = (f: { group: IconGroup; at: Box; box: Box; grey: boolean }) => { const { group, at, box, grey } = f; if (grey || offered(box)) offers++; const names = group.names.length > 1 && !grey && ornate(box, 1) ? byTierCovered(group.names, bars(at)) : byTier(group.names, group.names.length > 1 && !grey ? marks(at) : 0); out.push({ x: box.x / H, y: box.y / H, w: box.w / H, h: box.h / H, names, ...(grey ? { count: 1, sure: names.every((n) => ONE.test(n) || SINGLE.test(n)) } : count(box, group.names)) }) }
+  const put = (f: { group: IconGroup; at: Box; box: Box; grey: boolean }) => { const { group, at, box, grey } = f; if (grey || offered(box)) offers++; const names = byLevel(group.names.length > 1 && !grey && ornate(box, 1) ? byTierCovered(group.names, bars(at)) : byTier(group.names, group.names.length > 1 && !grey ? marks(at) : 0), (among) => levelIn(cal.img, box, cell, among)); out.push({ x: box.x / H, y: box.y / H, w: box.w / H, h: box.h / H, names, ...(grey ? { count: 1, sure: names.every((n) => ONE.test(n) || SINGLE.test(n)) } : count(box, group.names)) }) }
   /** Is it a cell of a normal tab? The other tabs have places of their own for some items. */
   const plain = (b: Box): boolean => { const step = GRID.step * H / (cell < CELL * H * 0.7 ? 2 : 1), off = (v: number) => Math.abs(v - Math.round(v)) < 0.1; return off((b.x - TAB.left * H) / step) && off((b.y - TAB.top * H) / step) }
   /** What never stacks has a number only in the tabs with a place of its own for it. Anywhere else a bright part of its icon can look like one, and a key would be worth nine times as much. */

@@ -109,8 +109,8 @@ Set the game to **Windowed Fullscreen** or **Windowed**, and its language to **E
 | see what an item is worth | hover it and press **Ctrl+G** |
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
 | hide the window or bring it back | press **Alt+H** |
-| price a stash tab or Runeshape rewards, see where to put your army (prototype), plan a Temple boss rush (prototype), or go to your hideout | press *a key you pick* on the start page or in **Settings > Shortcuts** |
-| change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
+| see every prefix and suffix an item can get, price a stash tab or Runeshape rewards, see where to put your army (prototype), plan a Temple boss rush (prototype), or go to your hideout | press *a key you pick* on the start page or in **Settings > Shortcuts** |
+| change your loot filter, or find something in your stash | click **+ Tools** at the top of the window |
 
 [All keys, and how the window behaves while you play](docs/features.md#keys-and-the-window)
 
@@ -128,7 +128,7 @@ Affixsmith never plays for you. It doesn't read the game's memory, doesn't chang
 <details>
 <summary><b>How these two work, and how to switch them off</b></summary>
 
-1. **It finishes the copy.** You hold Ctrl for the price check, the app adds Alt+C, and the game copies the item under the mouse. With a price key that has Alt in it, the app has to add Ctrl+C instead, because the game has no copy key without Ctrl. It does that only while you hold Alt and no mouse button is down, and lets go of Ctrl after less than a tenth of a second. Just before that it lets go of your Alt, for less than a tenth of a second as well: while Alt is down, the game keeps the item's description on the screen, and it can't copy an item that lies under it. If you don't want any of this, switch off **The price key copies the item itself** in Settings > Shortcuts and copy with Ctrl+Alt+C yourself.
+1. **It finishes the copy.** You hold Ctrl for the price check, or for the key that shows what an item can get, the app adds Alt+C, and the game copies the item under the mouse. With a key that has Alt in it, the app has to add Ctrl+C instead, because the game has no copy key without Ctrl. It does that only while you hold Alt and no mouse button is down, and lets go of Ctrl after less than a tenth of a second. Just before that it lets go of your Alt, for less than a tenth of a second as well: while Alt is down, the game keeps the item's description on the screen, and it can't copy an item that lies under it. If you don't want any of this, switch off **The price key copies the item itself** in Settings > Shortcuts and copy with Ctrl+Alt+C yourself.
 2. **It writes `/hideout` in the chat**, if you picked a key for that. It can't write anything else. GGG allows one chat command per key press, but says it doesn't encourage tools like that. The key presses Enter, which also sends what you have half typed and can say yes to a question on the screen, so finish those first.
 </details>
 
@@ -156,12 +156,12 @@ That's why the app asks you once before the first search. A request goes out onl
 <details>
 <summary><b>How often you can search, and what happens if the site says no</b></summary>
 
-- **The app has no search limit of its own.** Only the one of the trade site counts, which the site sends with every answer: right now 30 searches in five minutes and 600 in six hours. The app stops just before it, at 27 in five minutes, because the site closes the search for up to half an hour if you go over it, in your browser too. Closing the app doesn't reset the count.
+- **The app has no search limit of its own.** Only the one of the trade site counts, which the site sends with every answer: right now 30 searches in five minutes and 300 in six hours. The app stops just before it, at 27 in five minutes, because the site closes the search for up to half an hour if you go over it, in your browser too. Closing the app doesn't reset the count.
 - If you search very fast, the trade site sometimes closes your connection for about ten minutes, even below that limit. It doesn't say when that happens. The app tells you when you're getting that fast, but it doesn't stop you.
 - The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing.
 - In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too.
 - If the limit is full anyway, or the site closes your connection for a while, the site says how long to wait. The app sends nothing for that long, plus five seconds. It doesn't add to that, no matter how often it happens.
-- If the site says no without a time, the app leaves it alone for 5 minutes, and for 15 from the third time in a day on. If the site doesn't answer at all, it's a few seconds, a minute at most.
+- If the site says no without a time, the app waits 15 seconds, then half a minute, a minute at most. If the site doesn't answer at all, it's a few seconds, a minute at most.
 - If the site can't read a search or finds it too complex, you can change it and search again right away. Only after more than four of those in ten minutes there's a break of 15 seconds, later a minute.
 - The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, stops at three quarters of the limit and tells you why.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.
@@ -262,7 +262,7 @@ Reading a Turkish game is new and was checked against the game's texts, not in l
 <details>
 <summary><b>The listings don't load</b></summary>
 
-In December 2026 the PoE2 trade site moved to its own address, pathofexile2.com. The app still asks the old one, and now and then that one turns searches down. The app then says so, waits 5 minutes and offers you the same search on the site. It's nothing you did, and your account isn't involved.
+In December 2026 the PoE2 trade site moved to its own address, pathofexile2.com. The app still asks the old one, and now and then that one turns searches down. The app then says so, waits a few seconds and offers you the same search on the site. It's nothing you did, and your account isn't involved.
 </details>
 
 <details>

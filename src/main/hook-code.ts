@@ -4,6 +4,7 @@ import { UiohookKey } from 'uiohook-napi'
 const OTHER: Record<string, keyof typeof UiohookKey> = {
   Left: 'ArrowLeft', Up: 'ArrowUp', Right: 'ArrowRight', Down: 'ArrowDown',
   nummult: 'NumpadMultiply', numadd: 'NumpadAdd', numsub: 'NumpadSubtract', numdec: 'NumpadDecimal', numdiv: 'NumpadDivide',
+  ';': 'Semicolon', '=': 'Equal', ',': 'Comma', '-': 'Minus', '.': 'Period', '/': 'Slash', '`': 'Backquote', '[': 'BracketLeft', '\\': 'Backslash', ']': 'BracketRight', "'": 'Quote',
 }
 /** The code the key listener reports for a key name used in shortcuts; null if it doesn't know the key. */
 export const hookCode = (key: string): number | null =>

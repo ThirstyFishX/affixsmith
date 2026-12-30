@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useContext, useEffect, useMemo, useState } from 'preact/hooks'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { Action } from '../core/actions.ts'
 import { cheapestWay, type Cheapest, type Rating } from '../core/advice.ts'
 import { T, capital, s as plural } from '../core/lang.ts'
@@ -11,12 +11,13 @@ import type { Affix, Dataset, Item, ModDef } from '../core/types.ts'
 import { finder } from '../core/turkish-names.ts'
 import { THEME_NAME, VALUED, fitsTheme, type Theme } from '../core/value.ts'
 import { Notice } from './listings.tsx'
+import { Pages } from './mine.tsx'
 import { Odds, WayName, floorTier, nameOf, span } from './advice.tsx'
 import { Art, EvenOdds, Money, Price, PriceContext, flat, iconOf, pct, side } from './parts.tsx'
 import type { Lab } from './plan.tsx'
 import { withFallback } from './planner.ts'
 
-interface Props { ds: Dataset; item: Item; actions: Action[]; rating: Rating | null; theme: Theme | null; targets: ModDef[]; toggle: (m: ModDef) => void; start: { only?: Affix; q?: string }; /** null: no trial. */ lab: Lab | null; /** Shows the steps to the picked mods; null while the Advice tab is off. */ toAdvice: (() => void) | null; /** Prices an item with the picked mods. */ toMarket: () => void }
+interface Props { ds: Dataset; item: Item; actions: Action[]; rating: Rating | null; theme: Theme | null; targets: ModDef[]; toggle: (m: ModDef) => void; start: { only?: Affix; q?: string; /** Prefixes and suffixes apart. */ split?: boolean }; /** null: no trial. */ lab: Lab | null; /** Shows the steps to the picked mods; null while the Advice tab is off. */ toAdvice: (() => void) | null; /** Prices an item with the picked mods. */ toMarket: () => void }
 const SOURCES: [id: string, label: string, fits: (w: Way) => boolean][] = [
   ['orb', T('Orbs', 'Orb\'lar'), (w) => w.action.group === 'Basic orbs'], ['essence', 'Essence', (w) => w.action.group === 'Essence'], ['alloy', 'Alloy', (w) => w.action.group === 'Alloy'], ['emotion', 'Liquid Emotion', (w) => w.action.group === 'Delirium (Emotion)'],
   ['abyss', T('Abyss (bone)', 'Abyss (kemik)'), (w) => w.action.group === 'Abyss (Desecration)'], ['forge', 'Forgemark, Bloodmark', (w) => w.action.group === 'Forgemark'],
@@ -25,8 +26,11 @@ const STARS: [title: string, what: string][] = [[T('Dead weight', 'Boşa yer tut
 
 /** Everything this item can get from any source, in one list: the most valuable first, each with its cheapest way. */
 export function ReachTab(props: Props) {
+  const [split, setSplit] = useState(!!props.start.split), top = useRef<HTMLDivElement>(null)
+  // Opened with the key: the list is what was asked for, the item card stays above it
+  useLayoutEffect(() => { const e = top.current, box = e?.closest('.scroll'); if (props.start.split && e && box) box.scrollTop += e.getBoundingClientRect().top - box.getBoundingClientRect().top - (box.querySelector('nav')?.offsetHeight ?? 0) - 8 }, [])
   // A locked item can't get mods, so this shows what a white one of the same base can get
-  const closed = props.item.corrupted ? 'Corrupted' : props.item.mirrored ? 'Mirrored' : props.item.sanctified ? 'Sanctified' : null, real = props.item
+  const closed = props.item.corrupted ? 'Corrupted' : props.item.mirrored ? 'Mirrored' : props.item.sanctified ? 'Sanctified' : props.item.rarity === 'Unique' && split ? 'Unique' : null, real = props.item
   const p = useMemo(() => (closed ? { ...props, item: white(real), lab: null } : props), [props, closed, real])
   const { ds, item, actions, theme, targets, start } = p, { one } = useContext(PriceContext)
   const price = useMemo(() => withFallback(one), [one])
@@ -43,11 +47,12 @@ export function ReachTab(props: Props) {
   const valued = VALUED.has(item.baseDef!.k), star = (r: Reach) => (valued ? (theme && r.worth.stars > 1 && !fitsTheme(r.worth.theme, theme) ? 1 : r.worth.stars) : 2)
   const can = shown.filter((x) => x.r.state !== 'never'), never = shown.filter((x) => x.r.state === 'never')
   const order = (a: typeof can[number], b: typeof can[number]) => (a.r.state === 'now' ? 0 : 1) - (b.r.state === 'now' ? 0 : 1) || (a.best?.ex ?? 1e9) - (b.best?.ex ?? 1e9)
+  const sides = (['p', 's'] as const).map((a) => ({ a, list: [...can.filter((x) => x.r.fam.affix === a).sort((x, y) => star(y.r) - star(x.r) || order(x, y)), ...never.filter((x) => x.r.fam.affix === a)] }))
   const groups = valued ? [3, 2, 1, 0].map((n) => ({ title: STARS[n]![0], what: STARS[n]![1], n, list: can.filter((x) => star(x.r) === n).sort(order) })) : [{ title: T('Possible mods', 'Gelebilecek modlar'), what: T('Not ranked by value on this item', 'Bu itemde modların değeri sıralanmaz'), n: -1, list: can.sort(order) }]
   const row = (x: typeof can[number]) => <Row key={x.r.fam.key} {...p} x={x} open={open === x.r.fam.key} onOpen={() => setOpen(open === x.r.fam.key ? null : x.r.fam.key)} price={price} />
   const list = extra.find((s) => s.id === src)
   return <>
-    <div class="tools">
+    <div class="tools" ref={top}>
       <input type="search" placeholder={src === 'anoint' ? T('Search Notables or effects…', 'Notable veya etki ara…') : T('Search mods: life, fire res, attack…', 'Mod ara: life, fire res, attack…')} value={q} onInput={(e) => setQ(e.currentTarget.value)} />
       {!list && (['p', 's'] as const).map((a) => <button class={`chip ${a} ${only === a ? 'on' : ''}`} aria-pressed={only === a} onClick={() => setOnly(only === a ? null : a)}>{side(a)}</button>)}
       <select aria-label={T('Source', 'Kaynak')} value={src} onChange={(e) => setSrc(e.currentTarget.value)}><option value="all">{T('Any source', 'Her yoldan')}</option>{SOURCES.filter(([, , f]) => reach.some((r) => [...r.ways.values()].some((l) => l.some(f)))).map(([id, label]) => <option value={id}>{label}</option>)}{extra.map((s) => <option value={s.id}>{s.id === 'vaal' ? 'Vaal enchant' : 'Anoint'}</option>)}</select>
@@ -58,18 +63,20 @@ export function ReachTab(props: Props) {
       {list.id === 'anoint' && <Notables ds={ds} find={find} />}</>
     : <>
       {closed && <Notice locked title={T(`This item is ${closed}, it can't get new mods`, `Bu item ${closed}, yeni mod gelmez`)}><p>{T(<>The list below is for a white <b lang="en">{item.base}</b>.</>, <>Aşağıdaki liste beyaz bir <b lang="en">{item.base}</b> için.</>)}</p></Notice>}
-      <p class="order-note">{theme && T(<>Most wanted first (<b>{THEME_NAME[theme]}</b>). </>, <><b>{THEME_NAME[theme]}</b> için en çok aranandan aza. </>)}{T('On the right: chance and price of one try. Click a row for details.', 'Sağda tek denemede gelme şansı ve fiyatı yazar. Ayrıntı için satıra dokun.')}</p>
+      <p class="order-note">{split ? T('Prefixes first, then suffixes; in each the most wanted on top. ', 'Önce prefix\'ler, sonra suffix\'ler; ikisinde de en çok arananlar üstte. ') : theme && T(<>Most wanted first (<b>{THEME_NAME[theme]}</b>). </>, <><b>{THEME_NAME[theme]}</b> için en çok aranandan aza. </>)}{T('On the right: chance and price of one try. Click a row for details.', 'Sağda tek denemede gelme şansı ve fiyatı yazar. Ayrıntı için satıra dokun.')} <button class="link" onClick={() => setSplit(!split)}>{split ? T('Sort by value', 'Değere göre sırala') : T('Sort by prefix and suffix', 'Prefix ve suffix diye ayır')}</button></p>
+      {split && <Pages of={item.base} />}
       <EvenOdds ds={ds} item={item} />
       {targets.length > 0 && <p class="tip2">{T(`${targets.length} mod${plural(targets.length)} picked. `, `${targets.length} mod seçtin. `)}{p.toAdvice && <><button class="link" onClick={p.toAdvice}>{T('Show the steps', 'Yolunu göster')}</button>{' · '}</>}<button class="link" onClick={p.toMarket}>{T('Price of an item with them', 'Bunlarla bir item kaça?')}</button></p>}
-      {groups.map((g) => g.list.length > 0 && <Group title={g.title} what={g.what} stars={g.n} count={g.list.length} folded={valued && g.n < 2 && find.empty && src === 'all' && !only}>{() => g.list.map(row)}</Group>)}
-      {never.length > 0 && <Group title={T('Not possible on this item now', 'Bu iteme şu an gelmez')} what={T('The reason is under each row', 'Nedeni her satırın altında yazar')} stars={-2} count={never.length} folded={find.empty}>{() => never.map(row)}</Group>}
+      {split ? sides.map(({ a, list: l }) => l.length > 0 && <Group title={a === 'p' ? T('Prefixes', 'Prefix\'ler') : T('Suffixes', 'Suffix\'ler')} what={T(`${l.filter((x) => x.r.state !== 'never').length} of them can still come on this item`, `${l.filter((x) => x.r.state !== 'never').length} tanesi bu iteme şu an gelebilir`)} stars={-1} side={a} count={l.length} folded={false}>{() => l.map(row)}</Group>)
+      : groups.map((g) => g.list.length > 0 && <Group title={g.title} what={g.what} stars={g.n} count={g.list.length} folded={valued && g.n < 2 && find.empty && src === 'all' && !only}>{() => g.list.map(row)}</Group>)}
+      {!split && never.length > 0 && <Group title={T('Not possible on this item now', 'Bu iteme şu an gelmez')} what={T('The reason is under each row', 'Nedeni her satırın altında yazar')} stars={-2} count={never.length} folded={find.empty}>{() => never.map(row)}</Group>}
       {!shown.length && <p class="empty">{T('No mods match your search.', 'Aramana uyan mod yok.')}</p>}</>}
   </>
 }
-function Group({ title, what, stars, count, folded, children }: { title: string; what: string; /** 0-3: value; -1: not ranked; -2: can't be had. */ stars: number; count: number; folded: boolean; children: () => preact.ComponentChildren }) {
+function Group({ title, what, stars, side: of, count, folded, children }: { side?: Affix; title: string; what: string; /** 0-3: value; -1: not ranked; -2: can't be had. */ stars: number; count: number; folded: boolean; children: () => preact.ComponentChildren }) {
   const [open, setOpen] = useState(!folded)
   useEffect(() => setOpen(!folded), [folded])
-  return <section class={`band ${stars === -2 ? 'never' : `s${Math.max(stars, 0)}`} ${open ? 'open' : ''}`}><h3><button aria-expanded={open} onClick={() => setOpen(!open)}>
+  return <section class={`band ${stars === -2 ? 'never' : `s${Math.max(stars, 0)}`} ${of ? `side-${of}` : ''} ${open ? 'open' : ''}`}><h3><button aria-expanded={open} onClick={() => setOpen(!open)}>
     {stars >= 0 && <span class="rank" aria-hidden="true">{[0, 1, 2].map((i) => <i class={i < stars ? 'on' : ''}>★</i>)}</span>}
     <span class="text"><b>{title}</b><small>{what}</small></span><span class="count">{T(`${count} mod${plural(count)}`, `${count} mod`)}</span><i class="chev" /></button></h3>{open && <div class="rows">{children()}</div>}</section>
 }

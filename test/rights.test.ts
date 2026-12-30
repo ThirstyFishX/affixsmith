@@ -16,7 +16,7 @@ function desk(status = () => 200, /** Aramanın bulduğu ilan sayısı. */ finds
     const kind = url.includes('/search/') ? 'search' : url.includes('/exchange/') ? 'exchange' : 'fetch', code = status(); sent.push(kind)
     return { status: code, headers: { get: (h) => (h === 'content-type' ? 'application/json' : h === 'x-rate-limit-rules' ? 'Ip' : null) }, text: async () => JSON.stringify(kind === 'search' ? { id: 'Abc', total: finds(), result: IDS.slice(0, finds()) } : kind === 'exchange' ? { id: 'B', total: 0, result: {} } : { result: [] }) }
   } })
-  const t = { trade: make(), sent, clock, reopen() { t.trade = make() }, look: () => t.trade.search('Standard', JSON.stringify({ query: { status: { option: 'any' }, n: n++ } })) }
+  const t = { trade: make(), file, sent, clock, reopen() { t.trade = make() }, look: () => t.trade.search('Standard', JSON.stringify({ query: { status: { option: 'any' }, n: n++ } })) }
   return t
 }
 
@@ -25,6 +25,10 @@ test('sınır: itemler üst üste aranabilir; ne on ikinci ne on dördüncü ara
   for (let i = 0; i < 27; i++) { assert.ok((await d.look()).ok, `${i + 1}. arama`); assert.equal(d.trade.state().lock, null); d.clock.now += 5000 }
   assert.equal(d.sent.filter((x) => x === 'search').length, 27); assert.equal((await d.look()).ok, false, 'sitenin beş dakikadaki 30 sınırının onda dokuzu')
   const s = d.trade.state(); assert.deepEqual([s.lock, s.resting, s.until], [null, null, 1e12 + 300_000]); d.clock.now = s.until; assert.ok((await d.look()).ok, 'ilk arama beş dakikalık olunca yenisi gider')
+})
+test('sınır: site altı saatlik sınırını düşürürse (2026-12-30: 300) beklemenin nedeni yazar', async () => {
+  const d = desk(); await d.look(); const raw = JSON.parse(fs.readFileSync(d.file, 'utf8')), at = d.clock.now; raw.search.tiers = [{ rule: 'Ip', max: 300, window: 21_600_000, hits: Array.from({ length: 270 }, (_, i) => at - 10_000_000 + i * 30_000) }]; fs.writeFileSync(d.file, JSON.stringify(raw)); d.reopen()
+  const { lock } = d.trade.state(); assert.equal(lock?.why, 'long'); assert.equal(lock!.until, at - 10_000_000 + 21_600_000)
 })
 test('sınır: tavan, site hiç sınır yazmasa da sitenin sınırlarının onda dokuzudur', () => {
   const site = { search: [[5, 10], [15, 60], [30, 300], [600, 21_600]], fetch: [[12, 4], [16, 12], [50, 300], [1000, 21_600]] } as const
@@ -59,21 +63,22 @@ test('sınır: sitenin sınırı dolduysa site ne kadar istediyse o kadar beklen
   now += 60_000; g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); g.limited(now, 600_000); assert.deepEqual(g.lock(now), { until: now + 605_000, why: 'site' }, 'site 10 dakika istediyse 10 dakikadır'); now += 605_001
   for (let i = 0; i < 8; i++) { g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); g.limited(now, 30_000); assert.equal(g.readyAt('search', now), now + 35_000, `${i + 3}. kez`); now += 35_001 }
   // Yolda iki arama: önce kesin ret, sonra kısa süreli sınır. Süre de neden de ilk retteki gibi kalır
-  g = createGuard(undefined, T0); g.fault(T0, true); g.limited(T0 + 2000, 10_000); assert.deepEqual(g.lock(T0 + 2000), { until: T0 + 300_000, why: 'site' }); assert.equal(g.resting(T0 + 2000), 'no'); g.fine(T0 + 3000); assert.equal(g.readyAt('search', T0 + 3000), T0 + 300_000)
+  g = createGuard(undefined, T0); g.fault(T0, true); g.limited(T0 + 2000, 10_000); assert.equal(g.lock(T0 + 2000), null); assert.equal(g.readyAt('search', T0 + 2000), T0 + 17_000); g.fine(T0 + 3000); assert.equal(g.readyAt('search', T0 + 3000), T0 + 17_000, 'uzun olan geçerlidir')
 })
-test('sınır: site süre yazmadan hayır derse 5 dakika, günün üçüncüsünden sonra 15 dakika; daha uzunu yok, sitenin istediği hiç kısalmaz', () => {
-  const T0 = 1e12, wait = (g: ReturnType<typeof createGuard>, now: number) => (g.lock(now)!.until - now) / 60_000
+test('sınır: site süre yazmadan hayır derse uygulama 5 dakika kapanmaz: 15 saniye, 30 saniye, en çok bir dakika; sitenin istediği hiç kısalmaz', () => {
+  const T0 = 1e12, wait = (g: ReturnType<typeof createGuard>, now: number) => (g.readyAt('search', now) - now) / 1000
   let g = createGuard(undefined, T0), now = T0; const got: number[] = []
-  for (let i = 0; i < 6; i++) { g.fault(now, true); got.push(wait(g, now)); const until = g.lock(now)!.until; g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); assert.equal(g.lock(now)!.until, until, 'kapatıp açmak süreyi değiştirmez'); now = until + 1 }
-  assert.deepEqual(got, [5, 5, 15, 15, 15, 15])
-  g = createGuard(undefined, T0); g.fault(T0, true, 1_800_000); assert.equal(wait(g, T0), 30, 'site 30 dakika istediyse 30 dakikadır'); g.fault(T0 + 1000, true, 5000); assert.equal(wait(g, T0), 30)
+  for (let i = 0; i < 6; i++) { g.fault(now, true); assert.equal(g.lock(now), null, 'ekran kapanmaz'); got.push(wait(g, now)); const until = g.readyAt('search', now); g = createGuard(JSON.parse(JSON.stringify(g.state(now))), now); assert.equal(g.readyAt('search', now), until, 'kapatıp açmak süreyi değiştirmez'); now = until + 1 }
+  assert.deepEqual(got, [15, 30, 60, 60, 60, 60])
+  g = createGuard(undefined, T0); g.fault(T0, true, 1_800_000); assert.equal(wait(g, T0), 1800, 'site 30 dakika istediyse 30 dakikadır'); g.fault(T0 + 1000, true, 5000); assert.equal(wait(g, T0), 1800)
   g = createGuard(undefined, T0); g.fault(T0, true); g.fault(T0 + 2000, true); g.fault(T0 + 400_000, true); assert.equal(g.state(T0 + 400_000).firm!.length, 2, 'aynı anda yoldaki iki arama tek reddir')
-  now = T0 + 90_000_000; g.fault(now, true); assert.equal(wait(g, now), 5, 'ertesi gün baştan başlar')
+  now = T0 + 1_100_000; g.fault(now, true); assert.equal(wait(g, now), 15, 'on dakika sonra baştan başlar')
+  assert.equal(createGuard({ sent: { search: [], fetch: [] }, faults: [T0], firm: [T0], silent: 0, until: T0 + 900_000, from: T0, why: 'no' }, T0).readyAt('search', T0), T0 + 60_000, '0.35.0\'ın başlattığı 15 dakika da kısalır')
 })
 test('sınır: dolan sınır ve bağlantı kopması kilit sayılmaz; filtre hatası hiç bekletmez', async () => {
   let code = 200; const q = desk(() => code); await q.look(); q.clock.now += 4000; code = 429; await q.look(); assert.equal(q.trade.state().lock, null); assert.equal(q.trade.state().until, q.clock.now + 65_000, 'süre yazmıyorsa bir dakika')
   code = 200; const d = desk(() => code); await d.look(); d.clock.now += 4000; code = 403
-  assert.equal((await d.look()).ok, false); assert.equal(d.trade.state().lock?.why, 'site'); assert.equal(d.trade.state().lock!.until - d.clock.now, 300_000)
+  assert.equal((await d.look()).ok, false); assert.equal(d.trade.state().lock, null); assert.equal(d.trade.state().resting, 'no'); assert.equal(d.trade.state().until - d.clock.now, 15_000)
   const f = desk(() => 400); await f.look(); assert.deepEqual([f.trade.state().lock, f.trade.state().until], [null, 0])
   const e = desk(() => code); code = 503; const gaps: number[] = []; for (let i = 0; i < 6; i++) { await e.look(); const s = e.trade.state(); assert.equal(s.lock, null); assert.equal(s.resting, 'down'); gaps.push((s.until - e.clock.now) / 1000); e.clock.now = s.until + 10_000 } assert.deepEqual(gaps, [5, 10, 30, 60, 60, 60], 'en çok bir dakika')
 })

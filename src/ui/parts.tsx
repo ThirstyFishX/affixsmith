@@ -145,8 +145,8 @@ export function makePrices(ds: Dataset | null, book: PriceBook | null): Prices {
 }
 export const PriceContext = createContext<Prices>({ ds: null, book: null, cost: (names) => costOf(() => null, names), one: () => null })
 const exact = (ex: number) => `${ex.toLocaleString(locale(), { maximumFractionDigits: ex < 10 ? 2 : 0 })} Exalted`
-export const Money = ({ ex, title, approx }: { ex: number; title?: string; approx?: boolean }) => {
-  const { ds, book } = useContext(PriceContext), m = money(ex, book?.divine ?? null)
+export const Money = ({ ex, title, approx, of }: { /** What costs this much: an orb isn't priced in itself. */ of?: string; ex: number; title?: string; approx?: boolean }) => {
+  const { ds, book, one } = useContext(PriceContext), m = money(ex, of === 'Divine Orb' ? null : book?.divine ?? null, of === 'Chaos Orb' ? null : one('Chaos Orb'))
   return <span class="cost" title={title ?? exact(ex)}>{approx ? '~' : ''}{m.amount}<Art class="coin" a={ds?.currencies[m.unit]?.a} /></span>
 }
 /** Prices read side by side: same currency, its name written out. */

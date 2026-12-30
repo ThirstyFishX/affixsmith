@@ -155,8 +155,8 @@ test('iki arama yoldayken site birini geri çevirirse öbürünün ilanları bil
   type R = { status: number; headers: Record<string, string>; text: string } | null
   // İlk gelen yanıt, ikinci gelen, susma (sn), kilidin nedeni, kilitteki yazı, günlük ret sayısı
   const cases: [string, R, R, number, string | undefined, RegExp | null, number][] = [
-    ['sınır, sonra iyi', limit, good, 1805, 'site', null, 0], ['doğrulama, sonra iyi', human, good, 300, 'site', /insan/, 1], ['doğrulama, sonra kopma', human, down, 300, 'site', /insan/, 1], ['doğrulama, sonra 500', human, broken, 300, 'site', /insan/, 1], ['doğrulama, sonra filtre hatası', human, filter, 300, 'site', /insan/, 2],
-    ['iki kez sınır', limit, limit, 1805, 'site', null, 0], ['iki kez doğrulama', human, human, 300, 'site', /insan/, 2], ['kopma, sonra iyi', down, good, 5, undefined, null, 0], ['iki kez kopma', down, down, 5, undefined, null, 0], ['kopma, sonra sınır', down, limit, 1805, 'site', null, 0], ['sınır, sonra doğrulama', limit, human, 1805, 'site', /insan/, 1], ['doğrulama, sonra kısa sınır', human, brief, 300, 'site', /insan/, 1], ['durum başlığı daha uzun', { ...brief, headers: { ...brief.headers, 'x-rate-limit-ip': '5:10:60,15:60:300', 'x-rate-limit-ip-state': '6:10:60,16:60:900' } }, good, 905, 'site', null, 0],
+    ['sınır, sonra iyi', limit, good, 1805, 'site', null, 0], ['doğrulama, sonra iyi', human, good, 15, undefined, null, 1], ['doğrulama, sonra kopma', human, down, 15, undefined, null, 1], ['doğrulama, sonra 500', human, broken, 15, undefined, null, 1], ['doğrulama, sonra filtre hatası', human, filter, 15, undefined, null, 2],
+    ['iki kez sınır', limit, limit, 1805, 'site', null, 0], ['iki kez doğrulama', human, human, 15, undefined, null, 2], ['kopma, sonra iyi', down, good, 5, undefined, null, 0], ['iki kez kopma', down, down, 5, undefined, null, 0], ['kopma, sonra sınır', down, limit, 1805, 'site', null, 0], ['sınır, sonra doğrulama', limit, human, 1805, 'site', /insan/, 1], ['doğrulama, sonra kısa sınır', human, brief, 17, undefined, null, 1], ['durum başlığı daha uzun', { ...brief, headers: { ...brief.headers, 'x-rate-limit-ip': '5:10:60,15:60:300', 'x-rate-limit-ip-state': '6:10:60,16:60:900' } }, good, 905, 'site', null, 0],
   ]
   for (const swap of [false, true]) for (const [what, one, two, secs, why, text, faults] of cases) { // swap: geri çevrilen, bırakılan arama ya da ekrandaki arama
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'trade-')), 'limit.json'), gates: ((r: R) => void)[] = [], clock = { now: 1e12 }; let sent = 0
@@ -225,12 +225,12 @@ test('toplu ilan: para birimi kodu dışında bir şey adrese geçmez', () => {
   assert.deepEqual(['divine', 'a', '', 'a/b', '-x', 'x'.repeat(90)].map(goodCode), [true, false, false, false, false, false])
 })
 
-test('pazar: adres kapanmışsa (405) bu doğrulama sanılmaz, nedeni söylenir ve uzun süre yeniden sorulmaz', async () => {
+test('pazar: adres kapanmışsa (405) bu doğrulama sanılmaz, nedeni söylenir, uygulama kısa bir ara verir ama kapanmaz', async () => {
   const { trade, calls, clock, lines } = site(() => ({ status: 405, headers: { 'content-type': 'text/html', server: 'cloudflare' }, text: '<html><title>405 Not Allowed</title>' }))
   const a = await trade.search('Standard', other()); assert.ok(!a.ok); assert.match(a.text, /Seninle ilgili değil/); assert.doesNotMatch(a.text, /insan/)
-  const { lock } = trade.state(); assert.equal(lock?.why, 'site'); assert.equal(lock?.text, a.text); assert.equal(lock!.until - clock.now, 300_000)
+  const s = trade.state(); assert.deepEqual([s.lock, s.resting, s.until - clock.now], [null, 'no', 15_000])
   assert.ok(lines.some((l) => /405.*text\/html, cloudflare, wait not given, “405 Not Allowed”/.test(l)), 'günlükte ne dediği yazar')
-  clock.now += 299_000; await trade.search('Standard', other()); assert.equal(calls.length, 1)
+  clock.now += 14_000; await trade.search('Standard', other()); assert.equal(calls.length, 1); clock.now += 1001; await trade.search('Standard', other()); assert.equal(calls.length, 2, 'süre dolunca basan yine arar')
 })
 test('pazar: kullanıcı onaylamadıysa hiçbir istek çıkmaz', async () => {
   const calls: string[] = []; let yes = false

@@ -21,11 +21,17 @@
 
 İtemin üstünde **Ctrl+G**'ye bas. Önemli modları uygulama seçer, en ucuz ilanları bulur ve değerlerini seninkiyle yan yana yazar. Bir mod daha işaretler ya da bir sayıyı kaydırırsan eldeki ilanlar ayıklanır, siteye yeniden sorulmaz. Yanında "bu da iyi" yazan mod, hepsi birden aranınca neredeyse hiç ilan çıkmayacağı için dışarıda kalmıştır. Hep açıp kapattığın modları da hatırlar.
 
+**Toplamlar.** Sayfada birkaç modun toplamı da yazar, pazar sitesi nasıl sayıyorsa öyle: bütün attribute'lar, Strength, life, mana, her resistance ve ötekiler. Life'a her Strength puanı 2, mana'ya her Intelligence puanı 2 ekler. Toplam elemental resistance dışındakiler işaretsiz gelir. Iteminde olmayan bir toplamı **Başka bir mod ara**'dan eklersin.
+
 Fiyat listesinin kendi tuşu var (Ayarlar > Tuşlar). En üstünde Divine, Chaos ve Exalted'ın birbirine kaçtan takas edildiği ve bunun bir günde nasıl değiştiği yazar.
 
 Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir, bütün aramaların başlangıcını **Ayarlar > Fiyatlar**'dan değiştirebilirsin.
 
-**Son baktıkların.** Fiyat sayfasındaki bir satır son baktığın altı şeyi fiyatlarıyla tutar. Üstüne gelince modlarını ve neyi aradığını görürsün. Tıklayınca ilanları ve filtreleriyle geri gelir, yeniden aranmaz. Sağındaki ok satırı kapatır. Yalnızca bellekte durur, uygulamayı kapatınca silinir.
+**İki görünüm.** *Ayrıntılı* her ilanı senin değerlerinle yan yana koyar. *Basit*'te yalnızca modların, her birinin altında roll çubuğu, onların altında da fiyatlar ve ne zamandır ilanda oldukları vardır; kalan filtreler modların üstündeki küçük düğmededir. Uygulama bir kez sorar, **Ayarlar > Fiyatlar**'dan değiştirirsin. Arama ikisinde de aynıdır.
+
+**Item kopyalamadan.** **+ Araçlar**'daki **Pazarda ara**, elinde olmayan bir itemi arar: Unique, base ya da item türü yaz, istediğin modları ekle ve arama düğmesine bas. Unique'e pazar sitesinin tanıdığı her satırı ekleyebilirsin.
+
+**Son baktıkların.** Ayrıntılı görünümdeki bir satır son baktığın altı şeyi fiyatlarıyla tutar. Üstüne gelince modlarını ve neyi aradığını görürsün. Tıklayınca ilanları ve filtreleriyle geri gelir, yeniden aranmaz. Sağındaki ok satırı kapatır. Yalnızca bellekte durur, uygulamayı kapatınca silinir.
 
 **Boss anahtarları.** Birinin fiyatına bakınca soldaki ikinci pencere o boss'tan neler düşebileceğini fiyatlarıyla gösterir, en değerlisi üstte. Birine tıklayınca kendi fiyat sayfası açılır; pencerenin kendisi arama yapmaz. Listeler PoE2DB ve Maxroll'a bakılarak elle yazıldı, eksiği olabilir. Reliquary Key'lerin listesi yok.
 
@@ -40,6 +46,8 @@ Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir
 ![Üç ekran: itemin nasıl yapıldığı ve aynısını yapmanın yolları, üstüne gelebilecek modlar, adımlarıyla bir craft yolu](craft.tr.png)
 
 İtemin üstünde **Ctrl+Alt+C**'ye bas. En olası yapılışını, aynısını yapmanın bütün yollarını ucuzdan pahalıya, her adımın masrafını, şansını ve olmazsa ne yapacağını görürsün. Orb ve essence'tan Abyss'e, rünlere, Forgemaster's Bench'e ve Verisium Anvil'e kadar bütün yollar içinde.
+
+**Bütün prefix ve suffix'ler.** **Ayarlar > Tuşlar**'dan *Bu iteme ne gelebilir?* için bir tuş seç, itemin üstüne gel ve bas. Önce bütün prefix'ler, sonra bütün suffix'ler gelir: kademeleri, şansları ve en ucuz yollarıyla. Aynı tabanın Wiki ve PoE2DB sayfasını açan düğmeler de orada. Hiç arama yapmaz.
 
 ## Kendin craft et
 
@@ -61,7 +69,7 @@ Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu,
 ![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](find.tr.png)
 
 - **Stash araması:** istediğin ve istemediğin modları seç, çıkan kısa metni kopyalayıp stashin ya da bir dükkânın arama kutusuna yapıştır.
-- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da War Spoils açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Loreweave ve Caged Mammoth sıradan bir tabanla tıpatıp aynı göründüğü için bu yolla fiyat almaz. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
+- **Fiyatlar itemlerin üstünde:** stash sekmesi, envanterin, Ritual'daki Favours ya da War Spoils açıkken tuşuna bas. Runeshape listesinin ayrı bir tuşu var. Her yığının değeri üstünde, sekmenin ve envanterin toplamı sol üstte yazar. Liste fiyatı olan her şeyde çalışır. Uncut Gem kendi seviyesinin fiyatını alır, uygulama seviyeyi köşedeki rakamdan okur. Unique'leri resminden tanır; toplamları ayrı ve başında ~ ile yazar, çünkü fiyatı roll'ları değiştirir. Loreweave ve Caged Mammoth sıradan bir tabanla tıpatıp aynı göründüğü için bu yolla fiyat almaz. Tablet, waystone, Rare ve Magic ekipman gibi liste fiyatı olmayanlarda **?** çıkar: üstüne gel ve fiyat tuşuna bas.
 - **Ritual'daki Favours** fiyatların yanında bir liste de alır: liste fiyatı olan her şey, en değerlisinden başlayarak, ve toplamı. Henüz paran yetmediği için gri duranlar da içindedir. Bir item alınca listeden çıkar; pencereyi kapatınca ya da yürüyünce fiyatlar gider. Fareyi itemlerin üstünden çek: altındaki item örtülür, küçükler o zaman okunmaz.
 - **Açılmamış uniqueler:** üstünde fiyat tuşuna bas, hangi uniqueler olabileceğini gör.
 
@@ -107,7 +115,7 @@ Atziri's Temple için bir planlayıcı, uygulamanın kendi penceresinde.
 > [!IMPORTANT]
 > Bu bir prototip ve hâlâ deneme aşamasında. Oyunun resimleriyle denendi, ama oyunda henüz baştan sona bir turda denenmedi. Bir kart yanlış okunabilir ya da önerilen yer iyi olmayabilir. Ekranındakiyle karşılaştır, uymayan bir şey görürsen **Sorun bildir**'e bas.
 
-1. **Tuşa bas.** Önce ona bir tuş seç, sonra Temple Console'u açıp o tuşa bas. Uygulama tapınağını, odaların kademelerini ve elindeki kartları okur. Yanlış ya da eksik bir şey varsa tıklayarak düzeltirsin. Sayfayı üstteki piramitten açıp tapınağını elle de kurabilirsin.
+1. **Tuşa bas.** Önce ona bir tuş seç, sonra Temple Console'u açıp o tuşa bas. Uygulama tapınağını, odaların kademelerini ve elindeki kartları okur. Yanlış ya da eksik bir şey varsa tıklayarak düzeltirsin. Sayfayı üstteki **+ Araçlar**'dan açıp tapınağını elle de kurabilirsin.
 2. **Numaralara bak.** Her kart bir sıra numarası ve tahtada en iyi yerini alır. Bir yerin üstüne gelince orada ne kazanıp ne kaybedeceğin yazar: boss'a giden yol, kademesi yükselen odalar, temizlemen gereken odalar ve tapınağın bonuslarının öncesi ile sonrası.
 3. **Koy.** Sol tık kartı sayfada koyar, sağ tık geri alır. Aynısını oyunda sen yaparsın.
 
@@ -139,15 +147,18 @@ Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı
 |---|---|
 | Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
+| Gelebilecek bütün prefix ve suffix'leri görmek | Üstüne gel, *seçtiğin tuşa* bas |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
 | Stash sekmesini, envanterini, Favours'u ya da War Spoils'u fiyatlamak | Onu aç, *seçtiğin tuşa* bas |
 | Runeshape ödüllerini fiyatlamak | Listeyi aç, *seçtiğin başka bir tuşa* bas |
 | Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Bir görevi, ordunu ya da savaş alanını aç, *seçtiğin tuşa* bas |
-| Temple boss rush planı yapmak (prototip) | Temple Console'u açıp *seçtiğin tuşa* bas ya da pencerenin üstündeki piramide tıkla |
+| Temple boss rush planı yapmak (prototip) | Temple Console'u açıp *seçtiğin tuşa* bas ya da üstteki **+ Araçlar**'dan **Temple boss rush**'ı aç |
 | Hideout'una gitmek | *Seçtiğin tuşa* bas |
-| Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
+| Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki **+ Araçlar**'a bas |
 
-Tuşları giriş ekranından ya da **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Fiyat tuşunda Alt'ı kendiliğinden seçmez. Ctrl+D gibi bir skill tuşunda **Yine de Ctrl+D kullan** diyebilirsin; uygulama çalışırken oyun o tuşu görmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
+Pencerenin üstündeki **+ Araçlar** uygulamanın yaptığı her şeyi açar. Bir aracın yanındaki +'ya basınca üstte kendi düğmesi olur, yeniden basınca kalkar. Tuşlar her durumda çalışır.
+
+Tuşları giriş ekranından ya da **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. İşaret tuşları da olur, örneğin 1'in solundaki `"`; yanında Ctrl ya da Alt ister. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Item kopyalayan iki tuşta Alt'ı kendiliğinden seçmez. Ctrl+D gibi bir skill tuşunda **Yine de Ctrl+D kullan** diyebilirsin; uygulama çalışırken oyun o tuşu görmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
 
 Oyuna tıklayınca pencere gizlenir, tuşun olduğu gibi geri getirir. Oyunda takip ettiklerin açık kalır: craft planı, ordun, tapınağın, Runeshape ödülleri ve stash araması. Bunu **Ayarlar > Genel**'den değiştirirsin: her zaman gizlensin ya da hiç gizlenmesin.
 

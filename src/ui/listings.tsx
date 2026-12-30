@@ -6,6 +6,7 @@ import { commonLines, gaps, recognize, type Gap, type Paper } from '../core/comp
 import { T, locale, s as plural } from '../core/lang.ts'
 import { CURRENCY, type Bulk, type Found, type Listing, type ListingMod, type Problem, type TradeState } from '../core/listings.ts'
 import { RAISED, headOf, lowerIsBetter, signed, valueIn, wants, type Row } from '../core/market.ts'
+import { totalFor } from '../core/totals.ts'
 import { createRecent } from '../core/recent.ts'
 import type { Ask } from '../core/sift.ts'
 import type { Dataset } from '../core/types.ts'
@@ -67,28 +68,28 @@ function useRoom(): number {
 /** Support gem sockets of the skill such a column is about: "4 sockets", or "4+" if the site didn't say. */
 const holesIn = (l: Pick<Listing, 'mods'>, r: Row): string => { const s = r.mark === 'skill' ? l.mods.find((m) => m.kind === 'skill' && wants(new Set(r.any), m))?.sockets : null; return s ? T(`${s.n}${s.sure ? '' : '+'} socket${plural(s.n)}`, `${s.n}${s.sure ? '' : '+'} socket`) : '' }
 /** The sign behind a number in such a column. */
-const unit = (r: Row) => (/[\d#]%/.test(r.label) || /%/.test(r.label) && r.kind !== 'mod' || r.id === 'res' ? '%' : '')
+const unit = (r: Row) => (/[\d#]%/.test(r.label) || /%/.test(r.label) && r.kind !== 'mod' || totalFor(r)?.percent ? '%' : '')
 /**
  * Item listings. The table shows what each one has of the mods you searched for, with your own item on top. A click on a row opens the
  * listed item below it; your own item can stand next to the window meanwhile.
  */
-export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside, same, onSame, busy, onMore, onSite }: { /** Lines that all listings share are spread out. */ same: boolean; onSame: () => void; ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; onBeside: () => void; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
+export function Listings({ ds, found, wanted, rows = [], mine, beside, onBeside, same, onSame, simple = false, busy, onMore, onSite }: { /** Only the price and how long it has been listed. */ simple?: boolean; /** Lines that all listings share are spread out. */ same: boolean; onSame: () => void; ds: Dataset; found: Found; /** The chosen filters; the ones with a number become columns. */ rows?: Row[]; /** Your own item. */ mine?: Paper | undefined; /** Show it in the side window while a listing is open. */ beside?: boolean; onBeside: () => void; /** Stat filters of the search; their lines are highlighted. */ wanted: Set<string>; busy: boolean; onMore: () => void; /** Opens one listing on the site. */ onSite: (l: Listing) => void }) {
   const [open, setOpen] = useState<string | null>(null), [/** The side window could not be opened: your item comes below the listing. */ inline, setInline] = useState(false), rate = useRate()
   const ex = (l: Listing) => (l.amount === null || !l.currency ? Infinity : l.amount * (rate(l.currency) ?? 1e9)), next = Math.min(10, found.left)
-  const room = useRoom(), cols = useMemo(() => rows.filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room]), plain = !cols.length, guess = estimate(found.list, rate)
-  const seen = beside && mine ? found.list.find((l) => l.id === open) : undefined, cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> <Coin ds={ds} code={l.currency} /></span>)
+  const room = useRoom(), cols = useMemo(() => (simple ? [] : rows).filter((r) => r.value !== null && found.list.some((l) => valueIn(l, r) !== null)).slice(0, room), [rows, found, room, simple]), plain = !cols.length, guess = estimate(found.list, rate)
+  const seen = beside && mine ? found.list.find((l) => l.id === open) : undefined, cost = (l: Listing) => (l.gone ? <small>{T('sold', 'satıldı')}</small> : l.amount === null || !l.currency ? <small>{T('no price', 'fiyatsız')}</small> : <span class="sum"><b>{num(l.amount)}</b> {simple ? <span lang="en">{(CURRENCY[l.currency] ?? l.currency).replace(/^Orb of | Orb$/, '').toLowerCase()}</span> : <Coin ds={ds} code={l.currency} />}</span>)
   const common = useMemo(() => commonLines(found.list, mine), [found, mine])
   const own = (l: Listing, who?: string) => mine && <Peek ds={ds} p={mine} pic={!who} wanted={wanted} head={who && <b>{who}</b>} diff={gaps(mine, l)} />
   const qs = found.list.some((l) => l.quality)
   /** Better than yours is green, worse is red; a tie and a line where less is better stay plain. */
   const tone = (v: number, r: Row) => (v === r.value || r.absent || r.flip || lowerIsBetter(r) || /\b(reduced|less|taken)\b/i.test(r.label) ? '' : v > r.value! ? 'up' : 'down')
   return <>
-    <Table cls="t-item" list={found.list} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
-      top={!!mine && (!!guess || !plain) && <tr class="own"><td class="c-price" colSpan={2}>{T('Yours', 'Seninki')}{guess && <span class="sum" title={basis(guess, found.total)}>≈ <Money ex={guess.value} /></span>}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{r.absent ? '–' : <>{num(signed(r, r.value!))}{unit(r)}{holesIn(mine, r) && <small class="holes-in">{holesIn(mine, r)}</small>}</>}</td>)}{plain && qs && <td class="c-q" />}</tr>}
-      under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><Opened ds={ds} l={l} wanted={wanted} fold={{ lines: common, open: same, toggle: onSame }} mine={cols.length ? mine : undefined} onSite={() => onSite(l)} {...(mine ? { beside: !!beside, onBeside } : {})} />{beside && inline && own(l, T('Your item', 'Senin itemin'))}</div>}
+    <Table cls={`t-item ${simple ? 't-plain' : ''}`} list={found.list} tone={(l) => `hot ${l.gone ? 'gone' : ''}`} press={(l) => setOpen(open === l.id ? null : l.id)}
+      top={!!mine && !simple && (!!guess || !plain) && <tr class="own"><td class="c-price" colSpan={2}>{T('Yours', 'Seninki')}{guess && <span class="sum" title={basis(guess, found.total)}>≈ <Money ex={guess.value} /></span>}</td>{cols.map((r, i) => <td class={`c-v${i}`}>{r.absent ? '–' : <>{num(signed(r, r.value!))}{unit(r)}{holesIn(mine, r) && <small class="holes-in">{holesIn(mine, r)}</small>}</>}</td>)}{plain && qs && <td class="c-q" />}</tr>}
+      under={(l) => open === l.id && <div class="inline" key={l.id} ref={intoView}><Opened ds={ds} l={l} wanted={wanted} fold={{ lines: common, open: same, toggle: onSame }} mine={cols.length || simple ? mine : undefined} onSite={() => onSite(l)} {...(mine ? { beside: !!beside, onBeside } : {})} />{beside && inline && own(l, T('Your item', 'Senin itemin'))}</div>}
       cols={[
-        { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: (l) => <button class="row-at" aria-expanded={open === l.id} aria-label={T(`Open ${l.name}`, `${l.name} ilanını aç`)}><Mini ds={ds} l={l} />{cost(l)}</button> },
-        { id: 'at', name: T(`${found.total.toLocaleString(locale())} listing${plural(found.total)}`, `${found.total.toLocaleString(locale())} ilan`), title: T(`From the official site, ${clock(found.at)}. Click to sort by how long they have been listed.`, `Resmi siteden, saat ${clock(found.at)}. İlan süresine göre sıralamak için tıkla.`), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => <><Who {...l} /><small>{l.at && T(`${since(l.at)} ago`, `${since(l.at)} önce`)}</small></> },
+        { id: 'price', name: T('Price', 'Fiyat'), of: ex, cell: (l) => <button class="row-at" aria-expanded={open === l.id} aria-label={T(`Open ${l.name}`, `${l.name} ilanını aç`)}>{!simple && <Mini ds={ds} l={l} />}{cost(l)}</button> },
+        { id: 'at', name: simple ? T('Listed', 'İlan zamanı') : T(`${found.total.toLocaleString(locale())} listing${plural(found.total)}`, `${found.total.toLocaleString(locale())} ilan`), title: T(`From the official site, ${clock(found.at)}. Click to sort by how long they have been listed.`, `Resmi siteden, saat ${clock(found.at)}. İlan süresine göre sıralamak için tıkla.`), of: (l) => (l.at ? -Date.parse(l.at) : 0), cell: (l) => simple ? <span class="since" title={l.seller}>{!l.instant && <i class={`lamp ${l.state}`} />}{l.at && T(`${since(l.at)} ago`, `${since(l.at)} önce`)}</span> : <><Who {...l} /><small>{l.at && T(`${since(l.at)} ago`, `${since(l.at)} önce`)}</small></> },
         ...cols.map((r, i): Col<Listing> => ({ id: `v${i}`, name: headOf(r), title: RAISED.has(r.id) ? T(`${r.label} with 20% quality, the way the site counts it`, `%20 quality ile ${r.label}, site böyle sayıyor`) : r.label, of: (l) => { const v = valueIn(l, r); return v === null ? -1e9 : signed(r, v) }, cell: (l) => { const v = valueIn(l, r); const s = holesIn(l, r); return v === null ? '–' : <><b class={tone(v, r)}>{num(signed(r, v))}{unit(r)}</b>{s && <small class="holes-in">{s}</small>}</> } })),
         ...(plain && qs ? [{ id: 'q', name: 'Q%', title: T('Quality', 'Quality'), of: (l: Listing) => l.quality, cell: (l: Listing) => `${l.quality}%` }] : []),
       ]} />
@@ -231,10 +232,9 @@ export function useConsent(of: object) {
 }
 
 const LOCKED = {
-  long: T('That was 540 searches in six hours, and the site allows 600.', 'Altı saatte 540 arama yaptın, sitenin sınırı 600.'),
+  long: T("That's as many searches as the trade site allows in six hours. It frees up again bit by bit.", 'Pazar sitesinin altı saatte izin verdiği arama sayısı doldu. Yavaş yavaş yeniden açılır.'),
   others: T('Somebody else is searching on your internet connection: your browser, another program or another PC at home. The site counts you together, and its limit is nearly full. Going over it would close the search for both of you, for up to 30 minutes.', 'Aynı internetten başka aramalar da gidiyor: tarayıcın, başka bir program ya da evdeki başka bir bilgisayar. Site hepinizi birlikte sayar ve sınırı dolmak üzere. Aşılırsa aramayı ikinize de 30 dakikaya kadar kapatır.'),
   site: T("The trade site paused searches from your connection. It chose how long, and the app sends nothing until then.", 'Bağlantından gelen aramalara bu arayı pazar sitesi verdi. Süreyi o belirledi, uygulama o zamana kadar istek göndermez.'),
-  no: T("The trade site didn't accept the last request and gave no time. The app leaves it alone for a few minutes, so that it doesn't get worse.", 'Pazar sitesi son isteği kabul etmedi, süre de yazmadı. İş büyümesin diye uygulama birkaç dakika istek göndermiyor.'),
 }
 /** The countdown in front of the price check while searching is off; goes away on its own when the time is up. */
 export function LockCard({ state, onSite }: { state: TradeState | null; onSite: (() => void) | null }) {
@@ -242,7 +242,7 @@ export function LockCard({ state, onSite }: { state: TradeState | null; onSite: 
   if (!l || left <= 0) { from.current = 0; return null }
   from.current = Math.max(from.current, left)
   return <div class="lock" role="status"><b class="clock">{clockLeft(left)}</b><div class="bar"><i style={{ width: `${100 - (left / from.current) * 100}%` }} /></div>
-    <p>{l.text ?? LOCKED[state.resting === 'no' ? 'no' : l.why]}</p><p class="hint">{T('The price check opens again on its own when the time is up. Everything else keeps working.', 'Süre dolunca fiyat ekranı kendiliğinden açılır. Programın geri kalanı çalışmaya devam eder.')}</p>
+    <p>{l.text ?? LOCKED[l.why]}</p><p class="hint">{T('The price check opens again on its own when the time is up. Everything else keeps working.', 'Süre dolunca fiyat ekranı kendiliğinden açılır. Programın geri kalanı çalışmaya devam eder.')}</p>
     {onSite && (l.why !== 'site' || l.text) && <button class="chip" onClick={onSite}>{T('Search on the official site', 'Resmi sitede ara')}</button>}</div>
 }
 export const isLocked = (s: TradeState | null): boolean => !!s?.lock && s.lock.until > Date.now()
@@ -255,6 +255,7 @@ const why = (state: TradeState | null, t: string): string => {
   switch (state?.resting) {
     case 'limit': return T(`The trade site asked for a break. You can search again in ${t}.`, `Pazar sitesi ara istedi. ${t} sonra yeniden arayabilirsin.`)
     case 'down': return T(`The trade site isn't answering. You can try again in ${t}.`, `Pazar sitesi yanıt vermiyor. ${t} sonra yeniden deneyebilirsin.`)
+    case 'no': return T(`The trade site turned that down. You can try again in ${t}.`, `Pazar sitesi bunu geri çevirdi. ${t} sonra yeniden deneyebilirsin.`)
     case 'odd': return T(`The trade site didn't accept the last few searches. You can try again in ${t}.`, `Pazar sitesi son birkaç aramayı kabul etmedi. ${t} sonra yeniden deneyebilirsin.`)
     case null: return T(`That's as fast as the trade site allows. You can search again in ${t}.`, `Pazar sitesi daha hızlısına izin vermiyor. ${t} sonra yeniden arayabilirsin.`)
     default: return T(`You can search again in ${t}.`, `${t} sonra yeniden arayabilirsin.`)

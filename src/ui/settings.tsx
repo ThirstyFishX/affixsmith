@@ -10,6 +10,7 @@ import { LeagueMenu, type League } from './league.tsx'
 import { forgetHabits, habitsNow, keepsHabits, readSaved, setHabits, writeSaved } from './market.tsx'
 import { Back, Menu } from './parts.tsx'
 import { Section, Setting, Toggle } from './setting.tsx'
+import { VIEWS, type Look } from './view.tsx'
 import { AFTER } from '../core/habits.ts'
 import { TEXT_SIZES, type TextSize } from '../core/text-size.ts'
 import { LANGS, T, s as plural, type Lang } from '../core/lang.ts'
@@ -42,6 +43,12 @@ const MARGINS = (): [string, string][] => [['0', T('Exact values', 'Birebir')], 
 function StartOption() {
   const [margin, setMargin] = useState(() => readSaved().margin), name = T('How a price check starts', 'Fiyat araması nasıl başlasın')
   return <Setting name={name} hint={T('For every new item. You can still change it on the price screen, for that item only.', 'Her yeni item için. Fiyat ekranında yalnızca o item için değiştirebilirsin.')} more={T("Exact looks for at least the values of your item. A lower limit finds more listings, but worse ones too: a +2 to a level can then find +1.", 'Birebir, en az itemindeki değerleri arar. Sınırı düşürürsen daha çok ilan çıkar ama daha kötüleri de gelir: +2 level ararken +1 çıkabilir.')}><Menu name={name} value={String(margin)} list={MARGINS()} on={(v) => setMargin(writeSaved({ margin: Number(v) }).margin)} /></Setting>
+}
+
+/** The two looks of the price page. */
+function ViewOption() {
+  const [view, setView] = useState<Look>(() => readSaved().view ?? 'full'), name = T('Look of the price page', 'Fiyat sayfasının görünümü')
+  return <Setting name={name} hint={VIEWS().find(([v]) => v === view)![2]} more={T('The search itself is the same in both, and so are the limits. In the simple view the other filters are behind “More filters”, and a click on a price opens the listing.', 'Aramanın kendisi ve sınırlar ikisinde de aynı. Basit görünümde kalan filtreler “Öbür filtreler” düğmesinde durur, bir fiyata tıklayınca ilan açılır.')}><Menu name={name} value={view} list={VIEWS().map(([v, n]) => [v, n] as const)} on={(v) => { writeSaved({ view: v }); setView(v) }} /></Setting>
 }
 
 /** The mods the player always switches on or off, which the price screen does for them. */
@@ -82,6 +89,7 @@ export function SettingsPanel({ ds, page, setPage, keys, options, league, back }
       </Section>
       <Section name={T('Price check', 'Fiyat araması')}>
         {options && <Toggle on={options.listings} name={T('Show listings inside the app', 'İlanları uygulamada göster')} hint={T("Uses a service of the trade site that GGG hasn't documented for apps. Low risk, not zero.", 'Pazar sitesinin GGG tarafından uygulamalar için belgelenmemiş servisini kullanır. Riski düşüktür, sıfır değildir.')} more={T('When this is off, searches only open on the site.', 'Kapalıyken aramalar yalnızca sitede açılır.')} set={set('listings')} />}
+        <ViewOption />
         <StartOption />
         <HabitsOption />
       </Section>

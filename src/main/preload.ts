@@ -18,6 +18,8 @@ import type { UpgradeState } from './upgrade.ts'
 
 contextBridge.exposeInMainWorld('helper', {
   lang: ipcRenderer.sendSync('lang') as Lang,
+  /** What the keys for signs write on this keyboard. */
+  signs: ipcRenderer.sendSync('signs') as Record<number, string>,
   /** Show the names and lines of the game in Turkish. */
   turkish: ipcRenderer.sendSync('turkish') as boolean,
   data: () => ipcRenderer.invoke('data') as Promise<string>,

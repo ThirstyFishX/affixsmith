@@ -55,6 +55,9 @@ test('fiyat: toplam, eksik fiyat ve gösterim', () => {
   assert.deepEqual(costOf(p, ['a', 'b', 'c']), { ex: 300, missing: ['c'], thin: 3 })
   assert.deepEqual(money(300, 150), { amount: '2', unit: 'Divine Orb' }); assert.deepEqual(money(1.46, 150), { amount: '1,5', unit: 'Exalted Orb' })
   assert.equal(money(300, null).unit, 'Exalted Orb')
+  // Satıcılar gibi: 1 divine'dan başlayarak divine, 1 chaos'tan başlayarak chaos, altı exalted; chaos 1 exalted'dan ucuzsa hiç yazılmaz
+  assert.deepEqual([1382.93, 348, 347, 65.7, 27.3, 27, 1.1].map((ex) => { const m = money(ex, 348, 27.3); return `${m.amount} ${m.unit}` }), ['4 Divine Orb', '1 Divine Orb', '13 Chaos Orb', '2,4 Chaos Orb', '1 Chaos Orb', '27 Exalted Orb', '1,1 Exalted Orb'])
+  assert.equal(money(5, 150, 0.4).unit, 'Exalted Orb'); assert.equal(money(300, null, 20).unit, 'Chaos Orb')
 })
 test('fiyat: craft eşyalarının oyun kimliği bulunur', () => {
   const ds: Dataset = JSON.parse(fs.readFileSync(new URL('../data/craft-data.json', import.meta.url), 'utf8')), known = new Set(Object.values(ds.priceIds))

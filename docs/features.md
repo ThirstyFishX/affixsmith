@@ -21,11 +21,17 @@
 
 Press **Ctrl+G** on an item. The app picks the mods that matter, finds the cheapest listings and puts their values next to yours. Tick another mod or drag a number, and it sorts the listings it already has, without asking the site again. A mod marked "good too" was left out because everything at once would hardly find a listing. It remembers what you always switch on or off.
 
+**Totals.** The page also shows what several mods add up to, the way the trade site counts it: all attributes together, Strength, life, mana, each resistance and more. Life counts 2 for every point of Strength, and mana 2 for every point of Intelligence. Apart from Total Elemental Resistance they start unticked. A total your item doesn't have is under **Search for another mod**.
+
 The price list has a key of its own (Settings > Shortcuts). On top it shows what Divine, Chaos and Exalted are traded for against each other, and how that changed in a day.
 
 A search starts with exactly the values your item has. You can loosen that for the item on the screen, or for every search in **Settings > Prices**.
 
-**Your last items.** A row on the price page keeps the last six things you looked up, with their prices. Hover one to see its mods and what you searched for. Click it to get it back with its listings and filters, without a new search. The arrow on the right folds the row away. It is only in memory and gone when you close the app.
+**Two looks.** *Detailed* puts each listing next to your own values. *Simple* has only your mods, each with a bar for the roll, and below them the prices and how long each has been listed; the other filters are behind the small button above the mods. The app asks once, and **Settings > Prices** changes it. The search is the same in both.
+
+**Without an item.** **Market search** under **+ Tools** looks for something you don't have: name a Unique, a base or a kind of item, add the mods you want and press the search button. For a Unique you can add any line the trade site knows.
+
+**Your last items.** In the detailed look, a row on the price page keeps the last six things you looked up, with their prices. Hover one to see its mods and what you searched for. Click it to get it back with its listings and filters, without a new search. The arrow on the right folds the row away. It is only in memory and gone when you close the app.
 
 **Boss keys.** Price one, and a second window on the left shows what that boss can drop, with prices, the best first. Click a drop to open its price page; the window itself doesn't search for anything. The lists are written by hand from PoE2DB and Maxroll, so something may be missing, and Reliquary Keys have none.
 
@@ -40,6 +46,8 @@ A search starts with exactly the values your item has. You can loosen that for t
 ![Three screens: how the item was made and the ways to make one like it, the mods that can still land on it, and a crafting method with its steps](craft.png)
 
 Press **Ctrl+Alt+C** on an item. You see how it was most likely made, every way to make one like it with the cheapest first, and what each step costs, how likely it is and what to do if it goes wrong. All methods are in there, from orbs and essences to Abyss, runes, the Forgemaster's Bench and the Verisium Anvil.
+
+**Every prefix and suffix.** Pick a key for *What this item can roll* in **Settings > Shortcuts**, hover an item and press it. You get all prefixes, then all suffixes, with tiers, chances and the cheapest way to each, and buttons to the same base on the wiki and PoE2DB. It never searches.
 
 ## Craft it yourself
 
@@ -61,7 +69,7 @@ Take the filter you play with and change any group in it: sound, colors, size, b
 ![Four pictures: a text for the game's search box made from picked mods, the Uniques an unidentified item could be, a stash tab with the value of each stack, and Runeshape rewards with their prices](find.png)
 
 - **Stash search:** pick the mods you want and the ones you don't, and copy the short text into the search box of your stash or a shop.
-- **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or War Spoils open. The Runeshape list has a key of its own. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. Loreweave and Caged Mammoth look exactly like a plain base, so they get no price this way. What has no list price gets a **?**, like tablets, waystones, rare and magic gear: hover it and press your price key.
+- **Prices on the items:** press your key with a stash tab, your inventory, the Favours of a Ritual or War Spoils open. The Runeshape list has a key of its own. Each stack shows what it's worth, and the totals of the tab and the inventory stand at the top left. It works for everything with a list price. An Uncut Gem gets the price of its level, which the app reads from the numeral in the corner. Uniques are recognised by their picture and get a total of their own, marked with a ~ because their rolls change the price. Loreweave and Caged Mammoth look exactly like a plain base, so they get no price this way. What has no list price gets a **?**, like tablets, waystones, rare and magic gear: hover it and press your price key.
 - **The Favours of a Ritual** also get a list next to the prices: everything with a list price, the best first, and what it adds up to. The gray ones you can't afford yet are in it too. Take an item, and it leaves the list; close the window or walk away, and the prices go. Keep the mouse off the items: what's under it is covered, and small ones can't be read then.
 - **Unidentified Uniques:** press the price key on one, and you see every Unique it could be.
 
@@ -107,7 +115,7 @@ A planner for Atziri's Temple, in the app's own window.
 > [!IMPORTANT]
 > This is a prototype and still being tested. It was checked against pictures of the game, but not through a whole run yet, so a card can be read wrong or a place can be bad advice. Check it against your screen, and press **Report a problem** if something doesn't fit.
 
-1. **Press the key.** Pick a key for it first, then open the Temple Console and press it. The app reads your temple, the tiers of the rooms and the cards in your hand. If something is wrong or missing, click it right. You can also open the page with the pyramid at the top and build your temple by hand.
+1. **Press the key.** Pick a key for it first, then open the Temple Console and press it. The app reads your temple, the tiers of the rooms and the cards in your hand. If something is wrong or missing, click it right. You can also open the page under **+ Tools** at the top and build your temple by hand.
 2. **Look at the numbers.** Every card gets a number for the order and a best place on the board. Point at any place to see what you gain and what you lose there: the way to the boss, rooms that go up a tier, rooms you would have to clear, and the bonuses of the temple before and after.
 3. **Lay them.** Left click lays a card on the page, right click takes it back. Do the same in the game.
 
@@ -139,15 +147,18 @@ The app and the game's terms each have a language of their own, under **Settings
 |---|---|
 | see what an item is worth | hover it and press **Ctrl+G** |
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
+| see every prefix and suffix it can get | hover it and press *a key you pick* |
 | hide the window or bring it back | press **Alt+H** |
 | price a stash tab, your inventory, Favours or War Spoils | open them and press *a key you pick* |
 | price the Runeshape rewards | open the list and press *another key you pick* |
 | see where to put your army in a Conquerors battle (prototype) | open a mission, your army or the battlefield and press *a key you pick* |
-| plan your Temple boss rush (prototype) | open the Temple Console and press *a key you pick*, or click the pyramid at the top of the window |
+| plan your Temple boss rush (prototype) | open the Temple Console and press *a key you pick*, or open **Temple boss rush** under **+ Tools** |
 | go to your hideout | press *a key you pick* |
-| change your loot filter, or find something in your stash | click the funnel or the magnifier at the top of the window |
+| change your loot filter, or find something in your stash | click **+ Tools** at the top of the window |
 
-You pick and change the keys on the start page, or in **Settings > Shortcuts**. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the price key it never picks Alt by itself. On a skill key like Ctrl+D you can choose **Use Ctrl+D anyway**; the game won't see that key while the app is running. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
+**+ Tools** at the top of the window opens everything the app can do. Press the + next to a tool and it gets a button of its own up there; press it again and the button is gone. The keys work either way.
+
+You pick and change the keys on the start page, or in **Settings > Shortcuts**. Keys with a sign work too, like the one left of 1, together with Ctrl or Alt. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the two keys that copy an item it never picks Alt by itself. On a skill key like Ctrl+D you can choose **Use Ctrl+D anyway**; the game won't see that key while the app is running. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
 
 A click back into the game hides the window, and your key brings it back as it was. What you follow in the game stays open: a crafting plan, your army, your temple, Runeshape rewards and the stash search. **Settings > General** changes that: always hide it, or never.
 

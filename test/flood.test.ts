@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { CEILING, HURRY, REFUSED, createGuard, createTicket } from '../src/core/guard.ts'
+import { CEILING, HURRY, REFUSED, REFUSED_IN, createGuard, createTicket } from '../src/core/guard.ts'
 import { createTrade, type TradeDeps } from '../src/main/trade.ts'
 import { createWire } from '../src/main/wire.ts'
 
@@ -50,7 +50,7 @@ function check(ours: ReturnType<typeof ggg>['ours'], what: string): void {
   for (const x of ours) if (x.wait) { const next = ours.find((y) => y.t > x.t); if (next) assert.ok(next.t - x.t > x.wait * 1000, `${what}: site ${x.wait} saniye istemişken istek gitti`) }
   const bad = ours.filter((x) => x.status > 400 && x.status < 500 && !x.wait).map((x) => x.t), odd = ours.filter((x) => x.status === 400).map((x) => x.t)
   for (const t of odd) assert.ok(odd.filter((x) => x <= t && x > t - 600_000).length <= 26, `${what}: on dakikada çok fazla filtre hatası`)
-  for (let i = 0; i < bad.length; i++) { const day = bad.filter((t) => t > bad[i]! - 86_400_000 && t <= bad[i]!).length, next = ours.find((x) => x.t > bad[i]!); if (next) assert.ok(next.t - bad[i]! >= REFUSED[Math.min(day, REFUSED.length) - 1]!, `${what}: redden sonra erken istek`) }
+  for (let i = 0; i < bad.length; i++) { const day = bad.filter((t) => t > bad[i]! - REFUSED_IN && t <= bad[i]!).length, next = ours.find((x) => x.t > bad[i]!); if (next) assert.ok(next.t - bad[i]! >= REFUSED[Math.min(day, REFUSED.length) - 1]!, `${what}: redden sonra erken istek`) }
 }
 
 test('sel: döngüye giren bir pencere tıklama olmadan hiç, tek tıklamayla yalnızca bir arama yapabilir', async () => {

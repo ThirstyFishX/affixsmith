@@ -11,13 +11,13 @@ import type { GameNames } from '../core/game-names.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { pageOf } from '../core/pages.ts'
 import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
-import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, goesWithClick, holdsOf, isAction, isClickAway, isCopyThen, needsItem, pickKey, readMoved, split, upgradeKeys, type ClickAway, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
+import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, goesWithClick, holdsOf, isAction, isClickAway, isCopyThen, pickKey, readMoved, setSigns, split, upgradeKeys, usesAlt, type ClickAway, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
 import type { Places } from '../core/army/panel.ts'
 import { GAME_TITLE, boundsOf, clipboardCounter, foregroundTitle, gameOpen, gameWindow, giveBack, inFront, noteFront, stayInactive, titleAt } from './foreground.ts'
 import { createGuide, type Spot } from './guide.ts'
-import { altWentUp, goHome, holding, letGo, letGoOf, startCopy, tapCopy, unheard } from './game-keys.ts'
+import { altWentUp, goHome, holding, letGo, letGoOf, startCopy, tapCopy, unheard, signsOf } from './game-keys.ts'
 import { hookCode } from './hook-code.ts'
 import { createLabels, pressOf } from './labels.ts'
 import { createLootFile } from './loot-file.ts'
@@ -397,7 +397,9 @@ else {
       if (open === true && steady() - reported > 2_000) { reported = steady(); log(`report: the form on GitHub was opened, ${r.cut ? 'the item was too long for it' : r.item ? 'with the item' : 'without an item'}`); void shell.openExternal(r.url).catch(() => {}) } // a double click opens one page
       return { text: r.text, cut: r.cut }
     })
+    const signs = signsOf(); setSigns(signs)
     ipcMain.on('lang', (e) => { e.returnValue = language() })
+    ipcMain.on('signs', (e) => { e.returnValue = signs })
     ipcMain.on('turkish', (e) => { e.returnValue = (config.terms ?? language()) === 'tr' })
     ipcMain.on('open-page', (_e, site: unknown, name: unknown) => { if ((site === 'wiki' || site === 'db') && typeof name === 'string' && name) void shell.openExternal(pageOf(site, name.slice(0, 80), config.terms ?? language())).catch(() => {}) })
     ipcMain.on('open-builds', (_e, league: unknown) => void shell.openExternal(buildsUrl(String(league).slice(0, 60))).catch(() => {}))
@@ -563,7 +565,7 @@ else {
       const { [action]: had, ...rest } = config.keys, told = () => { config.moved = config.moved.filter(([a]) => a !== action) }
       if (keys === null) { told(); useKeys(rest); return { keys: null, note: null } }
       const got = pickKey(keys, action, rest, shortcuts.free, anyway === true || had === keys) // the key it has already stays
-      if (got.keys) { told(); if (needsItem(action)) config.altCopy = holdsOf(got.keys) === 'alt'; useKeys({ ...rest, [action]: got.keys }) }
+      if (got.keys) { const next = { ...rest, [action]: got.keys }; told(); config.altCopy = usesAlt(next); useKeys(next) }
       return got
     })
     ipcMain.on('reset-keys', () => { config.moved = []; config.altCopy = false; useKeys({ ...DEFAULT_KEYS }) })

@@ -9,6 +9,7 @@ import { latticeAt } from '../src/core/stash/lattice.ts'
 import { readAmount, shapesFor } from '../src/core/stash/number.ts'
 import { iconOf, mergeSame, readStash, SINGLE, TAB, GRID } from '../src/core/stash/scan.ts'
 import { LINES, offersOf } from '../src/core/stash/offers.ts'
+import { byLevel, levelIn, MARKS } from '../src/core/stash/numeral.ts'
 import { byTier, byTierCovered } from '../src/core/stash/tier.ts'
 import type { Picture } from '../src/core/plates.ts'
 import { BAG, afterClick, afterTab, afterWheel, spotsOf } from '../src/core/stash/taken.ts'
@@ -443,4 +444,29 @@ test('War Spoils: penceredeki Uniqueler ve yığınlar okunur, yeri doğrudur; i
     const a = Math.round(X + 6 * step) + 1, b = Math.round(Y + step) + 1; put(s, pics[1]!, a, b); write(s, 7, a, b)
     const r = read(s); assert.deepEqual(r.window, { across: 8, down: 5 }, why); assert.deepEqual(r.items.filter((i) => !i.unique).map((i) => [i.names[0], i.count]), [['I1', 7]], why); assert.deepEqual(seenAt(r.items, H, X, Y), [['U3', 4, 2]], why)
   }
+})
+
+/** Seviyeyi hücrenin sağ altına oyundaki gibi yazar. soft: oyunun küçülttüğü ya da resmin sıkıştırdığı kadar bulanık. */
+function numeral(p: Picture, text: string, X: number, Y: number, cell: number, right: number, soft: boolean): void {
+  const ink = new Float32Array(cell * cell), ring = new Float32Array(cell * cell), at = (m: { w: number; h: number }, s: readonly number[], x: number, y: number) => (x < 0 || y < 0 || x >= m.w || y >= m.h ? 0 : s[y * m.w + x]!)
+  let x0 = right * cell - [...text].reduce((a, c) => a + MARKS[c as 'I']!.step * cell, 0)
+  for (const c of text) {
+    const m = MARKS[c as 'I']!, k = cell / (69 / 1440) / m.height, left = x0 + (m.before - m.edge) * cell, top = 0.655 * cell - k
+    for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) for (const [to, s] of [[ink, m.ink], [ring, m.ring]] as const) { let v = 0; for (const a of [0.17, 0.5, 0.83]) for (const b of [0.17, 0.5, 0.83]) v += at(m, s, Math.floor((x + a - left) / k), Math.floor((y + b - top) / k)) / 9; to[y * cell + x] = Math.max(to[y * cell + x]!, v) }
+    x0 += m.step * cell
+  }
+  const blur = (s: Float32Array) => (soft ? s.map((v, i) => 0.6 * v + 0.1 * ((s[i - 1] ?? 0) + (s[i + 1] ?? 0) + (s[i - cell] ?? 0) + (s[i + cell] ?? 0))) : s), a = blur(ink), b = blur(ring)
+  for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) { const i = y * cell + x; dot(p, X + x, Y + y, [5, 5, 5], Math.min(1, b[i]! + a[i]!)); dot(p, X + x, Y + y, [250, 250, 250], Math.min(1, a[i]!)) }
+}
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX']
+test('War Spoils ve stash: Uncut Gem\'in seviyesi köşesindeki Roma rakamından okunur; okunamayınca bir seviye uydurulmaz', () => {
+  const all = ROMAN.map((_, i) => i + 1); let read = 0, tried = 0
+  for (const cell of [43, 52, 58, 69, 103]) for (const soft of [false, true]) for (const [i, text] of ROMAN.entries()) for (const right of [0.895, 0.915]) {
+    const p = blank(cell + 20, cell + 20, ITEM_BG), icon = i % 2 ? drawing(i + 200) : full(i + 200); for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) { const o = (Math.floor(y * 104 / cell) * 104 + Math.floor(x * 104 / cell)) * 4; dot(p, 10 + x, 10 + y, [0, 1, 2].map((k) => icon.data[o + k]! * 0.75)) }
+    const box = { x: 10, y: 10, w: cell, h: cell }, before = levelIn(p, box, cell, all); numeral(p, text, 10, 10, cell, right, soft); const n = levelIn(p, box, cell, all)
+    tried++; if (n === i + 1) read++; assert.ok(n === null || n === i + 1, `${text} ${cell} ${soft}: ${n}`); assert.equal(before, null, `yazısız ${i} ${cell}`)
+  }
+  assert.ok(read > tried * 0.97, `${read} / ${tried}`)
+  const names = ['Uncut Skill Gem (Level 19)', 'Uncut Skill Gem (Level 20)', 'Uncut Skill Gem (Level 3)']
+  assert.deepEqual(byLevel(names, () => 20), ['Uncut Skill Gem (Level 20)']); assert.deepEqual(byLevel(names, () => null), names); assert.deepEqual(byLevel(['Chaos Orb', 'Greater Chaos Orb'], () => 1), ['Chaos Orb', 'Greater Chaos Orb'])
 })

@@ -1,7 +1,7 @@
 import koffi from 'koffi'
 import { homePresses, type ChatPress } from '../core/chat-presses.ts'
 import { VK, beforeTap, tap, type CopyPress, type CopyVk, type Holds } from '../core/copy-presses.ts'
-import { codeOfKey } from '../core/keys.ts'
+import { SIGN_CODES, codeOfKey } from '../core/keys.ts'
 import { GAME_TITLE, foregroundTitle } from './foreground.ts'
 
 /**
@@ -19,6 +19,9 @@ const user32 = koffi.load('user32.dll')
 const SendInput = user32.func('uint32_t __stdcall SendInput(uint32_t count, const void* inputs, int size)')
 const GetAsyncKeyState = user32.func('int16_t __stdcall GetAsyncKeyState(int key)')
 const MapVirtualKeyW = user32.func('uint32_t __stdcall MapVirtualKeyW(uint32_t code, uint32_t type)')
+
+/** What this keyboard writes with the keys for signs, by key code. Asked from Windows; nothing is pressed. 'tr': only a Turkish keyboard has an i there, and its capital has a dot. */
+export const signsOf = (): Record<number, string> => Object.fromEntries(SIGN_CODES.flatMap((code) => { const c = MapVirtualKeyW(code, 2) & 0xffff; return c > 32 ? [[code, String.fromCharCode(c).toLocaleUpperCase('tr')]] : [] }))
 
 const SIZE = 40, KEYBOARD = 1, KEYUP = 2, UNICODE = 4
 /** Mouse buttons: left, right, middle. Only asked about, never pressed. */
