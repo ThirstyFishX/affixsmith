@@ -109,7 +109,7 @@ test('yalnız sitenin sınırı: durmadan arayan da siteden hiç ret almaz; beş
 test('site bağlantıyı kendisi kapatırsa yalnızca onun istediği süre beklenir; kaçıncı olursa olsun uzamaz', async () => {
   for (const front of [[30, 300], [30, 600], [20, 300]] as const) {
     const { g, refused, locked, longest } = await nonstop(front, 2), what = `${front[0]} istek / ${front[1]} sn`; check(g.ours, what)
-    assert.ok(refused.length >= 4 && refused.every((x) => x.front), `${what}: ${refused.length} ret`); assert.match(locked, /pazar sitesi verdi/); assert.ok(longest <= 900_000, `${what}: en uzun ara ${longest}`)
+    assert.ok(refused.length >= 4 && refused.every((x) => x.front), `${what}: ${refused.length} ret`); assert.match(locked, /Pazar sitesi uygulamanın aramalarına ara verdi, süreyi o belirledi/); assert.ok(longest <= 900_000, `${what}: en uzun ara ${longest}`)
     for (const x of refused) { const next = g.ours.find((y) => y.t > x.t); if (next) assert.ok(next.t - x.t >= 605_000 && next.t - x.t < 607_000, `${what}: ${next.t - x.t} ms beklendi`) }
   }
 })

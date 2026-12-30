@@ -160,7 +160,7 @@ That's why the app asks you once before the first search. A request goes out onl
 - If you search very fast, the trade site sometimes closes your connection for about ten minutes, even below that limit. It doesn't say when that happens. The app tells you when you're getting that fast, but it doesn't stop you.
 - The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing.
 - In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too.
-- If the limit is full anyway, or the site closes your connection for a while, the site says how long to wait. The app sends nothing for that long, plus five seconds. It doesn't add to that, no matter how often it happens.
+- If the limit is full anyway, or the site closes your connection for a while, the site says how long to wait. The app sends nothing for that long, plus five seconds. It doesn't add to that, no matter how often it happens. The price page stays open meanwhile, and its button does the same search on the official site, in your browser.
 - If the site says no without a time, the app waits 15 seconds, then half a minute, a minute at most. If the site doesn't answer at all, it's a few seconds, a minute at most.
 - If the site can't read a search or finds it too complex, you can change it and search again right away. Only after more than four of those in ten minutes there's a break of 15 seconds, later a minute.
 - The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, stops at three quarters of the limit and tells you why.

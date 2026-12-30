@@ -3,15 +3,20 @@ import { named, type About, type Extra } from './card.tsx'
 import { T } from '../core/lang.ts'
 import { clean } from './parts.tsx'
 
-/** Where to read up on an item: its page on the wiki and on PoE2DB, in the user's browser. of: its English name. */
-export const Pages = ({ of }: { of: string }) => <span class="lookup">{([['wiki', 'Wiki'], ['db', 'PoE2DB']] as const).map(([site, name]) => <button key={site} title={T(`Opens ${of} on ${name} in your browser`, `${of} için ${name} sayfasını tarayıcında açar`)} onClick={() => window.helper.openPage(site, of)}>{name}</button>)}</span>
+/**
+ * Where to read up on an item: its page on the wiki and on PoE2DB, in the user's browser. of: its English name. mods: PoE2DB's page with every mod this kind
+ * of item can get; for something that is crafted the button leads there.
+ */
+export const Pages = ({ of, mods = null, big = false }: { of: string; mods?: string | null; big?: boolean }) => <span class={`lookup ${big ? 'big' : ''}`}>
+  <button class="db" title={mods ? T(`Opens every mod ${of} can get on PoE2DB, in your browser`, `${of} için gelebilecek bütün modları PoE2DB'de, tarayıcında açar`) : T(`Opens ${of} on PoE2DB in your browser`, `${of} için PoE2DB sayfasını tarayıcında açar`)} onClick={() => (mods ? window.helper.openPage('mods', mods) : window.helper.openPage('db', of))}>PoE2DB<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5H3V13h9.5V9.5M9.5 3H13v3.5M13 3 7.5 8.5" /></svg></button>
+  <button title={T(`Opens ${of} on Wiki in your browser`, `${of} için Wiki sayfasını tarayıcında açar`)} onClick={() => window.helper.openPage('wiki', of)}>Wiki</button></span>
 
 /**
  * Your own item on the price screen: its name with the price next to it, small buttons for what it is, and one line per mod. Whatever
  * you pick becomes part of the search. The craft tabs use the fuller card of card.tsx.
  */
-export const Head = ({ a, flags, figure, page, children }: { a: About; flags: string[]; figure: ComponentChildren; /** The English name to look it up by. */ page: string | null; /** What it's worth, on the right. */ children?: ComponentChildren }) => <header class={`mine-head k-${a.rarity}`}>
-  {figure}<div><h4 lang="en">{named(a.name || a.base, a.name && a.name !== a.base ? a.rarity : '')}<small>{a.name && a.name !== a.base && a.base}{flags.map((f) => <em class={f}>{f}</em>)}</small></h4>{page && <Pages of={page} />}</div>{children}</header>
+export const Head = ({ a, flags, figure, page, mods = null, children }: { /** The page of its mods on PoE2DB. */ mods?: string | null; a: About; flags: string[]; figure: ComponentChildren; /** The English name to look it up by. */ page: string | null; /** What it's worth, on the right. */ children?: ComponentChildren }) => <header class={`mine-head k-${a.rarity}`}>
+  {figure}<div><h4 lang="en">{named(a.name || a.base, a.name && a.name !== a.base ? a.rarity : '')}<small>{a.name && a.name !== a.base && a.base}{flags.map((f) => <em class={f}>{f}</em>)}</small></h4>{page && <Pages of={page} mods={mods} />}</div>{children}</header>
 
 /** The same in a single line, for the simple view. */
 export const HeadLine = ({ a, flags }: { a: About; flags: string[] }) => <header class={`mine-head line k-${a.rarity}`}>

@@ -3,6 +3,12 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.37.0', date: T('30 December 2026', '30 Aralık 2026'), items: [
+    T("When the trade site pauses the app's searches, the price page isn't closed behind a countdown anymore. Filters, listings and prices stay, and one button does the same search on the official site at once. How long it lasts is still up to the site.", 'Pazar sitesi uygulamanın aramalarına ara verince fiyat sayfası artık geri sayımla kapanmıyor. Filtreler, ilanlar ve fiyatlar kalıyor, tek düğme aynı aramayı hemen resmi sitede açıyor. Sürenin uzunluğu yine sitenin elinde.'),
+    T('What can it become: the mods your item already has come first now, marked with their tier.', 'Ne gelebilir?: itemin üstündeki modlar artık en üstte, işaretli ve kademesiyle geliyor.'),
+    T('The PoE2DB button is easier to see. For an item you craft, it opens the page with every mod that kind of item can get (Modifiers Calc).', "PoE2DB düğmesi daha belirgin. Craft yapılan bir itemde, o türe gelebilecek bütün modların sayfasını açıyor (Modifiers Calc)."),
+    T('Market search stays market search: what you pick opens there with its filters, Back leads to the list and what you typed. Price brings back the item you copied last.', 'Pazarda ara artık kendi penceresinde kalıyor: seçtiğin orada filtreleriyle açılıyor, Geri listeye ve yazdığına dönüyor. Fiyat düğmesi son kopyaladığın itemi geri getiriyor.'),
+  ] },
   { version: '0.36.0', date: T('30 December 2026', '30 Aralık 2026'), items: [
     T('The top of the window is tidy now: + Tools, settings and close. The + opens everything the app can do, and there you add a button of its own for each tool you use. Your old buttons are all in that menu.', "Pencerenin üstü sadeleşti: + Araçlar, ayarlar ve kapatma. + uygulamanın yaptığı her şeyi açar; kullandığın aracın düğmesini oradan üste eklersin. Eski düğmelerin hepsi o menüde."),
     T('A new logo, and only the logo at the top, so there is room for every button you add. To take a button away, right click it or press the × that shows on it.', "Yeni logo; üstte yalnızca o duruyor, eklediğin bütün düğmelere yer var. Bir düğmeyi kaldırmak için sağ tıkla ya da üstüne gelince çıkan ×'e bas."),

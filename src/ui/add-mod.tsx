@@ -14,7 +14,8 @@ const num = (n: number) => String(Math.round(n * 100) / 100)
 export function AddMod({ ds, item, own, wholeClass, taken, pick }: { ds: Dataset; item: Item; /** The item's own rows. */ own: Row[]; /** Any base of the item class counts, not only this one. */ wholeClass: boolean; /** Stat filters that are in the search already. */ taken: ReadonlySet<string>; pick: (r: Row) => void }) {
   const [open, setOpen] = useState(!!item.typed), [q, setQ] = useState(''), box = useRef<HTMLInputElement>(null), frame = useRef<HTMLDivElement>(null)
   useEffect(() => { setOpen(!!item.typed); setQ('') }, [item])
-  useEffect(() => { if (open) { box.current?.focus({ preventScroll: true }); frame.current?.scrollIntoView({ block: 'nearest' }) } }, [open]) // the list would open behind the search button
+  const pressed = useRef(false)
+  useEffect(() => { if (open) { box.current?.focus({ preventScroll: true }); if (pressed.current) frame.current?.scrollIntoView({ block: 'nearest' }) } pressed.current = true }, [open]) // the list would open behind the search button; one that is open from the start leaves the top of the page in sight
   // The ones buyers want most come first
   const all = useMemo(() => { if (!open) return []; const unique = item.rarity === 'Unique', lines = unique ? addableUnique(ds, item) : addable(ds, item, wholeClass); return [...addableTotals(item, own, lines).map((row) => ({ row, stars: 2 })), ...lines.map((row) => ({ row, stars: unique ? 0 : starsOf(item.baseDef!.k, row.label) })), ...(item.typed ? addableBesides(ds, item) : []).map((row) => ({ row, stars: -1 }))].sort((a, b) => b.stars - a.stars) }, [open, ds, item, own, wholeClass])
   const find = useMemo(() => finder(q), [q]), list = all.filter((a) => find.empty || find(a.row.label, `${nameOfTotal(a.row) ?? ''} ${a.row.mark ?? ''}`)), close = () => { setOpen(false); setQ('') }

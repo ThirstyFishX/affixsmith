@@ -74,7 +74,7 @@ contextBridge.exposeInMainWorld('helper', {
   /** What the form for bugs on GitHub gets. open: opens it in the browser; the app itself sends nothing. */
   report: (item: string | null, data: string, open = false) => ipcRenderer.invoke('report', item, data, open) as Promise<{ text: string; cut: boolean }>,
   openBuilds: (league: string) => ipcRenderer.send('open-builds', league),
-  openPage: (site: 'wiki' | 'db', name: string) => ipcRenderer.send('open-page', site, name),
+  openPage: (site: 'wiki' | 'db' | 'mods', name: string) => ipcRenderer.send('open-page', site, name),
   planner: (how: string) => ipcRenderer.send('planner', how),
   prices: (league: string) => ipcRenderer.invoke('prices', league) as Promise<unknown>,
   onPrices: (f: () => void) => { ipcRenderer.on('prices-changed', () => f()) },

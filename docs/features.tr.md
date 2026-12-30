@@ -29,7 +29,7 @@ Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir
 
 **İki görünüm.** *Ayrıntılı* her ilanı senin değerlerinle yan yana koyar. *Basit*'te yalnızca modların, her birinin altında roll çubuğu, onların altında da fiyatlar ve ne zamandır ilanda oldukları vardır; kalan filtreler modların üstündeki küçük düğmededir. Uygulama bir kez sorar, **Ayarlar > Fiyatlar**'dan değiştirirsin. Arama ikisinde de aynıdır.
 
-**Item kopyalamadan.** **+ Araçlar**'daki **Pazarda ara**, elinde olmayan bir itemi arar: Unique, base, item türü, gem ya da orb yaz, istediğin modları ekle ve arama düğmesine bas. Oyundaki Market penceresinin bölümleri burada da var: type, equipment, requirements, endgame, miscellaneous ve trade filters. Modların yanında implicit, enchant, rune ve skill satırları da eklenir; Unique'e pazar sitesinin tanıdığı her satırı ekleyebilirsin. Her zaman anında satın alınabilen ilanlara bakar, satıcı hesabıyla aramaz.
+**Item kopyalamadan.** **+ Araçlar**'daki **Pazarda ara**, elinde olmayan bir itemi arar: Unique, base, item türü, gem ya da orb yaz, istediğin modları ekle ve arama düğmesine bas. Seçtiğin orada açılır; **Geri** listeye ve yazdığına döner, **Fiyat** son kopyaladığın itemi geri getirir. Oyundaki Market penceresinin bölümleri burada da var: type, equipment, requirements, endgame, miscellaneous ve trade filters. Modların yanında implicit, enchant, rune ve skill satırları da eklenir; Unique'e pazar sitesinin tanıdığı her satırı ekleyebilirsin. Her zaman anında satın alınabilen ilanlara bakar, satıcı hesabıyla aramaz.
 
 **Son baktıkların.** Ayrıntılı görünümdeki bir satır son baktığın altı şeyi fiyatlarıyla tutar. Üstüne gelince modlarını ve neyi aradığını görürsün. Tıklayınca ilanları ve filtreleriyle geri gelir, yeniden aranmaz. Sağındaki ok satırı kapatır. Yalnızca bellekte durur, uygulamayı kapatınca silinir.
 
@@ -47,7 +47,7 @@ Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir
 
 İtemin üstünde **Ctrl+Alt+C**'ye bas. En olası yapılışını, aynısını yapmanın bütün yollarını ucuzdan pahalıya, her adımın masrafını, şansını ve olmazsa ne yapacağını görürsün. Orb ve essence'tan Abyss'e, rünlere, Forgemaster's Bench'e ve Verisium Anvil'e kadar bütün yollar içinde.
 
-**Bütün prefix ve suffix'ler.** **Ayarlar > Tuşlar**'dan *Bu iteme ne gelebilir?* için bir tuş seç, itemin üstüne gel ve bas. Önce bütün prefix'ler, sonra bütün suffix'ler gelir: kademeleri, şansları ve en ucuz yollarıyla. Aynı tabanın Wiki ve PoE2DB sayfasını açan düğmeler de orada. Hiç arama yapmaz.
+**Bütün prefix ve suffix'ler.** **Ayarlar > Tuşlar**'dan *Bu iteme ne gelebilir?* için bir tuş seç, itemin üstüne gel ve bas. Önce bütün prefix'ler, sonra bütün suffix'ler gelir: kademeleri, şansları ve en ucuz yollarıyla. Itemin üstündeki modlar işaretlidir ve başta gelir. **PoE2DB** düğmesi o türe gelebilecek bütün modların sayfasını, **Wiki** tabanın sayfasını açar. Hiç arama yapmaz.
 
 ## Kendin craft et
 

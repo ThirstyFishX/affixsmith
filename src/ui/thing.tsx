@@ -10,7 +10,7 @@ import type { ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
 import { Trend, Week, useDays } from './chart.tsx'
 import { LeagueGone, type League } from './league.tsx'
-import { LockCard, Notice, Offers, Searching, Strip, Total, isLocked, TradeNote, clockLeft, keep, keptFor, nextAsk, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
+import { Notice, Offers, Paused, Searching, Strip, Total, isLocked, TradeNote, clockLeft, keep, keptFor, nextAsk, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Results, readSaved, useSearch, writeSaved, type Saved } from './market.tsx'
 import { StuffCrafts } from './methods.tsx'
 import { Pages, Pill, YesNo } from './mine.tsx'
@@ -20,7 +20,7 @@ import { Art, GemHoles, Menu, Money, PriceContext, pictureOf, shown, since } fro
 import { Exchanged, Rates, artOf, baseArt, isRated, uniqueOf, usePriceList } from './prices.tsx'
 
 /** Something you don't craft but want the price of: orb, gem, rune, map fragment or a unique picked from the list. */
-export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The level of the areas it opens: a Barya, an Ultimatum, a Logbook; 0: it has one, but it isn't known. */ area?: number; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined; /** Opened from the drops of this key: the way back leads there. */ from?: Thing }
+export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The level of the areas it opens: a Barya, an Ultimatum, a Logbook; 0: it has one, but it isn't known. */ area?: number; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined; /** Opened from the drops of this key: the way back leads there. */ from?: Thing; /** Named in the market search: its page belongs to that tool. */ sought?: true }
 /** Searches asked for by a press that were started: coming back to a screen must not start one again. */
 const started = new Set<number>()
 /** Whether this press still has to start its search; true once. */
@@ -65,11 +65,12 @@ function Sellers({ ds, thing, code, league, fair, price, chart, drawn }: { drawn
   useEffect(() => { if (fresh(thing)) search() }, [thing])
   const list = got?.list.filter((o) => !pay || o.currency === pay) ?? []
   useEffect(() => { if (got) look(thing, drawn) })
+  const onSite = () => { if (got) window.helper.tradeOpen(got.no); else void window.helper.openTrade(league.name, null) }
   return <>
-    <Strip state={state} off={off} again={got ? search : undefined} onSite={() => { if (got) window.helper.tradeOpen(got.no); else void window.helper.openTrade(league.name, null) }} />
+    <Strip state={state} off={off} again={got ? search : undefined} onSite={onSite} />
     <Recent ds={ds} now={thing} league={league} />
     <section class="value">{price}{chart}</section>
-    {isLocked(state) && <LockCard state={state} onSite={null} />}
+    {!consent.card && <Paused state={state} onSite={onSite} blank />}
     {consent.card}
     {!got && !isLocked(state) && !consent.card && <div class="go"><button class="primary" disabled={off} onClick={search}>{busy ? T('Searching…', 'Aranıyor…') : left > 0 ? T(`Wait ${clockLeft(left)}`, `${clockLeft(left)} bekle`) : T('Show sellers', 'Satıcıları göster')}</button></div>}
     {busy ? <Searching once /> : got && !got.list.length && <Notice title={T('No sellers found', 'Satıcı bulunamadı')}><p>{T('The search is done: nobody online is selling this right now. You can check the Currency Exchange in the game.', 'Arama bitti: şu an çevrimiçi satan yok. Oyundaki takas penceresinden bakabilirsin.')}</p></Notice>}

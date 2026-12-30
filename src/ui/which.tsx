@@ -6,7 +6,7 @@ import type { ScoutBook } from '../core/scout.ts'
 import type { Dataset } from '../core/types.ts'
 import type { League } from './league.tsx'
 import { LeagueGone } from './league.tsx'
-import { LockCard, Strip, isLocked, useTrade } from './listings.tsx'
+import { Strip, useTrade } from './listings.tsx'
 import { Art, Back, Money, since } from './parts.tsx'
 import { artOf, uniqueOf, usePriceList } from './prices.tsx'
 import { Recent } from './recent.tsx'
@@ -36,7 +36,6 @@ export function Which({ ds, scout, of, base, auto, league }: { /** The copied it
     <Recent ds={ds} now={of} league={league} />
     <h1 class="thing"><span lang="en">{base}<small>Unidentified</small></span></h1>
     <LeagueGone league={league} />
-    {isLocked(state) && <LockCard state={state} onSite={null} />}
     {!list.length ? <p class="hint mid">{T("No Unique is known for this base, so there's no price to show.", 'Bu taban için bilinen bir unique yok, o yüzden fiyat gösterilemiyor.')}</p> : <>
       <p class="lead">{T(<>It's one of these <b>{list.length}</b>. Compare the picture with the one in the game.</>, <>Şu <b>{list.length}</b> uniqueden biri. Resmini oyundakiyle karşılaştır.</>)}</p>
       {list.map(({ n, row, a }) => <button class="kin" key={n} title={T('Shows its listings.', 'İlanlarını gösterir.')} onClick={() => { pick(n, --picks); redraw((x) => x + 1) }}>

@@ -234,16 +234,18 @@ export function useConsent(of: object) {
 const LOCKED = {
   long: T("That's as many searches as the trade site allows in six hours. It frees up again bit by bit.", 'Pazar sitesinin altı saatte izin verdiği arama sayısı doldu. Yavaş yavaş yeniden açılır.'),
   others: T('Somebody else is searching on your internet connection: your browser, another program or another PC at home. The site counts you together, and its limit is nearly full. Going over it would close the search for both of you, for up to 30 minutes.', 'Aynı internetten başka aramalar da gidiyor: tarayıcın, başka bir program ya da evdeki başka bir bilgisayar. Site hepinizi birlikte sayar ve sınırı dolmak üzere. Aşılırsa aramayı ikinize de 30 dakikaya kadar kapatır.'),
-  site: T("The trade site paused searches from your connection. It chose how long, and the app sends nothing until then.", 'Bağlantından gelen aramalara bu arayı pazar sitesi verdi. Süreyi o belirledi, uygulama o zamana kadar istek göndermez.'),
+  site: T('The trade site paused the searches of the app. It chose how long.', 'Pazar sitesi uygulamanın aramalarına ara verdi. Süreyi o belirledi.'),
 }
-/** The countdown in front of the price check while searching is off; goes away on its own when the time is up. */
-export function LockCard({ state, onSite }: { state: TradeState | null; onSite: (() => void) | null }) {
-  const l = state?.lock, left = useLeft(l?.until ?? 0), from = useRef(0)
-  if (!l || left <= 0) { from.current = 0; return null }
-  from.current = Math.max(from.current, left)
-  return <div class="lock" role="status"><b class="clock">{clockLeft(left)}</b><div class="bar"><i style={{ width: `${100 - (left / from.current) * 100}%` }} /></div>
-    <p>{l.text ?? LOCKED[l.why]}</p><p class="hint">{T('The price check opens again on its own when the time is up. Everything else keeps working.', 'Süre dolunca fiyat ekranı kendiliğinden açılır. Programın geri kalanı çalışmaya devam eder.')}</p>
-    {onSite && (l.why !== 'site' || l.text) && <button class="chip" onClick={onSite}>{T('Search on the official site', 'Resmi sitede ara')}</button>}</div>
+/**
+ * Searches inside the app are paused for minutes. Nothing on the page is closed for that: this stands where the search button was, and its button takes the
+ * same search to the official site, in the player's own browser. It goes away by itself when the time is up.
+ */
+export function Paused({ state, onSite, blank = false }: { state: TradeState | null; onSite: () => void; /** The site opens without a search. */ blank?: boolean }) {
+  const l = state?.lock, left = useLeft(l?.until ?? 0)
+  if (!l || left <= 0) return null
+  return <div class="go paused" role="status">
+    <button class="primary" onClick={onSite}>{blank ? T('Open the official site', 'Resmi siteyi aç') : T('Search on the official site', 'Resmi sitede ara')}</button>
+    <p>{l.text ?? LOCKED[l.why]} {T(<>Searching in here works again in <b>{clockLeft(left)}</b>.</>, <>Buradan arama <b>{clockLeft(left)}</b> sonra yeniden açılır.</>)}</p></div>
 }
 export const isLocked = (s: TradeState | null): boolean => !!s?.lock && s.lock.until > Date.now()
 /** So many searches in a few minutes that the site has closed connections there before. It only says so, the player decides. */

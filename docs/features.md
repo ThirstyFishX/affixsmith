@@ -29,7 +29,7 @@ A search starts with exactly the values your item has. You can loosen that for t
 
 **Two looks.** *Detailed* puts each listing next to your own values. *Simple* has only your mods, each with a bar for the roll, and below them the prices and how long each has been listed; the other filters are behind the small button above the mods. The app asks once, and **Settings > Prices** changes it. The search is the same in both.
 
-**Without an item.** **Market search** under **+ Tools** looks for something you don't have: name a Unique, a base, a kind of item, a gem or an orb, add the mods you want and press the search button. It has the sections of the Market window in the game: type, equipment, requirements, endgame, miscellaneous and trade filters. Next to the mods you can add implicits, enchantments, lines of runes and granted skills, and for a Unique any line the trade site knows. It always looks for instant buyouts, and it can't search for one seller's account.
+**Without an item.** **Market search** under **+ Tools** looks for something you don't have: name a Unique, a base, a kind of item, a gem or an orb, add the mods you want and press the search button. What you pick opens right there; **Back** leads to the list and what you typed, and **Price** brings back the item you copied last. It has the sections of the Market window in the game: type, equipment, requirements, endgame, miscellaneous and trade filters. Next to the mods you can add implicits, enchantments, lines of runes and granted skills, and for a Unique any line the trade site knows. It always looks for instant buyouts, and it can't search for one seller's account.
 
 **Your last items.** In the detailed look, a row on the price page keeps the last six things you looked up, with their prices. Hover one to see its mods and what you searched for. Click it to get it back with its listings and filters, without a new search. The arrow on the right folds the row away. It is only in memory and gone when you close the app.
 
@@ -47,7 +47,7 @@ A search starts with exactly the values your item has. You can loosen that for t
 
 Press **Ctrl+Alt+C** on an item. You see how it was most likely made, every way to make one like it with the cheapest first, and what each step costs, how likely it is and what to do if it goes wrong. All methods are in there, from orbs and essences to Abyss, runes, the Forgemaster's Bench and the Verisium Anvil.
 
-**Every prefix and suffix.** Pick a key for *What this item can roll* in **Settings > Shortcuts**, hover an item and press it. You get all prefixes, then all suffixes, with tiers, chances and the cheapest way to each, and buttons to the same base on the wiki and PoE2DB. It never searches.
+**Every prefix and suffix.** Pick a key for *What this item can roll* in **Settings > Shortcuts**, hover an item and press it. You get all prefixes, then all suffixes, with tiers, chances and the cheapest way to each, and the mods your item already has are marked and come first. The **PoE2DB** button opens the page with every mod that kind of item can get, and **Wiki** the page of the base. It never searches.
 
 ## Craft it yourself
 

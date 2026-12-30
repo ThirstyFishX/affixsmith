@@ -401,7 +401,7 @@ else {
     ipcMain.on('lang', (e) => { e.returnValue = language() })
     ipcMain.on('signs', (e) => { e.returnValue = signs })
     ipcMain.on('turkish', (e) => { e.returnValue = (config.terms ?? language()) === 'tr' })
-    ipcMain.on('open-page', (_e, site: unknown, name: unknown) => { if ((site === 'wiki' || site === 'db') && typeof name === 'string' && name) void shell.openExternal(pageOf(site, name.slice(0, 80), config.terms ?? language())).catch(() => {}) })
+    ipcMain.on('open-page', (_e, site: unknown, name: unknown) => { if ((site === 'wiki' || site === 'db' || site === 'mods') && typeof name === 'string' && name) void shell.openExternal(pageOf(site, name.slice(0, 80), config.terms ?? language())).catch(() => {}) })
     ipcMain.on('open-builds', (_e, league: unknown) => void shell.openExternal(buildsUrl(String(league).slice(0, 60))).catch(() => {}))
     ipcMain.on('hide', conceal)
     ipcMain.on('plan-view', (_e, on: unknown) => { planView = on === true })
