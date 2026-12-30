@@ -4,11 +4,13 @@ import { T } from '../core/lang.ts'
 import { clean } from './parts.tsx'
 
 /**
- * Where to read up on an item: its page on the wiki and on PoE2DB, in the user's browser. of: its English name. mods: PoE2DB's page with every mod this kind
- * of item can get; for something that is crafted the button leads there.
+ * Where to read up on an item: its page on PoE2DB and on the wiki, in the user's browser. of: its English name. mods: PoE2DB's page with every mod
+ * this kind of item can get; something that is crafted has a button for that first, and one for its own page next to it.
  */
+const OUT = <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5H3V13h9.5V9.5M9.5 3H13v3.5M13 3 7.5 8.5" /></svg>
 export const Pages = ({ of, mods = null, big = false }: { of: string; mods?: string | null; big?: boolean }) => <span class={`lookup ${big ? 'big' : ''}`}>
-  <button class="db" title={mods ? T(`Opens every mod ${of} can get on PoE2DB, in your browser`, `${of} için gelebilecek bütün modları PoE2DB'de, tarayıcında açar`) : T(`Opens ${of} on PoE2DB in your browser`, `${of} için PoE2DB sayfasını tarayıcında açar`)} onClick={() => (mods ? window.helper.openPage('mods', mods) : window.helper.openPage('db', of))}>PoE2DB<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 3.5H3V13h9.5V9.5M9.5 3H13v3.5M13 3 7.5 8.5" /></svg></button>
+  {mods && <button class="db" title={T(`Opens every mod ${of} can get on PoE2DB, in your browser`, `${of} için gelebilecek bütün modları PoE2DB'de, tarayıcında açar`)} onClick={() => window.helper.openPage('mods', mods)}>{T('PoE2DB mods', 'PoE2DB modlar')}{OUT}</button>}
+  <button class={mods ? '' : 'db'} title={T(`Opens ${of} on PoE2DB in your browser`, `${of} için PoE2DB sayfasını tarayıcında açar`)} onClick={() => window.helper.openPage('db', of)}>{mods ? 'PoE2DB item' : 'PoE2DB'}{!mods && OUT}</button>
   <button title={T(`Opens ${of} on Wiki in your browser`, `${of} için Wiki sayfasını tarayıcında açar`)} onClick={() => window.helper.openPage('wiki', of)}>Wiki</button></span>
 
 /**

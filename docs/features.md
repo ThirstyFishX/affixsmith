@@ -47,7 +47,7 @@ A search starts with exactly the values your item has. You can loosen that for t
 
 Press **Ctrl+Alt+C** on an item. You see how it was most likely made, every way to make one like it with the cheapest first, and what each step costs, how likely it is and what to do if it goes wrong. All methods are in there, from orbs and essences to Abyss, runes, the Forgemaster's Bench and the Verisium Anvil.
 
-**Every prefix and suffix.** Pick a key for *What this item can roll* in **Settings > Shortcuts**, hover an item and press it. You get all prefixes, then all suffixes, with tiers, chances and the cheapest way to each, and the mods your item already has are marked and come first. The **PoE2DB** button opens the page with every mod that kind of item can get, and **Wiki** the page of the base. It never searches.
+**Every prefix and suffix.** Pick a key for *What this item can roll* in **Settings > Shortcuts**, hover an item and press it. You get all prefixes, then all suffixes, with tiers, chances and the cheapest way to each, and the mods your item already has are marked and come first. **PoE2DB mods** opens the page with every mod that kind of item can get, **PoE2DB item** and **Wiki** the page of the base. It never searches.
 
 ## Craft it yourself
 

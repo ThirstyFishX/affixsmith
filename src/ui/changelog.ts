@@ -3,6 +3,9 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.37.1', date: T('30 December 2026', '30 Aralık 2026'), items: [
+    T('An item you craft has two PoE2DB buttons now: one for every mod that kind of item can get, and one for the page of the item itself.', 'Craft yapılan bir itemde artık iki PoE2DB düğmesi var: biri o türe gelebilecek bütün modları, öbürü itemin kendi sayfasını açıyor.'),
+  ] },
   { version: '0.37.0', date: T('30 December 2026', '30 Aralık 2026'), items: [
     T("When the trade site pauses the app's searches, the price page isn't closed behind a countdown anymore. Filters, listings and prices stay, and one button does the same search on the official site at once. How long it lasts is still up to the site.", 'Pazar sitesi uygulamanın aramalarına ara verince fiyat sayfası artık geri sayımla kapanmıyor. Filtreler, ilanlar ve fiyatlar kalıyor, tek düğme aynı aramayı hemen resmi sitede açıyor. Sürenin uzunluğu yine sitenin elinde.'),
     T('What can it become: the mods your item already has come first now, marked with their tier.', 'Ne gelebilir?: itemin üstündeki modlar artık en üstte, işaretli ve kademesiyle geliyor.'),

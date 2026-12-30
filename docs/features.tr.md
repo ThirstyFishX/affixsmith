@@ -47,7 +47,7 @@ Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir
 
 İtemin üstünde **Ctrl+Alt+C**'ye bas. En olası yapılışını, aynısını yapmanın bütün yollarını ucuzdan pahalıya, her adımın masrafını, şansını ve olmazsa ne yapacağını görürsün. Orb ve essence'tan Abyss'e, rünlere, Forgemaster's Bench'e ve Verisium Anvil'e kadar bütün yollar içinde.
 
-**Bütün prefix ve suffix'ler.** **Ayarlar > Tuşlar**'dan *Bu iteme ne gelebilir?* için bir tuş seç, itemin üstüne gel ve bas. Önce bütün prefix'ler, sonra bütün suffix'ler gelir: kademeleri, şansları ve en ucuz yollarıyla. Itemin üstündeki modlar işaretlidir ve başta gelir. **PoE2DB** düğmesi o türe gelebilecek bütün modların sayfasını, **Wiki** tabanın sayfasını açar. Hiç arama yapmaz.
+**Bütün prefix ve suffix'ler.** **Ayarlar > Tuşlar**'dan *Bu iteme ne gelebilir?* için bir tuş seç, itemin üstüne gel ve bas. Önce bütün prefix'ler, sonra bütün suffix'ler gelir: kademeleri, şansları ve en ucuz yollarıyla. Itemin üstündeki modlar işaretlidir ve başta gelir. **PoE2DB modlar** o türe gelebilecek bütün modların sayfasını, **PoE2DB item** ve **Wiki** tabanın sayfasını açar. Hiç arama yapmaz.
 
 ## Kendin craft et
 
