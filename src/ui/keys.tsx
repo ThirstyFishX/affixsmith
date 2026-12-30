@@ -43,6 +43,7 @@ const SHORT = (copies: boolean): Record<KeyAction, string> => ({
   army: T('In the battles of Conquerors. A prototype, so it can be wrong.', 'Conquerors savaşlarında. Prototip, yanılabilir.'),
   toggle: T('Brings it back the way you left it.', 'Bıraktığın gibi geri getirir.'),
   prices: T('Divine, Chaos and Exalted against each other, then everything else.', "Divine, Chaos ve Exalted'ın birbirine oranı, altında öbür fiyatlar."),
+  find: T('Type what you are looking for and pick the mods. No item is needed.', 'Aradığını yaz, modlarını seç. Elinde item olması gerekmez.'),
   temple: T('With the Temple Console open. A prototype, still being tested.', 'Temple Console açıkken. Prototip, deneme aşamasında.'),
   guide: T('Turn the guide on in Settings > General first.', "Önce Ayarlar > Genel'den rehberi aç."),
   home: T("Presses Enter and sends /hideout in the game's chat, so send what you are typing first.", "Enter'a basar, sohbete /hideout yazıp gönderir; önce yarım kalan yazını gönder."),
@@ -61,7 +62,7 @@ export function KeysPanel({ state, copies, children }: { state: KeyState; /** Th
   const { row, clear } = useKeyRows(state), short = SHORT(copies), long = new Map(KEY_ACTIONS().map(([id, , hint]) => [id, hint]))
   return <>
     <p class="hint">{T('Click a box and press the new key. Shortcuts only work while the game or this window is in front.', 'Kutuya tıkla, sonra yeni tuşa bas. Tuşlar yalnızca oyun ya da bu pencere öndeyken çalışır.')}</p>
-    {PLACES().map(([name, ids], i) => <Section key={name} name={name}>{ids.map((id) => row(id, short[id], id === 'toggle' || id === 'prices' ? undefined : long.get(id)))}{i === 0 && <Craft />}</Section>)}
+    {PLACES().map(([name, ids], i) => <Section key={name} name={name}>{ids.map((id) => row(id, short[id], id === 'toggle' || id === 'prices' || id === 'find' ? undefined : long.get(id)))}{i === 0 && <Craft />}</Section>)}
     <p class="under"><button class="link" onClick={() => { clear(); window.helper.resetKeys() }}>{T('Reset to default', 'Varsayılana dön')}</button></p>
     <p class="hint">{T("The game doesn't see a key you pick here, so pick one you don't use in the game. The app never clicks, never moves your character and never messages anyone.", 'Seçtiğin tuşu oyun görmez; oyunda kullanmadığın bir tuş seç. Uygulama hiçbir zaman tıklamaz, karakterini oynatmaz, kimseye mesaj göndermez.')}</p>
     {children}

@@ -107,7 +107,7 @@ Oyunu **Windowed Fullscreen** veya **Windowed** yap, oyunun dili **İngilizce** 
 | Bir itemin fiyatını görmek | Üstüne gel, **Ctrl+G**'ye bas |
 | Nasıl craft edileceğini görmek | Üstüne gel, **Ctrl+Alt+C**'ye bas; oyunun kendi kopyalama tuşudur |
 | Pencereyi gizlemek, geri getirmek | **Alt+H**'ye bas |
-| Stash sekmesini ya da Runeshape ödüllerini fiyatlamak, ordunu nereye koyacağını görmek (prototip), Temple boss rush planı yapmak (prototip), hideout'una gitmek | Giriş ekranında ya da **Ayarlar > Tuşlar**'da *seçtiğin tuşa* bas |
+| Stash sekmesini ya da Runeshape ödüllerini fiyatlamak, ordunu nereye koyacağını görmek (prototip), Temple boss rush planı yapmak (prototip), elinde olmayan bir itemi pazarda aramak, hideout'una gitmek | Giriş ekranında ya da **Ayarlar > Tuşlar**'da *seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki huniye ya da büyütece bas |
 
 [Bütün tuşlar ve oynarken pencerenin nasıl davrandığı](docs/features.tr.md#tuşlar-ve-pencere)

@@ -23,8 +23,8 @@ test('itemle çalışan kısayolda Ctrl ya da Alt şarttır, ötekilerde değil;
     for (const k of ['Alt+E', 'Alt+Shift+K', 'Ctrl+G', 'Ctrl+Shift+K', 'Ctrl+Alt+F9']) assert.equal(keyProblem(k, a, {}), null, `${a} ${k}`)
     assert.equal(canCopy(a, { [a]: 'Ctrl+K' }), needsItem(a), a); assert.equal(canCopy(a, {}), false)
   }
-  assert.deepEqual(KEY_ACTIONS().map(([a]) => a), ['toggle', 'search', 'affixes', 'prices', 'runes', 'stash', 'army', 'temple', 'guide', 'home']); assert.deepEqual(KEY_ACTIONS().map(([a]) => a).filter(needsItem), ['search', 'affixes'])
-  assert.equal(DEFAULT_KEYS.affixes, undefined, 'yeni tuş boş gelir')
+  assert.deepEqual(KEY_ACTIONS().map(([a]) => a), ['toggle', 'search', 'affixes', 'prices', 'find', 'runes', 'stash', 'army', 'temple', 'guide', 'home']); assert.deepEqual(KEY_ACTIONS().map(([a]) => a).filter(needsItem), ['search', 'affixes'])
+  assert.equal(DEFAULT_KEYS.affixes, undefined, 'yeni tuş boş gelir'); assert.equal(DEFAULT_KEYS.find, undefined)
   assert.deepEqual([{}, DEFAULT_KEYS, { search: 'Ctrl+G', affixes: 'Alt+J' }, { search: 'Alt+E', affixes: 'Ctrl+J' }, { stash: 'Alt+S' }].map(usesAlt), [false, false, true, true, false], 'ikisinden biri Alt\'lıysa uygulama Ctrl\'ye basar, öbürünü değiştirmek bunu kapatmaz')
 })
 test('tuş değiştirme: Alt Ctrl olur, Ctrl Alt olur, Shift kalır; itemde yalnız F tuşuna Ctrl eklenir', () => {

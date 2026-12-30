@@ -241,9 +241,9 @@ export function createCopyListener(d: Deps) {
     busy = true
     try {
       if (a === 'toggle' && d.isVisible()) { d.hide(); d.log(`key ${a}: hidden`); return }
-      if (a === 'toggle' || a === 'prices' || a === 'temple') d.log(`key ${a}: clipboard not read`)
+      if (a === 'toggle' || a === 'prices' || a === 'find' || a === 'temple') d.log(`key ${a}: clipboard not read`)
       else if (!(await fromGame(a))) d.log(`key ${a}: ${await readOnce(true, goal(a))}`)
-      if (a === 'prices' || a === 'temple') d.onAction(a)
+      if (a === 'prices' || a === 'find' || a === 'temple') d.onAction(a)
       d.open()
     } finally { busy = false }
   }

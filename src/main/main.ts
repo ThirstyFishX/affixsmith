@@ -123,7 +123,7 @@ function quiet(w: BrowserWindow): void {
 let revived = -Infinity, drawnSoon: NodeJS.Timeout | undefined
 /** Nobody gets to see the window before its page is there. */
 const opening = createOpening({
-  show: () => { if (win && !win.isVisible()) { win.showInactive(); win.moveTop() } },
+  show: () => { if (win && !win.isVisible()) { win.showInactive(); win.moveTop(); if (usingKeyboard) win.focus() /* the page has asked for the keyboard already */ } },
   slow: () => {
     log('the window takes long to open')
     app.setAppUserModelId(APP_ID)

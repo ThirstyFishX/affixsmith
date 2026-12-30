@@ -18,6 +18,7 @@ import { LeagueGone, type League } from './league.tsx'
 import { Listings, LockCard, Notice, Searching, Strip, isLocked, TradeNote, Value, Worth, clockLeft, keep, keptFor, nextAsk, useConsent, useLeft, useTrade, type Shown } from './listings.tsx'
 import { Figure, aboutOf, flagsOf, hiddenMod, levelOf, spanLabel, spanTip, tagOf, tipOf, type Extra } from './card.tsx'
 import { AddMod } from './add-mod.tsx'
+import { Filters, changed } from './filters.tsx'
 import { Group, Head, HeadLine, MineRow, Pill, RollBar, YesNo } from './mine.tsx'
 import { NumberField } from './number-field.tsx'
 import { PickView, type Look } from './view.tsx'
@@ -164,10 +165,11 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   }
   /** Switches to similar items first, then the mod that matters least goes, then a Magic item may be a Rare one, then the margin gets wider. */
   const ease = () => {
-    if (preset !== 'wide') { apply('wide'); return }
-    if (marks.some((m) => local[m])) { setLocal({ ...local, ...marksOf(item, false) }); return }
-    const least = unique ? null : weakest(rows, edits, always)
+    if (preset !== 'wide' && !item.typed) { apply('wide'); return }
+    if (!item.typed && marks.some((m) => local[m])) { setLocal({ ...local, ...marksOf(item, false) }); return }
+    const least = unique && !item.typed ? null : weakest(rows, edits, always)
     if (least) { setEdits(without(rows, edits, least)); return }
+    if (item.typed) { setLocal(formOf(item, preset)); return } // no filter is left, so it has to be one of the choices
     if (local.rarity === 'magic' && !item.unidentified) { setLocal({ ...local, rarity: 'any' }); return }
     const more = Math.min(50, tolerance + 15)
     setLooser(more); lower(more)
@@ -231,7 +233,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const tip = (m: ItemMod): string => tipOf(m, m.def ? tiers.get(m.def) : null)
   const on: On = useMemo(() => ({ base: item.base, corrupted: item.corrupted, runes: worn }), [item, worn])
   const field = (r: Row, end: 'min' | 'max') => { const e = edits[r.id] ?? OFF, own = r.reach?.[end === 'min' ? 0 : 1] ?? Math.abs(r.value ?? 0); return <NumberField label={end === 'min' ? T(`Min: ${r.label}`, `En az: ${r.label}`) : T(`Max: ${r.label}`, `En çok: ${r.label}`)} empty={end} value={e[end]} own={own} size={Math.max(own, r.reach?.[1] ?? 0)} {...(end === 'min' ? { max: e.max } : { min: e.min })}
-    first={end === 'min' && fresh.current === r.id && !(fresh.current = null)} set={(v) => { turn(r, true); set(r.id, { [end]: v }) }} enter={() => { if (!s.busy && !s.left && !free) search() }} /> }
+    first={end === 'min' && fresh.current === r.id && !(fresh.current = null)} set={(v) => { const own = item.typed && r.kind !== 'mod' && !isGoal(r), other = e[end === 'min' ? 'max' : 'min']; turn(r, !own || !!v || !!other); set(r.id, { [end]: v }) }} enter={() => { if (!s.busy && !s.left && !free) search() }} /> }
   /** In the simple view: where the item's value sits in the range of its tier, and the lowest one to search for. */
   const roll = (r: Row) => {
     if (!simple || r.value === null || r.flip) return undefined
@@ -258,7 +260,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const plain = (kind: string, l: string[], m?: ItemMod) => { if (simple && !all) return null; const [label, t] = tagOf(kind, item.corrupted); return <MineRow kind={kind} lines={l} affix={m?.affix} side={m?.affix ? tierOf(m) : label || spanLabel(l, false)} tip={m?.affix ? tip(m) : t} came={m?.pending ? undefined : <Came ds={ds} on={on} note={runeNote(sk)} line={{ kind, text: l.map(clean).join('\n') }} />} /> }
   const skill = (l: string) => { const r = rowOf('skill', l), s = atLeast(l), name = skillOf(l)?.[1] ?? ''; return <MineRow kind="skill" lines={[l]} tip={T('A skill the item grants', 'Itemin verdiği skill')} came={<Art class="from" a={ds.skillArt[skillOf(l)?.[1] ?? '']} />} after={r && yours(r)} tell={s && <TellSockets s={s} told={told[name] ?? null} on={(n) => say(name, n)} />} wide={simple} x={r && pick(r)} /> }
   const about = { ...aboutOf(item, holes), ...(wide ? { base: item.name } : {}) }
-  const goals = rows.filter(isGoal), own = rows.filter((r) => r.kind === 'mod' && !isGoal(r)), enchants = own.filter((r) => r.mark === 'enchant'), /** The row of a line that isn't a mod of its own. */ rowOf = (mark: Row['mark'], l: string) => own.find((r) => r.mark === mark && r.label === (mark === 'skill' ? l : clean(l))), sums = rows.filter((r) => r.kind !== 'mod' && !isGoal(r) && r.id !== 'uses' && !FACTS.has(r.id)).sort((a, b) => Number(a.kind === 'sum') - Number(b.kind === 'sum'))
+  const goals = rows.filter(isGoal), own = rows.filter((r) => r.kind === 'mod' && !isGoal(r)), enchants = own.filter((r) => r.mark === 'enchant'), /** The row of a line that isn't a mod of its own. */ rowOf = (mark: Row['mark'], l: string) => own.find((r) => r.mark === mark && r.label === (mark === 'skill' ? l : clean(l))), sums = rows.filter((r) => !item.typed && r.kind !== 'mod' && !isGoal(r) && r.id !== 'uses' && !FACTS.has(r.id)).sort((a, b) => Number(a.kind === 'sum') - Number(b.kind === 'sum'))
 
   const implicits = item.mods.filter((m) => m.kind === 'implicit').flatMap((m) => m.lines), rest = item.mods.filter((m) => m.kind !== 'implicit'), enchanted = item.extras.filter((l) => !isSkill(l) && !enchants.some((r) => r.label === clean(l)))
   const unknown = item.mods.filter((m) => !m.pending && m.kind !== 'implicit' && m.lines.length && !own.some((r) => r.mod === m) && !(unique && m.kind === 'unique')).length
@@ -271,8 +273,8 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
   const ways: Preset[] = [...(unique || item.unidentified ? [] : ['base' as const]), 'quick', 'wide', ...(goals.length ? ['goal' as const] : [])]
   const lower = (t: number) => { if (preset === 'wide') for (const r of rows) if (r.value !== null && !isGoal(r) && !asIs(r)) set(r.id, fieldsOf(r, t)) }, widen = (t: number) => { setLooser(t); lower(t) }
   const base = !unique && hasCategory(item), free0 = slots(item), rarity = local.rarity !== 'any' ? local.rarity : item.rarity.toLowerCase()
-  const pills = <div class="pills">
-    {base && !wide && <Pill on={local.scope === 'type'} title={T(`Only ${item.base}. When this is off, any ${item.cls} counts.`, `Yalnızca ${item.base}. Kapalıyken bütün ${item.cls} aranır.`)} press={() => setLocal({ ...local, scope: local.scope === 'type' ? 'class' : 'type' })}><span lang="en">{item.base}</span></Pill>}
+  const pills = item.typed ? <Filters item={item} rows={rows} edits={edits} local={local} set={setLocal} field={field} /> : <div class="pills">
+    {base && <Pill on={local.scope === 'type'} title={T(`Only ${item.base}. When this is off, any ${item.cls} counts.`, `Yalnızca ${item.base}. Kapalıyken bütün ${item.cls} aranır.`)} press={() => setLocal({ ...local, scope: local.scope === 'type' ? 'class' : 'type' })}><span lang="en">{item.base}</span></Pill>}
     {fact('ilvl', `Item Level ${item.ilvl}`, 'Item Level')}
     {fact('unidentified_tier', `Unidentified (Tier ${item.hiddenTier})`, 'Unidentified Tier')}
     {fact('rune_sockets', T(`${holes} socket${plural(holes)}`, `${holes} socket`), T('Sockets', 'Socket'))}
@@ -288,7 +290,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     {item.foreseeing && mark('foreseeing', 'Foreseeing', T(". Hinekora's Lock is on them.", ". Üstlerinde Hinekora's Lock var."))}
     {!unique && !item.unidentified && (item.rarity === 'Rare' || item.mods.some((m) => m.fractured)) && mark('fractured', 'Fractured')}
     {!unique && !item.unidentified && (item.rarity === 'Rare' || item.sanctified) && mark('sanctified', 'Sanctified')}
-    {!item.typed && <Pill on open={panel} title={PRESETS[preset][1](tolerance, unique)} press={() => setPanel(!panel)}>{preset === 'wide' ? T(`Up to ${tolerance}% lower`, `%${tolerance} düşük olabilir`) : PRESETS[preset][0]}</Pill>}
+    <Pill on open={panel} title={PRESETS[preset][1](tolerance, unique)} press={() => setPanel(!panel)}>{preset === 'wide' ? T(`Up to ${tolerance}% lower`, `%${tolerance} düşük olabilir`) : PRESETS[preset][0]}</Pill>
   </div>
   const drawer = panel && <div class="drawer">
     <Choice name={T('How', 'Arama şekli')} value={preset} list={ways.map((p) => [p, PRESETS[p][0], PRESETS[p][1](tolerance, unique)] as const)} on={(p) => apply(p)} />
@@ -333,7 +335,7 @@ export function MarketTab({ ds, item, rating, targets, start, only, sockets, aut
     <div class={`gate ${locked ? 'locked' : ''}`}><LockCard state={s.state} onSite={() => s.onSite(text)} /><div inert={locked}>
       {simple ? <HeadLine a={about} flags={flagsOf(item)} /> : <Head a={about} flags={flagsOf(item)} page={wide ? null : unique && item.name ? item.name : item.base} figure={<Figure ds={ds} def={item.baseDef} base={item.base} name={item.name} rarity={item.rarity} sockets={holes} worn={worn} unsure={item.runes.length > 0 && !worn.length} needs={item.props.find((l) => l.startsWith('Requires'))} />}>
         {price}</Head>}
-      {simple && <div class="besides"><Pill on={all} open={all} title={T(`Also searched for: ${besides.join(', ')}. Click for all filters.`, `Bunlar da aranır: ${besides.join(', ')}. Bütün filtreler için tıkla.`)} press={() => { setAll(!all); setFolded(false) }}>{item.typed ? T('Filters', 'Filtreler') : T(`${ticked} of ${listed} mods`, `${ticked} / ${listed} mod`)}</Pill>{!seen?.total && before}</div>}
+      {simple && <div class="besides"><Pill on={all} open={all} title={T(`Also searched for: ${besides.join(', ')}. Click for all filters.`, `Bunlar da aranır: ${besides.join(', ')}. Bütün filtreler için tıkla.`)} press={() => { setAll(!all); setFolded(false) }}>{item.typed ? `${T('Filters', 'Filtreler')}${changed(item, rows, edits, local) ? ` · ${changed(item, rows, edits, local)}` : ''}` : T(`${ticked} of ${listed} mods`, `${ticked} / ${listed} mod`)}</Pill>{!seen?.total && before}</div>}
       {(!simple || all) && <>{pills}{drawer}</>}
       <div class="mine" lang="en" hidden={simple && folded}>
         {groups.map(([name, list]) => <Group key={name} name={name} bare={simple}>{list}</Group>)}

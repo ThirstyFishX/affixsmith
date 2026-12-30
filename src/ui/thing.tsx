@@ -20,7 +20,7 @@ import { Art, GemHoles, Menu, Money, PriceContext, pictureOf, shown, since } fro
 import { Exchanged, Rates, artOf, baseArt, isRated, uniqueOf, usePriceList } from './prices.tsx'
 
 /** Something you don't craft but want the price of: orb, gem, rune, map fragment or a unique picked from the list. */
-export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The level of the areas it opens: a Barya, an Ultimatum, a Logbook. */ area?: number; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined; /** Opened from the drops of this key: the way back leads there. */ from?: Thing }
+export interface Thing { /** Possible names, the surest one first. */ names: string[]; stack: number; /** Gem level. */ level: number | null; /** The level of the areas it opens: a Barya, an Ultimatum, a Logbook; 0: it has one, but it isn't known. */ area?: number; /** The press that asked for a search, a number of its own; 0 means it doesn't search on its own. */ auto: number; /** What a copied gem says about itself. */ gem?: Gem | undefined; /** The base of a Unique, if the item itself told it. */ base?: string; /** An unidentified Unique: only its base is known. */ unknown?: string | undefined; /** Opened from the drops of this key: the way back leads there. */ from?: Thing }
 /** Searches asked for by a press that were started: coming back to a screen must not start one again. */
 const started = new Set<number>()
 /** Whether this press still has to start its search; true once. */
@@ -46,7 +46,7 @@ export function ThingView({ ds, scout, thing, league, note }: { /** Said under t
     <Pages of={(thing.gem ? thing.names.at(-1)! : name).replace(/ \(Level \d+\)$/, '')} />
     {note && <p class="hint mid">{note}</p>}
     <LeagueGone league={league} />
-    {ref?.[1] && (!thing.area || row?.own) ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} drawn={{ ...drawn, ex: row ? row.p * n : null }} />
+    {ref?.[1] && (thing.area === undefined || row?.own) ? <Sellers ds={ds} thing={thing} code={ref[1]} league={league} fair={row?.own ? row.p : null} price={price} chart={chart} drawn={{ ...drawn, ex: row ? row.p * n : null }} />
       : <Single ds={ds} thing={thing} type={thing.base ?? (unique ? null : name.replace(/ \(Level \d+\)$/, ''))} name={unique ? name : null} league={league} price={price} chart={chart} trend={<Trend days={days} />} own={!!row?.own} drawn={row?.own ? { ...drawn, ex: row.p * n } : drawn} />}
     {kind && <><h2 class="next">{T('What you can craft with it', 'Bununla yapılabilecek craft\'lar')}</h2><StuffCrafts ds={ds} kind={kind} gem={thing.gem ?? null} /></>}
   </div>
@@ -92,7 +92,7 @@ function GemFilters({ form, on, search }: { form: GemForm; on: (f: GemForm) => v
 
 /** What a key for a trial is worth depends on the level of its areas. */
 function AreaFilter({ level, edit, on, search }: { level: number; edit: Edit; on: (e: Edit) => void; search: () => void }) {
-  const field = (end: 'min' | 'max') => <NumberField label={end === 'min' ? T('Min: Area Level', 'En az: Area Level') : T('Max: Area Level', 'En çok: Area Level')} empty={end} value={edit[end]} own={level} size={100} {...(end === 'min' ? { max: edit.max } : { min: edit.min })} set={(v) => on({ ...edit, [end]: v, on: true })} enter={search} />
+  const field = (end: 'min' | 'max') => <NumberField label={end === 'min' ? T('Min: Area Level', 'En az: Area Level') : T('Max: Area Level', 'En çok: Area Level')} empty={end} value={edit[end]} own={level || 80} size={100} {...(end === 'min' ? { max: edit.max } : { min: edit.min })} set={(v) => on({ ...edit, [end]: v, on: true })} enter={search} />
   return <div class="pills"><Pill on={edit.on} title={T('Click if the level of its areas matters or not', 'Bölge seviyesi fark edecek mi, tıkla')} press={() => on({ ...edit, on: !edit.on })} field={<span class="two">{field('min')}{field('max')}</span>}>Area Level</Pill></div>
 }
 
@@ -100,7 +100,7 @@ function AreaFilter({ level, edit, on, search }: { level: number; edit: Edit; on
 const forms = new WeakMap<Thing, { form: GemForm | null; area: Edit | null }>()
 /** An item that isn't sold in bulk (skill gem, lineage gem, unique): uses the normal market search. */
 function Single({ ds, thing, type, name, league, price, chart, trend, own, drawn }: { drawn: Look; /** The price comes from real trades in the Currency Exchange: it stays on screen, whatever the search finds. */ own: boolean; ds: Dataset; thing: Thing; type: string | null; name: string | null; league: League; price: ComponentChildren; chart: ComponentChildren; /** The same days, small, once the listings are in. */ trend: ComponentChildren }) {
-  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(ds, thing, league), [form, setForm] = useState<GemForm | null>(() => forms.get(thing)?.form ?? (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), [area, setArea] = useState<Edit | null>(() => forms.get(thing)?.area ?? (thing.area ? { on: true, min: String(thing.area), max: '' } : null)), query = JSON.stringify(plainQuery({ type, name, gem: form, area }))
+  const [saved, setSaved] = useState<Saved>(readSaved), s = useSearch(ds, thing, league), [form, setForm] = useState<GemForm | null>(() => forms.get(thing)?.form ?? (thing.gem || thing.level ? gemForm(thing.level, thing.gem) : null)), [area, setArea] = useState<Edit | null>(() => forms.get(thing)?.area ?? (thing.area !== undefined ? { on: thing.area > 0, min: String(thing.area || ''), max: '' } : null)), query = JSON.stringify(plainQuery({ type, name, gem: form, area }))
   const search = () => s.search(query, league.name, () => {})
   useEffect(() => { if (fresh(thing) && !s.left) search() }, [thing])
   const save = (x: Partial<Saved>) => setSaved(writeSaved(x))

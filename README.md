@@ -109,7 +109,7 @@ Set the game to **Windowed Fullscreen** or **Windowed**, and its language to **E
 | see what an item is worth | hover it and press **Ctrl+G** |
 | see how to craft it | hover it and press **Ctrl+Alt+C**, the game's own copy key |
 | hide the window or bring it back | press **Alt+H** |
-| see every prefix and suffix an item can get, price a stash tab or Runeshape rewards, see where to put your army (prototype), plan a Temple boss rush (prototype), or go to your hideout | press *a key you pick* on the start page or in **Settings > Shortcuts** |
+| see every prefix and suffix an item can get, price a stash tab or Runeshape rewards, see where to put your army (prototype), plan a Temple boss rush (prototype), search the market without an item, or go to your hideout | press *a key you pick* on the start page or in **Settings > Shortcuts** |
 | change your loot filter, or find something in your stash | click **+ Tools** at the top of the window |
 
 [All keys, and how the window behaves while you play](docs/features.md#keys-and-the-window)

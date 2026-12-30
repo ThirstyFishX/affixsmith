@@ -29,7 +29,7 @@ Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir
 
 **İki görünüm.** *Ayrıntılı* her ilanı senin değerlerinle yan yana koyar. *Basit*'te yalnızca modların, her birinin altında roll çubuğu, onların altında da fiyatlar ve ne zamandır ilanda oldukları vardır; kalan filtreler modların üstündeki küçük düğmededir. Uygulama bir kez sorar, **Ayarlar > Fiyatlar**'dan değiştirirsin. Arama ikisinde de aynıdır.
 
-**Item kopyalamadan.** **+ Araçlar**'daki **Pazarda ara**, elinde olmayan bir itemi arar: Unique, base ya da item türü yaz, istediğin modları ekle ve arama düğmesine bas. Unique'e pazar sitesinin tanıdığı her satırı ekleyebilirsin.
+**Item kopyalamadan.** **+ Araçlar**'daki **Pazarda ara**, elinde olmayan bir itemi arar: Unique, base, item türü, gem ya da orb yaz, istediğin modları ekle ve arama düğmesine bas. Oyundaki Market penceresinin bölümleri burada da var: type, equipment, requirements, endgame, miscellaneous ve trade filters. Modların yanında implicit, enchant, rune ve skill satırları da eklenir; Unique'e pazar sitesinin tanıdığı her satırı ekleyebilirsin. Her zaman anında satın alınabilen ilanlara bakar, satıcı hesabıyla aramaz.
 
 **Son baktıkların.** Ayrıntılı görünümdeki bir satır son baktığın altı şeyi fiyatlarıyla tutar. Üstüne gelince modlarını ve neyi aradığını görürsün. Tıklayınca ilanları ve filtreleriyle geri gelir, yeniden aranmaz. Sağındaki ok satırı kapatır. Yalnızca bellekte durur, uygulamayı kapatınca silinir.
 
@@ -153,10 +153,11 @@ Arayüzün dili ile oyun terimlerinin dilini **Ayarlar > Genel**'den ayrı ayrı
 | Runeshape ödüllerini fiyatlamak | Listeyi aç, *seçtiğin başka bir tuşa* bas |
 | Conquerors savaşında ordunu nereye koyacağını görmek (prototip) | Bir görevi, ordunu ya da savaş alanını aç, *seçtiğin tuşa* bas |
 | Temple boss rush planı yapmak (prototip) | Temple Console'u açıp *seçtiğin tuşa* bas ya da üstteki **+ Araçlar**'dan **Temple boss rush**'ı aç |
+| Elinde olmayan bir itemi aramak | *Seçtiğin tuşa* bas ya da **+ Araçlar**'dan **Pazarda ara**'yı aç |
 | Hideout'una gitmek | *Seçtiğin tuşa* bas |
 | Loot filter'ını değiştirmek, stashinde bir şey bulmak | Pencerenin üstündeki **+ Araçlar**'a bas |
 
-Pencerenin üstündeki **+ Araçlar** uygulamanın yaptığı her şeyi açar. Bir aracın yanındaki +'ya basınca üstte kendi düğmesi olur, yeniden basınca kalkar. Tuşlar her durumda çalışır.
+Pencerenin üstündeki **+ Araçlar** uygulamanın yaptığı her şeyi açar. Bir aracın yanındaki +'ya basınca üstte kendi düğmesi olur. Düğmeye sağ tıklayınca ya da üstünde çıkan ×'e basınca kalkar. Tuşlar her durumda çalışır.
 
 Tuşları giriş ekranından ya da **Ayarlar > Tuşlar** bölümünden seçer ve değiştirirsin. İşaret tuşları da olur, örneğin 1'in solundaki `"`; yanında Ctrl ya da Alt ister. Tuş doluysa ya da oyunun kendi tuşuysa uygulama Alt yerine Ctrl'li, Ctrl yerine Alt'lı halini dener, o da olmazsa söyler. Item kopyalayan iki tuşta Alt'ı kendiliğinden seçmez. Ctrl+D gibi bir skill tuşunda **Yine de Ctrl+D kullan** diyebilirsin; uygulama çalışırken oyun o tuşu görmez. Pencere açıkken oynamaya devam edebilirsin: klavyeyi oyundan yalnızca bir yazı kutusuna yazmak alır.
 

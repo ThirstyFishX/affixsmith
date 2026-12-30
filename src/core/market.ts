@@ -5,7 +5,7 @@ import { gemOn, isSkill, skillOf } from './skill.ts'
 import { LESS } from '../data/trade-hash.ts'
 import { askedKinds } from '../data/trade-kinds.ts'
 import { isCounted, siteIds } from '../data/trade-choices.ts'
-import { askedNumbers, lineStats, onlyWords, skillStats } from '../data/trade-lines.ts'
+import { askedNumbers, everyLine, lineStats, onlyWords, skillStats } from '../data/trade-lines.ts'
 import type { Listing, ListingMod } from './listings.ts'
 import { usualOf } from './origin.ts'
 import { typed } from './scrub.ts'
@@ -212,6 +212,21 @@ function totalRow(item: Item, t: Total): { row: Row; own: string[] } {
 /** On armour these are the item's own defences, and those have a row. */
 const apart = (item: Item, t: Total): boolean => !t.worn || !ARMOURS.has(item.baseDef!.k)
 
+/** The sections of the Market window in the game, in its words: [row, words, about how high it goes, name on the site if the row has another]. The choices without a number are in `MORE`. */
+export const SECTIONS: readonly { name: string; group: string; asks: readonly (readonly [id: string, label: string, top: number, site?: string])[] }[] = [
+  { name: 'Type Filters', group: 'type_filters', asks: [['ilvl', 'Item Level', 82], ['quality', 'Item Quality', 20]] },
+  { name: 'Equipment Filters', group: 'equipment_filters', asks: [['damage', 'Damage', 500], ['aps', 'Attacks per Second', 2], ['crit', 'Critical Chance', 15], ['dps', 'Damage per Second', 600], ['pdps', 'Physical DPS', 500], ['edps', 'Elemental DPS', 500], ['reload_time', 'Reload Time', 1], ['ar', 'Armour', 1000], ['ev', 'Evasion', 1000], ['es', 'Energy Shield', 500], ['ward', 'Runic Ward', 300], ['block', 'Block', 30], ['spirit', 'Spirit', 200], ['rune_sockets', 'Augmentable Sockets', 3], ['all_sockets', 'Total Augment Sockets', 3, 'total_augment_sockets']] },
+  { name: 'Requirements', group: 'req_filters', asks: [['lvl', 'Level', 80], ['str', 'Strength', 200], ['dex', 'Dexterity', 200], ['int', 'Intelligence', 200]] },
+  { name: 'Endgame Filters', group: 'map_filters', asks: [['map_tier', 'Waystone Tier', 16], ['map_packsize', 'Waystone Packsize', 50], ['map_magic_monsters', 'Monster Effectiveness', 50], ['map_iir', 'Waystone IIR', 100], ['map_rare_monsters', 'Monster Rarity', 100], ['map_revives', 'Waystone Revives', 6], ['map_bonus', 'Waystone Drop Chance', 200]] },
+  { name: 'Miscellaneous', group: 'misc_filters', asks: [['area_level', 'Area Level', 80], ['unidentified_tier', 'Unidentified Tier', 5]] },
+  { name: 'Trade Filters', group: 'trade_filters', asks: [['price', 'Buyout Price', 100], ['fee', 'Gold Fee', 5000]] },
+]
+/** The choices of that window that are neither a number nor one of the marks: `Form.more` holds what was picked, '' is what the site does without it. */
+export const MORE = {
+  rarity: 'type_filters/rarity', hint: 'map_filters/ultimatum_hint', identified: 'misc_filters/identified', desecrated: 'misc_filters/desecrated', crafted: 'misc_filters/crafted', currency: 'trade_filters/price', listed: 'trade_filters/indexed', collapse: 'trade_filters/collapse',
+} as const
+export type More = { [K in keyof typeof MORE]?: string }
+
 export function marketRows(ds: Dataset, item: Item): Row[] {
   const rows: Row[] = []
   const single = (id: string, kind: string, h: number[], l: string, more: Partial<Row>) => { const ids = h.flatMap((x) => siteIds(kind, x, template(l))); if (ids.length || more.ids?.length) rows.push({ id, kind: 'mod', label: tidy(l), side: null, ids, any: ids, ...plainReading(l, null, h.every((x) => x < 0)), ...(onlyWords(template(l)) ? { value: null } : {}), ...more }) }
@@ -253,15 +268,14 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
   stat('ar', 'Armour', prop('Armour')); stat('ev', 'Evasion Rating', prop('Evasion Rating')); stat('es', 'Energy Shield', prop('Energy Shield')); stat('ward', 'Runic Ward', prop('Runic Ward')); stat('block', 'Block Chance (%)', prop('Block chance') || prop('Block Chance')); stat('spirit', 'Spirit', prop('Spirit'))
   const uses = item.mods.filter((m) => m.kind === 'implicit').flatMap((m) => m.lines).concat(item.extras).map((l) => /^(\d+) uses? remaining/.exec(l)?.[1]).find(Boolean)
   if (uses) rows.push({ id: 'uses', kind: 'base', label: 'Uses remaining', side: null, ids: ['pseudo.pseudo_number_of_uses_remaining'], any: ['pseudo.pseudo_number_of_uses_remaining'], value: Number(uses), flip: false })
-  if (item.baseDef!.k === 'Map') { stat('map_tier', 'Waystone Tier', prop('Waystone Tier') || num(/\(Tier (\d+)\)/.exec(item.base)?.[1]), 'map_filters'); stat('map_revives', 'Revives Available', prop('Revives Available'), 'map_filters') }
+  if (item.baseDef!.k === 'Map' && !item.typed) { stat('map_tier', 'Waystone Tier', prop('Waystone Tier') || num(/\(Tier (\d+)\)/.exec(item.base)?.[1]), 'map_filters'); stat('map_revives', 'Revives Available', prop('Revives Available'), 'map_filters') }
   for (const [id, name] of Object.entries(WAYSTONE)) stat(id, `${name} (%)`, prop(name), 'map_filters')
   stat('unidentified_tier', 'Unidentified Tier', item.unidentified ? item.hiddenTier ?? 0 : 0, 'misc_filters')
-  if (item.typed) { // it has no values yet, but each of them can be asked for
-    const k = item.baseDef!.k, ask = (id: string, label: string, group = 'equipment_filters') => rows.push({ id, kind: group === 'equipment_filters' && id !== 'rune_sockets' ? 'stat' : 'base', label, side: null, ids: [], any: [], path: [group, id], value: 0, flip: false, absent: true })
-    if (WEAPONS.has(k)) { ask('dps', 'Total DPS'); ask('pdps', 'Physical DPS'); ask('edps', 'Elemental DPS'); ask('aps', 'Attacks per Second'); ask('crit', 'Critical Hit Chance (%)') }
-    if (ARMOURS.has(k)) { ask('ar', 'Armour'); ask('ev', 'Evasion Rating'); ask('es', 'Energy Shield') }
-    if (WEAPONS.has(k) || ARMOURS.has(k)) ask('rune_sockets', 'Sockets')
-    ask('ilvl', 'Item Level', 'type_filters'); if (!BY_NAME.has(k) && k !== 'Jewel') ask('quality', 'Quality (%)', 'type_filters')
+  if (item.typed) { // it has no values yet, but everything the game's Market window has can be asked for
+    for (const s of SECTIONS) for (const [id, label, top, site] of s.asks) rows.push({ id, kind: s.group === 'equipment_filters' && !/sockets$/.test(id) ? 'stat' : 'base', label, side: null, ids: [], any: [], path: [s.group, site ?? id], value: null, flip: false, absent: true, reach: [0, top] })
+    const count = (id: string, label: string, site: string, side: Affix | null) => rows.push({ id, kind: 'base', label, side, ids: [`pseudo.pseudo_number_of_${site}`], any: [`pseudo.pseudo_number_of_${site}`], value: null, flip: false, absent: true, reach: [0, side ? 3 : 20] })
+    if (item.rarity !== 'Unique') { count('empty_p', 'Empty Prefix Modifiers', 'empty_prefix_mods', 'p'); count('empty_s', 'Empty Suffix Modifiers', 'empty_suffix_mods', 's') }
+    if (item.baseDef!.k === 'TowerAugmentation') count('uses', 'Uses remaining', 'uses_remaining', null)
     return rows
   }
   stat('ilvl', 'Item Level', item.ilvl, 'type_filters'); stat('quality', 'Quality (%)', item.quality?.value ?? 0, 'type_filters'); stat('rune_sockets', 'Sockets', WEAPONS.has(item.baseDef!.k) || ARMOURS.has(item.baseDef!.k) ? Math.max(1, item.sockets) : 0)
@@ -275,6 +289,8 @@ export function marketRows(ds: Dataset, item: Item): Row[] {
 
 /** Names of the item's own properties for the filters that aren't stats. */
 const PROPS: Record<string, RegExp> = { dps: /^DPS: /, pdps: /^Physical DPS: /, edps: /^Elemental DPS: /, aps: /^Attacks per Second: /, crit: /^Critical Hit Chance: /, ar: /^Armour: /, ev: /^Evasion Rating: /, es: /^Energy Shield: /, ward: /^Runic Ward: /, block: /^Block chance: /i, spirit: /^Spirit: /, quality: /^Quality\b/, map_tier: /^Waystone Tier: /, map_revives: /^Revives Available: /, ...Object.fromEntries(Object.entries(WAYSTONE).map(([id, name]) => [id, new RegExp(`^${name}: `)])) }
+/** Can this value be read from a listing? The others can only be asked of the site. */
+export const inListing = (r: Row): boolean => r.id === 'ilvl' || r.id === 'rune_sockets' || r.id in PROPS
 /** What a listing has for a search row; null if it can't be told. */
 export function valueIn(l: Pick<Listing, 'ilvl' | 'sockets' | 'props' | 'mods' | 'raised'>, r: Row): number | null {
   if (r.id === 'ilvl') return l.ilvl
@@ -335,20 +351,27 @@ function written(ds: Dataset, pattern: string): string {
   const line = pattern.replace(/^(¤ to level of all )(.+)( skills)$/, (_, a: string, n: string, b: string) => a + named(n) + b).replace(/^(allocates |legacy of )(.+)$/, (_, a: string, n: string) => a + named(n)).replace(/[a-z]+/g, (w) => words.get(w) ?? w)
   return line.replace(/¤/g, '#').replace(/^# to (?!#)/, '+# to ').replace(/^[a-z]/, (c) => c.toUpperCase())
 }
-/** Every line a Unique can have, for one whose own lines aren't known because nobody copied it. The words of the site, once per filter. */
-export function addableUnique(ds: Dataset, item: Item): Row[] {
+/** The filters of the site for these lines in one kind, in its words, once per filter. */
+function siteLines(ds: Dataset, item: Item, kind: 'explicit' | 'implicit' | 'enchant' | 'rune', lines: string[]): Row[] {
   const out = new Map<string, Row & { good: number }>()
-  for (const p of uniquePatterns(ds)) {
-    const h = fitting(ownStats(ds, p), item, p), ids = [...new Set(h.flatMap((x) => siteIds('explicit', x, p)))]
+  for (const p of lines) {
+    const h = fitting(kind === 'explicit' ? ownStats(ds, p) : lineStats(p, kind), item, p), ids = [...new Set(h.flatMap((x) => siteIds(kind, x, p)))]
     if (!ids.length) continue
     // One filter can have several ways to say it: "increased" before "reduced", and the one with a number before the one without
     const key = ids.join(), good = (h.every((x) => x > 0) ? 2 : 0) + (p.includes('¤') ? 1 : 0), was = out.get(key)
     if (was && was.good >= good) continue
     const counted = ids.some(isCounted), r = plainReading(p.replace(/¤/g, '1'), null, h.every((x) => x < 0))
-    out.set(key, { id: `t+u${key}`, kind: 'mod', label: written(ds, p), side: null, ids, any: ids, flip: r.flip, value: counted || !p.includes('¤') || onlyWords(p) ? null : 0, absent: true, good })
+    out.set(key, { id: `t+u${key}`, kind: 'mod', label: written(ds, p), side: null, ids, any: ids, flip: r.flip, value: counted || !p.includes('¤') || onlyWords(p) ? null : 0, absent: true, ...(kind === 'explicit' ? {} : { mark: kind }), good })
   }
   return [...out.values()].map(({ good: _, ...r }) => r)
 }
+/** Every line a Unique can have, for one whose own lines aren't known because nobody copied it. */
+export const addableUnique = (ds: Dataset, item: Item): Row[] => siteLines(ds, item, 'explicit', uniquePatterns(ds))
+/** What an item can have besides its mods: implicits, enchantments, the lines of runes, and the skills it grants. */
+export const addableBesides = (ds: Dataset, item: Item): Row[] => [
+  ...(['implicit', 'enchant', 'rune'] as const).flatMap((k) => siteLines(ds, item, k, everyLine(k))),
+  ...Object.keys(ds.skillArt).flatMap((n): Row[] => { const ids = skillStats(n); return ids.length ? [{ id: `t+k${n}`, kind: 'mod', label: `Grants Skill: ${n}`, side: null, ids, any: ids, value: 0, flip: false, absent: true, mark: 'skill' }] : [] }),
+]
 
 /** The other totals somebody may look for: the ones the item can roll lines for, and that have no row yet. rows: its own rows, lines: what `addable` found. */
 export function addableTotals(item: Item, rows: Row[], lines: Row[]): Row[] {
@@ -378,7 +401,10 @@ export interface Form extends Marks {
   /** type: only this base; class: every base of this item class. */
   scope: 'type' | 'class'
   rarity: 'any' | Lowercase<Rarity>
-  corrupted: boolean
+  /** null: it doesn't matter. Only Market search asks that way. */
+  corrupted: boolean | null
+  /** Choices only Market search has. */
+  more?: More
 }
 const isFractured = (item: Item): boolean => item.mods.some((m) => m.fractured)
 /** A mod that is still to be revealed; a Forgemark or a Bloodmark isn't one. */
@@ -455,7 +481,7 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   // it's bought for its tier and what it yields.
   const loose = (r: Row) => r.mark === 'rune' || r.mark === 'implicit' || r.mark === 'skill' || isAnoint(r), rolls = rows.filter((r) => r.mod?.kind === 'unique' && !r.fixed && !r.changed && r.value !== null)
   const mods = rows.filter((r) => r.kind === 'mod' && !r.id.startsWith('t') && !loose(r) && r.mod?.kind !== 'unique'), best = [...mods].sort((a, b) => worth(b) - worth(a)), top = best.filter((r) => worth(r) >= 2), rest = best.filter((r) => worth(r) > 0 && worth(r) < 2)
-  const some = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], tier = rows.find((r) => r.id === 'map_tier'), yields = rows.filter((r) => r.id in WAYSTONE).sort((a, b) => b.value! - a.value!)
+  const some = [...top, ...rest.slice(0, Math.max(0, 3 - top.length))], tier = rows.find((r) => r.id === 'map_tier' && !r.absent), yields = rows.filter((r) => r.id in WAYSTONE).sort((a, b) => b.value! - a.value!)
   const picked = tier ? yields.slice(0, preset === 'wide' || preset === 'quick' ? 2 : undefined) : some.length ? some : mods.slice(0, 1)
   // Each total takes one place, however many mods are in it; the more good ones, the higher it stands
   const places = new Map<string, { list: Row[]; w: number }>()
@@ -468,7 +494,7 @@ export function presetEdits(rows: Row[], preset: Preset, tolerance: number, wort
   // A Waystone is worth what its tier is worth: only the same tier is a comparison
   if (tier && preset !== 'base' && preset !== 'goal') keep.add(tier)
   // Nothing else is known about what isn't identified
-  for (const r of rows) if (r.id === 'unidentified_tier' && preset !== 'goal') keep.add(r)
+  for (const r of rows) if (r.id === 'unidentified_tier' && !r.absent && preset !== 'goal') keep.add(r)
   // Half of a line would find worse items than this one: +110 to maximum Life next to the +46 of a mod for Armour and Life is +156
   for (const r of [...keep]) for (const x of twinsOf(rows, r)) keep.add(x)
   const pay = preset === 'quick' ? 0 : tolerance
@@ -553,10 +579,15 @@ export function buildQuery(item: Item, rows: Row[], edits: Record<string, Edit>,
   if (!unique && f.rarity !== 'any') put('type_filters', 'rarity', { option: f.rarity })
   else if (!unique) put('type_filters', 'rarity', { option: 'nonunique' })
   else if (item.unidentified) put('type_filters', 'rarity', { option: 'unique' }) // its name isn't known, and the site refuses a name it doesn't have
-  for (const m of marks) if (typeof f[m] === 'boolean' && (f.corrupted || !DEEPER.includes(m))) put('misc_filters', MARKS[m], { option: String(f[m]) })
+  for (const m of marks) if (typeof f[m] === 'boolean' && (f.corrupted !== false || !DEEPER.includes(m))) put('misc_filters', MARKS[m], { option: String(f[m]) })
   if (item.unidentified) put('misc_filters', 'identified', { option: 'false' }) // what it hides is what it's sold for
   // Nothing can be corrupted once it's Sanctified, and it isn't known what the site answers here for such an item
-  if (f.corrupted || f.sanctified !== true) put('misc_filters', 'corrupted', { option: String(f.corrupted) })
+  if (f.corrupted !== null && (f.corrupted || f.sanctified !== true)) put('misc_filters', 'corrupted', { option: String(f.corrupted) })
+  for (const [k, v] of Object.entries(f.more ?? {}) as [keyof More, string][]) {
+    const [group, id] = MORE[k].split('/') as [string, string]
+    if (v) put(group, id, { ...(filters[group]?.filters[id] as object | undefined), option: v }) // a price has its currency next to its numbers
+    if (k === 'rarity' && v === 'any') { delete filters[group]!.filters[id]; if (!Object.keys(filters[group]!.filters).length) delete filters[group] }
+  }
   return {
     query: {
       status: { option: SALE }, ...(unique && !item.unidentified ? { name: item.name } : {}), ...(unique || f.scope === 'type' || !hasCategory(item) ? { type: item.base } : {}),

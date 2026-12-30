@@ -1,7 +1,7 @@
 import type { Rating } from './advice.ts'
 import { normalPool, poolOf, slots, tiersOf } from './engine.ts'
 import type { Listing } from './listings.ts'
-import { DEFENCE, HITS, UNSEEN, anyTotalIn, chosenRows, marks, rangeIn, twinsOf, valueIn, wants, type Edit, type Form, type Mark, type Row } from './market.ts'
+import { DEFENCE, HITS, UNSEEN, anyTotalIn, chosenRows, inListing, marks, rangeIn, twinsOf, valueIn, wants, type Edit, type Form, type Mark, type Row } from './market.ts'
 import { skillOf, type Told } from './skill.ts'
 import type { Dataset, Item, ModDef } from './types.ts'
 import { starsOf } from './value.ts'
@@ -17,9 +17,9 @@ export interface Want { id: string; label: string; whole: boolean; min?: number;
 export interface Ask { place: string; scope: Form['scope']; rarity: Form['rarity']; /** What the items must not be. */ not: Mark[]; wants: Want[] }
 
 /** Filters a listing can't be checked for: the site doesn't send the number. */
-const blind = (r: Row): boolean => r.kind === 'base' && (!r.path || r.id === 'unidentified_tier')
+const blind = (r: Row): boolean => (r.path ? !inListing(r) : r.kind === 'base')
 
-export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, marks.filter((m) => f[m] === true), UNSEEN.filter((m) => f[m] === false)]), scope: f.scope, rarity: f.rarity, not: marks.filter((m) => f[m] === false && !UNSEEN.includes(m)), wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
+export const askOf = (rows: Row[], edits: Record<string, Edit>, f: Form): Ask => ({ place: JSON.stringify([f.league, f.corrupted, marks.filter((m) => f[m] === true), UNSEEN.filter((m) => f[m] === false), ...(f.more ? [Object.entries(f.more).sort()] : [])]), scope: f.scope, rarity: f.rarity, not: marks.filter((m) => f[m] === false && !UNSEEN.includes(m)), wants: chosenRows(rows, edits).map(({ row: r, edit }) => ({ id: r.id, label: r.label, whole: !!r.path, ...rangeIn(edit) })) })
 
 /** Everything that passes a passes b too. */
 const inside = (a: Want, b: Want): boolean => a.id === b.id && a.label === b.label && a.whole === b.whole && (b.min === undefined || (a.min !== undefined && a.min >= b.min)) && (b.max === undefined || (a.max !== undefined && a.max <= b.max))

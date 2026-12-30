@@ -106,6 +106,7 @@ test('seçilen tuş: bir basış en çok bir okuma; yeni kopya yoksa eldeki item
   s.counter++; await tap('search'); assert.deepEqual([s.reads, s.then.length, s.visible], [2, 2, true])
   for (let i = 0; i < 20; i++) { s.time += 33; await l.press('search') } // basılı tutma
   assert.deepEqual([s.reads, s.acts, s.visible], [2, ['prices'], true], 'basılı tutmak yeni basış sayılmaz')
+  await tap('find'); assert.deepEqual([s.reads, s.acts.splice(1), s.visible], [2, ['find'], true], 'pazarda ara panoyu okumaz')
   await tap('search'); await tap('search'); assert.deepEqual([s.reads, s.acts, s.visible], [2, ['prices', 'market', 'market'], true], 'yeniden basmak gizlemez')
   for (let i = 0; i < 20; i++) { s.time += 33; await l.press('search') }
   assert.equal(s.acts.length, 3, 'basılı tutmak yeni basış sayılmaz'); assert.ok(![...s.then, ...s.acts].includes('search'))

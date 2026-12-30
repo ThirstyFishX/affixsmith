@@ -29,7 +29,7 @@ A search starts with exactly the values your item has. You can loosen that for t
 
 **Two looks.** *Detailed* puts each listing next to your own values. *Simple* has only your mods, each with a bar for the roll, and below them the prices and how long each has been listed; the other filters are behind the small button above the mods. The app asks once, and **Settings > Prices** changes it. The search is the same in both.
 
-**Without an item.** **Market search** under **+ Tools** looks for something you don't have: name a Unique, a base or a kind of item, add the mods you want and press the search button. For a Unique you can add any line the trade site knows.
+**Without an item.** **Market search** under **+ Tools** looks for something you don't have: name a Unique, a base, a kind of item, a gem or an orb, add the mods you want and press the search button. It has the sections of the Market window in the game: type, equipment, requirements, endgame, miscellaneous and trade filters. Next to the mods you can add implicits, enchantments, lines of runes and granted skills, and for a Unique any line the trade site knows. It always looks for instant buyouts, and it can't search for one seller's account.
 
 **Your last items.** In the detailed look, a row on the price page keeps the last six things you looked up, with their prices. Hover one to see its mods and what you searched for. Click it to get it back with its listings and filters, without a new search. The arrow on the right folds the row away. It is only in memory and gone when you close the app.
 
@@ -153,10 +153,11 @@ The app and the game's terms each have a language of their own, under **Settings
 | price the Runeshape rewards | open the list and press *another key you pick* |
 | see where to put your army in a Conquerors battle (prototype) | open a mission, your army or the battlefield and press *a key you pick* |
 | plan your Temple boss rush (prototype) | open the Temple Console and press *a key you pick*, or open **Temple boss rush** under **+ Tools** |
+| look for an item you don't have | press *a key you pick*, or open **Market search** under **+ Tools** |
 | go to your hideout | press *a key you pick* |
 | change your loot filter, or find something in your stash | click **+ Tools** at the top of the window |
 
-**+ Tools** at the top of the window opens everything the app can do. Press the + next to a tool and it gets a button of its own up there; press it again and the button is gone. The keys work either way.
+**+ Tools** at the top of the window opens everything the app can do. Press the + next to a tool and it gets a button of its own up there. A right click on the button, or the × that shows on it, takes it away again. The keys work either way.
 
 You pick and change the keys on the start page, or in **Settings > Shortcuts**. Keys with a sign work too, like the one left of 1, together with Ctrl or Alt. If one is taken or belongs to the game, the app tries it with Ctrl instead of Alt, or the other way round, and tells you if neither works. For the two keys that copy an item it never picks Alt by itself. On a skill key like Ctrl+D you can choose **Use Ctrl+D anyway**; the game won't see that key while the app is running. You can keep playing while the window is open: only typing in a text box takes the keyboard away from the game.
 

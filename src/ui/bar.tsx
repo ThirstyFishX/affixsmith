@@ -29,14 +29,14 @@ export function ToolBar({ on, go }: { on: (t: Tool) => boolean; go: (t: Tool) =>
   }, [open])
   const change = (t: Tool) => { const next = switchTool(bar, t); localStorage.setItem('bar', JSON.stringify(next)); setBar(next) }
   return <>
-    {bar.map((t) => { const { name, wide } = ABOUT[t]; return <button key={t} class={`icon ${wide ? 'wide' : ''} ${on(t) ? 'on' : ''}`} data-to={t} title={name} aria-label={name} aria-pressed={t === 'read' ? undefined : on(t)} onClick={() => go(t)}><Icon of={t} />{wide && <span>{wide}</span>}</button> })}
+    {bar.map((t) => { const { name, wide } = ABOUT[t]; return <span key={t} class={`pinned ${bar.length > 4 ? 'many' : ''}`} onContextMenu={(e) => { e.preventDefault(); change(t) }}><button class={`icon ${wide ? 'wide' : ''} ${on(t) ? 'on' : ''}`} data-to={t} title={T(`${name}. Right click takes the button away`, `${name}. Sağ tık düğmeyi kaldırır`)} aria-label={name} aria-pressed={t === 'read' ? undefined : on(t)} onClick={() => go(t)}><Icon of={t} />{wide && <span>{wide}</span>}</button><button class="unpin" title={T('Take this button away', 'Bu düğmeyi kaldır')} aria-label={T(`Take ${name} off the bar`, `${name}: düğmesini kaldır`)} onClick={() => change(t)}><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" /></svg></button></span> })}
     <div class="toolbox" ref={box}>
       <button class={`icon add-tool ${bar.length ? '' : 'wide'} ${open ? 'on' : ''}`} title={T('Open a tool, or add its button here', 'Bir araç aç ya da düğmesini buraya ekle')} aria-label={T('Tools', 'Araçlar')} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>{!bar.length && <span>{T('Tools', 'Araçlar')}</span>}</button>
       {open && <div class="tool-list">
         {TOOLS.map((t) => { const { name, what } = ABOUT[t], has = bar.includes(t), tip = has ? T(`Take ${name} off the bar`, `${name}: düğmesini kaldır`) : T(`Add ${name} to the bar`, `${name}: düğmesini ekle`)
           return <div class={`tool ${on(t) ? 'on' : ''}`}><button class="tool-go" data-open={t} onClick={() => { setOpen(false); go(t) }}><Icon of={t} /><span><b>{name}</b><small>{what}</small></span></button>
             <button class={`tool-pin ${has ? 'on' : ''}`} data-pin={t} title={tip} aria-label={tip} aria-pressed={has} onClick={() => change(t)}><svg viewBox="0 0 16 16" aria-hidden="true"><path d={has ? 'M3.5 8.4l3 3 6-6.6' : 'M8 3.5v9M3.5 8h9'} /></svg></button></div> })}
-        <p>{T('Click a name to open it, + to keep its button at the top. Your shortcuts work either way.', 'Açmak için ada, düğmesini üstte tutmak için +\'ya bas. Kısayolların her durumda çalışır.')}</p>
+        <p>{T('Click a name to open it, + to keep its button at the top. A right click on a button takes it away. Your shortcuts work either way.', 'Açmak için ada, düğmesini üstte tutmak için +\'ya bas. Düğmeye sağ tıklarsan kalkar. Kısayolların her durumda çalışır.')}</p>
       </div>}
     </div>
   </>
