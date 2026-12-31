@@ -3,8 +3,13 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.37.3', date: T('1 January 2027', '1 Ocak 2027'), items: [
+    T("Many of you asked for a login. There won't be one for now, and a note on the first page says why. You see it once; Settings > General > Account has the whole story.", 'Birçoğunuz hesap girişi istedi. Şimdilik olmayacak, nedenini ilk sayfadaki not anlatıyor. Bir kez çıkar; tamamı Ayarlar > Genel > Hesap bölümünde.'),
+    T('That page also opens your sales on the official site, in your own browser.', 'O sayfadan resmi sitedeki satışlarını da kendi tarayıcında açabilirsin.'),
+    T("When your searches are used up, the app now adds that you can usually go on at the official site if you're logged in there.", 'Arama hakkın bitince uygulama artık şunu da yazıyor: resmi sitede giriş yaptıysan orada çoğu zaman aramaya devam edebilirsin.'),
+  ] },
   { version: '0.37.2', date: T('1 January 2027', '1 Ocak 2027'), items: [
-    T('The trade site now allows 300 searches in six hours instead of 600. The app used to stop at 270, or at 225 if you had searched in your browser too. Now it goes up to 295.', 'Pazar sitesi altı saatte artık 600 değil 300 aramaya izin veriyor. Uygulama 270 aramada, tarayıcında da aradıysan 225 aramada duruyordu. Artık 295 aramaya kadar gidiyor.'),
+    T('The trade site now allows 300 searches without a login in six hours instead of 600. The app used to stop at 270, or at 225 if you had searched in your browser too. Now it goes up to 295.', 'Pazar sitesi girişsiz aramaya altı saatte artık 600 değil 300 hak veriyor. Uygulama 270 aramada, tarayıcında da aradıysan 225 aramada duruyordu. Artık 295 aramaya kadar gidiyor.'),
     T("When those searches are used up, the app says so. Before, it could say that somebody else was searching on your connection. It's not a ban, and searches come back bit by bit.", 'Bu aramalar dolunca uygulama bunu açıkça yazıyor. Önceden aynı internetten başkasının aradığını söyleyebiliyordu. Bu bir ban değil, aramalar yavaş yavaş geri geliyor.'),
   ] },
   { version: '0.37.1', date: T('30 December 2026', '30 Aralık 2026'), items: [

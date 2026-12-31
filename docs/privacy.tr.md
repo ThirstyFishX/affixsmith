@@ -66,7 +66,7 @@ Ne aradığın, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamay�
 
 ## Neden giriş yok
 
-Giriş olsaydı uygulama hesabını kullanabilirdi ve bunun anahtarı bilgisayarında dururdu. GGG böyle bir anahtarın [sitedeki hesabına neredeyse tam erişim](https://www.pathofexile.com/forum/view-thread/3328601) verdiğini söylüyor. Fiyata bakan bir programın buna ihtiyacı yok. Girişini isteyen hiçbir programa verme.
+Giriş olsaydı uygulama hesabını kullanabilirdi ve bunun anahtarı bilgisayarında dururdu. GGG böyle bir anahtarın [sitedeki hesabına neredeyse tam erişim](https://www.pathofexile.com/forum/view-thread/3328601) verdiğini söylüyor. Fiyata bakan bir programın buna ihtiyacı yok. GGG'nin [kullanım koşulları](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy) da yazılı izni olmadan hesabına başkasının erişmesine izin vermiyor; bundan, böyle bir uygulamanın da buna girdiğini anlıyoruz. Uygulamada **Ayarlar > Genel > Hesap > Neden?** sayfası, girişsiz neyin eksik kaldığını ve ona resmi sitede nasıl ulaşacağını anlatır. Girişini isteyen hiçbir programa verme.
 
 ## Söz veremediklerim
 

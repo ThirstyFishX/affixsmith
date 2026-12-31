@@ -66,7 +66,7 @@ What you searched for, the listings and the names of sellers are only in memory 
 
 ## Why there's no login
 
-A login would let the app use your account, and the key for that would have to be on your PC. GGG says such a key gives [almost complete access to your account on the website](https://www.pathofexile.com/forum/view-thread/3328601). A price checker doesn't need that. Don't give your login to any program that asks for it.
+A login would let the app use your account, and the key for that would have to be on your PC. GGG says such a key gives [almost complete access to your account on the website](https://www.pathofexile.com/forum/view-thread/3328601). A price checker doesn't need that. GGG's [terms of use](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy) don't let you give somebody else access to your account without written permission either, and we read that as covering an app like this one. In the app, **Settings > General > Account > Why?** says what you miss without a login and how to get it on the official site. Don't give your login to any program that asks for it.
 
 ## What I can't promise
 

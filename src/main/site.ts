@@ -7,6 +7,9 @@ import { gzipSync } from 'node:zlib'
  */
 export const TRADE_PAGE = 'https://pathofexile2.com/trade/search/poe2/'
 export const BULK_PAGE = 'https://pathofexile2.com/trade/exchange/poe2/'
+/** Pages the app can open in the browser from its page about the login. Nothing is asked of them here. */
+export const OFFICIAL = { sales: 'https://pathofexile2.com/trade/history', rules: 'https://www.pathofexile.com/developer/docs', terms: 'https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy' } as const
+export type Official = keyof typeof OFFICIAL
 /** Windows can pass an address of up to 2081 characters to a program. */
 export const MAX_URL = 2000
 

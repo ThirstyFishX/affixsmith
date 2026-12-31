@@ -10,7 +10,7 @@ import { createReader, isTurkishCopy, type GameTurkish } from '../core/from-turk
 import type { GameNames } from '../core/game-names.ts'
 import { buildsUrl, goodLeague } from '../core/market.ts'
 import { pageOf } from '../core/pages.ts'
-import { MAX_URL, TRADE_PAGE, tradeUrl } from './site.ts'
+import { MAX_URL, OFFICIAL, TRADE_PAGE, tradeUrl, type Official } from './site.ts'
 import { DEFAULT_KEYS, DEFAULT_TOGGLE, PICTURE_KEYS, canCopy, caps, goesWithClick, holdsOf, isAction, isClickAway, isCopyThen, pickKey, readMoved, setSigns, split, upgradeKeys, usesAlt, type ClickAway, type CopyThen, type Keys, type Moved, type Picked } from '../core/keys.ts'
 import { createPace, inWords } from '../core/pace.ts'
 import type { Offset } from '../core/place.ts'
@@ -389,6 +389,7 @@ else {
     ipcMain.handle('read-clipboard', () => (click.take() ? readText() : '')) // only when the button in the window is pressed
     ipcMain.handle('open-trade', (_e, league: unknown, query: unknown) => openTrade(league, query))
     ipcMain.on('planner', (_e, how: unknown) => log(`craft plan: ${String(how).slice(0, 80)}`))
+    ipcMain.on('open-official', (_e, page: unknown) => { if (typeof page === 'string' && Object.hasOwn(OFFICIAL, page)) void shell.openExternal(OFFICIAL[page as Official]).catch(() => {}) })
     ipcMain.on('open-repo', (_e, page: unknown) => void shell.openExternal(page === 'releases' ? `${REPO_URL}/releases/latest` : REPO_URL).catch(() => {}))
     let reported = -Infinity
     /** open: the button was pressed. Otherwise the window only shows what the form will get. */
