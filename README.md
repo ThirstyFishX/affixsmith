@@ -156,14 +156,14 @@ That's why the app asks you once before the first search. A request goes out onl
 <details>
 <summary><b>How often you can search, and what happens if the site says no</b></summary>
 
-- **The app has no search limit of its own.** Only the one of the trade site counts, which the site sends with every answer: right now 30 searches in five minutes and 300 in six hours. The app stops just before it, at 27 in five minutes, because the site closes the search for up to half an hour if you go over it, in your browser too. Closing the app doesn't reset the count.
+- **The app has no search limit of its own.** Only the one of the trade site counts, which the site sends with every answer: right now 30 searches in five minutes and 300 in six hours. The app stops just before it, at 27 in five minutes and five before the limit of six hours, because the site closes the search for up to two hours if you go over it, in your browser too. Closing the app doesn't reset the count.
 - If you search very fast, the trade site sometimes closes your connection for about ten minutes, even below that limit. It doesn't say when that happens. The app tells you when you're getting that fast, but it doesn't stop you.
 - The app only asks for as many mods as you'll find together on one item. Asking for more after that sorts the listings you already have and sends nothing.
 - In the settings you can stop the price key from searching, or let Ctrl+Alt+C search too.
 - If the limit is full anyway, or the site closes your connection for a while, the site says how long to wait. The app sends nothing for that long, plus five seconds. It doesn't add to that, no matter how often it happens. The price page stays open meanwhile, and its button does the same search on the official site, in your browser.
 - If the site says no without a time, the app waits 15 seconds, then half a minute, a minute at most. If the site doesn't answer at all, it's a few seconds, a minute at most.
 - If the site can't read a search or finds it too complex, you can change it and search again right away. Only after more than four of those in ten minutes there's a break of 15 seconds, later a minute.
-- The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, stops at three quarters of the limit and tells you why.
+- The site counts everybody on your internet connection together. If your browser or another program is searching too, the app notices, stops at three quarters of the limit for five minutes and tells you why.
 - If the site wants to check that you're human, the app stops. It doesn't try to get around it.
 </details>
 

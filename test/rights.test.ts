@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { CEILING, createGuard } from '../src/core/guard.ts'
+import { readyAt } from '../src/core/limits.ts'
 import { createTrade } from '../src/main/trade.ts'
 import { createWire } from '../src/main/wire.ts'
 
@@ -27,12 +28,17 @@ test('sınır: itemler üst üste aranabilir; ne on ikinci ne on dördüncü ara
   const s = d.trade.state(); assert.deepEqual([s.lock, s.resting, s.until], [null, null, 1e12 + 300_000]); d.clock.now = s.until; assert.ok((await d.look()).ok, 'ilk arama beş dakikalık olunca yenisi gider')
 })
 test('sınır: site altı saatlik sınırını düşürürse (2026-12-30: 300) beklemenin nedeni yazar', async () => {
-  const d = desk(); await d.look(); const raw = JSON.parse(fs.readFileSync(d.file, 'utf8')), at = d.clock.now; raw.search.tiers = [{ rule: 'Ip', max: 300, window: 21_600_000, hits: Array.from({ length: 270 }, (_, i) => at - 10_000_000 + i * 30_000) }]; fs.writeFileSync(d.file, JSON.stringify(raw)); d.reopen()
+  const d = desk(); await d.look(); const raw = JSON.parse(fs.readFileSync(d.file, 'utf8')), at = d.clock.now; raw.search.tiers = [{ rule: 'Ip', max: 300, window: 21_600_000, hits: Array.from({ length: 295 }, (_, i) => at - 10_000_000 + i * 30_000) }]; fs.writeFileSync(d.file, JSON.stringify(raw)); d.reopen()
   const { lock } = d.trade.state(); assert.equal(lock?.why, 'long'); assert.equal(lock!.until, at - 10_000_000 + 21_600_000)
 })
-test('sınır: tavan, site hiç sınır yazmasa da sitenin sınırlarının onda dokuzudur', () => {
+test('sınır: altı saatlikte başkası da arasa son beşe kadar gidilir; yazı başkasını değil sınırı söyler; site 600 yazarsa 595', async () => {
+  const at = 1e12, tier = (max: number, own: number, web: number) => ({ tiers: [{ rule: 'Ip', max, window: 21_600_000, hits: Array.from({ length: own }, (_, i) => at - 19_000_000 + i * 30_000), theirs: Array.from({ length: web }, () => at - 60_000) }], until: 0 })
+  assert.equal(readyAt(tier(300, 292, 2), at), 0); assert.ok(readyAt(tier(300, 293, 2), at) > at); assert.equal(readyAt(tier(600, 594, 0), at), 0); assert.ok(readyAt(tier(600, 595, 0), at) > at)
+  const d = desk(); await d.look(); const raw = JSON.parse(fs.readFileSync(d.file, 'utf8')); raw.search = tier(300, 293, 2); fs.writeFileSync(d.file, JSON.stringify(raw)); d.reopen(); assert.equal(d.trade.state().lock?.why, 'long')
+})
+test('sınır: tavan, site hiç sınır yazmasa da sitenin sınırlarının onda dokuzudur; altı saatlikte son beşi kalır', () => {
   const site = { search: [[5, 10], [15, 60], [30, 300], [600, 21_600]], fetch: [[12, 4], [16, 12], [50, 300], [1000, 21_600]] } as const
-  for (const kind of ['search', 'fetch'] as const) assert.deepEqual(CEILING[kind], site[kind].map(([max, sec]) => [Math.floor(max * 0.9), sec]))
+  for (const kind of ['search', 'fetch'] as const) assert.deepEqual(CEILING[kind], site[kind].map(([max, sec]) => [sec === 21_600 ? max - 5 : Math.floor(max * 0.9), sec]))
 })
 test('sınır: kapatıp açmak sayacı sıfırlamaz', async () => {
   const d = desk(); for (let i = 0; i < 4; i++) await d.look(); const before = d.sent.length
@@ -82,10 +88,10 @@ test('sınır: dolan sınır ve bağlantı kopması kilit sayılmaz; filtre hata
   const f = desk(() => 400); await f.look(); assert.deepEqual([f.trade.state().lock, f.trade.state().until], [null, 0])
   const e = desk(() => code); code = 503; const gaps: number[] = []; for (let i = 0; i < 6; i++) { await e.look(); const s = e.trade.state(); assert.equal(s.lock, null); assert.equal(s.resting, 'down'); gaps.push((s.until - e.clock.now) / 1000); e.clock.now = s.until + 10_000 } assert.deepEqual(gaps, [5, 10, 30, 60, 60, 60], 'en çok bir dakika')
 })
-test('sınır: en hızlı kullanımda bile sitenin sınırının onda dokuzu aşılmaz; altı saatlik sınır dolunca neden beklendiği yazar', async () => {
+test('sınır: en hızlı kullanımda bile sitenin sınırının onda dokuzu, altı saatlikte son beşten öncesi aşılmaz; altı saatlik sınır dolunca neden beklendiği yazar', async () => {
   const d = desk(), at: number[] = []; let long = 0
   for (let s = 0; s < 40_000; s++) { const n = d.sent.filter((x) => x !== 'fetch').length, st = d.trade.state(); if (st.lock) { assert.equal(st.lock.why, 'long'); long++ } if (!st.until) await d.look(); if (d.sent.filter((x) => x !== 'fetch').length > n) at.push(d.clock.now); d.clock.now += 1000 }
-  for (const [sec, site] of [[10, 5], [60, 15], [300, 30], [21_600, 600]] as const) for (const t of at) { const n = at.filter((x) => x <= t && x > t - sec * 1000).length; assert.ok(n <= Math.floor(site * 0.9), `${sec} sn: ${n}/${site}`) }
+  for (const [sec, site] of [[10, 5], [60, 15], [300, 30], [21_600, 600]] as const) for (const t of at) { const n = at.filter((x) => x <= t && x > t - sec * 1000).length; assert.ok(n <= (sec === 21_600 ? site - 5 : Math.floor(site * 0.9)), `${sec} sn: ${n}/${site}`) }
   assert.ok(long > 0); for (const [max, sec] of CEILING.search) for (let i = max; i < at.length; i++) assert.ok(at[i]! - at[i - max]! >= sec * 1000, `${max}/${sec} sn aşıldı`)
 })
 test('sınır: sitenin beğenmediği aramalar gün boyu birikip uygulamayı kapatmaz', () => {

@@ -6,6 +6,8 @@
  * and not our own. Going over a limit closes the search for as long as its third number says, up to 30 minutes for the one of five minutes. So we stop
  * at nine tenths of each limit, and at three quarters as soon as the browser or another program searches, too: what the site counts beyond our own
  * requests was sent by somebody else, who doesn't know about us, and the penalty would hit both.
+ * The limits of hours are different: a wait there lasts hours, so every search held back is one the player loses. There we go up to SPARE below the limit,
+ * whoever else is searching. Not up to the limit itself: going over the one of six hours closes the search for two hours, in the browser, too.
  */
 export interface Tier {
   rule: string; max: number; /** ms */ window: number; /** Times of our own requests, oldest first. */ hits: number[]
@@ -22,8 +24,10 @@ export const BULK_SEED = (): Limits => seed('Ip', [[2, 10], [6, 60], [15, 300], 
 export const FETCH_SEED = (): Limits => seed('Ip', [[12, 4], [16, 12], [50, 300], [1000, 21600]])
 
 const live = (list: readonly number[] | undefined, window: number, now: number): number[] => (list ?? []).filter((h) => h > now - window).map((h) => Math.min(h, now)) // if the clock was set back, a request that is now in the future counts as sent now
-const usable = (max: number, share: number) => Math.max(1, Math.min(max - 1, Math.floor(max * share)))
-/** Part of a limit we use on our own, and the part when others were heard of in the last minutes (for the limits of hours: in those hours). */
+/** From this window on (ms) a limit is one of hours, and so many of its requests are left alone. */
+const HOURS = 3_600_000, SPARE = 5
+const usable = (t: Tier, share: number) => Math.max(1, Math.min(t.max - 1, t.window >= HOURS ? Math.max(t.max - SPARE, Math.floor(t.max * share)) : Math.floor(t.max * share)))
+/** Part of a limit we use on our own, and the part when others were heard of in the last minutes. */
 const ALONE = 0.9, TOGETHER = 0.75, LATELY = 300_000
 const company = (l: Limits, t: Tier, now: number): boolean => l.tiers.some((x) => x.rule === t.rule && live(x.theirs, Math.min(x.window, Math.max(t.window, LATELY)), now).length > 0)
 
@@ -33,11 +37,13 @@ const SLACK = 10_000
 export function readyAt(l: Limits, now: number): number {
   let at = l.until > now ? l.until : 0
   for (const t of l.tiers) {
-    const all = [...live(t.hits, t.window, now), ...live(t.theirs, t.window, now)].sort((a, b) => a - b), cap = usable(t.max, company(l, t, now) ? TOGETHER : ALONE)
+    const all = [...live(t.hits, t.window, now), ...live(t.theirs, t.window, now)].sort((a, b) => a - b), cap = usable(t, company(l, t, now) ? TOGETHER : ALONE)
     if (all.length >= cap) at = Math.max(at, all[all.length - cap]! + t.window)
   }
   return at
 }
+/** The same for the limits of hours alone: until when one of them is full, 0 if none is. */
+export const hoursFull = (l: Limits, now: number): number => readyAt({ tiers: l.tiers.filter((t) => t.window >= HOURS), until: 0 }, now)
 /** Is somebody else searching from this address, too? */
 export const othersToo = (l: Limits, now: number): boolean => l.tiers.some((t) => t.window >= 30_000 && live(t.theirs, t.window, now).length > 1)
 /** When a request is sent, so it counts even if no answer ever comes. */

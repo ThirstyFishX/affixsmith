@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { createGuard, type Kind, type Lock } from '../core/guard.ts'
 import { bulkBody, goodCode, readOffer, type Offer } from '../core/bulk.ts'
-import { BULK_SEED, FETCH_SEED, SEARCH_SEED, askedWait, learn, othersToo, readyAt, spend, type Limits } from '../core/limits.ts'
+import { BULK_SEED, FETCH_SEED, SEARCH_SEED, askedWait, hoursFull, learn, othersToo, readyAt, spend, type Limits } from '../core/limits.ts'
 import { readListing, type Answer, type BulkAnswer, type Found, type Listing, type Problem, type TradeState } from '../core/listings.ts'
 import { goodLeague } from '../core/market.ts'
 import { saveFile } from './save-file.ts'
@@ -17,7 +17,7 @@ import { T } from '../core/lang.ts'
  *    request counts as a search too: it uses up the same ceiling and doesn't get its own allowance.
  *  - No timer, no refreshing on its own, no retries, no live watching.
  *  - A press on another item doesn't wait for the search before it: that one's listings aren't asked for anymore. No more than two are on their way.
- *  - The limits are the site's own: it stops at nine tenths of what the site reports, at three quarters if others on the same connection are searching (core/limits.ts). A second lid with the
+ *  - The limits are the site's own: it stops at nine tenths of what the site reports, at three quarters if others on the same connection are searching, and five searches before the limit of six hours (core/limits.ts). A second lid with the
  *    same numbers doesn't depend on that report (core/guard.ts). The app has no tighter limit of its own.
  *  - When the site says no or names a time, nothing is sent until then; a search that was refused, for whatever reason, is not sent again.
  *  - The same search isn't asked again within a minute, the listings at hand are shown.
@@ -75,7 +75,7 @@ export function createTrade(d: TradeDeps) {
   /** What the site said when it refused, for the screen that counts down. */
   let last = ''
   /** A longer wait that isn't of the player's own making, so the screen can say why. */
-  const crowd = (now: number): Lock | null => { const until = readyAt(book.search, now); return until - now > 60_000 && othersToo(book.search, now) ? { until, why: 'others' } : until - now > 300_000 ? { until, why: 'long' } : null }
+  const crowd = (now: number): Lock | null => { const until = readyAt(book.search, now); return until - now > 60_000 && hoursFull(book.search, now) === until ? { until, why: 'long' } : until - now > 60_000 && othersToo(book.search, now) ? { until, why: 'others' } : until - now > 300_000 ? { until, why: 'long' } : null }
   const state = (): TradeState => { const now = d.now(), lock = guard.lock(now) ?? crowd(now); return { until: Math.max(ready('search', now), ready('fetch', now)), bulk: ready('exchange', now), resting: guard.resting(now), allowed: d.allowed(), lock: lock && { ...lock, ...(lock.why === 'site' && last ? { text: last } : {}) }, hurry: guard.hurry(now) } }
   const keep = () => { try { saveFile(d.file, JSON.stringify({ ...book, guard: guard.state(d.now()) })) } catch { /* still counted in memory */ } d.onState(state()) }
   /** The screen may have counted down to an earlier time, so it is told again. */

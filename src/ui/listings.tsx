@@ -232,7 +232,7 @@ export function useConsent(of: object) {
 }
 
 const LOCKED = {
-  long: T("That's as many searches as the trade site allows in six hours. It frees up again bit by bit.", 'Pazar sitesinin altı saatte izin verdiği arama sayısı doldu. Yavaş yavaş yeniden açılır.'),
+  long: T("This is not a ban. The trade site allows only so many searches in six hours, counted for everything on your internet connection, and they are used up. They come back bit by bit.", 'Bu bir ban değil. Pazar sitesi altı saatte belli sayıda aramaya izin verir, aynı internetten gelen her aramayı da sayar; o sayı doldu. Yavaş yavaş yeniden açılır.'),
   others: T('Somebody else is searching on your internet connection: your browser, another program or another PC at home. The site counts you together, and its limit is nearly full. Going over it would close the search for both of you, for up to 30 minutes.', 'Aynı internetten başka aramalar da gidiyor: tarayıcın, başka bir program ya da evdeki başka bir bilgisayar. Site hepinizi birlikte sayar ve sınırı dolmak üzere. Aşılırsa aramayı ikinize de 30 dakikaya kadar kapatır.'),
   site: T('The trade site paused the searches of the app. It chose how long.', 'Pazar sitesi uygulamanın aramalarına ara verdi. Süreyi o belirledi.'),
 }

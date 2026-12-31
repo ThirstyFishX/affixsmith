@@ -154,14 +154,14 @@ Bu yüzden uygulama ilk aramadan önce bir kez sorar. İstek yalnızca **sen** i
 <details>
 <summary><b>Ne sıklıkta arayabilirsin, site geri çevirirse ne olur</b></summary>
 
-- **Uygulamanın kendi arama sınırı yoktur.** Yalnızca pazar sitesinin her yanıtta yazdığı sınır geçerlidir: şu an beş dakikada 30, altı saatte 300 arama. Uygulama buna varmadan, beş dakikada 27 aramada durur. Çünkü aşılırsa site aramayı yarım saate kadar kapatır, tarayıcında da. Uygulamayı kapatmak sayacı sıfırlamaz.
+- **Uygulamanın kendi arama sınırı yoktur.** Yalnızca pazar sitesinin her yanıtta yazdığı sınır geçerlidir: şu an beş dakikada 30, altı saatte 300 arama. Uygulama buna varmadan, beş dakikada 27 aramada, altı saatlik sınırda da son beş aramada durur. Çünkü aşılırsa site aramayı iki saate kadar kapatır, tarayıcında da. Uygulamayı kapatmak sayacı sıfırlamaz.
 - Çok hızlı ararsan pazar sitesi bu sınırın altında bile bağlantını bazen on dakika kadar kapatır, bunu önceden yazmaz. O kadar hızlandığında uygulama bunu söyler, ama seni durdurmaz.
 - Uygulama yalnızca tek bir itemde bir arada bulabileceğin kadar mod arar. Sonra daha fazlasını istersen eldeki ilanlar ayıklanır, siteye hiçbir şey gönderilmez.
 - Ayarlardan fiyat tuşunun aramasını kapatabilir, Ctrl+Alt+C'nin de aramasını açabilirsin.
 - Sınır yine de dolduysa ya da site bağlantını bir süreliğine kapattıysa ne kadar bekleneceğini site yazar. Uygulama o süre boyunca, bir de beş saniye fazladan, hiç istek göndermez. Kaçıncı kez olursa olsun üstüne süre eklemez. O sırada fiyat sayfası açık kalır, düğmesi aynı aramayı resmi sitede, tarayıcında açar.
 - Site süre yazmadan hayır derse uygulama 15 saniye, sonra yarım dakika, en çok bir dakika bekler. Site hiç yanıt vermiyorsa birkaç saniye, en çok bir dakika beklenir.
 - Site bir aramayı okuyamazsa ya da fazla karmaşık bulursa değiştirip hemen yeniden arayabilirsin. Ancak on dakikada dörtten fazlası olursa 15 saniye, daha da sürerse bir dakika ara verilir.
-- Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, sınırın dörtte üçünde durur ve nedenini yazar.
+- Site aynı internetten gelen herkesi birlikte sayar. Tarayıcın ya da başka bir program da arıyorsa uygulama bunu fark eder, beş dakikalık sınırın dörtte üçünde durur ve nedenini yazar.
 - Site insan olduğunu denetlemek isterse uygulama durur, geçmeye çalışmaz.
 </details>
 

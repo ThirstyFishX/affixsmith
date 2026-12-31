@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.37.2', date: T('1 January 2027', '1 Ocak 2027'), items: [
+    T('The trade site now allows 300 searches in six hours instead of 600. The app used to stop at 270, or at 225 if you had searched in your browser too. Now it goes up to 295.', 'Pazar sitesi altı saatte artık 600 değil 300 aramaya izin veriyor. Uygulama 270 aramada, tarayıcında da aradıysan 225 aramada duruyordu. Artık 295 aramaya kadar gidiyor.'),
+    T("When those searches are used up, the app says so. Before, it could say that somebody else was searching on your connection. It's not a ban, and searches come back bit by bit.", 'Bu aramalar dolunca uygulama bunu açıkça yazıyor. Önceden aynı internetten başkasının aradığını söyleyebiliyordu. Bu bir ban değil, aramalar yavaş yavaş geri geliyor.'),
+  ] },
   { version: '0.37.1', date: T('30 December 2026', '30 Aralık 2026'), items: [
     T('An item you craft has two PoE2DB buttons now: one for every mod that kind of item can get, and one for the page of the item itself.', 'Craft yapılan bir itemde artık iki PoE2DB düğmesi var: biri o türe gelebilecek bütün modları, öbürü itemin kendi sayfasını açıyor.'),
   ] },

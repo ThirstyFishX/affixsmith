@@ -2,7 +2,7 @@
  * Safety net for the market search. The limits are those of the trade site and nothing else: up to 0.33.0 the app had tighter ones of its own (12 searches,
  * 14 in five minutes, breaks that got longer), and players were kept waiting while the site would still have answered. limits.ts follows the limit the
  * site reports; the rules here don't depend on that report or on limits.ts, so even with a bug no more than this can go out:
- *  1. Ceiling: nine tenths of what the site allows, for every span it counts. Reaching the limit itself would close the search for 1 to 30 minutes, for
+ *  1. Ceiling: nine tenths of what the site allows, for every span it counts, and all but five for the one of six hours. Reaching the limit itself would close the search for 1 to 30 minutes, for
  *     the browser on the same connection, too. Restarting the app doesn't reset it. There is no limit per hour or per day, because the site has none.
  *  2. Silence: when the site says no, nothing is sent for as long as it asks, and a little more. GGG wrote that it looks for abuse in refused requests.
  *     If it says no without a time, it is 15 seconds, then half a minute, a minute at most: up to 0.35.0 the app closed itself for five minutes there, a
@@ -14,8 +14,8 @@
 export type Kind = 'search' | 'fetch'
 const DAY = 86_400_000, LONGEST = 21_600_000
 export const CEILING: Record<Kind, readonly (readonly [max: number, seconds: number])[]> = {
-  search: [[4, 10], [13, 60], [27, 300], [540, 21_600]],
-  fetch: [[10, 4], [14, 12], [45, 300], [900, 21_600]],
+  search: [[4, 10], [13, 60], [27, 300], [595, 21_600]],
+  fetch: [[10, 4], [14, 12], [45, 300], [995, 21_600]],
 }
 /**
  * Something in front of GGG's own limits counts searches and listings together, and it doesn't say so: on 24 December 2026 the 31st request within five
