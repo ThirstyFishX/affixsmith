@@ -1,4 +1,4 @@
-import { REPO } from '../core/brand.ts'
+import { PLUS, REPO } from '../core/brand.ts'
 
 /**
  * The only door of the app to the internet: it only goes to the addresses below, and each one has a ceiling that can't be passed.
@@ -16,8 +16,8 @@ const HOSTS: Record<string, readonly (readonly [max: number, seconds: number])[]
   'github.com': [[4, 600], [8, 3600], [20, 86_400]],
   'release-assets.githubusercontent.com': [[4, 600], [8, 3600], [20, 86_400]],
 }
-/** Of github.com only the files of this project's releases. */
-const ONLY: Record<string, string> = { 'github.com': `/${REPO}/releases/download/` }
+/** Of github.com only the files of this project's releases, and those of Plus+ for whoever switches to it. */
+const ONLY: Record<string, readonly string[]> = { 'github.com': [`/${REPO}/releases/download/`, `/${PLUS}/releases/download/`] }
 export type Send = (url: string, init?: RequestInit) => Promise<Response>
 /** `where` asks an address where it redirects to. Nothing is followed on its own: the answer has to come through this door again. */
 export type Wire = Send & { where: (url: string, headers?: Record<string, string>) => Promise<string> }
@@ -29,7 +29,7 @@ export function createWire(d: { fetch: Send; hop?: (url: string, headers: Record
   const sent = new Map<string, number[]>(), blown = new Set<string>()
   const pass = (url: string) => {
     const u = new URL(url), rules = HOSTS[u.hostname]
-    if (u.protocol !== 'https:' || u.port || u.username || !rules || !u.pathname.startsWith(ONLY[u.hostname] ?? '/')) throw new Error('address not allowed')
+    if (u.protocol !== 'https:' || u.port || u.username || !rules || !(ONLY[u.hostname] ?? ['/']).some((p) => u.pathname.startsWith(p))) throw new Error('address not allowed')
     const now = d.now(), list = (sent.get(u.hostname) ?? []).filter((t) => t > now - 86_400_000)
     if (rules.some(([max, s]) => list.filter((t) => t > now - s * 1000).length >= max)) {
       if (!blown.has(u.hostname)) d.log(`request fuse blown: ${u.hostname}`)

@@ -14,10 +14,11 @@ import { VIEWS, type Look } from './view.tsx'
 import { AFTER } from '../core/habits.ts'
 import { TEXT_SIZES, type TextSize } from '../core/text-size.ts'
 import { AccountPage } from './account.tsx'
+import { PlusPage } from './plus-offer.tsx'
 import { LANGS, T, s as plural, type Lang } from '../core/lang.ts'
 
 export interface Options { textSize: TextSize; /** Language of the names, lines and terms of the game. */ terms: Lang; /** The campaign guide, which follows the game's log. */ guide: boolean; guideState: GuideState; /** Download and show prices. */ prices: boolean; /** Listings inside the app. */ listings: boolean; /** Ctrl+C opens the window. */ openOnCopy: boolean; /** The price key copies the item under the mouse itself. */ pressCopy: boolean; /** The price key also starts the search. */ keySearch: boolean; /** The price key reads support gems from the screen when the game copies nothing. */ gemLook: boolean; /** Shortcuts that changed with an update, until the player has read that. */ moved: Moved[]; lang: Lang; /** What opens after Ctrl+Alt+C. */ copyThen: CopyThen; /** What a click back into the game does to the window. */ clickAway: ClickAway; /** New versions install themselves; null for a copy that can't. */ selfUpdate: boolean | null; /** Start with Windows; null when not packaged. */ autoStart: boolean | null }
-export type Page = 'general' | 'prices' | 'keys' | 'news' | 'account'
+export type Page = 'general' | 'prices' | 'keys' | 'news' | 'account' | 'plus'
 const PAGES: [Page, string][] = [['general', T('General', 'Genel')], ['prices', T('Prices', 'Fiyatlar')], ['keys', T('Shortcuts', 'Tuşlar')], ['news', T("What's new", 'Yenilikler')]]
 export const LATEST = CHANGELOG[0]!.version
 /** The notes of this version have not been looked at yet. */
@@ -81,9 +82,11 @@ export function SettingsPanel({ ds, page, setPage, keys, options, league, back }
         </Section>
         <Section name={T('Campaign guide', 'Campaign rehberi')}><GuideOption ds={ds} on={options.guide} state={options.guideState} set={set('guide')} /></Section></>}
       <Section name={T('Account', 'Hesap')}><Setting name={T("No account is connected, and you don't need one", 'Hesap bağlı değil, bağlaman da gerekmiyor')} hint={T('This app never asks for your Path of Exile password, email or cookies.', 'Bu uygulama senden hiçbir zaman Path of Exile şifresi, e-postası veya çerezi istemez.')}
-        more={T("A program that does ask for them puts your account at risk. The only allowed way to connect an account is the official login that GGG gives to apps it has approved, and GGG isn't taking applications for new apps right now. Source: pathofexile.com/developer/docs, last checked 1 January 2027.", "Bunları isteyen bir program hesabını riske atar. Hesabı bağlamanın izinli tek yolu, GGG'nin onayladığı uygulamalara verdiği resmi giriştir. GGG şu anda yeni uygulama başvurusu almıyor. Kaynak: pathofexile.com/developer/docs, son bakış 1 Ocak 2027.")}><button class="chip" onClick={() => open('account')}>{T('Why?', 'Neden?')}</button></Setting></Section>
+        more={T("A program that does ask for them puts your account at risk. The only allowed way to connect an account is the official login that GGG gives to apps it has approved, and GGG isn't taking applications for new apps right now. Source: pathofexile.com/developer/docs, last checked 1 January 2027.", "Bunları isteyen bir program hesabını riske atar. Hesabı bağlamanın izinli tek yolu, GGG'nin onayladığı uygulamalara verdiği resmi giriştir. GGG şu anda yeni uygulama başvurusu almıyor. Kaynak: pathofexile.com/developer/docs, son bakış 1 Ocak 2027.")}><button class="chip" onClick={() => open('account')}>{T('Why?', 'Neden?')}</button></Setting>
+        <Setting name="Affixsmith Plus+" hint={T('A separate program that works with your account, at your own risk.', 'Hesabınla çalışan ayrı bir program, riski sana ait.')}><button class="chip" onClick={() => open('plus')}>{T('Switch to Plus+', "Plus+'a geç")}</button></Setting></Section>
     </>}
     {page === 'account' && <><h3 class="sub">{T('Why there is no login', 'Neden giriş yok?')}</h3><AccountPage /></>}
+    {page === 'plus' && <><h3 class="sub">{T('Switch to Plus+', "Plus+'a geç")}</h3><PlusPage /></>}
     {page === 'prices' && <>
       <Section name={T('Price lists', 'Fiyat listeleri')}>
         <Setting name={T('Your league', 'Oynadığın lig')} hint={T('All prices and searches are for this league.', 'Bütün fiyatlar ve aramalar bu ligden gelir.')} more={T('It stays until you change it here. New leagues are added to the list on their own.', 'Sen buradan değiştirene kadar aynı kalır. Yeni lig açılınca listeye kendiliğinden eklenir.')}><LeagueMenu league={league} /></Setting>

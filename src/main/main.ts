@@ -32,8 +32,9 @@ import { createSide } from './side.ts'
 import { createTrade } from './trade.ts'
 import { onClock } from '../core/listings.ts'
 import { hop } from './hop.ts'
+import { createPlusSetup, plusExe } from './plus-setup.ts'
 import { createUpgrade } from './upgrade.ts'
-import { createWire, type Send } from './wire.ts'
+import { createWire, type Send, type Wire } from './wire.ts'
 import { createTicket } from '../core/guard.ts'
 import { createOpening } from '../core/opening.ts'
 import { createStepAside } from '../core/step-aside.ts'
@@ -322,19 +323,27 @@ else {
     const pressed = (i: Electron.InputEvent) => i.type === 'mouseDown' || ((i.type === 'keyDown' || i.type === 'rawKeyDown') && !i.modifiers?.some((x) => x.toLowerCase() === 'isautorepeat'))
     const agent = userAgent(app.getVersion())
     // A new version that was already downloaded is installed here, before the shortcuts and the window exist
+    const ours: Wire = Object.assign(((url, init) => wire(url, { ...init, headers: { ...init?.headers, 'User-Agent': agent } })) as Send, { where: (url: string, headers?: Record<string, string>) => wire.where(url, { ...headers, 'User-Agent': agent }) })
+    const leave = () => { quitting = true; app.quit() }
+    // No questions asked, and the program is started afterwards. A new version of this app goes into the folder of this copy and keeps the shortcuts as they are.
+    // The folder has to come last and without quotes, so the line is put together here
+    const begin = (setup: string, here: boolean) => new Promise<void>((ok, no) => {
+      const p = spawn(setup, ['/S', ...(here ? ['--updated'] : []), '--force-run', ...(here ? [`/D=${path.dirname(process.execPath)}`] : [])], { argv0: `"${setup}"`, windowsVerbatimArguments: true, detached: true, stdio: 'ignore' })
+      p.once('error', no); p.once('spawn', () => { p.unref(); ok() })
+    })
     const upgrade = createUpgrade({
-      wire: Object.assign(((url, init) => wire(url, { ...init, headers: { ...init?.headers, 'User-Agent': agent } })) as Send, { where: (url: string, headers?: Record<string, string>) => wire.where(url, { ...headers, 'User-Agent': agent }) }),
-      dir: path.join(app.getPath('userData'), 'update'), version: app.getVersion(), now: steady, log,
+      wire: ours, dir: path.join(app.getPath('userData'), 'update'), version: app.getVersion(), now: steady, log,
       installed: () => installed, on: () => config.selfUpdate !== false && !NO_UPDATE, gameOpen, away: () => !win?.isVisible(),
-      run: (setup) => new Promise((ok, no) => {
+      run: (setup) => {
         if (!win && !HIDDEN) { app.setAppUserModelId(APP_ID); new Notification({ title: NAME, body: T('Installing the new version. The app opens by itself in a moment.', 'Yeni sürüm kuruluyor. Uygulama birazdan kendiliğinden açılacak.') }).show() }
-        // The switches of the setup: no questions, keep the shortcuts as they are, start the app again, into the folder of this copy.
-        // The folder has to come last and without quotes, so the line is put together here
-        const p = spawn(setup, ['/S', '--updated', '--force-run', `/D=${path.dirname(process.execPath)}`], { argv0: `"${setup}"`, windowsVerbatimArguments: true, detached: true, stdio: 'ignore' })
-        p.once('error', no); p.once('spawn', () => { p.unref(); ok() })
-      }),
-      quit: () => { quitting = true; app.quit() },
-      onState: (s) => { if (!quitting) win?.webContents.send('upgrade-state', s) },
+        return begin(setup, true)
+      },
+      quit: leave, onState: (s) => { if (!quitting) win?.webContents.send('upgrade-state', s) },
+    })
+    const plus = createPlusSetup({
+      wire: ours, dir: path.join(app.getPath('appData'), 'affixsmith-plus', 'update'), exe: plusExe(process.env['LOCALAPPDATA'] ?? path.join(app.getPath('home'), 'AppData', 'Local')), able: installed, now: steady, log,
+      run: (setup) => begin(setup, false), open: (exe) => { app.relaunch({ execPath: exe, args: [] }); leave() }, quit: leave,
+      onState: (s) => { if (!quitting) win?.webContents.send('plus-state', s) },
     })
     const start = await upgrade.atStart(!HIDDEN)
     if (start === 'leaving') return
@@ -386,6 +395,7 @@ else {
     ipcMain.on('check-data', () => { updater.check(); upgrade.check() })
     ipcMain.handle('upgrade-state', upgrade.state)
     ipcMain.handle('upgrade', upgrade.press)
+    ipcMain.handle('plus-switch', () => (click.take() ? plus.press() : 'failed')) // only for a press on its button, under the text about the risk
     ipcMain.handle('read-clipboard', () => (click.take() ? readText() : '')) // only when the button in the window is pressed
     ipcMain.handle('open-trade', (_e, league: unknown, query: unknown) => openTrade(league, query))
     ipcMain.on('planner', (_e, how: unknown) => log(`craft plan: ${String(how).slice(0, 80)}`))

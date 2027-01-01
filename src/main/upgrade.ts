@@ -30,6 +30,8 @@ export function createUpgrade(d: {
   run: (setup: string) => Promise<void>
   quit: () => void; onState: (s: UpgradeState) => void
   stall?: number
+  /** Another place for new versions. plain: its files are locked. */
+  from?: { note: string; file: (version: string) => string; read: (text: string) => Release; /** How long the note can be. */ long: number; plain?: (version: string, piece: Uint8Array, at: number) => Uint8Array }
 }) {
   const memoFile = path.join(d.dir, 'update.json'), part = path.join(d.dir, 'setup.part'), exe = path.join(d.dir, SETUP)
   let memo = load(), release: Release | null = null, getting: { stop: AbortController; byHand: boolean } | null = null
@@ -71,9 +73,9 @@ export function createUpgrade(d: {
   }
   async function ask(ms: number): Promise<boolean> {
     try {
-      const r = await d.wire(DATA_URL + RELEASE_FILE, { signal: AbortSignal.timeout(ms), cache: 'no-store' })
+      const r = await d.wire(d.from?.note ?? DATA_URL + RELEASE_FILE, { signal: AbortSignal.timeout(ms), cache: 'no-store' })
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      release = readRelease((await r.text()).slice(0, 2000)); settle()
+      release = (d.from?.read ?? readRelease)((await r.text()).slice(0, d.from?.long ?? 2000)); settle()
       return true
     } catch (e) { d.log(`new version: couldn't ask (${why(e)})`); return false }
   }
@@ -83,7 +85,7 @@ export function createUpgrade(d: {
     fails = await ask(30_000) ? 0 : fails + 1
   }
 
-  async function receive(url: string, size: number, stop: AbortController): Promise<void> {
+  async function receive(version: string, url: string, size: number, stop: AbortController): Promise<void> {
     let have = sizeOf(part)
     if (have > size) { drop(part); have = 0 }
     if (have === size) return
@@ -103,7 +105,7 @@ export function createUpgrade(d: {
         const { done, value } = await Promise.race([reader.read(), stopped])
         if (done) break
         if ((have += value.length) > size) throw new WrongFile('the file is larger than announced')
-        await file.write(value)
+        await file.write(d.from?.plain ? d.from.plain(version, value, have - value.length) : value)
         set({ percent: Math.floor((have / size) * 20) * 5 })
       }
     } finally { clearTimeout(timer); void reader?.cancel().catch(() => {}); await file?.close() }
@@ -120,7 +122,7 @@ export function createUpgrade(d: {
       if (!memo) { forget(); memo = { version, ...setup, ready: false, wrong: 0, tried: false, show: false } }
       save(); set({ step: 'getting', percent: 0 })
       d.log(`new version: downloading ${version}`)
-      await receive(`${REPO_URL}/releases/download/v${version}/${SETUP}`, setup.size, mine.stop)
+      await receive(version, d.from?.file(version) ?? `${REPO_URL}/releases/download/v${version}/${SETUP}`, setup.size, mine.stop)
       if (await hashOf(part) !== setup.sha256) throw new WrongFile('the file is not the announced one')
       drop(exe); fs.renameSync(part, exe); memo.ready = true; save()
       d.log(`new version: ${version} is ready`)
@@ -158,6 +160,7 @@ export function createUpgrade(d: {
 
   /** Whatever is still missing, one after the other, so that the answer is the real one: also when the app was downloading it by itself already. */
   async function byButton(): Promise<'ok' | 'page' | 'failed'> {
+    if (d.from && !release && !await ask(30_000)) return 'failed'
     settle() // is the downloaded file still there?
     if (!can()) return 'page'
     if (getting) getting.byHand = true

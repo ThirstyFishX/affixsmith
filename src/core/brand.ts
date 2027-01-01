@@ -5,6 +5,8 @@ export const ID = 'affixsmith'
 /** Windows knows the installed app by this; the same as build.appId in package.json. */
 export const APP_ID = 'io.github.thirstyfishx.affixsmith'
 export const REPO = 'ThirstyFishX/affixsmith'
+/** The other edition, a program of its own with a login. */
+export const PLUS = 'ThirstyFishX/affixsmith-plus'
 export const REPO_URL = `https://github.com/${REPO}`
 /** Craft data built by the repository's own workflow (scripts/publish-data.mjs). */
 export const DATA_URL = `https://raw.githubusercontent.com/${REPO}/data/`

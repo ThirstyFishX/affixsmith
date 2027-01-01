@@ -14,6 +14,7 @@ import type { Missed } from './copy-listener.ts'
 import type { DataState } from './data.ts'
 import type { GuideState } from './guide.ts'
 import type { GameLang, Reading } from './reader.ts'
+import type { Switched } from './plus-setup.ts'
 import type { UpgradeState } from './upgrade.ts'
 
 contextBridge.exposeInMainWorld('helper', {
@@ -29,6 +30,9 @@ contextBridge.exposeInMainWorld('helper', {
   checkData: () => ipcRenderer.send('check-data'),
   upgradeState: () => ipcRenderer.invoke('upgrade-state') as Promise<UpgradeState>,
   onUpgradeState: (f: (s: UpgradeState) => void) => { ipcRenderer.on('upgrade-state', (_e, s: UpgradeState) => f(s)) },
+  /** Gets Plus+, installs it and opens it. */
+  plusSwitch: () => ipcRenderer.invoke('plus-switch') as Promise<Switched>,
+  onPlusState: (f: (s: UpgradeState) => void) => { const on = (_e: unknown, s: UpgradeState) => f(s); ipcRenderer.on('plus-state', on); return () => { ipcRenderer.off('plus-state', on) } },
   upgrade: () => ipcRenderer.invoke('upgrade') as Promise<'ok' | 'page' | 'failed'>,
   readClipboard: () => ipcRenderer.invoke('read-clipboard') as Promise<string>,
   hide: () => ipcRenderer.send('hide'),
