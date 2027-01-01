@@ -7,7 +7,7 @@ import { createUpgrade, type UpgradeState } from './upgrade.ts'
 
 /**
  * "Switch to Plus+": gets the Setup of the other program and starts it, after the player has read about the risk and agreed. It takes the same way as a new
- * version of this app: size and checksum have to be the announced ones, and the announcement has to be signed. Nothing here knows an account or a key.
+ * version of this app: size and checksum have to be the announced ones, and the announcement has to be signed. Nothing here knows an account.
  */
 const NOTE = 'https://raw.githubusercontent.com/ThirstyFishX/app-updates/main/plus.txt', PUBLIC = 'MCowBQYDK2VwAyEA9zIUzVvAfa+f/Vq655iexwFpoX57N9fCJf1mQzZAgOI='
 /** Where its Setup puts it if nobody picks another folder. */

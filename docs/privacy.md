@@ -68,6 +68,8 @@ What you searched for, the listings and the names of sellers are only in memory 
 
 A login would let the app use your account, and the key for that would have to be on your PC. GGG says such a key gives [almost complete access to your account on the website](https://www.pathofexile.com/forum/view-thread/3328601). A price checker doesn't need that. GGG's [terms of use](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy) don't let you give somebody else access to your account without written permission either, and we read that as covering an app like this one. In the app, **Settings > General > Account > Why?** says what you miss without a login and how to get it on the official site. Don't give your login to any program that asks for it.
 
+[Affixsmith Plus+](https://github.com/ThirstyFishX/affixsmith-plus) is another program, for players who want to use their account anyway and take that risk themselves. It has [a privacy page of its own](https://github.com/ThirstyFishX/affixsmith-plus/blob/main/docs/privacy.md). This app only downloads its Setup, and only if you tick three boxes and press the button for it.
+
 ## What I can't promise
 
 - Every address on the list sees your IP address, as with any website you open.

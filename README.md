@@ -173,6 +173,8 @@ If you don't want any of this, choose **Open on the site**. It only opens the [o
 
 There's no account, no tracking and no server of ours. The app never asks for your Path of Exile login, and you shouldn't give it to any program that does.
 
+**[Affixsmith Plus+](https://github.com/ThirstyFishX/affixsmith-plus)** is a separate edition that works with your trade account, because many players asked for it. GGG hasn't approved it, it can put your account at risk, and you use it on your own responsibility. Nothing of it runs in this app.
+
 The app keeps no log of what you do. It listens to the keyboard and the mouse to notice its shortcuts, but what you type is never saved and never sent.
 
 **[Check it yourself](docs/privacy.md):** what a price check sends, what's on your disk, and a [public check on GitHub](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml) that opens the app and writes down every address it connects to.
@@ -190,8 +192,8 @@ The app keeps no log of what you do. It listens to the keyboard and the mouse to
 
 | Address | Why | When |
 |---|---|---|
-| `raw.githubusercontent.com` | new craft data from this repository, and whether there's a new version | two tiny files, the first every hour and the second every 15 minutes, and sooner if there was no answer. The data itself only if it changed |
-| `github.com`, `release-assets.githubusercontent.com` | a new version of the app, only from this project's releases | once per version, while the game is closed. Only if you used the setup |
+| `raw.githubusercontent.com` | new craft data from this repository, and whether there's a new version | two tiny files, the first every hour and the second every 15 minutes, and sooner if there was no answer. The data itself only if it changed. One more small file if you switch to Plus+ |
+| `github.com`, `release-assets.githubusercontent.com` | a new version of the app, only from this project's releases, or the Setup of Plus+ if you switch to it | once per version, while the game is closed, and only if you used the setup. Plus+ only when you press its button |
 | `repoe-fork.github.io` | item pictures | the first time an item is shown. If you pick a key for stash prices, the pictures of everything with a list price, uniques included, once (about 12 MB) |
 | `web.poecdn.com` | GGG's public hourly summary of the Currency Exchange | every hour |
 | `api.poe2scout.com` | prices and price history of uniques and other items | while you use the window, every 10 minutes at most |

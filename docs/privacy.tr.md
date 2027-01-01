@@ -68,6 +68,8 @@ Ne aradığın, ilanlar ve satıcı adları yalnızca bellekte durur, uygulamay�
 
 Giriş olsaydı uygulama hesabını kullanabilirdi ve bunun anahtarı bilgisayarında dururdu. GGG böyle bir anahtarın [sitedeki hesabına neredeyse tam erişim](https://www.pathofexile.com/forum/view-thread/3328601) verdiğini söylüyor. Fiyata bakan bir programın buna ihtiyacı yok. GGG'nin [kullanım koşulları](https://www.pathofexile.com/legal/terms-of-use-and-privacy-policy) da yazılı izni olmadan hesabına başkasının erişmesine izin vermiyor; bundan, böyle bir uygulamanın da buna girdiğini anlıyoruz. Uygulamada **Ayarlar > Genel > Hesap > Neden?** sayfası, girişsiz neyin eksik kaldığını ve ona resmi sitede nasıl ulaşacağını anlatır. Girişini isteyen hiçbir programa verme.
 
+[Affixsmith Plus+](https://github.com/ThirstyFishX/affixsmith-plus/blob/main/README.tr.md), hesabını yine de kullanmak isteyen ve bu riski kendisi üstlenen oyuncular için başka bir program. [Kendi gizlilik sayfası](https://github.com/ThirstyFishX/affixsmith-plus/blob/main/docs/privacy.tr.md) var. Bu uygulama yalnız onun kurulum dosyasını indirir, o da üç kutuyu işaretleyip düğmesine basarsan.
+
 ## Söz veremediklerim
 
 - Listedeki her adres IP adresini görür, açtığın her sitede olduğu gibi.

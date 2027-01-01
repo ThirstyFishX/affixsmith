@@ -3,6 +3,11 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.37.4', date: T('1 January 2027', '1 Ocak 2027'), items: [
+    T('So many of you asked for a login that there is a separate edition with one now: Affixsmith Plus+. The first page has a button that explains it and installs it. This app stays without a login.', 'Giriş isteyen çok olduğu için girişli ayrı bir sürüm var artık: Affixsmith Plus+. İlk sayfadaki düğme onu anlatır ve kurar. Bu uygulama girişsiz kalıyor.'),
+    T('Plus+ uses your account, and GGG has not approved it. Your account could be restricted or closed. You use it at your own risk, and we take no responsibility for it.', 'Plus+ hesabını kullanır, GGG onu onaylamadı. Hesabın kısıtlanabilir ya da kapatılabilir. Kullanırsan risk sana ait, sorumluluk almıyoruz.'),
+    T("Army help finds the enemy by the round marks on the ground when the outlines can't be made out. Before, it sometimes didn't see the enemy at all.", 'Ordu yardımı, yerdeki çizgiler seçilemeyince düşmanı yuvarlak işaretlerden buluyor. Önceden bazen düşmanı hiç görmüyordu.'),
+  ] },
   { version: '0.37.3', date: T('1 January 2027', '1 Ocak 2027'), items: [
     T("Many of you asked for a login. There won't be one for now, and a note on the first page says why. You see it once; Settings > General > Account has the whole story.", 'Birçoğunuz hesap girişi istedi. Şimdilik olmayacak, nedenini ilk sayfadaki not anlatıyor. Bir kez çıkar; tamamı Ayarlar > Genel > Hesap bölümünde.'),
     T('That page also opens your sales on the official site, in your own browser.', 'O sayfadan resmi sitedeki satışlarını da kendi tarayıcında açabilirsin.'),

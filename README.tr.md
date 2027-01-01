@@ -171,6 +171,8 @@ Bunları istemiyorsan **Sitede aç**'ı seç. Yalnızca [resmi pazar sitesini](h
 
 Hesap yok, izleme yok, bize ait bir sunucu yok. Uygulama Path of Exile girişini hiçbir zaman istemez; isteyen hiçbir programa da verme.
 
+**[Affixsmith Plus+](https://github.com/ThirstyFishX/affixsmith-plus/blob/main/README.tr.md)**, çok isteyen olduğu için hazırlanan, pazar hesabınla çalışan ayrı bir sürüm. GGG onu onaylamadı, hesabını riske atabilir; kullanırsan sorumluluk sende. Bu uygulamada onun hiçbir parçası çalışmaz.
+
 Ne yaptığının günlüğü tutulmaz. Uygulama kısayollarını fark etmek için klavyeyi ve fareyi dinler, ama yazdıkların hiç kaydedilmez, hiçbir yere gönderilmez.
 
 **[Kendin kontrol et](docs/privacy.tr.md):** fiyata bakınca ne gönderildiği, diskinde ne durduğu, bir de uygulamayı açıp bağlandığı bütün adresleri yazan [GitHub'daki herkese açık kontrol](https://github.com/ThirstyFishX/affixsmith/actions/workflows/privacy.yml).
@@ -188,8 +190,8 @@ Ne yaptığının günlüğü tutulmaz. Uygulama kısayollarını fark etmek iç
 
 | Adres | Neden | Ne zaman |
 |---|---|---|
-| `raw.githubusercontent.com` | bu depodaki yeni craft verisi ve yeni sürüm var mı bilgisi | iki küçük dosya: ilki saatte bir, ikincisi 15 dakikada bir, yanıt gelmediyse daha erken; verinin kendisi yalnızca değiştiyse |
-| `github.com`, `release-assets.githubusercontent.com` | uygulamanın yeni sürümü, yalnızca bu projenin sürümlerinden | her sürüm için bir kez, oyun kapalıyken. Yalnızca kurulum dosyasını kullandıysan |
+| `raw.githubusercontent.com` | bu depodaki yeni craft verisi ve yeni sürüm var mı bilgisi | iki küçük dosya: ilki saatte bir, ikincisi 15 dakikada bir, yanıt gelmediyse daha erken; verinin kendisi yalnızca değiştiyse. Plus+'a geçersen küçük bir dosya daha |
+| `github.com`, `release-assets.githubusercontent.com` | uygulamanın yeni sürümü, yalnızca bu projenin sürümlerinden; Plus+'a geçersen onun kurulum dosyası | her sürüm için bir kez, oyun kapalıyken, yalnızca kurulum dosyasını kullandıysan. Plus+ yalnızca düğmesine basınca |
 | `repoe-fork.github.io` | item resimleri | bir item ilk kez gösterildiğinde. Stash fiyatları için tuş seçersen, unique'ler dahil, liste fiyatı olan her şeyin resmi bir kez (yaklaşık 12 MB) |
 | `web.poecdn.com` | GGG'nin herkese açık saatlik Currency Exchange özeti | saatte bir |
 | `api.poe2scout.com` | unique ve öbür eşyaların fiyatı ve geçmişi | pencereyi kullanırken, en sık 10 dakikada bir |
