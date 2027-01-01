@@ -138,7 +138,7 @@ test('ordu: noktalı dört haneli sayılar kutusunu doldurur; baştaki 1 kesilme
   }
 })
 test('ordu: yerler görünmüyorsa düşman uydurulmaz; köşede kalan askerler ve sahadaki güç okunur', () => {
-  const r = readScreen(field(1440, OWN, FOES, { places: false }), looks); assert.equal(r?.kind, 'field'); assert.equal(r!.places, null); assert.equal(r!.enemy, null); assert.deepEqual(told(r!.own), sure(OWN))
+  const r = readScreen(field(1440, OWN, [], { places: false }), looks); assert.equal(r?.kind, 'field'); assert.equal(r!.places, null); assert.equal(r!.enemy, null); assert.deepEqual(told(r!.own), sure(OWN))
   const some = OWN.map((c, i) => (i === 1 || i === 5 ? null : c)), s = readScreen(field(1440, some, FOES, { placed: 640 }), looks); assert.equal(s!.power.placed, 640); assert.deepEqual(told(s!.own), sure(some))
   assert.equal(readScreen(ground(1600, 900, [60, 50, 40]), looks), null)
 })
@@ -325,4 +325,12 @@ test('savaş alanı: ekranın başlığının yarı yarıya örttüğü birlik v
     assert.deepEqual(told(readScreen(draw(59 * part), looks)!.enemy), sure(foes), `${H} ${part}`)
     if (H === 1080) { const e = readScreen(draw(90), looks)!.enemy![4]; assert.ok(!e || !e.sure, `${H}: ${e?.id} ${e?.n}`) }
   }
+})
+test('savaş alanı: çizgili yerler görünmese de düşman simgelerinden bulunur, yerler onlardan hesaplanır; iki simge yetmez', () => {
+  const foes: Who[] = [['Karui/PrimalSpirit', 970], null, ['Karui/KaruiWarrior', 1988], null, ['Ezomyte/Angel', 219], ['Karui/JadeSpearwoman', 839], null, null], mine: Who[] = [['Maraketh/BewitchingSerpent', 1633], ['Maraketh/ChainedChimera', 511], ['Maraketh/FaridunButcher', 582], null, null, null, null, null]
+  for (const H of [1080, 1440]) {
+    const s = readScreen(field(H, mine, foes, { places: false, dx: 24, dy: -18 }), looks)!; assert.equal(s.kind, 'field'); assert.deepEqual(told(s.enemy), sure(foes), `${H}`)
+    const seen = readScreen(field(H, mine, foes, { dx: 24, dy: -18 }), looks)!; s.places!.forEach((p, i) => assert.ok(Math.hypot(p.x - seen.places![i]!.x, p.y - seen.places![i]!.y) * 1440 < 6, `${H} yer ${i}`))
+  }
+  const few = readScreen(field(1080, mine, [foes[0]!, null, foes[2]!, null, null, null, null, null], { places: false }), looks)!; assert.equal(few.places, null); assert.equal(few.enemy, null)
 })

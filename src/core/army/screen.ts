@@ -152,6 +152,22 @@ export function findPlaces(img: Picture): { x: number; y: number }[] | null {
   return fine.s < OUTLINE ? null : Array.from({ length: 8 }, (_, i) => { const m = middle(i); return { x: (m.x + fine.x) / img.height, y: (m.y + fine.y) / img.height } })
 }
 
+/**
+ * The same eight places from the round marks of the enemy, for when the thin outlines can't be made out on this ground or screen. All marks stand in one fixed
+ * pattern, so the drawing is laid where most of them fit; a few that fit say it, a single one could be anything.
+ */
+export function placesByMarks(img: Picture, marks: readonly Found[]): { x: number; y: number }[] | null {
+  const k = img.height / H, near = 26 * k, at = Array.from({ length: 8 }, (_, i) => { const g = i < 4 ? GROUND.front : GROUND.back, c = i % 4, m = i < 4 ? MARKS.front : MARKS.back, f = GROUND.front; return { x: img.width / 2 + (g.x + c * GROUND.column.x) * k, y: (g.y + c * GROUND.column.y) * k, mx: img.width / 2 + (f.x + c * GROUND.column.x + m.x) * k, my: (f.y + c * GROUND.column.y + m.y) * k } })
+  let best: { n: number; x: number; y: number } | null = null
+  for (const f of marks) for (const a of at) {
+    const dx = f.x + f.w / 2 - a.mx, dy = f.y + f.h / 2 - a.my
+    if (Math.abs(dx) > 120 * k || Math.abs(dy) > 120 * k) continue
+    const fits = at.flatMap((p) => { const m = marks.find((g) => Math.abs(g.x + g.w / 2 - p.mx - dx) < near && Math.abs(g.y + g.h / 2 - p.my - dy) < near); return m ? [{ x: m.x + m.w / 2 - p.mx, y: m.y + m.h / 2 - p.my }] : [] })
+    if (fits.length > (best?.n ?? 2)) { const mid = (v: number[]) => v.sort((p, q) => p - q)[v.length >> 1]!; best = { n: fits.length, x: mid(fits.map((p) => p.x)), y: mid(fits.map((p) => p.y)) } }
+  }
+  return best && at.map((a) => ({ x: (a.x + best.x) / img.height, y: (a.y + best.y) / img.height }))
+}
+
 /** Puts cards into rows and columns. first: the place of the first one; the cards of another block are left out. */
 function grid(cards: readonly Found[], first: { x: number; y: number }, columns: number, rows: number, k: number): (Found | null)[] {
   const out: (Found | null)[] = Array(columns * rows).fill(null)
@@ -303,9 +319,9 @@ function windowOf(img: Picture, c: Cards): Screen | null {
 export function readScreen(img: Picture, looks: readonly Look[], tell?: (what: string) => void): Screen | null {
   const k = img.height / H
   let c = cardsOf(img, looks, 1)
-  const tray = c.all.filter((f) => f.x < (TRAY.x + 3.5 * STEP.x) * k && f.y > (TRAY.y - 20) * k && !red(img, f)), places = findPlaces(img)
-  if (places || tray.length >= 3) {
-    const own = blockOf(img, c, tray, { x: TRAY.x * k, y: TRAY.y * k }, 2), h = img.height, marks = createFinder(img, looks, 'round')
+  const tray = c.all.filter((f) => f.x < (TRAY.x + 3.5 * STEP.x) * k && f.y > (TRAY.y - 20) * k && !red(img, f)), lines = findPlaces(img)
+  if (lines || tray.length >= 3) {
+    const own = blockOf(img, c, tray, { x: TRAY.x * k, y: TRAY.y * k }, 2), h = img.height, marks = createFinder(img, looks, 'round'), places = lines ?? placesByMarks(img, marks.all())
     let enemy: (Seen | null)[] | null = null
     if (places) enemy = places.map((p, i) => {
       const m = i < 4 ? MARKS.front : MARKS.back, own = i < 4 ? p : places[i - 4]!, x = own.x * h + (m.x - 29.5) * k, y = own.y * h + (m.y - 29.5) * k
