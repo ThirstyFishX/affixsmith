@@ -58,7 +58,7 @@ Yalnızca sen fiyata bakınca gider. İçinde hesabın ya da karakterin yok, ç�
 
 Klasörü silersen hepsi gider.
 
-Bu klasörün dışında tek bir dosya var, o da yalnızca **Filtreyi kaydet**'e basarsan: oyunun loot filter klasöründeki (`Documents\My Games\Path of Exile 2`) `Affixsmith.filter`. İçinde seçtiğin filtrenin bir kopyası, uygulamada yaptığın değişikliklerle birlikte durur. Kendi filtren ve ses dosyaların yalnızca okunur, hiç değiştirilmez. **Kaldır** düğmesi kendi dosyasını Geri Dönüşüm Kutusu'na taşır. Bunların hiçbiri bir yere gönderilmez. Kodda bunların hepsini [tek bir dosya](../src/main/loot-file.ts) yapar, bir test de uygulamanın kendi klasörü dışına başka hiçbir yerden yazılmadığını denetler.
+Bu klasörün dışında tek bir dosya var, o da yalnızca **Filtreyi kaydet**'e basarsan: oyunun loot filter klasöründeki (`Documents\My Games\Path of Exile 2`) `Affixsmith.filter`. İçinde seçtiğin filtrenin bir kopyası, uygulamada yaptığın değişikliklerle birlikte durur. Kendi filtren ve ses dosyaların yalnızca okunur, hiç değiştirilmez. Oyunun sitesinde takip ettiğin filtreler oyunun `OnlineFilters` klasöründen okunur: listelemek ve yeni sürümü fark etmek için. **Kaldır** düğmesi kendi dosyasını Geri Dönüşüm Kutusu'na taşır. Bunların hiçbiri bir yere gönderilmez. Kodda bunların hepsini [tek bir dosya](../src/main/loot-file.ts) yapar, bir test de uygulamanın kendi klasörü dışına başka hiçbir yerden yazılmadığını denetler.
 
 Ne yaptığının günlüğü tutulmaz. Uygulama kısayollarını fark etmek için açıkken klavyeyi ve fareyi dinler. Basılanın Ctrl+C ya da kendi tuşlarından biri olup olmadığına, tıklamanın da oyuna gidip gitmediğine bakar. Başka bir tuş yalnızca oyunun üstündeki bir mesajı kapatır. Yazdıkların hiç kaydedilmez, hiçbir yere gönderilmez.
 

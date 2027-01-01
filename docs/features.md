@@ -64,6 +64,8 @@ Change the item on its own card, and the app tells you whether that can be done,
 
 Take the filter you play with and change any group in it: sound, colors, size, beam and map icon, or whether it shows at all. Add your own sounds as mp3, wav or ogg. If you like, cheap currency disappears in maps and valuable drops stand out, by the prices of your league. Your own filter file is never changed, the app saves a copy.
 
+**Filters from FilterBlade.** If you follow a filter on the site of the game, FilterBlade's included, the game keeps it on your PC and up to date. The app lists those filters, so you pick yours with one click. When a new version comes in, the first page says so: press **Save the filter** once and the new version is in, with your changes. Then reload the filter in the game. The app needs no login for this and asks no site.
+
 ## In your stash
 
 ![Four pictures: a text for the game's search box made from picked mods, the Uniques an unidentified item could be, a stash tab with the value of each stack, and Runeshape rewards with their prices](find.png)

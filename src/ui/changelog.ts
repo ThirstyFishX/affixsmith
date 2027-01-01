@@ -3,6 +3,10 @@ import { T } from '../core/lang.ts'
 /** Settings > What's new. Lists what a player will notice, not code details. The newest version comes first and must match package.json. */
 export interface Release { version: string; date: string; items: string[] }
 export const CHANGELOG: Release[] = [
+  { version: '0.37.5', date: T('1 January 2027', '1 Ocak 2027'), items: [
+    T('Loot filter: the filters you follow on the site of the game, FilterBlade\'s included, are listed in the app, and you pick yours with one click.', 'Loot filter: oyunun sitesinde takip ettiğin filtreler (FilterBlade\'dekiler de) uygulamada listelenir, seninkini tek tıkla seçersin.'),
+    T('When your filter gets a new version, the first page tells you. Save once and it is in, with your own changes. Then reload the filter in the game.', 'Filtrenin yeni sürümü gelince ilk sayfada yazar. Bir kez kaydet, kendi değişikliklerinle birlikte girer. Sonra filtreyi oyunda yenile.'),
+  ] },
   { version: '0.37.4', date: T('1 January 2027', '1 Ocak 2027'), items: [
     T('So many of you asked for a login that there is a separate edition with one now: Affixsmith Plus+. The first page has a button that explains it and installs it. This app stays without a login.', 'Giriş isteyen çok olduğu için girişli ayrı bir sürüm var artık: Affixsmith Plus+. İlk sayfadaki düğme onu anlatır ve kurar. Bu uygulama girişsiz kalıyor.'),
     T('Plus+ uses your account, and GGG has not approved it. Your account could be restricted or closed. You use it at your own risk, and we take no responsibility for it.', 'Plus+ hesabını kullanır, GGG onu onaylamadı. Hesabın kısıtlanabilir ya da kapatılabilir. Kullanırsan risk sana ait, sorumluluk almıyoruz.'),

@@ -58,7 +58,7 @@ Press <kbd>Win</kbd>+<kbd>R</kbd> and open `%APPDATA%\affixsmith`. The files wit
 
 Delete the folder and all of it is gone.
 
-There's one file outside that folder, and only if you press **Save the filter**: `Affixsmith.filter` in the game's folder for loot filters, `Documents\My Games\Path of Exile 2`. It holds a copy of the filter you picked, with the changes you made in the app. Your own filter and the sound files are only read, never changed. The button **Remove** moves its own file to the Recycle Bin. None of this is sent anywhere. [One file](../src/main/loot-file.ts) in the code does all of it, and a test makes sure that nothing else writes outside the app's own folder.
+There's one file outside that folder, and only if you press **Save the filter**: `Affixsmith.filter` in the game's folder for loot filters, `Documents\My Games\Path of Exile 2`. It holds a copy of the filter you picked, with the changes you made in the app. Your own filter and the sound files are only read, never changed. Filters you follow on the site of the game are read from its folder `OnlineFilters`, to list them and to see when there is a new version. The button **Remove** moves its own file to the Recycle Bin. None of this is sent anywhere. [One file](../src/main/loot-file.ts) in the code does all of it, and a test makes sure that nothing else writes outside the app's own folder.
 
 There's no log of what you do. To notice its shortcuts, the app listens to the keyboard and the mouse while it runs. It checks whether a press was Ctrl+C or one of its own keys, and whether a click went into the game. Any other press only makes a message over the game go away. What you type is never saved and never sent.
 

@@ -229,7 +229,7 @@ Nobody can promise you that you won't. GGG hasn't approved this app. What the ap
 <details>
 <summary><b>My loot filter doesn't change in the game</b></summary>
 
-The app saves a filter of its own next to yours, called **Affixsmith**. Pick it in the game under **Options**, and load it again there after every change. If you changed your own filter or got a new version of it, press **Save the filter** once more, so the copy has it too. **Remove** in the app moves that copy to the Recycle Bin.
+The app saves a filter of its own next to yours, called **Affixsmith**. Pick it in the game under **Options**, and load it again there after every change. If you changed your own filter or got a new version of it, from FilterBlade for example, the app tells you: press **Save the filter** once more, so the copy has it too. **Remove** in the app moves that copy to the Recycle Bin.
 </details>
 
 <details>

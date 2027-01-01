@@ -25,6 +25,13 @@ function read(): Kept {
 }
 const amount = (s: string): number => Math.max(0, typed(s) ?? 0)
 
+/** The player's filter was updated, by the game or by hand, and ours still has the old one in it. Asked once a minute; writing it takes a press on the page. */
+export function FilterNews({ open }: { open: () => void }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => { const ask = () => void window.helper.lootFilter.changed().then(setOn), t = setInterval(ask, 60_000); ask(); return () => clearInterval(t) }, [])
+  return on ? <div class="banner"><span>{T('Your loot filter has a new version.', 'Loot filter\'ının yeni sürümü var.')}</span> <button class="chip" onClick={open}>{T('Update it', 'Güncelle')}</button></div> : null
+}
+
 /** Hides currency that isn't worth the click and makes valuable drops stand out. Nothing is written before the button is pressed. */
 export function LootFilter({ ds, scout, league, at, back }: { ds: Dataset; scout: ScoutBook | null; league: League; /** The item that is open in the window. */ at: string | null; back: () => void }) {
   const [state, setState] = useState<FilterState | null>(null), [bad, setBad] = useState<string | null>(null), [done, setDone] = useState<'saved' | 'gone' | null>(null), look = () => void window.helper.lootFilter.state().then(setState)
@@ -61,6 +68,8 @@ export function LootFilter({ ds, scout, league, at, back }: { ds: Dataset; scout
     <div class="opt" title={T('A copy of your filter goes into the new one, so everything else on the ground looks the way you know it', 'Filtrenin bir kopyası yenisinin içine girer; yerdeki öbür her şey alıştığın gibi görünür')}><span>{T('Your filter', 'Senin filtren')}</span><span class="lf-own">
       <button class="chip" onClick={() => tell(window.helper.lootFilter.pick(), null)}><span translate={!state?.base} class={state?.base ? '' : 'dim'}>{state?.base?.name ?? T('None picked', 'Seçilmedi')}</span></button>
       {state?.base || state?.lost ? <button class="chip" onClick={() => tell(window.helper.lootFilter.none().then(() => null), null)}>{T('Without', 'Filtresiz')}</button> : <button class="chip" onClick={() => tell(window.helper.lootFilter.pick(), null)}>{T('Pick', 'Seç')}</button>}</span></div>
+    {!!state?.online.length && <div class="opt" title={T('Filters you follow on the site of the game, like those from FilterBlade. The game keeps them up to date, and the app tells you when there is a new version.', 'Oyunun sitesinde takip ettiğin filtreler, FilterBlade\'dekiler gibi. Oyun onları güncel tutar, yeni sürüm gelince uygulama haber verir.')}><span>{T('Synced with the game', 'Oyunla eşitlenenler')}</span><span class="lf-sync">{state.online.map((o) => <button class={`chip ${o.on ? 'on' : ''}`} aria-pressed={o.on} onClick={() => tell(window.helper.lootFilter.follow(o.id).then(() => null), null)}><span translate={false}>{o.name}</span></button>)}</span></div>}
+    {state?.changed && <p class="warn">{T('Your filter has a new version. Save once more to take it over, your changes stay. Then reload it in the game.', 'Filtrenin yeni sürümü var. Onu da almak için yeniden kaydet, yaptığın değişiklikler kalır. Sonra oyunda yenile.')}</p>}
     {kept.tab === 'price' && limit(T('Hide below', 'Şundan ucuzu gizle'), T('Stacks worth less than this are hidden, in maps only', 'Bundan az eden yığınlar gizlenir, yalnızca maplerde'), 'hide', 0, 2)}
     {kept.tab === 'price' && limit(T('Highlight above', 'Şundan pahalısı parlasın'), T('Anything worth this much, if your filter hides it or shows it like something cheaper', 'Bu kadar eden her şey, filtren onu gizliyorsa ya da ucuz bir şey gibi gösteriyorsa'), 'raise', 0, 200)}
     {state?.lost && <p class="warn">{T("Your filter isn't where it was. Pick it again.", 'Filtren yerinde yok. Yeniden seç.')}</p>}
@@ -83,7 +92,7 @@ export function LootFilter({ ds, scout, league, at, back }: { ds: Dataset; scout
       {done === 'saved' ? <p class="lf-say good">{T(<>Saved. In the game, open <b>Options</b> and pick <b>Affixsmith</b> as the item filter. If it's already picked, reload it there.</>, <>Kaydedildi. Oyunda <b>Options</b>'ı aç, item filter olarak <b>Affixsmith</b>'i seç. Zaten seçiliyse oradan yenile.</>)}</p>
         : bad ? <p class="lf-say warn">{bad}</p>
         : <p class="lf-say">{done === 'gone' ? T('The filter is in the Recycle Bin. Pick your own one again in the game.', 'Filtre Geri Dönüşüm Kutusu\'nda. Oyunda yeniden kendi filtreni seç.') : state?.saved ? T(`${FILE} was saved ${new Date(state.saved).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Save it again for new prices or after a patch.`, `${FILE} ${new Date(state.saved).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} tarihinde kaydedildi. Yeni fiyatlar için ya da yamadan sonra yeniden kaydet.`) : state && !state.folder ? T("The game's folder for filters wasn't found. Start the game once, then come back.", 'Oyunun filtre klasörü bulunamadı. Oyunu bir kere aç, sonra buraya dön.') : T(`Writes ${FILE} into the game's folder for filters.`, `Oyunun filtre klasörüne ${FILE} dosyasını yazar.`)}</p>}
-      <div class="lf-acts"><button class="primary" disabled={!count || !state?.folder || state.lost} onClick={() => tell(window.helper.lootFilter.save(order), 'saved')}>{T('Save the filter', 'Filtreyi kaydet')}</button>
+      <div class="lf-acts"><button class="primary" disabled={(!count && !state?.changed) || !state?.folder || state.lost} onClick={() => tell(window.helper.lootFilter.save(order), 'saved')}>{T('Save the filter', 'Filtreyi kaydet')}</button>
         <button class="chip" disabled={!state?.saved} title={T('Moves the app\'s filter to the Recycle Bin. Yours stays.', 'Uygulamanın filtresini Geri Dönüşüm Kutusu\'na taşır. Seninki kalır.')} onClick={() => tell(window.helper.lootFilter.remove(), 'gone')}>{T('Remove', 'Kaldır')}</button></div>
     </div>
   </div>

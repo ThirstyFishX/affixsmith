@@ -64,6 +64,8 @@ Arama itemin tam kendi değerleriyle başlar. Ekrandaki item için gevşetebilir
 
 Oynadığın filtreyi al, istediğin grubunu değiştir: sesi, renkleri, boyutu, ışını, haritadaki simgesi, hiç görünüp görünmeyeceği. Kendi seslerini mp3, wav ya da ogg olarak ekle. İstersen ucuz currency maplerde kaybolur, değerli düşenler öne çıkar; fiyatlar oynadığın ligden gelir. Kendi filtre dosyan hiç değişmez, uygulama bir kopya kaydeder.
 
+**FilterBlade filtreleri.** Oyunun sitesinde bir filtreyi takip ediyorsan (FilterBlade'dekiler de buna girer), oyun onu bilgisayarında tutar ve günceller. Uygulama bu filtreleri listeler, seninkini tek tıkla seçersin. Yeni sürüm gelince ilk sayfada yazar: **Filtreyi kaydet**'e bir kez bas, yeni sürüm senin değişikliklerinle birlikte girer. Sonra filtreyi oyunda yenile. Bunun için giriş gerekmez, hiçbir siteye sorulmaz.
+
 ## Stash'inde
 
 ![Dört resim: seçilen modlardan oyunun arama kutusu için yazılmış metin, açılmamış bir itemin olabileceği uniqueler, her yığının değeri yazan bir stash sekmesi, fiyatlarıyla Runeshape ödülleri](find.tr.png)

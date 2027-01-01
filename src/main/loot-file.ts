@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { FILE, MARK, blocksOf, edited, isOrder, opsOf, safeSound, soundsOf, topOf } from '../core/loot-filter.ts'
@@ -7,8 +8,9 @@ import { T } from '../core/lang.ts'
  * The only file the app ever writes outside its own folder: Affixsmith.filter, next to the player's own filters, and only when the player
  * presses the button for it. Their filter is read and never written. A file of that name that the app didn't make stays as it is.
  */
-export interface FilterState { /** The game has a folder for filters. */ folder: boolean; /** The player's filter, which goes below the app's part. */ base: { name: string; text: string } | null; /** The one that was picked is gone or can't be read. */ lost: boolean; /** When the app's filter was written (ms). */ saved: number | null; /** Sound files next to the filters, and the ones picked from somewhere else with their whole path. */ sounds: string[] }
-const LIMIT = 8 * 1024 * 1024, SOUND_LIMIT = 10 * 1024 * 1024
+export interface FilterState { /** The game has a folder for filters. */ folder: boolean; /** The player's filter, which goes below the app's part. */ base: { name: string; text: string } | null; /** The one that was picked is gone or can't be read. */ lost: boolean; /** When the app's filter was written (ms). */ saved: number | null; /** Sound files next to the filters, and the ones picked from somewhere else with their whole path. */ sounds: string[]; /** Filters the player follows on the site of the game, FilterBlade's included. The game keeps them on disk and up to date. */ online: Online[]; /** The player's filter isn't the one anymore that went into ours. */ changed: boolean }
+export interface Online { /** Its file in the game's folder. */ id: string; name: string; /** The one that is picked. */ on: boolean }
+const ONLINE = 'OnlineFilters', LIMIT = 8 * 1024 * 1024, SOUND_LIMIT = 10 * 1024 * 1024
 /** Synced filters are named by a number. Their name stands in the first lines. */
 const nameOf = (file: string, text: string): string => (/\.filter$/i.test(file) ? path.basename(file).replace(/\.filter$/i, '') : /^#\s*name:\s*(\S.*?)\s*$/im.exec(text.slice(0, 2000))?.[1] ?? path.basename(file))
 
@@ -19,8 +21,32 @@ export function createLootFile(d: { /** Windows' own Documents folder. */ docume
   const bytes = (file: string): Buffer | null => { try { if (fs.statSync(file).size > LIMIT) return null; const b = fs.readFileSync(file); return b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf ? b.subarray(3) : b } catch { return null } }
   const filterIn = (b: Buffer | null): string | null => { if (!b || b.includes(0)) return null; const t = b.toString('utf8'); return blocksOf(t).length ? t : null }
   const soundsIn = (): string[] => { try { return fs.readdirSync(folder(), { withFileTypes: true }).filter((e) => e.isFile() && safeSound(e.name)).map((e) => e.name).sort((a, b) => a.localeCompare(b, 'tr')).slice(0, 300) } catch { return [] } }
+  const onlineIn = (base: string | null): Online[] => {
+    try {
+      return fs.readdirSync(path.join(folder(), ONLINE), { withFileTypes: true }).filter((e) => e.isFile()).slice(0, 50).flatMap((e): Online[] => {
+        const file = path.join(folder(), ONLINE, e.name), text = filterIn(bytes(file)); return text === null ? [] : [{ id: e.name, name: nameOf(file, text), on: !!base && path.resolve(base).toLowerCase() === file.toLowerCase() }]
+      }).sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+    } catch { return [] }
+  }
+  /** What is in a filter, as a short mark. Read again only when the file was written since. */
+  let last = { file: '', at: 0, size: 0, mark: '' }
+  const markOf = (file: string): string | null => {
+    try {
+      const s = fs.statSync(file); if (last.file === file && last.at === s.mtimeMs && last.size === s.size) return last.mark
+      const b = bytes(file); if (!b || filterIn(b) === null) return null // being written right now, or gone
+      last = { file, at: s.mtimeMs, size: s.size, mark: createHash('sha256').update(b).digest('hex').slice(0, 32) }; return last.mark
+    } catch { return null }
+  }
+  /** mark: what the filter was when ours was written. Ours from before 0.37.5 has none, there the times have to do. */
+  const changed = (base: string | null, mark: string | undefined): boolean => {
+    if (!base || !isOurs(ours())) return false
+    const now = markOf(base); if (now === null) return false
+    try { return mark ? now !== mark : fs.statSync(base).mtimeMs > fs.statSync(ours()).mtimeMs } catch { return false }
+  }
   return {
-    folder,
+    folder, changed, markOf,
+    /** The file of a followed filter, only if it is one from the list. */
+    followed: (id: unknown): string | null => { const o = onlineIn(null).find((x) => x.id === id); return o ? path.join(folder(), ONLINE, o.id) : null },
     /** The bytes of a sound, to listen to it. Only one from the list: a name from the game's folder, or a file the player picked. */
     sound(name: unknown, picked: string[]): Uint8Array | null {
       if (!safeSound(name)) return null
@@ -29,10 +55,10 @@ export function createLootFile(d: { /** Windows' own Documents folder. */ docume
     },
     /** A sound in the game's folder goes by its name, any other one by its path. Null if the game couldn't read it. */
     soundName: (file: string): string | null => { const n = path.dirname(file).toLowerCase() === folder().toLowerCase() ? path.basename(file) : file; return safeSound(n) ? n : null },
-    state(base: string | null, picked: string[] = []): FilterState {
+    state(base: string | null, picked: string[] = [], mark?: string): FilterState {
       const text = base ? filterIn(bytes(base)) : null
       let saved: number | null = null; try { if (isOurs(ours())) saved = fs.statSync(ours()).mtimeMs } catch { /* not there */ }
-      return { folder: fs.existsSync(folder()), base: base && text !== null ? { name: nameOf(base, text), text } : null, lost: !!base && text === null, saved, sounds: [...soundsIn(), ...picked.filter((f) => fs.existsSync(f))] }
+      return { folder: fs.existsSync(folder()), base: base && text !== null ? { name: nameOf(base, text), text } : null, lost: !!base && text === null, saved, sounds: [...soundsIn(), ...picked.filter((f) => fs.existsSync(f))], online: onlineIn(base), changed: changed(base, mark) }
     },
     /** Why this file can't be the player's filter, or null if it can. */
     refuse(file: string): string | null {

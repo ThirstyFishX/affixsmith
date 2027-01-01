@@ -161,6 +161,16 @@ test('loot filter: kendi dosyasını yazar; oyuncunun filtresi bayt bayt aynı k
   assert.equal(await f.remove(), null); assert.deepEqual(binned, [ours]); fs.writeFileSync(ours, FILTER); assert.match(f.save(null, order())!, /zaten var/); assert.equal(await f.remove(), null); assert.equal(fs.readFileSync(ours, 'utf8'), FILTER); assert.equal(binned.length, 1)
   fs.rmSync(docs, { recursive: true })
 })
+test('loot filter: oyunun eşitlediği filtreler listelenir, yeni sürümü fark edilir; kaydetmeden hiçbir şey yazılmaz', () => {
+  const docs = fs.mkdtempSync(path.join(os.tmpdir(), 'loot-')), f = createLootFile({ documents: () => docs, trash: async () => {}, now: () => new Date(2027, 0, 1) }), dir = path.join(f.folder(), 'OnlineFilters'), ours = path.join(f.folder(), FILE); assert.deepEqual(f.state(null).online, [])
+  fs.mkdirSync(path.join(dir, 'klasör'), { recursive: true }); const put = (id: string, name: string, v: number) => fs.writeFileSync(path.join(dir, id), `#Online Item Filter\r\n#name:${name}\r\n#version:${v}\r\n${FILTER}`); put('aB3', 'Zor', 1); put('cD4', 'Ana', 1); fs.writeFileSync(path.join(dir, 'bozuk'), 'merhaba')
+  const base = f.followed('aB3')!; assert.equal(base, path.join(dir, 'aB3')); assert.deepEqual(f.state(base).online, [{ id: 'cD4', name: 'Ana', on: false }, { id: 'aB3', name: 'Zor', on: true }])
+  for (const bad of ['..\\..\\x', '../aB3', 'bozuk', 'klasör', 'yok', null, 3]) assert.equal(f.followed(bad), null, String(bad))
+  assert.equal(f.changed(base, undefined), false, 'hiç kaydedilmediyse haber yok'); const mark = f.markOf(base)!; assert.equal(f.save(base, order()), null); assert.equal(f.changed(base, mark), false)
+  fs.utimesSync(base, new Date(), new Date(Date.now() + 9e6)); assert.equal(f.changed(base, mark), false, 'aynı içerik yeniden inerse haber yok'); assert.equal(f.changed(base, undefined), true, 'eski sürümden kalan kayıtta saate bakılır')
+  const before = fs.readFileSync(ours, 'utf8'); put('aB3', 'Zor', 22); assert.equal(f.changed(base, mark), true); assert.equal(f.state(base, [], mark).changed, true); assert.equal(fs.readFileSync(ours, 'utf8'), before, 'kendiliğinden yazılmaz')
+  const next = f.markOf(base)!; assert.equal(f.save(base, order()), null); assert.equal(f.changed(base, next), false); assert.match(fs.readFileSync(ours, 'utf8'), /#version:22/); fs.writeFileSync(base, ''); assert.equal(f.changed(base, next), false, 'yarım dosya haber değildir'); fs.rmSync(docs, { recursive: true })
+})
 test('kural: uygulama kendi klasörünün dışına yalnızca loot-file.ts ile, oyuncu düğmeye basınca yazar', () => {
   const src = fs.readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => [f.replace(/\\/g, '/'), fs.readFileSync(path.join('src', f), 'utf8')] as const)
   assert.deepEqual(src.filter(([, s]) => /getPath\('documents'\)|My Games|trashItem/.test(s)).map(([f]) => f).sort(), ['main/loot-file.ts', 'main/main.ts'])

@@ -227,7 +227,7 @@ Yemezsin diye kimse söz veremez. GGG bu uygulamayı onaylamadı. Uygulamanın n
 <details>
 <summary><b>Loot filter'ım oyunda değişmiyor</b></summary>
 
-Uygulama seninkinin yanına **Affixsmith** adında kendi filtresini kaydeder. Oyunda **Options**'tan onu seç, her değişiklikten sonra da oradan yeniden yükle. Kendi filtreni değiştirdiysen ya da yeni sürümünü aldıysan **Filtreyi kaydet**'e bir kez daha bas ki kopya da yenilensin. Uygulamadaki **Kaldır** o kopyayı Geri Dönüşüm Kutusu'na atar.
+Uygulama seninkinin yanına **Affixsmith** adında kendi filtresini kaydeder. Oyunda **Options**'tan onu seç, her değişiklikten sonra da oradan yeniden yükle. Kendi filtren değiştiyse ya da örneğin FilterBlade'den yeni sürümü geldiyse uygulama haber verir: **Filtreyi kaydet**'e bir kez daha bas ki kopya da yenilensin. Uygulamadaki **Kaldır** o kopyayı Geri Dönüşüm Kutusu'na atar.
 </details>
 
 <details>
